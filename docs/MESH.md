@@ -210,7 +210,7 @@ The agent passes `node` to the project MCP tools:
   there. They start with the project's folder: one the peer still lists but
   whose folder is gone (moved or deleted) refuses every launch, whatever its
   branch (`409 MESH_PROJECT_FOLDER_MISSING`). The worktree and branch checks
-  are one function, `domain::workflow::worktree::launch_preflight`, shared
+  are one function, `cadencr_projects::workflow::worktree::launch_preflight`, shared
   with a conversation another machine's composer starts (see "Starting
   elsewhere"). The answer carries the peer's `session_uuid`, `conversation_uuid` (the
   client opens `/machines/<node_id>/conversations/<conversation_uuid>`),
@@ -788,7 +788,7 @@ device token, straight to that machine (`requireMachineClient(nodeId)` in
   FEATURE_LAUNCH_KEY_UNKNOWN` means none was made. The first
   prompt is handed to the remote session, the app opens the remote route and
   removes the empty local conversation (nothing writes to it afterwards, its
-  draft included: `lib/deleted-features.ts`). Before that prompt, the session
+  draft included: `lib/saved-feature.ts`). Before that prompt, the session
   there takes the composer's provider, model, permission mode, access mode,
   thinking effort and Fast mode (when that machine's model offers it), and the
   prompt carries a Claude profile picked here (not merely this machine's
@@ -837,7 +837,7 @@ says where a new task should run:
   remote only runs where it is.
 - Answer: `{chosen: {node_id, name} | null, ranked: [{node_id, name, is_self,
   eligible, reasons, exclusions, detail}], pinned_node_id}`. Ranking rules and
-  codes: `domain/mesh/placement/ranking.rs` (pin, project present then cloneable,
+  codes: `packages/mesh/src/placement/ranking.rs` (pin, project present then cloneable,
   requesting machine, load, AC power over battery, name). A request from a
   device, or from a schedule, has no requesting machine. A machine whose load
   is unknown (an older peer) never ranks as less busy: the load rule ties for
@@ -857,7 +857,7 @@ The pin (`preferred_machine`, Project Settings › General) is one value per
 repository across the mesh: projects are matched by origin identity (as `GET
 /api/projects/by-origin` does), and the latest change wins, "No preference"
 included. A project without a git remote keeps a setting of its own machine.
-`domain/mesh/project_pins.rs` owns it:
+`packages/mesh/src/project_pins.rs` owns it:
 
 - The settings file stays what Project Settings and Auto read. Each machine
   also keeps the latest change per repository in `mesh_project_pins

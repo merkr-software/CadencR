@@ -20,13 +20,14 @@ Each example is one of the three custom tab levels
 | [`port-monitor`](./port-monitor)         | Native code   | The local servers listening on TCP ports, and a Stop button for the ones running in this conversation's folder. A native `backend` written in Rust (one binary per platform) speaking the stdio protocol, calling the Cadencr API with its own scoped token, polled with `backend.request`. Permission: `features:read`. |
 | [`native-starter`](./native-starter)     | Native code   | A template for your own repository: a native Rust backend on the published `cadencr-tab-backend` crate, a tab-kit UI on the published npm packages, and a GitHub Actions workflow that builds the three platforms, validates the tab and packs the marketplace archives into a release. No permission.                   |
 | [`backend-clock`](./backend-clock)       | Native code   | Protocol-v2 background events, acknowledged subscription, process identity, snapshot recovery and unsubscribe, using the SDK in this checkout. No permission.                                                                                                                                                            |
+| [`editor-surface`](./editor-surface)     | Native code   | An editor contribution (`contributes.editor`): the same guest as a tab or in place of the editor, with `editor.open` navigation. No permission.                                                                                                                                                                          |
 
 For a **page** (an entry of the sidebar instead of a tab), see the official
 [GitHub page](../../plugins/pages).
 
 When you try them, check what Cadencr tells you for each level: the badge and
 the permissions block in **Settings → Plugins**, the consent dialog (native
-code needs an explicit acknowledgment), then for the last two the glyph in the
+code and commands need an explicit acknowledgment), then for those two levels the glyph in the
 tab's tooltip and in the **+** menu, and **+ → Activity…**.
 
 ## Build one

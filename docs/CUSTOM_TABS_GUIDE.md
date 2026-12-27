@@ -15,7 +15,7 @@ This guide covers using and building both. The contract every part follows is
 [`@cadencr/tab-kit`](../packages/tab-kit/README.md) READMEs. Working examples
 are in [`examples/custom-tabs`](../examples/custom-tabs/README.md).
 
-Custom tabs are desktop only for now. The phone and remote views show a
+Custom tabs and pages are desktop only. The phone and remote views show a
 placeholder instead.
 
 ## Three levels
@@ -326,10 +326,6 @@ serde_json = "1"
 cadencr-tab-backend = { version = "0.2", features = ["conformance"] }
 ```
 
-Until the crate is on crates.io, depend on it by path from a Cadencr checkout
-(`{ path = "<checkout>/packages/tab-backend-sdk-rs", version = "0.1" }`), as
-the example does.
-
 ```rust
 // backend/src/main.rs
 use std::process::ExitCode;
@@ -511,7 +507,7 @@ Show that text as Cadencr shows a pull request, images included, with the kit's
   lineBreaks // as GitHub does in issues
   content={issue.body_markdown}
   onOpenLink={(url) => void client.ui.openExternal(url)}
-  loadImage={loadImage} // (url) => pluginPageIssueImage(issue.number, { project_id, url })
+  loadImage={loadImage} // calls pluginPageIssueImage(issue.number, { … })
 />
 ```
 
@@ -595,28 +591,27 @@ await client.exec.stop(tunnel.id);
 
 Contract: [§11.5](./CUSTOM_TABS.md#115-commands-left-running).
 
-## Limits in this version
+## Limits
 
 - Native backends are not sandboxed. They run with your user rights; only their
   access to Cadencr is limited.
-
 - Desktop only. The phone and remote views show a placeholder.
 - At most six custom tabs stay alive at once; a hidden one beyond that is
   unloaded and comes back, with its `state`, when shown again.
-- Every plugin route is `proposed`: it may still change before custom tabs can
-  be published. The SDK and kit are versioned `0.x` and ship vendored inside the
-  starter until they are published on npm.
+- Every plugin route is `proposed`: it may still change. The SDK and kit are
+  versioned `0.x`. The starter uses the copies your Cadencr ships, which can be
+  newer than the ones on npm.
 
 ## Publish a custom tab to the marketplace
 
-Build the tab first (`pnpm build` in its author project). Open the project's
+Build the tab first (`npm run build` in its author project). Open the project's
 settings and use **Custom tab publication preparation**, then **Prepare a custom
-tab bundle**. These sections are available in every build.
+tab bundle**.
 
 The metadata uses the signed catalog's schema-2 `tab` kind. This is a template,
-not publishable metadata: replace the checksum and `FIRST_COMPATIBLE_APP_VERSION`
-before preparation. The first desktop release with marketplace-tab support has
-not been selected yet; released `0.13.1` does **not** support these packages.
+not publishable metadata: replace the identity and the URLs. `min_app_version` is
+the oldest Cadencr you tested the tab on: `0.16.0` at least, the first release with
+the marketplace, and higher when the tab uses something newer.
 
 ```json
 {
@@ -637,16 +632,11 @@ not been selected yet; released `0.13.1` does **not** support these packages.
     },
     "host": {
       "publisher": "acme",
-      "compatibility": { "min_app_version": "FIRST_COMPATIBLE_APP_VERSION" }
+      "compatibility": { "min_app_version": "0.16.0" }
     }
   }
 }
 ```
-
-Use the actual first compatible app version or a later tested release for
-`min_app_version`; the placeholder deliberately fails semantic-version validation.
-Keep the mixed tab catalog separate from feeds consumed by older clients: their
-parsers can reject the unknown `tab` kind before compatibility filtering.
 
 The ID, name, version and API version must match `tab.json`. Preparation replaces
 the placeholder checksum with the actual SHA-256 and captures only `tab.json`,

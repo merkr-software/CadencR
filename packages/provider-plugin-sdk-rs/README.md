@@ -144,6 +144,7 @@ default prints `{}` (no integration). Every field is optional:
 | `resume_command`         | `resumeCommand`        | `ResumeCommand { program, args }`: bare executable name; `{session_id}` is the only placeholder.                                                                                                                                            |
 | `exclude_launcher_ports` | `excludeLauncherPorts` | Defaults to `false`. Set it if the connector and its immediate children only host infrastructure. The host still attributes listeners on deeper descendants.                                                                                |
 | `prewarm`                | `prewarm`              | Defaults to `false`. Set it only if a session opened with `session/new` and closed without a prompt leaves nothing in the native agent's history: the host then opens one before the first prompt and closes it unused after three minutes. |
+| `manual_update_checks`   | `manualUpdateChecks`   | Defaults to `false`. Set it if checking versions starts the native CLI: the host then checks only when the user asks.                                                                                                                       |
 
 The harness runs `HostIntegration::validate()` — the same rules the host
 applies — before printing, so an invalid declaration fails the command
@@ -244,16 +245,18 @@ objects Cadencr reads on standard ACP structures. Each helper returns an ACP
 `Meta` usable with typed structs (`SessionConfigSelectOption::new(..).meta(..)`)
 or merged into raw JSON with `merge_meta`, which keeps existing `_meta` keys.
 
-| Helper                                  | Attach to                                      | Effect in Cadencr                                                                 |
-| --------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- |
-| `permission_mode_meta(PermissionMode)`  | values of the `category: "mode"` select        | Mode chip / Shift+Tab; value order is the cycle order, the first is the edit mode |
-| `access_mode_role_meta()`               | the access select option itself                | Marks it as the access control                                                    |
-| `access_mode_meta(AccessMode)`          | values of that access select                   | Access chip and remembered workspace default                                      |
-| `background_work_meta(pending)`         | prompt result or session update                | Keeps the session working across turns or releases the hold                       |
-| `subagent_background_meta()`            | the sub-agent's launching `tool_call(_update)` | Keeps the sub-agent running past the call and the turn                            |
-| `subagent_status_meta(status, summary)` | a later `tool_call_update`, same `toolCallId`  | Ends that background sub-agent                                                    |
-| `slash_command_kind_meta(kind)`         | an `available_commands_update` entry           | Groups that live command with skills (`Skill`) or commands                        |
-| `quota_meta(&quota)`                    | a `session_info_update`                        | Updates the account's usage limits right away                                     |
+| Helper                                  | Attach to                                      | Effect in Cadencr                                                                          |
+| --------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `permission_mode_meta(PermissionMode)`  | values of the `category: "mode"` select        | Mode chip / Shift+Tab; value order is the cycle order, the first is the edit mode          |
+| `access_mode_role_meta()`               | the access select option itself                | Marks it as the access control                                                             |
+| `access_mode_meta(AccessMode)`          | values of that access select                   | Access chip and remembered workspace default                                               |
+| `background_work_meta(pending)`         | prompt result or session update                | Keeps the session working across turns or releases the hold                                |
+| `subagent_background_meta()`            | the sub-agent's launching `tool_call(_update)` | Keeps the sub-agent running past the call and the turn                                     |
+| `subagent_status_meta(status, summary)` | a later `tool_call_update`, same `toolCallId`  | Ends that background sub-agent                                                             |
+| `slash_command_kind_meta(kind)`         | an `available_commands_update` entry           | Groups that live command with skills (`Skill`) or commands                                 |
+| `goal_meta(Option<&Goal>)`              | a `session_info_update`                        | Shows the conversation's goal; send the whole goal at each change, `None` once it has none |
+| `prompt_steering_meta()`                | the model select option itself                 | The agent takes another prompt during a turn as steering                                   |
+| `quota_meta(&quota)`                    | a `session_info_update`                        | Updates the account's usage limits right away                                              |
 
 Emit the same `mode` / access selects (with the same `_meta`) from `models()`
 and from live `configOptions`, so the catalog and the session agree.

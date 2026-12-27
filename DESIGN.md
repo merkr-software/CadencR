@@ -122,7 +122,7 @@ themes:
     surface_elevated: oklch(0.965 0.008 290) # sidebar / background-deep
     border: oklch(0.905 0.015 290)
     text_primary: oklch(0.205 0.040 285)
-    text_secondary: oklch(0.32 0.040 285) # --foreground-soft
+    text_secondary: oklch(0.32 0.040 285)
     text_muted: oklch(0.46 0.040 285)
     accent: oklch(0.55 0.245 295) # --primary (also --acc-purple)
     accent_violet: oklch(0.45 0.20 295) # blocks.thinking-accent — for Thinking blocks ONLY
@@ -145,7 +145,7 @@ themes:
     surface_elevated: oklch(0.23 0.022 277.497) # --sidebar
     border: oklch(0.32 0.032 277.821)
     text_primary: oklch(0.977 0.008 106.793)
-    text_secondary: oklch(0.85 0.012 277.5) # --foreground-soft
+    text_secondary: oklch(0.85 0.012 277.5)
     text_muted: oklch(0.56 0.08 270.087)
     accent: oklch(0.742 0.149 301.871) # #bd93f9 — Dracula purple
     accent_violet: "#dbb1ff" # blocks.thinking-accent
@@ -206,13 +206,13 @@ typography:
         weight: 700,
         line_height: 1.25,
         letter_spacing: -0.01em,
-        role: "Agent stream — user-section heading (.cds-section h3)",
+        role: "Agent stream — user-section heading",
       }
     h_section_agent:
       {
         size: 17px,
         weight: 700,
-        role: "Agent stream — agent-section heading (.cds-section h3.green)",
+        role: "Agent stream — agent-section heading",
       }
     body:
       {
@@ -225,7 +225,7 @@ typography:
       {
         size: 13.5px,
         line_height: 1.55,
-        role: "Agent stream prose (.cds-stream)",
+        role: "Agent stream prose",
       }
     bubble:
       { size: 14px, line_height: 22px, role: "Sent bubble (.user-message-markdown)" }
@@ -236,7 +236,7 @@ typography:
       {
         size: 11.5px,
         family: mono,
-        role: ".cds-tool — collapsed tool-call row",
+        role: "Collapsed tool-call row",
       }
     tool_term:
       { size: 11px, family: mono, line_height: 1.65, role: "Bash tool output" }
@@ -272,9 +272,9 @@ typography:
     git_meta:
       { size: 11px, family: mono, role: "Branch + +/- counters in tab strip" }
 
-# ─── Spacing scale (extracted from kit.css) ───────────────────────────────
+# ─── Spacing scale ───────────────────── ───────────────────────────────
 spacing:
-  # Most kit.css values cluster on these steps. New components MUST pick from this list.
+  # Most values cluster on these steps. New components MUST pick from this list.
   steps:
     - 0
     - 2px
@@ -447,16 +447,12 @@ Chrome additionally denies unknown fields, so a misspelled key is a reported iss
 
 ## Layout decision logic
 
-The pane configuration is a single `tweaks.layout` value with four legal states. Every layout MUST be registered in (a) the `config` `useMemo` in the HTML file's `App` component, (b) the `cds-split` CSS rules in `kit.css`, and (c) the `TweakRadio` options in the Tweaks panel. A layout that is not in all three places is broken.
+A conversation's content area is a binary tree of panes (`stores/feature-layout-schema.ts`). Each leaf holds tabs and remembers its active one; a split is horizontal or vertical with stored sizes. The root leaf always exists and carries the page's tab bar; any other leaf disappears with its last tab. Users build the arrangement by dragging tabs, save it under a name, and can make a saved layout the default for new conversations. There is no fixed list of layouts to extend.
 
-| Layout          | When to use                                                                                                                                                                                                           | Default for                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `single`        | All four tabs in one pane. Use when the viewport is narrow, when the user is reviewing one thing at a time, or as a fallback.                                                                                         | Agents page (its panes already show many agents: no split inside one). |
-| `split`         | Two equal-priority surfaces — agent reasoning + one inspection pane. The classic IDE feel.                                                                                                                            | Generic "I'm doing one feature" sessions.                                                    |
-| `split-stacked` | Agent gets the full left column. Right column is vertically split — Terminal top, Git+Editor bottom. Use when terminal output and the diff are both running hot and the user wants to glance at both without tabbing. | **Session view (`Page - Session.html`).**                                                    |
-| `wide`          | Agent solo on the left, every other tool stacked into one tabbed pane on the right. Use for narrow secondary monitors or when the agent narrative is the main content.                                                | One-off; not a default.                                                                      |
+- **Auto layout** (`lib/auto-layout/`) opens the tab an agent shows beside the agent's pane and never hides the agent.
+- **Single pane** is what the Agents page and the phone layout show: no split inside a conversation there.
 
-**Session vs Agents page.** The Agents page lands on `screen="unified"` and renders `<AgentsView>` — several conversations side by side, each in its `single` layout. Session lands on `screen="workspace"` and renders the four-pane workspace. They share the same React component tree below the screen switch; the screen value is the only routing concept.
+**Session vs Agents page.** The Agents page shows several conversations side by side, each in a single pane. A conversation's own page shows its split tree. Both render the same workspace components.
 
 ## Form factor: phone layout and touch
 
@@ -487,11 +483,10 @@ The renderer has two layouts, mirrored on `<html data-shell="phone|desktop">` (n
 
 ## Component anatomy
 
-### AgentPanel (`<window.Panels.AgentPanel/>`)
+### AgentPanel
 
 The agent stream. A vertical scroll of mixed content: user bubbles, agent prose, code blocks, tool calls, thinking blocks. **This is the most important surface in the product** — every other pane is in service of what's happening here.
 
-- **Structure:** `.cds-stream > [meta, bubble | section | tool, ...]` in document order.
 - **Sent bubble** (`UserMessageBlock`): a prompt reads as it did in the composer: 14px text on 22px lines, every line break and blank line as typed, references as the composer's tokens, at most 80% of the column wide. Markdown is rendered (marks gone), and headings keep the text's size at weight 650. A file or conversation token opens what it names, its wash going to 14% on hover; a folder is shown in the system's file manager, on the desktop app only. Copying a selection gives back the prompt's source.
 - **Agent-sent messages:** a message another conversation's agent sent wears a sender tab on its bubble's top-right edge, in the bubble's own border and tint (they follow the delivery state); the right sides run on as one, the bubble keeps its top border under the tab like a folder tab and stretches to at least the tab's width. The tab reads: an `AGENT` eyebrow (10.5px semibold, tracked, muted), the sending conversation's mono provider mark + title (12px medium `--foreground`, truncated) as a button with a `--foreground` 10% hover fill clear of the muted time that ends the tab. It replaces the stream's "User · time" line. Hovering or focusing the title lights that conversation up in the sidebar; a click opens it.
 - **Relayed replies** (`SessionReplyCard`): the answer of a spawned or messaged conversation is a divider naming who answered and how, over a `--muted` 20% card at 85% of the column (the transcript's 14px markdown). An answer taller than 14rem folds: 7rem show whole, the next 3rem dissolve through a mask, and a `--primary` link at the bottom right reads `Show all`, then `Show less`; a click anywhere on the folded card opens it too (links and text selection aside), only the link folds it back; a shorter one shows whole, without a link. It stays as the reader left it when its row scrolls away and back, folding from its foot brings its first line back into view, and each conversation-search hit in it, or a link focused past the fold, opens it. An answer the server cut to a preview keeps the truncated-content line instead (see Truncated content).
@@ -509,7 +504,7 @@ The agent stream. A vertical scroll of mixed content: user bubbles, agent prose,
 - **Edges:** the transcript dissolves into the composer over 32px and fades under the tab strip over 12px (`--stream-top-fade`), both through the mask, or a `--background` veil in the CadencR pair's root pane when it draws no card (`stream-dissolve.css`); neither touches the scrollbar's strip. What floats at the top (search, the sticky prompt) stands below the fade. The scrollbar is the platform's own, thin (`scrollbar-width: thin`) and tinted by `scrollbar-color`: Chromium ignores `::-webkit-scrollbar` rules once that is set.
 - **Message navigator** (`MessageNavigator`): a 16px rail in the lane right of the column, one tick per prompt, growing up from just above the composer (14px pitch, compressing to fit). The tick of the turn being read is lit (`--primary`, 8px, a soft glow); toward the bottom of the transcript the line that picks it slides down to the last row, so resting on the bottom lights the last prompt even when its turn is short. The rail shows every prompt of the conversation as soon as it opens, loaded or not; its first frame has those of the loaded messages. Behind the ticks a `--foreground` 7% band marks the turns on screen (Visible range). Hovering previews a prompt and magnifies the ticks around it, a click scrolls there (⌥↑ / ⌥↓ from the keyboard), and a wheel over the rail scrolls the transcript.
 - **Sticky prompt** (`StickyPrompt`): once the prompt of the turn at the top has scrolled above the view, a one-line chip recalls it under the top fade, right-aligned on the column like the bubble it stands for: `--popover` 95% with the bubble's `--primary` 10% wash and 30% rim, 12px text truncated on one line with its references as tokens, an `ArrowUp` glyph; a click scrolls back to the prompt (a 44px target in the phone layout). It replays a short fade-in when the turn changes. The rail, its range and the sticky prompt are each a setting (Appearance → Agent transcript), all on by default; the shortcuts go with the rail.
-- **States:** Tool calls have collapsed (single-line button) and open (expanded with diff/term body) states. The collapsed `.cds-tool` is a `<button>`; the open one is a `<div>`.
+- **States:** Tool calls have collapsed (single-line button) and open (expanded with diff/term body) states. The header row is the toggle.
 - **Compact flow (verbosity mode):** the stream keeps prompts and agent prose whole; each run of tool calls and thinking between them shrinks to one 24px, 12px-type line with no card chrome, its icon on the prose's left edge: the run's most recent step (icon in its tool accent, medium name in `--muted-foreground`, then one truncated detail at 70% of it on the name's baseline — 11px mono for commands, paths and patterns, text face for the thinking head — and a numstat for file changes), then a muted `+N` and a chevron. A failed step (its result is an error, or its agent reported it `failed`) keeps that shape with its icon in `--acc-red` and ends on the failure's first line in 11px `--acc-red` at 80% (at most 24rem, sharing what the line has left with the detail; the full line in the hover title; `Failed` when it gave none) — never its output. Clicking unfolds every step, newest first, one line each, hung on the name's column under a hairline `--border` rule that drops from the head icon; the mode never shows a step's body. A long run unfolds 100 steps at a time, closed by a muted "Show N older steps" line; a conversation-search hit on a folded step unfolds its run. It is the default mode when the setting is unset. Motion (only with animations on): the list opens and closes in height, the chevron turns, and when a new step replaces the head while it is on screen, the old one scrolls up and out as the new one scrolls in from below (220ms, `--ease-fluid`). Nothing pulses or glows. Plans, sub-agents, visuals (not a visual call that failed) and errors stay full rows; a sub-agent keeps its card, closed on its facts and latest action (see Sub-agent card).
 - **Truncated content:** a block whose content the server cut to a preview renders that preview through its own renderer, never as raw text in a card: the first 20rem show whole, the next 4rem dissolve through a mask (not a `--background` scrim), the rest is hidden. Under it one 12px muted line reads `Truncated · 1.4 MB · Show all` (size when known; the action a `--primary` link, "Loading…" with a spinner while fetching, "Retry" plus a destructive line on failure, and a "Cancel" back to the preview in both); once loaded it reads `Full content · 1.4 MB · Show less`. A preview carries no copy or retry actions (they would act on cut content), a cut file edit previews as its compact line (name only) so no wrong diff is drawn, and under a card the collapse policy folded the line is hidden. Truncation never surfaces a block the stream hides: tool results stay folded into their call however large, and image payloads in tool content (MCP screenshots) never reach the transcript.
 - **Compacted conversation notice** (`ContentCompactedNotice`, on the `ConversationNotice` card it shares with the unsaved-output warning): a conversation whose images and large tool outputs storage cleanup removed (`content_compacted_at`, kept after un-archiving and new messages) opens with one note above the transcript, outside its scroller so no row moves: `--acc-yellow` 30% rim and 10% wash at `--radius-md`, an `ImageOff` glyph in the tone, "Conversation compacted on <date>" (12px medium, the date in the interface's long form) over the muted "Images and large tool outputs were removed to save space. Messages and tool calls are kept.", and a ghost close (a 44px target on phone) that hides it until the conversation is opened again and hands keyboard focus to the composer (not in the phone layout, where it would raise the keyboard). Never a toast.
@@ -547,7 +542,7 @@ A generic tool call (Read, LS, Grep and the other calls without a dedicated card
 
 #### MCP tool call
 
-Same chrome as a regular tool call (`.cds-tool`) but the `.tag` element gets a colored prefix indicating provider. Body is monospace, file paths in cyan (`--ic-file-fg`), counts in `--acc-green`/`--acc-red`. Bash variant gets terminal-style chrome (`.cds-tool.open.bash`) via its own `--block-bash-header-bg` / `--block-bash-body-bg` / `--block-bash-fg` / `--block-bash-muted-fg` tokens, which follow the theme (dark on Dracula, light on Aurora). The live xterm still stays dark in every theme — see rule 10.
+Same chrome as a regular tool call, with a colored prefix naming the server. Body is monospace, counts in `--acc-green`/`--acc-red`. Bash variant gets terminal-style chrome via its own `--block-bash-header-bg` / `--block-bash-body-bg` / `--block-bash-fg` / `--block-bash-muted-fg` tokens, which follow the theme (dark on Dracula, light on Aurora). The live xterm still stays dark in every theme — see rule 10.
 
 When the server's entry in the official MCP Registry declares an icon, the call wears it (`McpServerIcon`): 16px before the server badge of a card, 14px in place of the glyph on a compact line or a sub-agent row, 14px before the server's name in a turn's recap and in the session's MCP servers list. A failed call keeps its red glyph. The registry is the only source: the entry must run the same package or answer at the same address as the server, and nothing is derived from a name, a favicon or another logo catalog. A conversation of another machine asks that machine, whose CLI and project define the server. Without an icon, while it loads and when it fails, the row looks as it does without this rule; the servers list alone draws a muted `Plug` there, so its names stay aligned.
 
@@ -569,25 +564,24 @@ A ` ```cadencr-ui ` fence in a reply is a json-render spec drawn with the app's 
 - **Actions:** the agent's submit button sends the widget's state at once, with no preview and no user bubble in the transcript (the answer is a Cadencr-generated message the stream hides). From the press the widget locks: every control disabled, still showing the values sent, which it reads from the transcript on every device. One 12px muted line under it says `Sending…` (spinner), then `Sent to the agent at 14:32` (the stream's clock) with a `--acc-green` check; a send that failed, was refused, or that no receipt confirmed unlocks the widget and says so in a `--destructive` line. Only the agent's own reply runs a widget's actions: one drafted in thinking, pasted by the user or written by a sub-agent keeps its local state. A terminal command (one line, no control characters) always opens a confirmation dialog showing the command on `--code-bg`.
 - **Agent questions (`project_ask_ui`):** the same widget in a card above the composer (max 50vh, scrolls), titled with a `--acc-cyan` question icon and a `Dismiss` action; its submit returns the answer as the tool's result, so no message appears. Typing a message instead cancels the question. The sidebar and the phone inbox show the plain pending icon without a quick reply.
 
-### TerminalPanel (`<window.Panels.TerminalPanel/>`)
+### TerminalPanel
 
 Static terminal-style log. Always uses `--code-bg` and `--code-fg` regardless of theme — even Aurora's terminal stays dark. This is intentional: a terminal that flips to white-bg looks broken to developers.
 
-- **Structure:** `.cds-terminal > div.line[.kind]`. Kinds: `cmd`, `ok`, `info`, `mod`, `add`, plain.
 - **States:** Static. No interactive states.
 - **Tokens:** `--code-bg`, `--code-fg`, `--acc-green` (ok), `--acc-yellow` (info/warn), `--acc-cyan` (urls + branch).
 
-### GitPanel (`<window.Panels.GitPanel/>`)
+### GitPanel
 
 Three rows: head (file path + +/- stats + Viewed checkbox), body (diff hunks), foot (file count + view mode toggle).
 
-- **Structure:** `.cds-git > [.cds-git-head, .cds-git-body, .cds-git-foot]`.
+- **Structure:** header, body, footer.
 - **States:** Body rows are `.add` / `.del` / `.unchanged` / `.ctx`. Foot toggle is Unified (default) or Split.
 - **Tokens:** `--diff-add-bg`, `--diff-del-bg`, `--code-bg`, `--code-fg`, `--acc-green`/`--acc-red` for stats.
 
-### EditorPanel (`<window.Panels.EditorPanel/>`)
+### EditorPanel
 
-Review-first two-column grid: 200px file explorer + writable code area with tab strip and footer. The Editor supports focused edits, including resolving Git conflict markers, through the existing save/auto-save and formatting flows. It is not the primary surface for broad code authoring. Syntax tokens (`tok-kw`, `tok-str`, `tok-type`, `tok-prop`, `tok-comment`, `tok-num`, etc.) map to `--acc-*` accents.
+Review-first two-column grid: 200px file explorer + writable code area with tab strip and footer. The Editor supports focused edits, including resolving Git conflict markers, through the existing save/auto-save and formatting flows. It is not the primary surface for broad code authoring. Syntax colors map to `--acc-*` accents.
 
 - **States:** Explorer item active/dim. Editor tab active. Ordinary large files begin behind the existing `Edit anyway` safety gate before becoming writable.
 - **Tokens:** `--code-bg`, `--code-fg`, `--primary` (active explorer item via 28% mix), `--acc-pink`/`--acc-cyan`/`--acc-green`/`--acc-yellow` for syntax.
@@ -621,16 +615,14 @@ Supported text hunks offer `Accept Current branch` and `Accept Incoming branch` 
 - Loading, failures, and actions have visible progress or error states. Action groups are keyboard reachable with clear focus, disabled actions explain why, and updates use one polite status region.
 - The resolver is for bounded review and conflict resolution, not general three-way authoring.
 
-### Sidebar (`<window.Sidebar/>`)
+### Sidebar
 
 268px fixed-width left rail. Header (traffic lights + brand + dev pill) → All-agents nav button → Projects scroll area → Settings footer.
 
-- **Structure:** `.cds-sidebar > [.cds-sidebar-header, .cds-sidebar-nav, .cds-sidebar-scroll, .cds-sidebar-footer]`.
+- **Structure:** header, navigation, scrolling sections, footer.
 - **Plan limits:** `SidebarQuotas`, one line in the footer, above this device's own controls (Full screen, the notifications toggle of a remote browser) and the Settings row (toasts anchor to the footer's top edge, so they stack above it and never cover it): for each provider installed on this machine, its mono mark (70%) and the share **left** of its lowest limit, or of the one the user chose for that provider, 11px muted tabular numerals. Only the numeral takes a color: `--acc-yellow` from 75% used, `--acc-orange` from 90%, `--acc-red` at 0%; old figures step back to 60%. The line is centered and never wraps: once the marks no longer fit it scrolls sideways, with a 20px chevron over each side that hides some and the marks fading out before it (a mask, `QuotaStrip`). An account that could not be read shows "—", never a zero; a provider that reports no limits is left out, and Settings says why. Settings → Plan limits has a switch per account (profile): one turned off leaves the sidebar, and neither view reads it; its provider then shows the first account left on, or no mark. A limit on some models only counts as the lowest when the account has no general one. Before the link to Settings comes the choice, "Shown in the sidebar" (`quota_sidebar_limits`: Lowest, then each limit of the account, a wrapping `ToggleGroup`; absent with a single limit): it holds for all the profiles of the provider, and an account without the chosen limit shows its lowest. A chosen limit keeps its place whatever the others say, so once another one on the same models is reached a 6px `--acc-red` dot follows the numeral. Hovering a mark (120ms) opens its panel right above it, over any toast, without taking the focus; it stays while the pointer is on either, and a click, Enter or a tap (a sheet on phones) keeps it until dismissed. The panel has every limit with its bar and reset (relative · absolute), for each profile when there are several, the age of the figures (a `History` glyph in `--acc-yellow` once stale), Refresh, and a link to every account in Settings.
-- **Project group:** `.cds-project-group > [.cds-project-row, .cds-feature-list]`. The feature list has a left rail (`border-left: 1px solid var(--sidebar-border)`).
 - **Sections:** the blocks (For me, In progress, Recent, Pinned) and the project list are sections in a user-chosen order (`sidebar_block_order`, default For me → In progress → Recent → Pinned → Projects): "Block order" in the Blocks group lists all five (blocks turned off keep their place, marked Off) with a grip and ↑/↓ buttons, and any section moves by dragging its header in the sidebar or its line in that list (native drag, the same 2px `--primary` drop line as conversation rows, the dragged section at 45% opacity; the order moves once saved). Every section folds from its header — a block from its eyebrow, Projects from a chevron at the far right of its header (the lens menu's own indicator is `ChevronsUpDown`, a picker, never a fold) — and folds persist (`sidebar_folded_blocks`) across restarts and devices; the preview folds and orders with the live sidebar.
 - **Three levels:** sections, projects and conversations must read apart at a glance. Each section (For me, Pinned, Projects and the other blocks) opens with a hairline divider (`--border` at 60%) and its eyebrow; a block's counter is a small pill (`--foreground` at 8%, 10px tabular numerals). A project row is 14px medium text at 85% `--foreground` (full when active or hovered) led by its logo, else its color dot. Its conversations hang one step in, on a 1px guide drawn under the project's chevron (`.sidebar-project-children`: `--border` at 60%, `--foreground` at 22% for the open project). The rows' twisty column sits on that guide rather than taking a column of its own, and a chevron there breaks the line behind it instead of being crossed by it; rows inside a worktree group keep theirs, inside the group's box.
-- **Active feature:** `.cds-feature-row.active` gets a `--primary` 18% mix bg + a `.cds-active-rail` 2px primary bar at left:-11px.
 - **Worktree group:** conversations sharing one worktree are banded into `.worktree-group` — a `--sidebar-border` rim plus a 5% `--sidebar-foreground` wash. This is the one sidebar surface that does _not_ take the neutral `--accent` wash: `--accent` is spoken for by row hover, and a group must never read as a hovered or selected row. The rim carries the grouping; the fill stays below the hover tint. Palette tokens are unusable here — `--muted` equals `--sidebar` in CadencR Light.
 - **Conversation row:** a stable 24px title line (including hover/focus), a fixed 14px leading status slot, optional worktree marker, truncating title, then a 16px identity/shortcut slot at the far right of the first line. Metadata stays below; pin/archive actions appear on hover, keyboard focus, or touch devices instead of reserving empty columns. An idle conversation's title steps back to 70% `--foreground` (full again on hover or focus); the open one and any that is working, waiting, failed or unread keep full contrast.
 - **Pull request chip:** the meta line's PR/CI slot names the current branch's pull request (else another branch's) by number in its tone, plus a `+N` in the most urgent tone for the conversation's other open ones. While its checks run it breathes an orange halo; beside the title (uniform rows, or Fixed rows without a preview) the halo stays inside the chip, so a chip wrapped onto the clipped line never glows under the title. The row's details give every one of them its title and what stands between it and its merge. A click opens that pull request in the conversation's Git tab: the conversation, the Git tab focused, its PR view, that proposal's tab — without the row navigating on pointer-down first.
@@ -673,7 +665,7 @@ Supported text hunks offer `Accept Current branch` and `Accept Incoming branch` 
 
 Bar above the split, as tall as the sidebar header on every chassis: 64px, 72px on macOS; 44px on phones (see "Form factor"). The height is fixed, whatever loads into it later. Owns the feature title, the theme switcher, the new-action button, and the settings gear.
 
-- **Structure:** `.cds-topbar > [.feat-title, .cds-top-actions]`.
+- **Structure:** title, then actions.
 - **Tokens:** `--background`, `--border`.
 
 ### Composer (PromptBar)
@@ -875,33 +867,13 @@ The dot's color is the meaning. Do not introduce a fourth color without register
 
 1. **Use the registered font families for their designated roles.** Use Inter for UI text (the selected monospace face on the terminal chassis), the selected monospace face for code, and Figtree for the `CADENCR` wordmark (`--font-brand`, weight 800). Noto Sans JP supplies missing Japanese glyphs. Register any additional face here with a clear role.
 2. **No hardcoded hex in JSX.** Every color in a component file goes through a `var(--...)` lookup. Inline `style={{ color: "#..." }}` is forbidden except for placeholder squares in fixtures (and even those should be CSS classes).
-3. **No purple gradients on white.** Aurora is light but not whimsical. Solid colors only; the only gradients in the system are the `--primary-glow` color-mix effects on focus/hover.
-4. **No new spacing values outside the kit.css scale.** If you need 11px, you actually need 10 or 12. If you need 13px, use 12 or 14. Pick the closest step.
+3. **No purple gradients on white.** Aurora is light but not whimsical. Solid colors only; color-mix glows on focus and hover are the exception.
+4. **No new spacing values outside the spacing scale above.** If you need 11px, you actually need 10 or 12. If you need 13px, use 12 or 14. Pick the closest step.
 5. **Thinking blocks always use the thinking block tokens, never `accent` or `primary`.** The contract is semantic separation even when a legacy theme makes two roles look similar.
-6. **No CSS-in-JS.** All styling lives in `kit.css` and `themes.css`. JSX may reference CSS variables inline (`style={{ background: "var(--acc-green)" }}` is fine for a one-off swatch), but no `styled-components`-style libraries, no inline rule sets larger than ~3 declarations, and no class-name generators.
-7. **No new layout without registering it in all three places** — `config` useMemo, `kit.css` `cds-split` rules, and the `TweakRadio` options. A layout that exists in two of the three is a bug.
+6. **No CSS-in-JS.** Styling lives in Tailwind utilities and the stylesheets of `packages/desktop/src/`. JSX may reference CSS variables inline (`style={{ background: "var(--acc-green)" }}` is fine for a one-off swatch), but no `styled-components`-style libraries, no inline rule sets larger than ~3 declarations, and no class-name generators.
+7. **No second layout system.** Pane arrangements go through the layout tree and its parser (`stores/feature-layout-schema.ts`).
 8. **Brand and status greens never share a token.** The logo and primary actions use `--primary`; ready and added states use their semantic tokens. Emerald branding must never make a neutral control look successful.
 9. **The `--code-bg` / `--code-fg` surface stays dark even in Aurora.** Markdown code blocks and editor-adjacent code surfaces are intentionally Dracula-like in the light theme — a white code block looks washed-out and breaks the dev-tool convention. The bash tool-call block is the one carve-out: it follows the theme via `--block-bash-*` (see "Bash variant").
 10. **Live terminal (xterm/PTY) never inverts.** Always uses `--code-bg` and stays dark regardless of theme. Future theme JSONs MUST keep `terminal.bg` dark.
-11. **No new screen-level routes without a `data-screen-label`.** Every full-pane screen must set `data-screen-label="NN Title"` (1-indexed) on the `.cds-app` so review comments can pin to it.
-12. **No prompt bar outside the root pane.** It lives once, in the root pane. The root pane is the page's ground, set apart from the floating panes beside it; Settings → Appearance → Layout can draw it as a card like them (`layout_root_pane_card`, off by default), and it still owns the composer. No other floating pane owns input.
-13. **No untranslated tweak.** Every value in `TWEAK_DEFAULTS` must round-trip through the Tweaks panel — i.e. there is a `Tweak*` control bound to it. No "secret" tweaks.
-
-## Self-audit (sample screens)
-
-**Settings panel.** Covered in Component anatomy › Settings — uses `--surface-sunken` cards, `--border`, `--muted-foreground`, sidebar tokens for the rail, `--accent` + `--primary` icon for the active page, `--primary` for the anchor flash. No new tokens. ✓
-
-**Empty-state for the agent stream.** Tokens needed:
-
-- `--muted-foreground` for the prose
-- `--accent` for the "What can I help with?" affordance background
-- An icon at 32px stroke-2 (extension of the `iconography.scale` — added "xl: 32" implicitly; explicitly noted that empty states may use `28–40px` icons, the only place above 22).
-
-**Error toast.** Needed tokens:
-
-- `--acc-red` (border + accent strip)
-- `--card` (toast surface)
-- `--shadow-pop` (lift)
-- 4–6s auto-dismiss falls under `transitions` but isn't currently a token. **Added constraint:** ephemeral overlay durations (toast, tooltip auto-hide) use `transitions.toast: 4000ms`. Add this if/when toasts ship — until then, do not invent a duration.
-
-**Audit conclusion.** The token coverage is complete for current surfaces. Two implicit constraints surfaced and are now explicit in the YAML/Don'ts: code surfaces stay dark across themes (rule 9), and large empty-state icons are the only legal exception to the icon size cap.
+11. **No prompt bar outside the root pane.** It lives once, in the root pane. The root pane is the page's ground, set apart from the floating panes beside it; Settings → Appearance → Layout can draw it as a card like them (`layout_root_pane_card`, off by default), and it still owns the composer. No other floating pane owns input.
+12. **No icon above 22px, except in an empty state** (28–40px).

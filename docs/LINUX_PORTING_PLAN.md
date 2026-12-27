@@ -1,58 +1,83 @@
-# Linux porting plan
+# Linux packages: state, release and testing
 
-Status of the Linux desktop port and how it is tested. Companion docs:
-[LINUX_SETUP.md](./LINUX_SETUP.md) (run from source), [LINUX_INSTALLER_PLAN.md](./LINUX_INSTALLER_PLAN.md)
-(future `install.sh`), [qa/LINUX_RELEASE_CHECKLIST.md](./qa/LINUX_RELEASE_CHECKLIST.md)
-(manual pass before a release).
+How the Linux desktop builds are packaged, released and tested, and what does not
+work yet. Companion docs: [LINUX_SETUP.md](./LINUX_SETUP.md) (run from source) and
+[qa/LINUX_RELEASE_CHECKLIST.md](./qa/LINUX_RELEASE_CHECKLIST.md) (manual pass on a
+published alpha).
 
-Scope: x86-64 AppImage, DEB and RPM shipped from the release workflow; arm64 builds
-locally (Docker on Apple Silicon) for testing. Windows is out of scope.
+Linux is an alpha: x86-64 AppImage, DEB and RPM, plus a server archive for machines
+without a desktop session. arm64 packages build locally for testing only (Docker on
+Apple Silicon). Windows has no native package.
 
-## Done
+## How Linux differs
 
-| Area | What |
+| Area | Behavior |
 |---|---|
-| Paths | XDG data/config/cache through `shared::app_paths` (Rust) and `electron/main/app-paths.ts`; LSP installs, forge tokens and remote-access credentials no longer bypass it. |
-| Agent discovery | Login-shell env hydration on Linux (shell from the passwd database), Linux install dirs (`/usr/bin`, `/snap/bin`, `~/.cargo/bin`, `~/.local/share/pnpm`). |
-| Packaging | Per-arch sidecar staging (`@cadencr/service build:sidecars`), ELF-arch guard in `after-pack`, AppImage/DEB/RPM with arch-suffixed names, `git` + `lsof` package dependencies, soname-based RPM dependencies (install on Fedora, RHEL/Rocky and openSUSE alike), Linux window icon. |
-| Release | Linux ships as a manual alpha: after `desktop-release.yml` publishes macOS as an immutable `vX.Y.Z` release (`Latest`), `desktop-linux-release.yml` (run by hand) builds the tag on `ubuntu-22.04` (glibc 2.35), smoke tests it, publishes a dedicated immutable `vX.Y.Z-linux-alpha` prerelease (`--latest=false`), and links it from `vX.Y.Z`'s notes. Linux desktop builds track the `linux-alpha` prerelease channel and resolve `latest-linux.yml` from `vX.Y.Z-linux-alpha` without breaking macOS's `/releases/latest`. |
-| Window chrome | Frameless window with app-owned controls; X11 forced by default (Wayland `WebContentsView` scroll drift). |
-| Keyboard | Bare Ctrl chords belong to the shell while the terminal has focus; terminal actions use Ctrl+Shift/Ctrl+Alt off macOS; platform-aware hint labels. |
-| Runtime | AppImage/Electron variables stripped from the sidecar env; sleep prevention while hosting; compatibility-terminal notice once per session; non-mac Edit menu without accelerators that steal Ctrl keys. |
-| Landing | Linux downloads and claims hidden until `LINUX_ALPHA_RELEASE` names the release carrying the alpha; shown with an "Alpha" badge. |
+| Paths | XDG data, config and cache directories through `packages/app-paths-rs` (Rust) and `electron/main/app-paths.ts`. |
+| Agent discovery | Login-shell environment hydration (shell read from the passwd database) and the Linux install directories (`/usr/bin`, `/snap/bin`, `~/.cargo/bin`, `~/.local/share/pnpm`). |
+| Window | Frameless, with app-owned controls. X11 is forced because Wayland drifts when an embedded browser scrolls (`electron/main/linux-ozone-platform.ts`); an explicit `--ozone-platform` wins. |
+| Keyboard | Bare Ctrl chords belong to the shell while the terminal has focus; terminal actions use Ctrl+Shift or Ctrl+Alt. |
+| Runtime | AppImage and Electron variables are stripped from the sidecar's environment. |
+| Terminal | WebGPU when the GPU allows it, otherwise xterm with a notice once per session. |
 
-## Remaining work
+## Packages
 
-Ordered by what blocks a first public Linux release.
+- The sidecar and the `cadencr` command line are staged per architecture
+  (`@cadencr/service build:sidecars`); `after-pack` refuses a binary of another architecture.
+- DEB and RPM depend on `git` and `lsof`, link `/usr/bin/cadencr` to the command line and
+  install an AppArmor profile. RPM dependencies are library sonames, so one package installs
+  on Fedora, RHEL/Rocky and openSUSE.
+- The AppImage needs FUSE 2 (`libfuse2t64` on Ubuntu 24.04 and later). Without it,
+  `./Cadencr-*.AppImage --appimage-extract` then `./squashfs-root/AppRun` runs the app.
+  Prefer the DEB or RPM where one applies.
 
-- [ ] **Publish the first Linux alpha.** Once a desktop release is published, run
-      `gh workflow run desktop-linux-release.yml -f release_tag=vX.Y.Z`, then the manual
-      checklist, then set `LINUX_ALPHA_RELEASE` in `packages/landing/src/lib/downloads.ts`.
-- [ ] **Leave alpha.** Fold the Linux build back into `desktop-release.yml` once Linux
-      should ship with every release.
-- [ ] **WebGPU terminal on real GPUs.** Xvfb has no adapter, so CI cannot tell whether
-      celeritty renders on Mesa/NVIDIA under X11. Measure on real machines; decide on
-      an Electron GPU switch or keep the xterm fallback.
-- [ ] **AppImage sandbox on Ubuntu 24.04+.** AppArmor's unprivileged-userns restriction
-      can abort the AppImage (`chrome-sandbox` SUID error). DEB/RPM ship an AppArmor
-      profile; the AppImage needs a documented workaround or a launcher fix.
-- [ ] **Wayland.** The `ozone-platform=x11` switch does reach Chromium (seen on the GPU
-      process under Xvfb); confirm it on a real Wayland session, else move it to
-      `linux.executableArgs`.
-- [ ] **Fixed sidecar port 5004.** A stale sidecar from a crashed launch blocks the next one
-      (`127.0.0.1:5004 is already in use`). Pick a free port per launch or reclaim our own child.
-- [ ] **inotify limits.** Recursive watchers now surface an actionable error on exhaustion;
-      a polling fallback for huge monorepos is still open.
-- [ ] **`RLIMIT_AS` on managed providers.** The 16 GiB address-space cap may break Bun- or
-      wasm-based ACP agents on Linux; test one and switch to a cgroup limit if needed.
-- [ ] **Linux arm64 releases.** DEB/RPM build, install and launch locally; not in the release
-      matrix or landing yet. Blockers: electron-builder's arm64 AppImage runtime
-      (`appimage-12.0.1`) links `libz.so` instead of `libz.so.1`, so the AppImage only starts
-      where zlib's dev package is installed; and tab backends have no `linux-aarch64` target,
-      which also makes ~35 `plugin_tabs` / `registry-core` tests fail on arm64 Linux by design.
-- [ ] **Firewall/LAN hints for remote access** (firewalld blocks the port on Fedora by default).
+`pnpm build:local:linux` builds the AppImage and the DEB of the checkout, then installs the
+DEB with `sudo apt install --reinstall`; `CADENCR_LOCAL_INSTALL_DRY_RUN=1` skips the
+installation. It leaves out the RPM, which needs `rpmbuild`. Always package a release
+sidecar: a debug one loads `packages/service/.env`, whose token differs from the one Electron
+generates, and the app stops on `Health check failed after 60 retries at
+http://127.0.0.1:5004`.
 
-## Test strategy
+## Release
+
+1. `desktop-release.yml` publishes macOS as the immutable `vX.Y.Z` release (`Latest`).
+2. `gh workflow run desktop-linux-release.yml -f release_tag=vX.Y.Z`, run by hand, builds
+   that tag on `ubuntu-22.04` (glibc 2.35). It refuses a draft desktop release or an existing
+   `vX.Y.Z-linux-alpha` tag or release.
+3. It verifies every asset on a draft, publishes it as the immutable
+   `vX.Y.Z-linux-alpha` prerelease without changing `Latest`, and links it from the notes of
+   `vX.Y.Z`. The prerelease also carries `cadencr-server-<version>-linux-x64.tar.gz` and its
+   checksum, which `cadencr serve` and `cadencr update` use.
+4. After the [manual checklist](./qa/LINUX_RELEASE_CHECKLIST.md), set `LINUX_ALPHA_RELEASE`
+   in `packages/landing/src/lib/downloads.ts`. While it is `null`, the site shows no Linux
+   download.
+
+Installed Linux builds follow the `linux-alpha` prerelease channel; macOS updates keep using
+`/releases/latest`.
+
+## Known limits
+
+- **AppImage sandbox.** AppArmor's restriction on unprivileged user namespaces (Ubuntu 24.04
+  and later) can stop the AppImage with a `chrome-sandbox` SUID error. DEB and RPM carry a
+  profile for it. `--no-sandbox` starts the AppImage for a local test, not for normal use.
+- **WebGPU terminal.** Xvfb has no adapter, so no automated layer covers WebGPU rendering
+  on Mesa or NVIDIA: check it on real machines.
+- **Wayland.** The X11 switch is verified under Xvfb only; the manual checklist covers a
+  Wayland session.
+- **Fixed sidecar port.** The packaged app uses `127.0.0.1:5004`. A sidecar left by a crashed
+  launch, or a running `cadencr serve`, blocks the next start (`already in use`).
+- **inotify.** Recursive watchers report an actionable error when the system limit is
+  reached; there is no polling fallback.
+- **Provider plugins.** Managed connectors run under an address-space limit (`RLIMIT_AS`),
+  which a Bun or wasm agent can hit.
+- **arm64.** Not released. The arm64 AppImage runtime (`appimage-12.0.1`) links `libz.so`
+  instead of `libz.so.1`, so it starts only where zlib's development package is installed.
+  Tab backends have no `linux-aarch64` target, so about 35 `plugin_tabs` and `registry-core`
+  tests fail there by design.
+- **Remote access.** Firewalld blocks the port by default on Fedora, and the app does not
+  say so.
+
+## Testing
 
 Four layers; each catches what the previous cannot.
 
@@ -68,7 +93,8 @@ Four layers; each catches what the previous cannot.
    (tree, `node_modules`, Cargo target; `volume` prints it, `clean` removes it), so
    worktrees never overwrite each other's build. `prune --dry-run` lists the
    repository's volumes of worktrees git no longer knows; `prune` removes them:
-   - `rust-test`, `clippy`, `vitest` — the same suites as CI, on Linux;
+   - `rust-test`, `clippy`, `vitest`, `scripts` — the same suites as CI, on Linux; `run <command>`
+     and `shell` for anything else;
    - `package` — release sidecar + AppImage/DEB/RPM;
    - `smoke` — `scripts/smoke-linux-packages.sh`: AppImage payload, real DEB installs
      on Debian 12 / Ubuntu 22.04 / 24.04, RPM installs on Fedora, Rocky 9 and openSUSE, every
@@ -80,32 +106,9 @@ Four layers; each catches what the previous cannot.
      `~/.cadencr`), app-owned window controls are on, and no AppImage variable reaches
      the sidecar.
 3. **Linux alpha workflow — every Linux release, by hand.** `desktop-linux-release.yml`
-   refuses a draft desktop release or an existing `vX.Y.Z-linux-alpha` tag/release, builds
-   x64 on `ubuntu-22.04`, smoke tests the sidecar and packages, uploads and verifies every
-   Linux asset on a draft `vX.Y.Z-linux-alpha` prerelease, publishes it without changing
-   `Latest`, and links it from `vX.Y.Z`'s release notes.
+   smoke tests the sidecar and the packages before it publishes. With `build_only` it stops
+   there and publishes nothing.
 4. **Manual pass on real machines — every release candidate.** What containers cannot
    show: GPU rendering, Wayland/X11 sessions, desktop integration (menu entry, icon,
    notifications, file drops), AppArmor, the update chain across two real versions.
    Follow [qa/LINUX_RELEASE_CHECKLIST.md](./qa/LINUX_RELEASE_CHECKLIST.md).
-
-## Verification log
-
-**2026-10-23**, branch `feature/plan-linux-porting-and-testing-a98a` rebased on `main`:
-
-- macOS host (Apple Silicon): full desktop vitest (6400+), landing tests, root script tests,
-  workspace Rust tests via pre-commit; dev app QA on a fresh DB (global shortcuts,
-  terminal pane shortcuts, command-palette pane actions, remote-access sleep toggle; macOS
-  data paths unchanged under `~/.cadencr`).
-- Linux arm64 (Docker, Debian 12) via `scripts/linux-container.sh`:
-  - `vitest`: desktop and landing suites pass.
-  - `clippy`: clean, including `cfg(target_os = "linux")` code.
-  - `rust-test`: all pass except the arm64-only tab-backend tests above.
-  - `package` + `smoke`: DEB installs and its sidecar runs on Debian 12 and Ubuntu
-    22.04/24.04; RPM on Fedora 41, Rocky Linux 9 and openSUSE Tumbleweed; the arm64 AppImage
-    hits the runtime `libz.so` issue.
-  - `e2e`: DEB and FUSE-mounted AppImage launch, sidecar healthy, XDG paths, no
-    `~/.cadencr`, app-owned window controls, clean sidecar environment. No WebGPU adapter
-    under Xvfb (xterm fallback).
-- Not yet run: `desktop-linux-release.yml` (first run happens on a published release), and every item of
-  the [manual checklist](./qa/LINUX_RELEASE_CHECKLIST.md).

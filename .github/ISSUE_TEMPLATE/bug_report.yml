@@ -52,6 +52,8 @@ body:
         - Worktrees
         - Permissions
         - Agent commands
+        - Remote access / paired machines
+        - Marketplace / plugins
         - Theming
         - Landing site
         - CI / release
@@ -69,6 +71,9 @@ body:
         - Claude
         - Codex
         - OpenCode
+        - Cursor
+        - Antigravity
+        - Other provider plugin
     validations:
       required: true
 
@@ -76,7 +81,7 @@ body:
     id: os
     attributes:
       label: OS and version
-      placeholder: macOS 15.4, Windows 11, Ubuntu 24.04, ...
+      placeholder: macOS 15.4, Ubuntu 24.04, Windows 11 (WSL 2), ...
     validations:
       required: true
 
@@ -84,7 +89,7 @@ body:
     id: version
     attributes:
       label: Cadencr version or commit SHA
-      placeholder: v0.1.0 or abc1234
+      placeholder: vX.Y.Z or abc1234
     validations:
       required: true
 

@@ -1,4 +1,4 @@
-// Actual v0.14.1 UI, captured with example conversations in an isolated workspace.
+// Actual v0.18.0 UI, captured with example conversations in an isolated workspace.
 // This recipe owns framing and the lockup; source captures stay unretouched.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -10,7 +10,7 @@ import { EMERALD, GROUND, HAIRLINE, INK, SOFT, STANDARD_CUT } from "../src/token
 import { rawPixels } from "../src/encode/raster.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const source = path.join(root, ".github/assets/readme/source/v0.14.1");
+const source = path.join(root, ".github/assets/readme/source/v0.18.0");
 const output = path.join(root, ".github/assets/readme");
 const args = process.argv.slice(2);
 if (args.some((arg) => arg !== "--check")) {

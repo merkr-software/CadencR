@@ -39,13 +39,13 @@ will not report it as outdated when it updates itself in place.
    variables → Actions, add `HOMEBREW_TAP_TOKEN` with that token. Until this
    secret exists the workflow step is skipped, so releases keep working unchanged.
 
-## Seeding the cask before the next release
+## Publishing the cask for an existing release
 
-To publish the cask for the current release (`v0.4.1`) without waiting for the next
-tag, run the script locally against an existing release:
+To publish or repair the cask without a new tag, run the script locally against
+a published release:
 
 ```bash
-HOMEBREW_TAP_TOKEN=<token> scripts/update-homebrew-cask.sh v0.4.1
+HOMEBREW_TAP_TOKEN=<token> scripts/update-homebrew-cask.sh vX.Y.Z
 ```
 
 ## Verifying a cask change

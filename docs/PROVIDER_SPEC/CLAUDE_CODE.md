@@ -1,11 +1,6 @@
 # Provider status — Claude Code
 
-> Reviewed against v0.13.0 source and release changes on 2026-10-13. This is a
-> source review, not a new end-to-end parity certification of every local CLI.
-
-![Current provider settings](../../packages/landing/src/assets/docs/v0.13.0/provider-claude.png)
-
-The Phase 0 catalog contract is pinned by
+The catalog contract is pinned by
 [`claude_code_catalog.json`](../../packages/claude-code/tests/fixtures/provider_parity/v1/claude_code_catalog.json)
 and asserted by an inline adapter test. It covers bootstrap identity, fallback
 models, ordering, and default without depending on a locally installed CLI.
@@ -31,7 +26,7 @@ JSON on the CLI's stdio (`--output-format stream-json
 | 3 | Partial / streaming messages | ✅ | `StreamEventData::ContentBlockStart/Delta/Stop` + `Result` turn-complete. Indexes assigned by the CLI. |
 | 4 | Bash tool calls + outputs | ✅ | `Bash` is a native CLI tool; results flow back as `ToolResult` user-messages. |
 | 5 | Edits / Writes / Patch | ✅ | `Write`, `Edit`, `MultiEdit` are native; canonical names are preserved. `ApplyPatch` not used (Claude does not emit it). |
-| 6 | Sub-agents | ✅ | `Task` tool + `parent_tool_use_id` on every child message; preserved verbatim. |
+| 6 | Sub-agents | ✅ | `Agent` tool (`Task` on older CLIs) + `parent_tool_use_id` on every child message; preserved verbatim. |
 | 7 | Todo | ✅ | Native `TaskCreate` / `TaskUpdate` tools (`TodoWrite` on older CLIs), switched on at every spawn: recent models ship without them. |
 | 8 | Thinking level changes | ✅ | `CLAUDE_CODE_EFFORT_LEVEL` env + `--effort` at spawn; effort changes re-spawn the session transparently for the user. |
 | 9 | Model selection changes | ✅ | The next turn uses the selected model. The host can resume the conversation or switch a live runtime with `set_model`. |
@@ -39,7 +34,7 @@ JSON on the CLI's stdio (`--output-format stream-json
 | 11 | MCP | ✅ | `--mcp-config` at spawn, status from `initialize.mcp_servers`. |
 | 12 | Plan approval | ✅ | `ExitPlanMode` gated through `can_use_tool`; on approve, `post_plan_approval_mode_wire` picks `Auto` for capable models else `AcceptEdits`. |
 | 13 | Context usage | ✅ | Authoritative `result.modelUsage[model].contextWindow`; `usage.total_input_tokens()` includes cache tokens. |
-| 14 | Compaction | ✅ | `compact_boundary` system events mapped to `CompactBoundary { trigger, pre_tokens }`. CLI does not expose a `/compact` command; user-initiated compaction falls back to Cadencr `SummaryReplay`. |
+| 14 | Compaction | ✅ | `compact_boundary` system events mapped to `CompactBoundary { trigger, pre_tokens }`. `/compact` is the CLI's own command, sent as a prompt. |
 | 15 | Command + skill list | ✅ | `initialize.commands` with a bundled fallback. Filesystem and synced skills appear as `Skill`. |
 | 16 | Replay / send-target detection | ✅ | `--resume <uuid>` on spawn; subsequent user messages routed via `session_id` on the user envelope. |
 
@@ -79,7 +74,7 @@ the contract Cadencr relies on for two cases:
 - **Mid-turn chip switch.** The user toggling the chip while the agent
   is editing affects the very next tool call in the same turn — no need
   to wait for a turn boundary.
-- **Post-`ExitPlanMode` build mode.** `WsBridgeCanUseTool` issues a
+- **Post-`ExitPlanMode` build mode.** The session's permission handler issues a
   `set_permission_mode` *before* returning `Allow` from `can_use_tool`,
   so the CLI exits plan mode straight into the chosen build mode (`auto`
   for capable models, `acceptEdits` otherwise) without prompting on the
@@ -153,9 +148,9 @@ pre/post file contents (`Write`).
 
 ### 6. Sub-agents
 
-The `Task` tool spawns a sub-agent. The CLI emits subsequent messages
+The `Agent` tool (`Task` on older CLIs) spawns a sub-agent. The CLI emits subsequent messages
 from the child carrying `parent_tool_use_id` set to the spawning
-`Task`'s `tool_use_id`. The adapter preserves that field on every
+call's `tool_use_id`. The adapter preserves that field on every
 `AssistantMessage`, `UserMessage`, and `StreamEvent` mapping it
 forwards (`packages/claude-code/src/events.rs`).
 
@@ -282,9 +277,7 @@ applies at the next spawn.
 
 Tool names from MCP servers arrive without explicit namespacing in the
 CLI's `initialize.tools` list; Cadencr treats them like any other tool
-for permission gating. Cadencr's plan-update MCP server uses
-`mcp__cadencr-plan__update_plan` (and a legacy alias) — the
-canonical-naming rule is enforced at the MCP server side.
+for permission gating.
 
 ### 12. Plan approval
 
@@ -329,7 +322,7 @@ cached tokens consume the window.
 ### Usage limits
 
 The account's windows (5-hour, weekly, weekly per model) come from two places,
-both the CLI's own (`claude-code/src/quota.rs`):
+both the CLI's own (`packages/claude-code/src/quota.rs`):
 
 - the `get_usage` control request, sent to a CLI process started for it with the
   profile's environment. It sends no prompt and uses no tokens;
@@ -346,7 +339,7 @@ read right after it tell which one it was.
 The CLI runs `/goal <condition>` itself and checks the condition at the end of
 each turn. Its stream does not report the goal; the conversation's JSONL does,
 as `goal_status` attachments (set, not met yet with the reason, met, failed, cleared).
-`claude-code/src/goal.rs` reads the lines added to it while the session runs.
+`packages/claude-code/src/goal.rs` reads the lines added to it while the session runs.
 
 - The note is the reason of the last check. Tokens and time are known only once
   the goal is met, and there is no budget: the interface shows no share.
@@ -370,10 +363,11 @@ The CLI emits `compact_boundary` system messages with
 `compact_metadata: { trigger, pre_tokens }`. The adapter maps this to
 `RuntimeEventKind::CompactBoundary` carrying the same metadata.
 
-The Claude Code CLI does **not** expose a `/compact` slash command, so
-`supports_builtin_compact_command()` returns `false`. When the user
-asks for compaction, Cadencr falls back to the
-`RuntimeCompactionStrategy::SummaryReplay` flow.
+`/compact` belongs to the CLI: it appears in the `/` menu with the CLI's other
+commands and goes out as an ordinary prompt. The adapter therefore declares no
+`RuntimeCompactionStrategy` and `supports_builtin_compact_command()` returns
+`false`, so Cadencr adds no compaction action of its own. The CLI's `compacting`
+status opens the compaction in the transcript.
 
 ### 15. Command + skill list
 
@@ -443,7 +437,7 @@ the path, see `encode_project_path`), and its per-folder settings under
 `projects["<path>"]` in `.claude.json`. `--resume <id>` finds a transcript filed
 under another folder only when exactly one folder holds it, and memory is read
 from the current folder's name only. When a project folder is renamed or moved,
-`ClaudeRelocator` (`claude_code/relocation.rs`, registered as the provider's
+`ClaudeRelocator` (`packages/agents/src/claude_code/relocation.rs`, registered as the provider's
 relocator) moves that directory — never copies it — for the project folder and
 for every conversation worktree kept inside it, and re-keys the `.claude.json`
 entries of the folder and its subfolders, in the service's configuration

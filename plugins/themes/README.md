@@ -2,45 +2,32 @@
 
 ## Themes
 
-| Theme                | Appearance | Palette                                                                             | Candidate version |
-| -------------------- | ---------- | ----------------------------------------------------------------------------------- | ----------------- |
-| Graphite             | Dark       | Cool charcoal with blue actions                                                     | `0.1.0`           |
-| Ember                | Dark       | Warm charcoal with copper actions                                                   | `0.1.0`           |
-| Fjord                | Light      | Cool paper with deep-blue actions and dark editor/terminal surfaces                 | `0.1.0`           |
-| CadencR Mono Dark    | Dark       | CadencR Dark in neutral monochrome graphite, charcoal, and crisp bone-white actions | `0.1.0`           |
-| CadencR Mono Light   | Light      | CadencR Light in neutral monochrome alabaster, cool gray, and carbon-black actions  | `0.1.0`           |
-| CadencR Cobalt Dark  | Dark       | CadencR Dark with cool obsidian-slate surfaces and electric cobalt blue actions     | `0.1.0`           |
-| CadencR Cobalt Light | Light      | CadencR Light with cool ice-white paper and deep precision cobalt blue actions      | `0.1.0`           |
-| CadencR Amber Dark   | Dark       | CadencR Dark with warm obsidian-stone surfaces and burnished amber gold actions     | `0.1.0`           |
-| CadencR Amber Light  | Light      | CadencR Light with warm alabaster paper and rich burnished ochre-amber actions      | `0.1.0`           |
-| CadencR Violet Dark  | Dark       | CadencR Dark with cool-ink graphite surfaces and refined iris-violet actions        | `0.1.0`           |
-| CadencR Violet Light | Light      | CadencR Light with soft alabaster-lilac paper and deep royal violet actions         | `0.1.0`           |
+| Theme                | Appearance | Palette                                                                             | Version |
+| -------------------- | ---------- | ----------------------------------------------------------------------------------- | ------- |
+| Graphite             | Dark       | Cool charcoal with blue actions                                                     | `0.1.1` |
+| Ember                | Dark       | Warm charcoal with copper actions                                                   | `0.1.1` |
+| Fjord                | Light      | Cool paper with deep-blue actions and dark editor/terminal surfaces                 | `0.1.1` |
+| CadencR Mono Dark    | Dark       | CadencR Dark in neutral monochrome graphite, charcoal, and crisp bone-white actions | `0.1.1` |
+| CadencR Mono Light   | Light      | CadencR Light in neutral monochrome alabaster, cool gray, and carbon-black actions  | `0.1.1` |
+| CadencR Cobalt Dark  | Dark       | CadencR Dark with cool obsidian-slate surfaces and electric cobalt blue actions     | `0.1.1` |
+| CadencR Cobalt Light | Light      | CadencR Light with cool ice-white paper and deep precision cobalt blue actions      | `0.1.1` |
+| CadencR Amber Dark   | Dark       | CadencR Dark with warm obsidian-stone surfaces and burnished amber gold actions     | `0.1.1` |
+| CadencR Amber Light  | Light      | CadencR Light with warm alabaster paper and rich burnished ochre-amber actions      | `0.1.1` |
+| CadencR Violet Dark  | Dark       | CadencR Dark with cool-ink graphite surfaces and refined iris-violet actions        | `0.1.1` |
+| CadencR Violet Light | Light      | CadencR Light with soft alabaster-lilac paper and deep royal violet actions         | `0.1.1` |
 
 These are separately authored plugins, **not built-in or bundled themes**. Their
 presence in this monorepo does not install or activate them. They are original
 palettes without third-party visual assets, textures or executable content.
 Source license: Apache-2.0; see [`LICENSE`](LICENSE).
 
-## Provenance and candidate status
+## Provenance
 
-- Graphite, Ember, and Fjord were imported from the separate
-  `cadencr-plugin-themes` source repository at commit `d2067f1`, preserving
-  those three `theme.json` files and the license byte-for-byte.
+- Graphite, Ember and Fjord come from the separate `cadencr-plugin-themes`
+  source repository at commit `d2067f1`. The license is retained byte-for-byte.
 - The eight `cadencr-{mono,cobalt,amber,violet}-{dark,light}` themes are
-  monorepo-authored color variants derived from the built-in `cadencr-dark` and
-  `cadencr-light` palettes with matching rail/segmented chrome.
-- This README and the supplemental Python scripts were modified for monorepo
-  paths and commands. The separate source repository remains untouched.
-- Proposed initial version: `0.1.0` for each theme. The source review recorded a
-  signed source-only baseline (`ba55310`); this import is not a signed release,
-  registry acceptance, publication or marketplace activation.
-- The source review recorded validation and deterministic packaging using the
-  distributed Cadencr `v0.13.0` CLI, plus live current-source API/UI review of all
-  three themes and persistence after an isolated restart. Those historical checks
-  do not qualify this integration, a packaged Electron build or accessibility
-  compliance. No new live-app QA is implied by importing these files.
-- Compatibility metadata and registry publication remain pending. Marketplace
-  activation is a separate future release decision.
+  color variants derived from the built-in `cadencr-dark` and `cadencr-light`
+  palettes, with matching rail and segmented chrome.
 
 ## Source and distribution
 
@@ -79,19 +66,18 @@ cadencr plugin validate plugins/themes/ember --kind theme
 cadencr plugin validate plugins/themes/fjord --kind theme
 
 work=$(mktemp -d)
-cadencr registry pack-theme --directory plugins/themes/graphite --output "$work/graphite-0.1.0.tar.gz"
-cadencr registry pack-theme --directory plugins/themes/ember --output "$work/ember-0.1.0.tar.gz"
-cadencr registry pack-theme --directory plugins/themes/fjord --output "$work/fjord-0.1.0.tar.gz"
+cadencr registry pack-theme --directory plugins/themes/graphite --output "$work/graphite-0.1.1.tar.gz"
+cadencr registry pack-theme --directory plugins/themes/ember --output "$work/ember-0.1.1.tar.gz"
+cadencr registry pack-theme --directory plugins/themes/fjord --output "$work/fjord-0.1.1.tar.gz"
 ```
 
 Archive outputs must be new: the CLI refuses overwrites. Review exact bytes and
-immutable source provenance before preparing registry submissions. The configured CI job independently fetches the pinned released CLI for canonical
-theme checks; this describes the configuration, not a completed hosted run.
-Passing CI is not a signed release.
+source provenance before preparing registry submissions. CI fetches the pinned
+released CLI for the canonical theme checks. Passing CI is not a signed release.
 
 ## Recorded deterministic archive hashes
 
-| Candidate            | SHA-256                                                            |
+| Theme                | SHA-256                                                            |
 | -------------------- | ------------------------------------------------------------------ |
 | Graphite             | `feb4ba028cbb4abf9014284322d7920ad647e7c26318db586c8a50d9326ceb17` |
 | Ember                | `1cdc169f0c6b037d6117496c9a7c14423b7a3a12147430c124f7ac09f174c05e` |
@@ -105,8 +91,8 @@ Passing CI is not a signed release.
 | CadencR Violet Dark  | `6d2b4b88b9144b8e78ecbc17ab28ffc34c41e2c9ca906e8939c3cc1a7fe369b1` |
 | CadencR Violet Light | `bd2b488b00323626b99b9f6655043d5c320248189464cea1226f6db479c07352` |
 
-These source-review hashes identify inert candidate archives, not public
-availability or signed registry acceptance. Revalidate after any source change.
+A test compares this table with `readiness.json`. Record the new hashes after any
+source change.
 
 ## Supplemental visual-state gate
 
@@ -158,13 +144,10 @@ license/source facts are not a legal attestation of authorship or human approval
 The discriminated templates in [`package-templates`](package-templates/) fix the
 known `theme` kind, identity/version, descriptions, source repository, license and
 `document_version: 1`. The publisher is the official `cadencr` publisher and the
-first compatible desktop is `0.15.0` (release-owner decisions, 2026-10-25). The public
-archive URL and digest remain explicit `PENDING` placeholders rather than invented
-values; release preparation derives immutable source-tag-bound archive URLs from
-approved policy, and publication itself stays closed.
+first compatible desktop is `0.15.0`. The archive URL and digest stay `PENDING`:
+release preparation derives them from the source tag and the approved policy. See
+[RELEASING.md](../RELEASING.md) to publish a version.
 
 Templates, readiness data, README and LICENSE remain outside the distribution
 folders. Each archive must still contain only `theme.json`; the root license is
-source/release documentation, not an extra theme payload member. Historical UI
-review and the 40-pair contrast gate remain useful scoped evidence, not an
-accessibility certification or a new packaged-app review. Publication stays closed.
+source/release documentation, not an extra theme payload member.

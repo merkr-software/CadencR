@@ -1,11 +1,11 @@
 # Custom tabs
 
-Status: implemented locally (decision 2026-10-16, amends
-[PLUGIN_STRATEGY.md §4/§5](./PLUGIN_STRATEGY.md)). Custom tabs are **local
-plugins**: a user builds a web UI that Cadencr shows as a feature-page tab, next
-to Agent, Terminal, Git, Editor and Browser. They are flagged as plugin projects
-(`authoring_target = 'tab'`) so a later marketplace can publish them; no
-marketplace UI ships with them.
+A custom tab is a plugin whose web UI Cadencr shows as a feature-page tab, next
+to Agent, Terminal, Git, Editor and Browser. A custom page is the same plugin
+with an entry in the sidebar (§11). A user builds one in an authoring project
+(`authoring_target = 'tab'`) or installs one from the
+[marketplace](./MARKETPLACE_V1.md). The reasons behind the design are in
+[PLUGIN_STRATEGY.md §4](./PLUGIN_STRATEGY.md#4-custom-tabs-and-pages).
 
 This document is the contract shared by the service, the Electron host, the
 renderer broker, `@cadencr/tab-sdk` and `@cadencr/tab-kit`. Change it first,
@@ -15,7 +15,7 @@ A tab is one of three **levels** (§6.2), from least to most reach: a page
 that only reads Cadencr data (**read-only**), a page that also asks Cadencr to
 run the programs it lists (**runs commands**, §4.6), and a page with its own
 native process that runs with the user's rights (**native code**, §4.7).
-Cadencr does not sandbox native code (decision 2026-10-18); what it always
+Cadencr does not sandbox native code; what it always
 enforces is the tab's access to Cadencr itself. A listed command runs with
 arguments the tab chooses, and most programs can run arbitrary code from their
 arguments, so **runs commands is trusted like native code**: both need the
@@ -25,7 +25,7 @@ same explicit trust at consent (§6.2).
 
 | Term             | Meaning                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Custom tab**   | A local plugin of kind `tab`: a folder holding `tab.json` and a static `dist/` bundle.                                                                              |
+| **Custom tab**   | A plugin of kind `tab`: a folder holding `tab.json` and a static `dist/` bundle.                                                                              |
 | **Custom page**  | The same kind of plugin, contributing a page of the sidebar instead of a tab of a conversation (§11).                                                               |
 | **Tab instance** | One live rendering of a custom tab inside one feature page. Identified by an opaque `instanceId`.                                                                   |
 | **Grant**        | An ephemeral, in-memory, opaque token the service mints for one instance. It names the plugin, project, feature and the consented scopes. Never shown to the guest. |
@@ -42,7 +42,7 @@ Invariants:
    hands the guest is information, not authority.
 4. Deny by default: an API route is reachable by a plugin only when the policy
    table lists it.
-5. Desktop only in v1. The remote/mobile SPA shows a placeholder.
+5. Desktop only. The remote/mobile SPA shows a placeholder.
 
 ## 2. Package layout on disk
 
@@ -192,7 +192,7 @@ Rules (validated by `cadencr-plugin-core::tab`, the service and
   (`SHORTCUT_KEYS_DUPLICATE`). Colliding with a Cadencr shortcut is not a
   validation error, as Cadencr's are rebindable: the host disables that one
   (§5.1). Shortcuts are not permissions, so they leave the hash unchanged.
-- Unknown top-level keys are errors (the format is closed until it is published).
+- Unknown top-level keys are errors: the format is closed.
 
 **Permissions hash**: SHA-256 (hex) over the canonical JSON
 `{"permissions":[sorted],"allowed_origins":[sorted]}`, extended with
@@ -431,8 +431,7 @@ The policy table (`packages/plugins/src/plugin_tabs/policy.rs`) is one ordered l
 `{method, path, scope, binding, tier}`. It drives enforcement, the filtered
 OpenAPI document (`dump-openapi --plugin-surface`, operations tagged with
 `x-cadencr-scope` and `x-cadencr-tier`) and the SDK's generated client.
-`tier` is `stable` or `proposed`; local plugins may use both, a future
-marketplace accepts only `stable`.
+`tier` is `stable` or `proposed`: a `proposed` route may still change.
 
 Never reachable with a plugin token: auth/remote pairing, installers and
 provider lifecycle, MCP control, database maintenance, settings other than the
@@ -787,7 +786,7 @@ use `backend.*`, including their consumption acknowledgements.
 | `PLUGIN_BACKEND_BUSY`                    | 429    | 16 requests already in flight.                                  |
 | `PLUGIN_BACKEND_TIMEOUT`                 | 504    | No answer within `timeout_ms`.                                  |
 | `PLUGIN_TAB_BLOCKED`                     | 403    | The tab is on the signed tab blocklist.                         |
-| `MANAGED_TAB_POLICY_UNAVAILABLE`         | 409    | A blocklist feed is configured but no fresh policy is cached.   |
+| `MANAGED_TAB_POLICY_UNAVAILABLE`         | 409    | No fresh signed policy, a build without the feed included.      |
 
 The backend is **not sandboxed**: it can do anything the user can. The policy
 table bounds only what it can reach _through Cadencr_.
@@ -895,8 +894,7 @@ option (`sidebar_row_plugins`).
 
 The entry is requested as `GET /api/plugin-tabs/{id}/assets/` (empty path).
 The Electron relay re-applies the CSP and `nosniff` if a response lacks them;
-a CSP header on a `protocol.handle` response is enforced by Electron 42 (verified
-2026-10-17). The service sets `Content-Type`, `X-Content-Type-Options: nosniff`, and
+a CSP header on a `protocol.handle` response is enforced by Electron. The service sets `Content-Type`, `X-Content-Type-Options: nosniff`, and
 
 ```
 Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval';
@@ -1256,7 +1254,8 @@ folder holding `entry` (`dist/` in the scaffold) reloads live instances.
 
 - `@cadencr/tab-sdk` (`packages/tab-sdk`): `connect()`, context, theme,
   `api` (+ a generated, typed client of the plugin surface), `streams`,
-  `storage`, `state`, `config`, `net.fetch`, `ui`, `capabilities`,
+  `storage`, `state`, `config`, `net.fetch`, `exec`, `backend`,
+  `conversations` (pages), `ui`, `capabilities`,
   `onShortcut`/`shortcuts` (React: `useShortcut(id, handler)`); React
   bindings in `@cadencr/tab-sdk/react`; a fake host in
   `@cadencr/tab-sdk/testing`; the wire types in `@cadencr/tab-sdk/protocol`
@@ -1269,11 +1268,13 @@ folder holding `entry` (`dist/` in the scaffold) reloads live instances.
   `@cadencr/tab-kit/markdown` is a separate entry, with its own `markdown.css`:
   `Markdown` draws text other people wrote with the engine and the look of the
   app's pull request descriptions. It reaches no address by itself: the tab opens
-  links (`onOpenLink`) and fetches images (`loadImage`). Peer dependencies:
-  `react`, `react-dom`.
+  links (`onOpenLink`) and fetches images (`loadImage`).
+  `@cadencr/tab-kit/diff`, with its own `diff.css`, draws the changes of one file as the
+  Git tab does. Peer dependencies: `react`, `react-dom`.
 
-Both are versioned independently of the app (0.x) and target public npm with
-trusted publishing; nothing is published without the maintainer's approval.
+Both are published on npm and versioned independently of the app (0.x). A
+scaffold uses the copies its Cadencr embeds, which can be newer than the last
+npm release.
 
 ## 10. Replacing a built-in tab
 

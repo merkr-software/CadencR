@@ -1,38 +1,38 @@
 # Marketplace language servers
 
-The catalog preparation covers the 17 previously available servers and eight
-additional servers. Package releases target Cadencr **0.16.1 or newer**.
-Recipes and qualification artifacts are candidates, not publication authority.
+The 25 official language servers of the marketplace. They need Cadencr
+**0.16.1 or newer**. Recipes and qualification artifacts are inputs of a release,
+not publication authority.
 
 ## Coverage
 
-| Package | Coverage | Runtime | Origin |
-| --- | --- | --- | --- |
-| `typescript-language-server` | TypeScript, JavaScript | Node | Previous catalog; package 0.1.0 published |
-| `tsgo` | TypeScript, JavaScript | Native (Cadencr source build) | Previous catalog |
-| `biome` | JavaScript, TypeScript, JSON, CSS | Native | Previous catalog |
-| `eslint` | Project-configured JavaScript and TypeScript linting | Node | Previous catalog |
-| `oxlint` | JavaScript, TypeScript linting | Native | Previous catalog |
-| `json-language-server` | JSON, JSONC | Node | Previous catalog |
-| `yaml-language-server` | YAML | Node | Previous catalog |
-| `html-language-server` | HTML | Node | Previous catalog |
-| `css-language-server` | CSS, SCSS, Less | Node | Previous catalog |
-| `svelte-language-server` | Svelte | Node | Previous catalog |
-| `vue-language-server` | Vue | Node | Previous catalog |
-| `astro-ls` | Astro | Node | Previous catalog |
-| `bash-language-server` | Shell scripts | Node | Previous catalog |
-| `docker-langserver` | Dockerfiles | Node | Previous catalog |
-| `rust-analyzer` | Rust | Native | Previous catalog |
-| `gopls` | Go | Native | Previous catalog |
-| `pyright` | Python | Node | Previous catalog |
-| `clangd` | C, C++ | Native | Additional |
-| `ruff` | Python linting | Native | Additional |
-| `lua-language-server` | Lua | Native | Additional |
-| `tailwindcss-language-server` | Tailwind CSS in supported project templates | Node | Additional |
-| `graphql-language-server` | GraphQL | Node | Additional |
-| `terraform-ls` | Terraform | Native | Additional |
-| `taplo` | TOML | Native | Additional |
-| `marksman` | Markdown | Native | Additional |
+| Package | Coverage | Runtime |
+| --- | --- | --- |
+| `typescript-language-server` | TypeScript, JavaScript | Node |
+| `tsgo` | TypeScript, JavaScript | Native (Cadencr source build) |
+| `biome` | JavaScript, TypeScript, JSON, CSS | Native |
+| `eslint` | Project-configured JavaScript and TypeScript linting | Node |
+| `oxlint` | JavaScript, TypeScript linting | Native |
+| `json-language-server` | JSON, JSONC | Node |
+| `yaml-language-server` | YAML | Node |
+| `html-language-server` | HTML | Node |
+| `css-language-server` | CSS, SCSS, Less | Node |
+| `svelte-language-server` | Svelte | Node |
+| `vue-language-server` | Vue | Node |
+| `astro-ls` | Astro | Node |
+| `bash-language-server` | Shell scripts | Node |
+| `docker-langserver` | Dockerfiles | Node |
+| `rust-analyzer` | Rust | Native |
+| `gopls` | Go | Native |
+| `pyright` | Python | Node |
+| `clangd` | C, C++ | Native |
+| `ruff` | Python linting | Native |
+| `lua-language-server` | Lua | Native |
+| `tailwindcss-language-server` | Tailwind CSS in supported project templates | Node |
+| `graphql-language-server` | GraphQL | Node |
+| `terraform-ls` | Terraform | Native |
+| `taplo` | TOML | Native |
+| `marksman` | Markdown | Native |
 
 Exact language associations, root markers, arguments, versions, upstream hashes
 and required project configuration live in each recipe. Native recipes are in
@@ -90,7 +90,7 @@ target retains its exact signed runtime requirements in `package-template.json`.
 1. Acquire upstream distributions from locked URLs and verify their hashes and
    complete retained-file inventories. Bind first-party adapters to an immutable
    reviewed Git commit; preserve supplemental license provenance.
-2. Pack each target twice with CLI **0.15.6**, compare the bytes and validate the
+2. Pack each target twice with the pinned released CLI, compare the bytes and validate the
    package descriptor. Source-built CLI evidence is preparation evidence only;
    final reproduction uses the verified published Linux CLI.
 3. Run semantic probes on the exact same bound archives on Linux x86_64, macOS
@@ -105,15 +105,10 @@ target retains its exact signed runtime requirements in `package-template.json`.
    workflow artifact never grants publication authority. See
    [Built payloads](../RELEASING.md#built-payloads).
 
-The existing TypeScript package remains unchanged. Its immutable publication and
-runtime evidence are recorded in its [README](typescript-language-server/README.md).
-
 The [released CLI `0.15.6`](https://github.com/merkr-software/CadencR/releases/tag/cli/v0.15.6) qualification binds canonical packaging and all **25 packages on four real hosts** to
 [run 42215738947](https://github.com/merkr-software/CadencR/actions/runs/42215738947).
 Ubuntu 22.04 and 24.04 x86_64, macOS ARM64 and macOS Intel each pass 25 real
-semantic probes using the same canonical archives. The 24 new source entries
-are `READY` for protected author inspection; that source preparation status does
-not publish assets or establish managed application lifecycle conformance.
+semantic probes using the same canonical archives.
 
 `tsgo` 0.1.1 is a Cadencr source build that backports an upstream fix for the
 exit status after shutdown; see the
@@ -122,9 +117,9 @@ Its archives are bound to the [released CLI `0.15.7`](https://github.com/merkr-s
 qualification [run 42616915442](https://github.com/merkr-software/CadencR/actions/runs/42616915442),
 where all 25 packages pass on the same four hosts and tsgo exits with status 0.
 
-## Production boundary
+## Release
 
-Publishing package releases does **not** activate the production marketplace.
-The production catalog must contain no LSP entries and the app's LSP revocation
-feed must remain unconfigured until the coordinated **0.16.1** rollout. Publishing
-the Cadencr desktop app is a separate, explicitly authorized release step.
+Publishing a package release does not list it in the marketplace: the registry
+reviews, mirrors and signs it separately. Installing or starting a server also
+needs the signed language server revocation policy; see
+[Language server channel](../../docs/MARKETPLACE_RELEASE_CONFIG.md#language-server-channel).

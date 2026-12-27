@@ -1,11 +1,8 @@
 # Provider capability projection
 
-> Reviewed on 2026-10-13 against v0.13.0. These rules apply to capabilities a
-> provider advertises or emits; they do not make every optional feature mandatory.
-
-See [coverage and evidence](./FEATURES.md) for individual providers.
-
-![Current provider settings](../../packages/landing/src/assets/docs/v0.13.0/providers.png)
+These rules apply to capabilities a provider advertises or emits; they do not make
+every optional feature mandatory. See [coverage](./FEATURES.md) for individual
+providers.
 
 ## 1. Modes: default / plan / ask / provider-specific execution modes
 
@@ -291,12 +288,11 @@ the underlying provider compacts its history, carrying
 Compaction triggers come in two flavors:
 
 - **Provider-initiated** (token-pressure compaction). Always supported.
-- **User-initiated** via the `/compact` slash command. Optional. Providers
-  that support it expose `supports_builtin_compact_command() == true`;
-  others delegate to Cadencr's `SummaryReplay` strategy when the user
-  asks.
-
-`RuntimeCompactionStrategy` distinguishes these two cases for shared code.
+- **User-initiated** via the `/compact` slash command. Optional. A provider whose
+  adapter returns `RuntimeCompactionStrategy::LiveRuntime` gets `/compact` as a
+  Cadencr action (`compact_action` in the catalog): the live runtime compacts.
+  Without a strategy Cadencr adds no action, and `/compact` is ordinary prompt text:
+  Claude Code runs its own command from it.
 
 ## 15. Command + skill list
 
@@ -306,11 +302,11 @@ Slash commands and skills are surfaced through the same enumeration:
 
 - Discover commands from the provider's live source (Claude Code's
   `initialize` response `slash_commands` + `skills`; Codex's
-  `list_commands_in_directory` RPC).
+  `skills/list` RPC).
 - Refresh the list when the working directory changes (project-local
   commands are CWD-scoped).
-- Expose them via the runtime route the frontend already calls
-  (`/agents/<provider>/slash-commands`).
+- Expose them through the adapter's `runtime_slash_commands`, which
+  `GET /api/prompt-commands` and the WebSocket `commands.list` read.
 
 Built-in commands (e.g. `/compact`) are merged with project-local commands
 in the surfaced list.

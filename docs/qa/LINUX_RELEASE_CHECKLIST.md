@@ -27,8 +27,9 @@ Record GPU and driver (Mesa/NVIDIA) for each row: the terminal's WebGPU path dep
       hydration). Icon and name are correct in the dock/taskbar and Alt+Tab.
 - [ ] Data lives in `~/.local/share/cadencr`, config in `~/.config/cadencr`, logs/cache in
       `~/.cache/cadencr`; no `~/.cadencr` is created.
-- [ ] Quit and relaunch twice; also kill the app (`kill -9`) and relaunch — no
-      "port 5004 already in use".
+- [ ] Quit and relaunch twice: no "127.0.0.1:5004 is already in use". After a `kill -9`,
+      note whether the sidecar survives and blocks the next launch (a known limit).
+- [ ] After a DEB or RPM install, `cadencr --version` runs from a terminal.
 
 ## Agents
 
@@ -59,6 +60,11 @@ Record GPU and driver (Mesa/NVIDIA) for each row: the terminal's WebGPU path dep
       manager; external links open the default browser.
 - [ ] Remote access: pairing QR/URL works from a phone on the LAN (open the port in
       firewalld on Fedora); "Prevent sleep while hosting" keeps the machine awake.
+
+## Server archive
+
+- [ ] On a machine without a desktop session, `cadencr serve` starts from
+      `cadencr-server-<version>-linux-x64.tar.gz` and a paired phone or machine reaches it.
 
 ## Updates
 

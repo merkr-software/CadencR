@@ -1,7 +1,7 @@
 # Marketplace — GitHub-only distribution
 
 The in-app marketplace distributes providers (ACP connectors), themes, custom
-tabs, multi-export plugins and language servers. It runs entirely on public
+tabs, pages, language servers and multi-export plugins. It runs entirely on public
 GitHub repositories: no S3, dedicated server, publisher portal or required
 website. Consumers need no GitHub account or token. The parent strategy is
 [Plugin Strategy](./PLUGIN_STRATEGY.md); package contracts are in
@@ -28,14 +28,15 @@ Authors follow [AUTHORING.md](../tooling/marketplace-registry/AUTHORING.md).
 
 ## Package kinds
 
-| Kind     | Contract                                                                                               | Notes                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Provider | Executable ACP connector (`version`, `models --format acp-config-options-v1`, `run --protocol acp-v1`) | Per-platform archives; native CLI setup and authentication stay the user's job.    |
-| Theme    | Declarative `theme.json` tree                                                                          | Platform-neutral.                                                                  |
-| Tab      | Isolated web UI, optionally with a native backend ([protocol](./TAB_BACKEND_PROTOCOL.md))              | Native backends need per-platform executables and explicit execution consent.      |
+| Kind     | Contract                                                                                               | Notes                                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider | Executable ACP connector (`version`, `models --format acp-config-options-v1`, `run --protocol acp-v1`) | Per-platform archives; native CLI setup and authentication stay the user's job.                                                                                 |
+| Theme    | Declarative `theme.json` tree                                                                          | Platform-neutral.                                                                                                                                               |
+| Tab      | Isolated web UI, optionally with a native backend ([protocol](./TAB_BACKEND_PROTOCOL.md))              | Native backends need per-platform executables and explicit execution consent.                                                                                   |
+| Page     | The tab format, contributing a sidebar entry ([contract](./CUSTOM_TABS.md#11-pages))                   | No native backend; min. app version `0.18.0`.                                                                                                                   |
 | Plugin   | One release combining several of the kinds above                                                       | Each member keeps its own installer, receipts, switch and revocation; its tabs and pages share [one set of permissions](./MULTI_EXPORT_PLUGINS.md#permissions). |
-| LSP      | Prepared language-server archive                                                                       | Requires the LSP revocation policy to install or start; min. app version `0.16.1`. |
-| Media    | Icon and gallery of the entry it follows ([listing media](#listing-media)); never installed            | Catalog entry, not a package; signed only on the `marketplace-v2-media` channel.   |
+| LSP      | Prepared language-server archive                                                                       | Requires the LSP revocation policy to install or start; min. app version `0.16.1`.                                                                              |
+| Media    | Icon and gallery of the entry it follows ([listing media](#listing-media)); never installed            | Catalog entry, not a package; signed only on the `marketplace-v2-media` channel.                                                                                |
 
 There is no fixed platform matrix: each provider and native tab declares its own
 OS/architecture targets, and the client hides packages without a build for the
@@ -87,7 +88,7 @@ id and version:
   signed into a channel those releases read (`marketplace-v2`,
   `marketplace-v2-admin`): the same publication is signed there without its
   media entry, and its mirrored images stay unreferenced release assets (see
-  [Marketplace release configuration](./MARKETPLACE_RELEASE_CONFIG.md#listing-media-rollout)).
+  [Marketplace release configuration](./MARKETPLACE_RELEASE_CONFIG.md#listing-media-channel)).
   A media entry has no package identity and cannot collide with the entry it
   describes.
 - **Consumers** never reject a catalog for media: an entry that is misplaced,
@@ -138,7 +139,7 @@ id and version:
 - **Official publisher.** `cadencr` is reserved: packages outside the official
   `merkr-software` repositories cannot claim it.
 - **Compatibility.** The first marketplace-compatible desktop release is `0.15.0`
-  (`min_app_version`).
+  (`min_app_version`); published builds read the catalog since `0.16.0`.
 - **Security contact.** GitHub private vulnerability reporting on the registry.
 
 The desktop pins the trust root and feed URLs at compile time; a build without
@@ -213,8 +214,6 @@ checksums or revocation policy.
 - A third-party author's initial submission and immutable update, end to end.
 - An explicit OS-isolation decision for marketplace executables (see
   [Plugin Strategy §6](./PLUGIN_STRATEGY.md#6-security-invariants)).
-- LSP entries stay out of the production catalog, and
-  `CADENCR_MANAGED_LSP_BLOCKLIST_URL` stays unset, until the `v0.16.1` cutover.
 
 ## Later evolution
 

@@ -77,8 +77,8 @@ Never dispatch a tool workflow with `dry_run=false` without the developer's expl
    - **Check every light naming model.** Auto-naming runs on the `light_model` each built-in declares in `packages/agents/src/providers/registry/builtin_metadata.rs` (Claude `haiku`, Codex `gpt-6-luna`). Providers retire and rename models, and a missing id silently names on the provider's default (expensive) model instead. For each declared id:
      - confirm the provider's live catalog still lists it: `GET /api/agent-catalog` on a running service (or `codex app-server` `model/list`, `claude` model aliases);
      - confirm it is still the cheapest model that names well: compare with the newer small models in that catalog;
-     - when it is gone or a cheaper/better one exists, update the id (and the `a_retired_light_model_falls_back_to_the_default` test in `agents/selection.rs`) in the release preparation, and report the change with the tools plan at the step 5 stop.
-   - For Codex, also run one naming on a QA run (`pnpm qa:up`, `POST /api/features/{id}/auto-name`) and read the `auto-name: drain exiting` line of the service log: `input_tokens` should stay around 5.3K (it was ~24K before the lean naming thread). A jump means Codex renamed one of the overrides in `codex/naming.rs` (unknown keys are ignored, not rejected).
+     - when it is gone or a cheaper/better one exists, update the id (and the `a_retired_light_model_falls_back_to_the_default` test in `packages/agents/src/selection.rs`) in the release preparation, and report the change with the tools plan at the step 5 stop.
+   - For Codex, also run one naming on a QA run (`pnpm qa:up`, `POST /api/features/{id}/auto-name`) and read the `auto-name: drain exiting` line of the service log: `input_tokens` should stay around 5.3K (it was ~24K before the lean naming thread). A jump means Codex renamed one of the overrides in `packages/codex/src/naming.rs` (unknown keys are ignored, not rejected).
 
 4. **Generate release notes and changelog**
    - Update `CHANGELOG.md` with a section for the requested tag.

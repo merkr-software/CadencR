@@ -5,26 +5,22 @@ are not bundled desktop resources or automatically installed plugins. The deskto
 uses the same provider-neutral installation, trust and conformance rules for
 first-party and third-party packages.
 
-## Candidates
+## Plugins
 
-| Plugin                                                                                  | Source                                                                       | Candidate version |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------- |
-| Cursor provider                                                                         | [`providers/cursor`](providers/cursor/README.md)                             | `0.1.0`           |
-| Google Antigravity provider                                                             | [`providers/antigravity`](providers/antigravity/README.md)                   | `0.1.0`           |
-| Official themes (Graphite, Ember, Fjord, CadencR Mono/Cobalt/Amber/Violet Dark & Light) | [`themes`](themes/README.md)                                                 | `0.1.0` each      |
-| Page: GitHub                                                                            | [`pages`](pages/README.md)                                                   | `0.1.0`           |
-| TypeScript / JavaScript LSP                                                             | [`lsp/typescript-language-server`](lsp/typescript-language-server/README.md) | `0.1.0`           |
+| Plugin                                                                                  | Source                                                     | Source version                        | Minimum app |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------- | ----------- |
+| Cursor provider                                                                         | [`providers/cursor`](providers/cursor/README.md)           | `0.1.5`                               | `0.18.0`    |
+| Google Antigravity provider                                                             | [`providers/antigravity`](providers/antigravity/README.md) | `0.1.4`                               | `0.16.4`    |
+| Official themes (Graphite, Ember, Fjord, CadencR Mono/Cobalt/Amber/Violet Dark & Light) | [`themes`](themes/README.md)                               | `0.1.1` each                          | `0.15.0`    |
+| Page: GitHub                                                                            | [`pages`](pages/README.md)                                 | `0.1.0`                               | `0.18.0`    |
+| 25 language servers                                                                     | [`lsp`](lsp/README.md)                                     | `0.1.1` (TypeScript, tsgo) or `0.1.0` | `0.16.1`    |
+
+These are the versions in this checkout. The marketplace catalog says what is
+published.
 
 Pi is maintained outside this repository as
 [edjubert's independent connector](https://github.com/edjubert/cadencr-plugin-provider-pi).
 The registry handoff of `pi` follows the [ownership handoff contract](../docs/PI_PROVIDER_HANDOFF.md).
-
-The TypeScript LSP source locks two official npm distributions, including
-TypeScript and their notices. CI builds the single canonical archive of its three
-qualified targets, which Git does not track: see
-[Built payloads](RELEASING.md#built-payloads).
-Its minimum app version is `0.16.1`; publishing GitHub assets does not admit it to
-the production marketplace.
 
 ## Separate commands
 
@@ -64,12 +60,10 @@ qualifies and packages the exact provider executables on macOS and Linux.
 Plugin tags use an explicit namespace, for example:
 
 ```text
-plugins/provider-cursor/v0.1.0
-plugins/provider-antigravity/v0.1.0
-plugins/theme-graphite/v0.1.0
-plugins/theme-ember/v0.1.0
-plugins/theme-fjord/v0.1.0
+plugins/provider-cursor/v0.1.5
+plugins/theme-graphite/v0.1.1
 plugins/page-github-issues/v0.1.0
+lsp-typescript-language-server-v0.1.1
 ```
 
 Plugin versions are independent of the app version. Each immutable artifact binds
@@ -82,17 +76,17 @@ changes here do not publish a signed catalog or transfer registry ownership.
 
 A release can also publish the listing's icon and gallery from
 `media/<kind>-<id>/`, once its policy entry (or, for Cursor and Antigravity, its
-native `MEDIA` entry) reviews them. See [Listing media](RELEASING.md#listing-media);
-this stays off until a CLI that accepts submission media is pinned.
+native `MEDIA` entry) reviews them. See [Listing media](RELEASING.md#listing-media).
 
 ## Source/package readiness
 
-| Source             | Machine-readable facts                                                                                                                      | Source-owned package inputs                                                                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cursor             | [`readiness.json`](providers/cursor/readiness.json): source/license digests, external runtime and native qualification state                | [`package-template.json`](providers/cursor/package-template.json): provider `cursor`, publisher `cadencr`, minimum app `0.16.0`; archive `PENDING`. No release-policy entry yet. |
-| Google Antigravity | [`readiness.json`](providers/antigravity/readiness.json) records source and license digests, the external runtime, and qualification state. | [`package-template.json`](providers/antigravity/package-template.json) declares provider `antigravity`, publisher `cadencr`, minimum app `0.16.4`, and pending archives.         |
-| Themes             | [`readiness.json`](themes/readiness.json): exact source/license/archive digests and visual evidence boundary                                | [`package-templates`](themes/package-templates/): eleven identities, document version, publisher `cadencr`, minimum app `0.15.0`                                                 |
-| Pages              | `release-policy.json`: digests of the compiled files, once an entry exists                                                                  | [`package-templates`](pages/package-templates/): `github-issues`, publisher `cadencr`, minimum app `0.18.0`                                                                      |
+| Source             | Machine-readable facts                                                                                                                      | Source-owned package inputs                                                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cursor             | [`readiness.json`](providers/cursor/readiness.json): source/license digests, external runtime and native qualification state                | [`package-template.json`](providers/cursor/package-template.json): provider `cursor`, publisher `cadencr`, minimum app `0.18.0`; archive `PENDING`. Released through the [native path](RELEASING.md#compiled-providers). |
+| Google Antigravity | [`readiness.json`](providers/antigravity/readiness.json) records source and license digests, the external runtime, and qualification state. | [`package-template.json`](providers/antigravity/package-template.json) declares provider `antigravity`, publisher `cadencr`, minimum app `0.16.4`, and pending archives.                                                 |
+| Themes             | [`readiness.json`](themes/readiness.json): exact source/license/archive digests and visual evidence boundary                                | [`package-templates`](themes/package-templates/): eleven identities, document version, publisher `cadencr`, minimum app `0.15.0`                                                                                         |
+| Pages              | `release-policy.json`: digests of the compiled files                                                                                        | [`package-templates`](pages/package-templates/): `github-issues`, publisher `cadencr`, minimum app `0.18.0`                                                                                                              |
+| Language servers   | `release-policy.json`: digests of the built archives                                                                                        | One `package-template.json` per server in [`lsp`](lsp/): publisher `cadencr`, minimum app `0.16.1`                                                                                                                       |
 
 The canonical CLI owns schema/archive validation. Trusted release jobs consume
 reviewed Git data and never execute candidate build scripts.
