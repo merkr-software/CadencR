@@ -30,7 +30,7 @@ Working with coding agents is no longer limited to plain text replies at your de
 
 ## Answer agents with interactive `cadencr-ui` widgets
 
-Long bullet lists of questions slow down reviews and design decisions. In v0.17.0, agents can render native, themed **`cadencr-ui` widgets** directly inside their replies—forms, decision cards with pros and cons, triage checklists linked to workspace files, and sortable, filterable tables—as well as blocking interactive cards above the composer when they need an answer before continuing.
+Long bullet lists of questions slow down reviews and design decisions. In v0.17.0, agents can render native, themed **`cadencr-ui` widgets** directly inside their replies: forms, decision cards with pros and cons, triage checklists linked to workspace files, and sortable, filterable tables, as well as blocking interactive cards above the composer when they need an answer before continuing.
 
 <DocScreenshot
   src={widgetScreenshot}
@@ -45,7 +45,7 @@ Read the [MCP guide](/docs/mcp/) to see how `project_get_ui_catalog` and `projec
 
 ## A workspace redesigned for phones, tablets, and foldables
 
-Remote Access now adapts to the screen in your hand rather than squeezing the desktop layout into a narrow viewport. On phones, CadencR opens directly on an **Agents inbox** grouping `For me`, `In progress`, and `Recent` conversations into touch-sized cards. Swipe left on a card to pin, mark done, or archive—with a 10-second Undo when no worktree or branch is removed.
+Remote Access now adapts to the screen in your hand rather than squeezing the desktop layout into a narrow viewport. On phones, CadencR opens directly on an **Agents inbox** grouping `For me`, `In progress`, and `Recent` conversations into touch-sized cards. Swipe left on a card to pin, mark done, or archive, with a 10-second Undo when no worktree or branch is removed.
 
 <DocScreenshot
   src={mobileInboxScreenshot}
@@ -86,11 +86,11 @@ CadencR now ships with complete interface localization in six languages, plus a 
   caption="Switch interface languages live in Settings → General without restarting CadencR."
 />
 
-Changes apply immediately across menus, settings, schedules, the macOS notch island, phone layouts, and Git or shutdown messages—no restart required. Existing workspaces stay in English after updating and receive a one-time prompt if your system language matches one of the supported locales.
+Changes apply immediately across menus, settings, schedules, the macOS notch island, phone layouts, and Git or shutdown messages, no restart required. Existing workspaces stay in English after updating and receive a one-time prompt if your system language matches one of the supported locales.
 
 ## Faster startups, background Git, and a seasonal touch
 
-- **Sub-second cold startups on large databases.** CadencR now inspects SQLite page statistics before deciding to compact, switches databases to incremental background vacuuming, and automatically trims oversized tool outputs and inline tool images in old archived conversations past your retention window—keeping tool inputs, file diffs, and subagent summaries intact. Opening a compacted conversation displays a dismissible notice explaining what was trimmed, and search results tag it as `Compacted`.
+- **Sub-second cold startups on large databases.** CadencR now inspects SQLite page statistics before deciding to compact, switches databases to incremental background vacuuming, and automatically trims oversized tool outputs and inline tool images in old archived conversations past your retention window, keeping tool inputs, file diffs, and subagent summaries intact. Opening a compacted conversation displays a dismissible notice explaining what was trimmed, and search results tag it as `Compacted`.
 - **Background Git Merge and Update branch.** Merge and Update branch now stream live output and keep running in the background when you close their dialog, matching Commit and Push, with progress in the conversation header and **View output** on failure toasts.
 - **Smoother daily use.** Transcript scroll jumps while code highlights or images load are fixed, your chosen app zoom persists reliably across routes and restarts, swiping up folds the macOS notch island away, running subagents above the composer cap cleanly to 3 rows on desktop (1 on phones), and quitting voluntarily stops active agent work cleanly with a single confirmation.
 - **Verified marketplace galleries and plugin editor foundations.** Marketplace listings can now display cryptographically verified icons and captioned screenshot galleries as plugins publish signed media. Under the hood, plugin backend protocol v2 adds topic-based event streaming with reconnect recovery, and isolated plugin editor surfaces (`contributes.editor`) prepare the ground for standalone editor plugins alongside built-in Full Neovim.

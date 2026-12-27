@@ -1,0 +1,116 @@
+---
+/**
+ * The same CadencR window in several themes. Radio inputs and CSS do the
+ * switching, so it works from the keyboard and without JavaScript.
+ */
+import { Image } from "astro:assets";
+import cadencrDark from "@/assets/themes/cadencr-dark.png";
+import ember from "@/assets/themes/ember.png";
+import fjord from "@/assets/themes/fjord.png";
+import mocha from "@/assets/themes/catppuccin-mocha.png";
+import violet from "@/assets/themes/cadencr-violet-dark.png";
+
+// The ground and accent are each theme's own colors.
+const themes = [
+  { id: "cadencr-dark", name: "CadencR Dark", image: cadencrDark, ground: "#131416", accent: "#2db47d" },
+  { id: "ember", name: "Ember", image: ember, ground: "#251b19", accent: "#ffb47d" },
+  { id: "violet", name: "CadencR Violet", image: violet, ground: "#131218", accent: "#a385fa" },
+  { id: "mocha", name: "Catppuccin", image: mocha, ground: "#181825", accent: "#cba6f7" },
+  { id: "fjord", name: "Fjord", image: fjord, ground: "#f3f7fa", accent: "#175d91" },
+];
+---
+<fieldset class="theme-switcher m-0 min-w-0 border-0 p-0">
+  <legend class="sr-only">Show CadencR in another theme</legend>
+  <div class="frame grid overflow-hidden rounded-xl">
+    {themes.map((theme) => (
+      <Image
+        src={theme.image}
+        alt={`A CadencR conversation in the ${theme.name} theme`}
+        widths={[720, 1280, 1600]}
+        sizes="(min-width: 768px) 608px, 100vw"
+        format="webp"
+        quality={90}
+        loading="lazy"
+        decoding="async"
+        class="theme-shot col-start-1 row-start-1 block h-auto w-full"
+      />
+    ))}
+  </div>
+  <div class="mt-4 flex flex-wrap gap-2">
+    {themes.map((theme, i) => (
+      <label class="theme-chip">
+        <input type="radio" name="landing-theme" value={theme.id} checked={i === 0} class="sr-only" />
+        <span
+          class="theme-dot"
+          style={`background: linear-gradient(135deg, ${theme.ground} 50%, ${theme.accent} 50%)`}
+          aria-hidden="true"
+        ></span>
+        {theme.name}
+      </label>
+    ))}
+  </div>
+</fieldset>
+
+<style>
+  .theme-shot {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  /* Lazy loading fetches anything that has a box: until someone reaches for the
+     switcher, only the chosen theme has one, so only it downloads. */
+  .theme-switcher:not(:hover, :focus-within) .theme-shot {
+    display: none;
+  }
+  .theme-switcher:has(label:nth-child(1) input:checked) .theme-shot:nth-child(1),
+  .theme-switcher:has(label:nth-child(2) input:checked) .theme-shot:nth-child(2),
+  .theme-switcher:has(label:nth-child(3) input:checked) .theme-shot:nth-child(3),
+  .theme-switcher:has(label:nth-child(4) input:checked) .theme-shot:nth-child(4),
+  .theme-switcher:has(label:nth-child(5) input:checked) .theme-shot:nth-child(5) {
+    display: block;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .theme-chip {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 13px 0 10px;
+    border-radius: var(--radius-lg);
+    background: color-mix(in oklch, var(--color-foreground) 4.5%, transparent);
+    color: var(--color-muted-foreground);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+  .theme-chip:hover,
+  .theme-chip:has(input:checked) {
+    background: var(--color-accent);
+    color: var(--color-foreground);
+  }
+  .theme-chip:has(input:checked) {
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-foreground) 26%, transparent);
+  }
+  .theme-chip:has(input:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  .theme-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-foreground) 28%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-shot,
+    .theme-chip {
+      transition: none;
+    }
+  }
+</style>

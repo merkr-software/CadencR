@@ -14,27 +14,27 @@ import browserImage from "@/assets/browser.png";
   <FeatureMedia
     slot="media"
     src={browserImage}
-    alt="CadencR browser pane showing the demo app's settings page with dark mode enabled, next to the agent's browser tool calls that opened, clicked, and verified it"
+    alt="CadencR browser pane showing the demo app's settings page in dark mode, next to the agent that opened it, clicked the theme button twice, and took a screenshot"
     reverse
     caption="Actual capture · the agent verifying its own change"
   />
   <Fragment slot="lede">
     <Lede>
       CadencR ships with a <span class="em">real embedded browser</span>. Point a pane at your dev
-      server and watch changes land — no window juggling, no lost context.
+      server and watch changes land, without changing windows.
     </Lede>
     <Lede class="mt-2.5">
       Better: the agent can drive it. It opens the page it just changed, clicks through the flow,
-      and reads the console — <span class="em">before</span> telling you it's done.
+      and reads the console <span class="em">before</span> telling you it's done.
     </Lede>
   </Fragment>
   <Fragment slot="bullets">
-    <li><strong>Live preview</strong> — your dev server in a pane beside the stream.</li>
-    <li><strong>Tabs scoped per task</strong> — switch sessions and the tabs follow.</li>
+    <li><strong>Live preview</strong>: your dev server in a pane beside the stream.</li>
+    <li><strong>Tabs scoped per task</strong>: switch sessions and the tabs follow.</li>
     <li>
-      <strong>Agent-driven QA</strong> — agents open pages, click, screenshot, and read the
+      <strong>Agent-driven QA</strong>: agents open pages, click, screenshot, and read the
       console over MCP, the tool protocol agents speak.
     </li>
-    <li><strong>Real Chromium</strong> — an actual browser pane, not an iframe preview.</li>
+    <li><strong>Real Chromium</strong>: an actual browser pane, not an iframe preview.</li>
   </Fragment>
 </FeatureSection>

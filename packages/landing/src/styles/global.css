@@ -31,18 +31,11 @@
   --color-destructive: oklch(0.682 0.206 24.421);
 
   /* ANSI accents — reserved for terminal/capture DEPICTIONS only
-     (StreamTerminal, brew-copy success tick). Never page chrome. */
+     (docs code, brew-copy success tick). Never page chrome. */
   --color-drac-bg: #16171f;
   --color-drac-fg: #f8f8f2;
-  --color-drac-selection: #44475a;
-  --color-drac-comment: #6272a4;
-  --color-drac-cyan: #8be9fd;
   --color-drac-green: #50fa7b;
-  --color-drac-orange: #ffb86c;
-  --color-drac-pink: #ff79c6;
   --color-drac-purple: #bd93f9;
-  --color-drac-red: #ff5555;
-  --color-drac-yellow: #f1fa8c;
 
   /* Elevation — shadows stage captures against the ground and do the
      structural separation that hairlines used to. emerald-seat is the ONE
@@ -269,12 +262,5 @@
   }
   .skip-link:focus-visible {
     transform: none;
-  }
-}
-
-/* Cursor blink for terminal depictions */
-@keyframes blink {
-  50% {
-    opacity: 0;
   }
 }

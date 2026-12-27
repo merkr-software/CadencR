@@ -13,13 +13,13 @@ import heroImage from "@/assets/hero.png";
 
 const base = import.meta.env.BASE_URL;
 
-// The source capture is 4336px wide; the frame never exceeds ~950 CSS px, so
-// emit a right-sized WebP instead of shipping the raw 2.4 MB PNG.
+// The video's first frame. The frame never exceeds ~950 CSS px, so emit a
+// right-sized WebP instead of shipping the 2080px PNG.
 const heroPoster = await getImage({ src: heroImage, width: 1440, format: "webp", quality: 78 });
 ---
 {/* `media` on <source> gates the download itself (verified in Safari, Chrome,
-    and Firefox), so a phone never fetches the 5.5 MB desktop capture — it
-    loads the 906 KB portrait one and nothing else. The rem breakpoint matches
+    and Firefox), so a phone never fetches the multi-megabyte desktop capture — it
+    loads the smaller portrait one and nothing else. The rem breakpoint matches
     Tailwind's `md` (48rem) exactly, including when the root font size is
     scaled up and `md:` no longer lands on 768 physical px. */}
 <figure class="relative mx-auto max-w-[1100px]">
@@ -42,7 +42,7 @@ const heroPoster = await getImage({ src: heroImage, width: 1440, format: "webp",
         playsinline
         preload="metadata"
         data-hero-desktop
-        aria-label="CadencR on macOS: the agent streams a plan while the project list and Git panel stay in view"
+        aria-label="CadencR on macOS: an agent adds a dark mode toggle, the Git panel fills with its changes, and the tests pass"
       >
         {/* AV1 first (Chrome, Firefox, M3+ Safari); H.264 fallback for Safari
             on hardware without AV1 decode. The codec strings are read off the
@@ -78,7 +78,7 @@ const heroPoster = await getImage({ src: heroImage, width: 1440, format: "webp",
         playsinline
         preload="metadata"
         data-hero-phone
-        aria-label="The same CadencR session open on a phone over the local network: the same agent stream, steerable from the same composer"
+        aria-label="The same CadencR session open on a phone: the same agent stream, where the test command is approved with a tap"
       >
         <source src={`${base}hero.mobile.av1.mp4`} type='video/mp4; codecs="av01.0.08M.08"' />
         <source src={`${base}hero.mobile.h264.mp4`} type='video/mp4; codecs="avc1.640028"' />
@@ -87,17 +87,16 @@ const heroPoster = await getImage({ src: heroImage, width: 1440, format: "webp",
   </div>
 
   <figcaption class="fig-caption justify-center [text-wrap:balance]">
-    00 · one live session — running on your Mac, open on your phone, over your own network
+    00 · one live session, running on your Mac, open on your phone, over your own network
   </figcaption>
 </figure>
 
 <script>
   // The two captures are the same session at the same moment, and they only
-  // make that argument while they agree. Three things pull them apart: the Mac
-  // capture is 6x the bytes so the phone starts first; browsers pause
-  // offscreen autoplaying video and resume the two at different moments; and
-  // the encodes differ by 100ms, so independent `loop`s slip a little further
-  // every lap.
+  // make that argument while they agree. Both files last exactly as long, but
+  // two things still pull them apart: the Mac capture is several times the
+  // bytes so the phone starts first, and browsers pause offscreen autoplaying
+  // video and resume the two at different moments.
   //
   // Close a big gap by seeking, because it means something actually broke (a
   // lap boundary, a resume) and it is worth one cut to fix. Close a small one
@@ -144,7 +143,7 @@ const heroPoster = await getImage({ src: heroImage, width: 1440, format: "webp",
 
   /* The still frame sits behind the video rather than on the `poster`
      attribute: a poster downloads even when the <video> is display:none, so on
-     a phone the desktop still would cost ~135 KB for something never shown. As
+     a phone the desktop still would be paid for and never shown. As
      a background of the md-only wrapper it is simply never fetched. */
   .hero-mac {
     background-image: var(--hero-poster);
@@ -152,25 +151,15 @@ const heroPoster = await getImage({ src: heroImage, width: 1440, format: "webp",
     background-position: top center;
   }
 
-  /* The capture arrives with a device frame already drawn into it: a hairline
-     outline on a rounded rect, with dead near-black filling the corners
-     outside that curve. Wrapping that in a bezel of our own produced two
-     rounded borders at two radii with a gap between them, which is what read
-     as a stray translucent outline around the phone.
-     So crop the recorded frame off instead and draw the edge here. The 1.05
-     scale trims the ~3% margin where the outline and the dead corners live —
-     enough to clear them, little enough to keep the composer and the tab row
-     intact (1.08 starts eating both). The radius is a percentage pair so it
-     stays circular at any rendered size rather than going oval on a 1:2 box. */
+  /* The capture is the bare app, edge to edge, so the device edge is drawn
+     here. The radius is a percentage pair so it stays circular at any rendered
+     size rather than going oval on a 1:2 box. */
   .hero-phone {
     overflow: hidden;
     border-radius: 5% / 2.39%;
     box-shadow:
       0 0 0 1px color-mix(in oklch, var(--color-foreground) 18%, transparent),
       var(--shadow-emerald-seat);
-  }
-  .hero-phone video {
-    transform: scale(1.05);
   }
 
   /* Below md the phone *is* the hero capture and carries the emerald seat.

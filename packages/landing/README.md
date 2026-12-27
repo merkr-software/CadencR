@@ -21,8 +21,10 @@ pnpm --filter @cadencr/landing format:check
 - `src/lib/docs.ts` — documentation metadata and navigation sections, also used by `/llms.txt`
 - `src/content/` — MDX content collections for news entries
 - `src/styles/` — Tailwind v4 import, design tokens, and landing-specific styles
-- `design/` — original HTML mockup used as the source of truth for copy and markup
+- `src/assets/` — app captures: homepage stills, and `docs/vX.Y.Z/` with a manifest per capture session
+- `public/` — generated brand rasters and the hero recordings (`hero.*.mp4`)
 - `public/CNAME` — custom domain marker for `cadencr.com`
+- `DESIGN.md`, `PRODUCT.md` — visual system and positioning of the site
 
 ## Library documentation
 

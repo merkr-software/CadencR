@@ -1,0 +1,72 @@
+---
+import Wrap from "@/components/ui/Wrap.astro";
+import Eyebrow from "@/components/ui/Eyebrow.astro";
+import SectionHeading from "@/components/ui/SectionHeading.astro";
+import Lede from "@/components/ui/Lede.astro";
+import TextLink from "@/components/ui/TextLink.astro";
+import { getDocHref } from "@/lib/docs";
+
+const topics = [
+  {
+    title: "Agents that lead agents",
+    body: "Give one agent the plan. /cadencr:orchestrate splits it into conversations, each in its own worktree, then merges their branches and reports once.",
+    guide: "mcp",
+  },
+  {
+    title: "Several models, one question",
+    body: "A council has models answer a hard question separately, then criticize each other. A race has them build the same task, and you pick the version to merge.",
+    guide: "mcp",
+  },
+  {
+    title: "All your machines",
+    body: "Pair a laptop, a desktop, and a server. Start work on any of them, follow it from the same sidebar, or hand it to another machine.",
+    guide: "machines",
+  },
+  {
+    title: "From your phone",
+    body: "Open the same conversations on a phone or tablet. Read, answer, and approve while the agent keeps running on your computer.",
+    guide: "remote-access",
+  },
+  {
+    title: "Work that starts without you",
+    body: "Send a prompt later or on a recurring rule. Run a check first, and wake the agent only when it fails.",
+    guide: "schedules",
+  },
+  {
+    title: "Go back, or branch off",
+    body: "Rewind a conversation to an earlier message, with the code as it was. Or fork it to try another path and keep the first one.",
+    guide: "rewind-and-fork",
+  },
+];
+---
+<section id="beyond" class="relative scroll-mt-16 py-16 sm:py-20">
+  <Wrap>
+    <div class="reveal mx-auto max-w-[620px] text-center">
+      <Eyebrow index="07">Beyond one agent</Eyebrow>
+      <SectionHeading>Hand over more. Keep the decisions.</SectionHeading>
+      <Lede class="mx-auto mt-3">
+        Let agents split the work, run it on another machine, or start it at night. What needs an
+        answer still comes back to you.
+      </Lede>
+    </div>
+
+    <ul
+      class="reveal reveal-late mx-auto mt-12 grid max-w-[1080px] list-none gap-2.5 p-0 sm:grid-cols-2 lg:grid-cols-3"
+      role="list"
+    >
+      {topics.map((topic) => (
+        <li class="soft-panel flex flex-col px-5 py-5">
+          <h3 class="text-[15px] font-semibold tracking-[-0.005em] text-foreground">{topic.title}</h3>
+          <p class="mt-1.5 flex-1 text-[13.5px] leading-[1.6] text-muted-foreground">{topic.body}</p>
+          <TextLink
+            href={getDocHref(topic.guide)}
+            class="mt-4 self-start"
+            aria-label={`Read the guide: ${topic.title}`}
+          >
+            Read the guide
+          </TextLink>
+        </li>
+      ))}
+    </ul>
+  </Wrap>
+</section>
