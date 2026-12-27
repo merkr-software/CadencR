@@ -17,7 +17,6 @@ use crate::sessions::prompt_index::{
 };
 use crate::sessions::repository;
 use crate::sessions::todo_models::FeatureRowDetailsResponse;
-use crate::sessions::unified_agents::{list_unified_agents, UnifiedAgentsQuery};
 use crate::state::ConversationsContext;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -39,14 +38,6 @@ pub struct AgentStateParams {
     /// Only this session of the feature (a history page for one conversation
     /// needs no other session's latest page).
     pub session: Option<i64>,
-}
-
-#[derive(Debug, Deserialize, utoipa::IntoParams)]
-pub struct UnifiedAgentsParams {
-    pub mode: Option<UnifiedAgentsMode>,
-    pub fresh_minutes: Option<i64>,
-    pub project_id: Option<i64>,
-    pub message_limit: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -125,27 +116,6 @@ pub async fn get_feature_agent_state_handler(
         agent_image_sizes::shown_image_sizes(&state.read_pool, feature_id, &response.sessions)
             .await;
     Ok(Json(response))
-}
-
-#[utoipa::path(get, path = "/api/agents/unified",
-    params(UnifiedAgentsParams),
-    responses((status = 200, body = UnifiedAgentsResponse)))]
-pub async fn get_unified_agents_handler(
-    State(state): State<ConversationsContext>,
-    Query(params): Query<UnifiedAgentsParams>,
-) -> Result<Json<UnifiedAgentsResponse>, AppError> {
-    Ok(Json(
-        list_unified_agents(
-            &state.read_pool,
-            UnifiedAgentsQuery {
-                mode: params.mode.unwrap_or_default(),
-                fresh_minutes: params.fresh_minutes.unwrap_or(5).max(1),
-                project_id: params.project_id,
-                message_limit: normalize_agent_message_limit(params.message_limit),
-            },
-        )
-        .await?,
-    ))
 }
 
 #[utoipa::path(get, path = "/api/agents/activity-digest",
@@ -311,7 +281,6 @@ pub fn sessions_router() -> Router<ConversationsContext> {
             "/api/features/{feature_id}/agent-state",
             get(get_feature_agent_state_handler),
         )
-        .route("/api/agents/unified", get(get_unified_agents_handler))
         .route(
             "/api/agents/activity-digest",
             get(get_agent_activity_digest_handler),

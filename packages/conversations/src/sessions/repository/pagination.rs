@@ -6,7 +6,7 @@
 //! Agent tool_call from its children.
 
 use sqlx::{AssertSqlSafe, SqlitePool};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use super::super::models::*;
 use super::MESSAGE_SELECT;
@@ -148,25 +148,6 @@ pub(super) async fn fetch_missing_parents(
     let mut ancestors = fetch_missing_parent_rows(pool, &mut known, &mut pending).await?;
     ancestors.sort_by_key(|message| message.id);
     Ok(ancestors)
-}
-
-/// Batched counterpart of [`fetch_missing_parents`] across multiple sessions.
-pub(super) async fn fetch_missing_parents_batch(
-    pool: &SqlitePool,
-    messages_by_session: &mut HashMap<i64, Vec<AgentMessageRow>>,
-) -> Result<(), AppError> {
-    let mut known = HashSet::new();
-    let mut pending = HashSet::new();
-    for (&session_id, rows) in messages_by_session.iter() {
-        collect_parent_refs(session_id, rows, &mut known, &mut pending);
-    }
-    for row in fetch_missing_parent_rows(pool, &mut known, &mut pending).await? {
-        messages_by_session
-            .entry(row.session_id)
-            .or_default()
-            .push(row);
-    }
-    Ok(())
 }
 
 #[cfg(test)]

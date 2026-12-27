@@ -10076,42 +10076,6 @@ export interface UncommittedFile {
   status: string;
 }
 
-export interface UnifiedAgentFeature {
-  created_at: string;
-  id: number;
-  /** @nullable */
-  label?: string | null;
-  title: string;
-  type: string;
-}
-
-export interface UnifiedAgentProject {
-  id: number;
-  name: string;
-  path: string;
-}
-
-export interface UnifiedAgentEntry {
-  agent_created_at: string;
-  feature: UnifiedAgentFeature;
-  is_pinned: boolean;
-  /** @nullable */
-  last_activity_at?: string | null;
-  project: UnifiedAgentProject;
-  session: SessionState;
-}
-
-export type UnifiedAgentsMode = (typeof UnifiedAgentsMode)[keyof typeof UnifiedAgentsMode];
-
-export const UnifiedAgentsMode = {
-  recent: "recent",
-  all: "all",
-} as const;
-
-export interface UnifiedAgentsResponse {
-  agents: UnifiedAgentEntry[];
-}
-
 /**
  * Strategy for bringing the configured target into the current feature
  * worktree. This is intentionally distinct from finish-branch Merge, which
@@ -11472,16 +11436,6 @@ export type GetAgentSelectionParams = {
 export type GetAgentActivityDigestParams = {
   /** Comma-separated feature ids (at most 32). */
   feature_ids: string;
-};
-
-export type GetUnifiedAgentsParams = {
-  mode?: null | UnifiedAgentsMode;
-  /** @nullable */
-  fresh_minutes?: number | null;
-  /** @nullable */
-  project_id?: number | null;
-  /** @nullable */
-  message_limit?: number | null;
 };
 
 export type ListCustomActionsParams = {
@@ -15284,110 +15238,6 @@ export const useCreateProviderWorkspace = <TError = ErrorType<void>, TContext = 
 > => {
   return useMutation(getCreateProviderWorkspaceMutationOptions(options), queryClient);
 };
-
-export const getUnifiedAgents = (params?: GetUnifiedAgentsParams, signal?: AbortSignal) => {
-  return customInstance<UnifiedAgentsResponse>({
-    url: `/api/agents/unified`,
-    method: "GET",
-    params,
-    signal,
-  });
-};
-
-export const getGetUnifiedAgentsQueryKey = (params?: GetUnifiedAgentsParams) => {
-  return [`/api/agents/unified`, ...(params ? [params] : [])] as const;
-};
-
-export const getGetUnifiedAgentsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getUnifiedAgents>>,
-  TError = ErrorType<unknown>,
->(
-  params?: GetUnifiedAgentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnifiedAgents>>, TError, TData>>;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetUnifiedAgentsQueryKey(params);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getUnifiedAgents>>> = ({ signal }) =>
-    getUnifiedAgents(params, signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getUnifiedAgents>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetUnifiedAgentsQueryResult = NonNullable<Awaited<ReturnType<typeof getUnifiedAgents>>>;
-export type GetUnifiedAgentsQueryError = ErrorType<unknown>;
-
-export function useGetUnifiedAgents<
-  TData = Awaited<ReturnType<typeof getUnifiedAgents>>,
-  TError = ErrorType<unknown>,
->(
-  params: undefined | GetUnifiedAgentsParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnifiedAgents>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getUnifiedAgents>>,
-          TError,
-          Awaited<ReturnType<typeof getUnifiedAgents>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetUnifiedAgents<
-  TData = Awaited<ReturnType<typeof getUnifiedAgents>>,
-  TError = ErrorType<unknown>,
->(
-  params?: GetUnifiedAgentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnifiedAgents>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getUnifiedAgents>>,
-          TError,
-          Awaited<ReturnType<typeof getUnifiedAgents>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetUnifiedAgents<
-  TData = Awaited<ReturnType<typeof getUnifiedAgents>>,
-  TError = ErrorType<unknown>,
->(
-  params?: GetUnifiedAgentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnifiedAgents>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetUnifiedAgents<
-  TData = Awaited<ReturnType<typeof getUnifiedAgents>>,
-  TError = ErrorType<unknown>,
->(
-  params?: GetUnifiedAgentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnifiedAgents>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetUnifiedAgentsQueryOptions(params, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
 
 /**
  * @summary Archived conversations whose cleanup is not settled: in progress, waiting,

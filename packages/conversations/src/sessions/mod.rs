@@ -9,5 +9,4 @@ pub mod prompt_index;
 pub mod repository;
 pub mod routes;
 pub mod todo_models;
-pub mod unified_agents;
 pub mod user_messages;

@@ -164,11 +164,6 @@ vi.mock("../api/generated", async (importOriginal) => ({
   useListProjectWorktrees: vi.fn(() => ({ data: [] })),
   useListFeatureWorktrees: vi.fn(() => ({ data: [] })),
   useGetStats: vi.fn(() => ({ data: undefined })),
-  useGetUnifiedAgents: vi.fn(() => ({
-    data: { agents: [] },
-    isLoading: false,
-    isError: false,
-  })),
   // Schedules sidebar entry (count badge).
   useListSchedules: vi.fn(() => ({ data: [], isLoading: false })),
   useCreateSchedule: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
