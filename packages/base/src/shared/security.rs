@@ -11,7 +11,7 @@ pub const BROWSER_BRIDGE_TOKEN_ENV: &str = "CADENCR_BROWSER_BRIDGE_TOKEN";
 /// Credentials the desktop hands the service process at launch, which no child
 /// may inherit: the API token, and the Browser bridge that drives every
 /// Browser panel (Browser MCP subprocesses get a feature-scoped token
-/// explicitly instead; see `domain::mcp::tools::browser_bridge_scope`).
+/// explicitly instead; see `packages/mcp/src/tools/browser_bridge_scope.rs`).
 pub const SERVICE_ONLY_ENV: [&str; 3] = [
     SERVICE_AUTH_TOKEN_ENV,
     BROWSER_BRIDGE_URL_ENV,

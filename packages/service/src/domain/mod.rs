@@ -1,5 +1,4 @@
 pub mod maintenance;
-pub mod mcp;
 pub mod push;
 pub mod telemetry;
 
@@ -12,6 +11,7 @@ pub use cadencr_conversations::{
 };
 pub use cadencr_editor::{editor, lsp};
 pub use cadencr_git::{self as git, checkpoints};
+pub use cadencr_mcp as mcp;
 pub use cadencr_mesh::{self as mesh, remote};
 pub use cadencr_plugins::{marketplace, plugin_bundles, plugin_tabs, themes};
 pub use cadencr_projects::{

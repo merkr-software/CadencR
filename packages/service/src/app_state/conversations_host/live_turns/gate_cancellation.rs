@@ -101,8 +101,9 @@ async fn cancel_with_waiting_reply(automatic: bool) {
         .await;
     let reply_uuid = uuid::Uuid::new_v4();
     if automatic {
-        sqlx::raw_sql("INSERT INTO agent_messages (id, session_id, role, content, message_type) VALUES (1, 2, 'user', 'do QA', 'user_message'), (2, 2, 'assistant', 'AUTOREPLY350', 'text'); INSERT INTO agent_session_reply_waits (id, requester_session_id, responder_session_id, request_message_id, kind, status, armed_at) VALUES (1, 1, 2, 1, 'message', 'armed', datetime('now'));")
+        sqlx::raw_sql("INSERT INTO agent_messages (id, session_id, role, content, message_type) VALUES (1, 2, 'user', 'do QA', 'user_message'), (2, 2, 'assistant', 'AUTOREPLY350', 'text');")
             .execute(&pool).await.unwrap();
+        armed_wait(&pool, 1, 2, 1, "message").await;
     } else {
         acceptance::enqueue_agent_message(
             &app_state,

@@ -126,10 +126,11 @@ mod live_turns;
 
 #[cfg(test)]
 mod tests {
+    use axum::http::{HeaderMap, HeaderName};
+
     use super::*;
-    use crate::domain::mcp::control_grant::test_mcp_control_secret;
+    use crate::domain::mcp::control_grant::MCP_CONTROL_HEADER;
     use crate::domain::mcp::tools::browser_bridge_config::BrowserBridgeConfig;
-    use crate::domain::mcp::tools::browser_bridge_scope::feature_token;
     use crate::domain::prompt_queue::delivery::{drain_agent_messages_if_idle, drain_next_if_idle};
     use crate::domain::prompt_queue::store::{enqueue_agent_message, AGENT_MESSAGE_NOTE};
     use crate::shared::security::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
@@ -148,20 +149,23 @@ mod tests {
             .unwrap();
         let env = state.browser_access(42).unwrap().unwrap();
         assert_eq!(env[BROWSER_BRIDGE_URL_ENV], url);
-        assert_eq!(env[BROWSER_BRIDGE_TOKEN_ENV], feature_token(&launch, 42));
+        assert!(!env[BROWSER_BRIDGE_TOKEN_ENV].contains(&launch));
 
         let access = state.mcp_access(42, 777);
         for (token, server) in [
             (&access.project_token, McpControlServer::Project),
             (&access.workspace_token, McpControlServer::Workspace),
         ] {
-            let grant = McpControlGrant::verify(test_mcp_control_secret(), token);
+            let headers = HeaderMap::from_iter([(
+                HeaderName::from_static(MCP_CONTROL_HEADER),
+                token.parse().unwrap(),
+            )]);
             let expected = McpControlGrant {
                 server,
                 feature_id: 42,
                 session_id: 777,
             };
-            assert_eq!(grant, Some(expected));
+            assert_eq!(state.mcp.grant_of(&headers), Some(expected));
         }
     }
 

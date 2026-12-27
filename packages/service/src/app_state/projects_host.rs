@@ -151,6 +151,7 @@ mod tests {
 
     use axum::body::Body;
     use axum::extract::{Json, Path, State};
+    use axum::handler::Handler;
     use axum::http::{Request, StatusCode};
     use axum::{routing::post, Router};
     use serde_json::{json, Value};
@@ -179,6 +180,16 @@ mod tests {
     async fn state() -> (AppState, i64, i64) {
         let (pool, project, feature) = fixture().await;
         (AppState::with_pool(pool), project, feature)
+    }
+
+    /// A desktop app whose browser answers with `browser`, registered in `state`.
+    async fn connect_desktop<T: 'static>(state: &AppState, browser: impl Handler<T, ()>) {
+        let app = Router::new().route("/browser-bridge", post(browser));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/browser-bridge", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let bridge = BrowserBridgeConfig::from_raw(&url, "t").unwrap();
+        state.mcp.browser.register(bridge).unwrap();
     }
 
     async fn add_conversation(pool: &SqlitePool, project: i64, pinned: bool) -> i64 {
@@ -395,30 +406,17 @@ mod tests {
         // Like a desktop that registers before its browser is ready.
         let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let seen = calls.clone();
-        let app = Router::new().route(
-            "/browser-bridge",
-            post(move |axum::Json(body): axum::Json<Value>| {
-                let seen = seen.clone();
-                async move {
-                    assert_eq!(body["tool_name"], "browser_close_scope_tabs");
-                    if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
-                        return Err((
-                            axum::http::StatusCode::BAD_REQUEST,
-                            "Browser manager is not ready.",
-                        ));
-                    }
-                    Ok(axum::Json(json!({ "text": "{\"closed_tabs\":3}" })))
+        connect_desktop(&state, move |Json(body): Json<Value>| {
+            let seen = seen.clone();
+            async move {
+                assert_eq!(body["tool_name"], "browser_close_scope_tabs");
+                if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                    return Err((StatusCode::BAD_REQUEST, "Browser manager is not ready."));
                 }
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/browser-bridge", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        state
-            .mcp
-            .browser
-            .register(BrowserBridgeConfig::from_raw(&url, "t").unwrap())
-            .unwrap();
+                Ok(Json(json!({ "text": "{\"closed_tabs\":3}" })))
+            }
+        })
+        .await;
         let mut events = state.projects.feature_events_tx.subscribe_archive_cleanup();
         resume_browser_steps(&state.projects_context());
 
@@ -444,31 +442,20 @@ mod tests {
     /// through the desktop this service knows.
     #[tokio::test]
     async fn an_agent_closes_the_target_tabs_through_the_desktop_bridge() {
-        let captured: Arc<tokio::sync::Mutex<Option<Value>>> = Arc::default();
-        let sink = captured.clone();
-        let app = Router::new().route(
-            "/browser-bridge",
-            post(move |axum::Json(body): axum::Json<Value>| {
-                let sink = sink.clone();
-                async move {
-                    *sink.lock().await = Some(body);
-                    axum::Json(json!({ "text": "{\"closed_tabs\":2}" }))
-                }
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/browser-bridge", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-
         let (state, project, caller) = state().await;
         let child = add_conversation(&state.write_pool, project, false).await;
         let caller_session = add_session(&state.write_pool, caller).await;
         let child_session = add_session(&state.write_pool, child).await;
-        state
-            .mcp
-            .browser
-            .register(BrowserBridgeConfig::from_raw(&url, "t").unwrap())
-            .unwrap();
+        let captured: Arc<tokio::sync::Mutex<Option<Value>>> = Arc::default();
+        let sink = captured.clone();
+        connect_desktop(&state, move |Json(body): Json<Value>| {
+            let sink = sink.clone();
+            async move {
+                *sink.lock().await = Some(body);
+                Json(json!({ "text": "{\"closed_tabs\":2}" }))
+            }
+        })
+        .await;
         let body = json!({
             "source_feature_id": caller,
             "source_session_id": caller_session,

@@ -15,6 +15,7 @@ use crate::domain::agents::adapter::{
     RuntimeResultError, ScheduledWakeup,
 };
 use crate::domain::agents::providers::DEFAULT_PROVIDER;
+use crate::domain::mcp::control::reply_wait::test_support::armed_wait;
 use crate::domain::ws_session::handler::test_support::{background_snapshot as tasks, *};
 use crate::domain::ws_session::handler::SdkSessions;
 use crate::domain::ws_session::protocol::WsEnvelope;
@@ -131,19 +132,7 @@ impl Pair {
         .fetch_one(pool)
         .await
         .unwrap();
-        sqlx::query(
-            "INSERT INTO agent_session_reply_waits
-                 (requester_session_id, responder_session_id, request_message_id, kind, status,
-                  armed_at)
-             VALUES (?, ?, ?, ?, 'armed', datetime('now'))",
-        )
-        .bind(PARENT)
-        .bind(self.child)
-        .bind(request)
-        .bind(kind)
-        .execute(pool)
-        .await
-        .unwrap();
+        armed_wait(pool, PARENT, self.child, request, kind).await;
         request
     }
 

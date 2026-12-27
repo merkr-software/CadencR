@@ -53,7 +53,10 @@ pub fn remote_compression_layer(
 pub(crate) mod test_support {
     use axum::body::Body;
     use axum::http::{Request, Response};
+    use axum::Router;
     use tower::ServiceExt;
+
+    use crate::app_state::AppState;
 
     pub(crate) const SCRIPT: &str = "let x = 1;\n";
     pub(crate) const PRECOMPRESSED: &[u8] = b"brotli bytes from the build";
@@ -72,26 +75,32 @@ pub(crate) mod test_support {
         dir
     }
 
-    /// A GET from a LAN device through the whole remote router (public SPA
-    /// paths need no device token).
-    pub(crate) async fn get(renderer: &std::path::Path, uri: &str, accept: &str) -> Response<Body> {
+    /// The `Host` [`remote_router`] answers to.
+    pub(crate) const HOST: &str = "remote.test";
+    /// What [`remote_router`] hashes its tokens with.
+    pub(crate) const PEPPER: &[u8] = &[7; 32];
+
+    /// The whole remote router, called by a device of the LAN.
+    pub(crate) fn remote_router(state: AppState, renderer: &std::path::Path) -> Router {
         let context = crate::shared::security::RemoteContext {
-            allowed_hosts: std::sync::Arc::new(vec!["remote.test".to_string()]),
+            allowed_hosts: std::sync::Arc::new(vec![HOST.to_string()]),
             allowed_origins: std::sync::Arc::new(Vec::new()),
-            pepper: std::sync::Arc::new(vec![7; 32]),
+            pepper: std::sync::Arc::new(PEPPER.to_vec()),
         };
+        let caller = std::net::SocketAddr::from(([192, 168, 1, 20], 50_000));
+        crate::api::build_remote_router(state, renderer, context)
+            .layer(axum::Extension(axum::extract::ConnectInfo(caller)))
+    }
+
+    /// A GET through [`remote_router`] (public SPA paths need no device token).
+    pub(crate) async fn get(renderer: &std::path::Path, uri: &str, accept: &str) -> Response<Body> {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let state = crate::app_state::AppState::with_pool(pool);
         let request = Request::get(uri)
-            .header("host", "remote.test")
+            .header("host", HOST)
             .header("accept-encoding", accept)
-            .extension(axum::extract::ConnectInfo(std::net::SocketAddr::from((
-                [192, 168, 1, 20],
-                50_000,
-            ))))
             .body(Body::empty())
             .unwrap();
-        crate::api::build_remote_router(state, renderer, context)
+        remote_router(AppState::with_pool(pool), renderer)
             .oneshot(request)
             .await
             .unwrap()

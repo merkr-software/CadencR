@@ -23,6 +23,7 @@ export const SERVICE_LAYERS = [
   "schedules",
   "editor",
   "terminal",
+  "mcp",
 ];
 
 export function parseCrateManifest(source) {

@@ -196,7 +196,10 @@ fn split_host_port(host: &str) -> Option<(&str, Option<u16>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::mcp::control_grant::{McpControlGrant, MCP_CONTROL_HEADER};
+    use crate::domain::mcp::control_grant::{
+        test_mcp_control_secret, McpControlGrant, McpControlServer, MCP_CONTROL_HEADER,
+    };
+    use crate::domain::mcp::state::McpState;
     use crate::shared::ws_upgrade::WsClient;
     use axum::{
         body::Body,
@@ -256,12 +259,11 @@ mod tests {
 
     /// The project MCP grant of feature 42 / session 777 in a test state.
     fn control_token() -> String {
-        McpControlGrant {
-            server: crate::domain::mcp::control_grant::McpControlServer::Project,
+        McpState::new(test_mcp_control_secret().to_string(), None).mint(McpControlGrant {
+            server: McpControlServer::Project,
             feature_id: 42,
             session_id: 777,
-        }
-        .mint(crate::domain::mcp::control_grant::test_mcp_control_secret())
+        })
     }
 
     #[tokio::test]
@@ -453,7 +455,7 @@ mod tests {
             // The process secret itself is not a grant.
             (
                 "/internal/mcp/project/send-message",
-                crate::domain::mcp::control_grant::test_mcp_control_secret().into(),
+                test_mcp_control_secret().into(),
                 own,
                 StatusCode::UNAUTHORIZED,
             ),

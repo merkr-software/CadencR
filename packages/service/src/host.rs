@@ -1,4 +1,8 @@
-//! HTTP, WebSocket, persistence and host-owned provider integrations.
+//! The server around the domains: its HTTP routers and app socket, the
+//! [`AppState`](app_state::AppState) that joins the domains' states and answers
+//! what they ask of one another, startup and shutdown, and three domains of its
+//! own (maintenance, push notifications, telemetry). [`domain`] re-exports the
+//! others from their crates.
 
 // Every intentional discard of a fallible result is named (`shared::discard`)
 // or carries an `#[expect]` with its reason; see `.claude/rules/error-handling.md`.

@@ -86,8 +86,9 @@ with their co-change counts before deciding whether to consolidate them.
 `domains.py` orders the layers of the Rust service and assigns each module to one. A
 new module under `packages/service/src/domain/` must be added there. A link counts once
 per file and higher layer, from `use` declarations and from full `crate::` paths in
-code and macros. References from a domain to the server (`AppState`) are not counted yet:
-only the layers in `CLOSED` are held to that.
+code and macros. References from a layer to the server (`AppState`) count
+only for the layers in `CLOSED`. The domains are crates, where the compiler refuses these
+links: the server is the only layer left in the service.
 
 Git counts cover up to 200 non-merge commits available from HEAD. Renames use
 their current path without following earlier names. A shallow clone may have

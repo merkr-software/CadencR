@@ -1002,6 +1002,7 @@ dependencies = [
  "cadencr-conversations",
  "cadencr-editor",
  "cadencr-git",
+ "cadencr-mcp",
  "cadencr-mesh",
  "cadencr-opencode",
  "cadencr-plugin-core",
@@ -1022,7 +1023,6 @@ dependencies = [
  "num-traits",
  "openssl",
  "reqwest",
- "rmcp",
  "serde",
  "serde_json",
  "sqlx",
@@ -1036,6 +1036,42 @@ dependencies = [
  "utoipa",
  "uuid",
  "web-push",
+]
+
+[[package]]
+name = "cadencr-mcp"
+version = "0.17.3"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "bon",
+ "cadencr-acp-runtime",
+ "cadencr-agents",
+ "cadencr-base",
+ "cadencr-claude-code",
+ "cadencr-codex",
+ "cadencr-conversations",
+ "cadencr-git",
+ "cadencr-mesh",
+ "cadencr-opencode",
+ "cadencr-plugin-core",
+ "cadencr-projects",
+ "cadencr-schedules",
+ "chrono",
+ "futures",
+ "linkme",
+ "reqwest",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
+ "uuid",
 ]
 
 [[package]]
@@ -1368,6 +1404,7 @@ dependencies = [
  "cadencr-editor",
  "cadencr-git",
  "cadencr-host",
+ "cadencr-mcp",
  "cadencr-mesh",
  "cadencr-opencode",
  "cadencr-plugin-core",
@@ -4533,35 +4570,25 @@ version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "391f153431ab68664d946513ea0cb3edbca78eaf99c5a983036cacab6220d85b"
 dependencies = [
- "async-trait",
  "base64 0.23.1",
- "bytes",
  "chrono",
  "futures",
- "http 1.4.0",
- "http-body 1.0.1",
- "http-body-util",
  "indexmap 2.14.0",
  "libc",
  "pastey",
  "percent-encoding",
  "pin-project-lite",
- "rand 0.10.4",
  "rmcp-macros",
  "schemars 1.2.1",
  "serde",
  "serde_json",
  "sha2 0.11.0",
- "sse-stream",
  "thiserror 2.0.18",
  "tokio",
- "tokio-stream",
  "tokio-util",
- "tower-service",
  "tracing",
  "unicode-general-category",
  "unicode-normalization",
- "url",
  "uuid",
 ]
 
@@ -5371,19 +5398,6 @@ dependencies = [
  "tracing",
  "url",
  "uuid",
-]
-
-[[package]]
-name = "sse-stream"
-version = "0.2.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c123f296ade4ec4b8b0f6162116e6629f5146922ca5ab40ca9d3c2e73ab4761e"
-dependencies = [
- "bytes",
- "futures-util",
- "http-body 1.0.1",
- "http-body-util",
- "pin-project-lite",
 ]
 
 [[package]]

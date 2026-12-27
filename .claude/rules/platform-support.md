@@ -13,6 +13,7 @@ paths:
   - "packages/schedules/**"
   - "packages/editor/**"
   - "packages/terminal/**"
+  - "packages/mcp/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

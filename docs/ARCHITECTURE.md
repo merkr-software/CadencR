@@ -55,9 +55,9 @@ flowchart TD
   [`AppState`](../packages/service/src/app_state.rs). [Session history](../packages/conversations/src/sessions/repository/)
   lives in SQLite. [Workspace and project settings](../packages/base/src/settings_store/mod.rs)
   live in JSON files.
-- **Agent tools.** The agent launches a separate [MCP server](../packages/service/src/domain/mcp/stdio.rs)
+- **Agent tools.** The agent launches a separate [MCP server](../packages/mcp/src/stdio.rs)
   for Cadencr tools. It reads SQLite directly and sends mutations through
-  [`/internal/mcp/*`](../packages/service/src/domain/mcp/control.rs).
+  [`/internal/mcp/*`](../packages/mcp/src/control.rs).
   Browser automation also uses Electron's [browser bridge](../packages/desktop/electron/main/browser-bridge-server.ts).
 
 ## Service contracts
@@ -109,35 +109,37 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `plugins` → `mesh` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The first ten are the crates [cadencr-base](../packages/base/src/lib.rs),
+The first eleven are the crates [cadencr-base](../packages/base/src/lib.rs),
 [cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs),
 [cadencr-projects](../packages/projects/src/lib.rs),
 [cadencr-conversations](../packages/conversations/src/lib.rs),
 [cadencr-plugins](../packages/plugins/src/lib.rs),
 [cadencr-mesh](../packages/mesh/src/lib.rs),
 [cadencr-schedules](../packages/schedules/src/lib.rs),
-[cadencr-editor](../packages/editor/src/lib.rs) and
-[cadencr-terminal](../packages/terminal/src/lib.rs): cargo refuses a link from
-them to a higher layer. For what is still in the host,
-[domains.py](../scripts/complexity/domains.py) says which module belongs to which layer, and the
-[complexity check](../scripts/complexity/README.md#domain-links) refuses a link to a higher
-domain. It refuses one to the server only from a layer listed in `CLOSED`.
+[cadencr-editor](../packages/editor/src/lib.rs),
+[cadencr-terminal](../packages/terminal/src/lib.rs) and
+[cadencr-mcp](../packages/mcp/src/lib.rs): cargo refuses a link from
+them to a higher layer. The server is what is left in the host. A new module under its
+`domain/` folder must be placed in a layer in
+[domains.py](../scripts/complexity/domains.py), which the
+[complexity check](../scripts/complexity/README.md#domain-links) enforces.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
 exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/host.rs),
 [ConversationsHost](../packages/conversations/src/host.rs) and
 [MeshHost](../packages/mesh/src/host.rs) are what `projects`, `conversations` and `mesh`
 ask of the domains above them. `schedules` has no such trait: a run goes through the
-contexts of these three. `editor` and `terminal` ask nothing of the domains above them.
-`git` runs worktree commands; `projects` decides when to create, prepare or remove a
-worktree.
+contexts of these three. `editor`, `terminal` and `mcp` ask nothing of the layers
+above them. `git` runs worktree commands; `projects` decides when to create, prepare or
+remove a worktree.
 
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
 - **Service assembly.** Electron starts a single `cadencr-service` sidecar.
   Its [library](../packages/service/src/lib.rs) re-exports the
   [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly/mod.rs).
-  The host compiles HTTP, WebSocket routes, state, persistence and domains from
-  [host.rs](../packages/service/src/host.rs), over [cadencr-base](../packages/base/src/lib.rs):
+  From [host.rs](../packages/service/src/host.rs), the host compiles the HTTP routers, the app socket,
+  `AppState`, startup, shutdown, maintenance, push notifications and telemetry, and re-exports every
+  other domain from its crate. All of them stand on [cadencr-base](../packages/base/src/lib.rs):
   errors, database and migrations, settings files, and the helpers every domain shares. The base knows no
   domain and no provider. [cadencr-git](../packages/git/src/lib.rs) sits between the two, with its own
   routes and [state](../packages/git/src/state.rs), which `AppState` holds. So does
@@ -147,10 +149,11 @@ worktree.
   [cadencr-plugins](../packages/plugins/src/lib.rs), with [PluginsState](../packages/plugins/src/state.rs),
   [cadencr-mesh](../packages/mesh/src/lib.rs), with [MeshState](../packages/mesh/src/state.rs),
   [cadencr-schedules](../packages/schedules/src/lib.rs), with [SchedulesState](../packages/schedules/src/state.rs),
-  [cadencr-editor](../packages/editor/src/lib.rs), with [EditorState](../packages/editor/src/state.rs), and
-  [cadencr-terminal](../packages/terminal/src/lib.rs), with [TerminalState](../packages/terminal/src/state.rs).
+  [cadencr-editor](../packages/editor/src/lib.rs), with [EditorState](../packages/editor/src/state.rs),
+  [cadencr-terminal](../packages/terminal/src/lib.rs), with [TerminalState](../packages/terminal/src/state.rs), and
+  [cadencr-mcp](../packages/mcp/src/lib.rs), with [McpState](../packages/mcp/src/state.rs).
   The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
-  the host and of the agents, projects, conversations, plugins and schedules crates link the same assembly through development dependencies. Library clients use
+  the host and of the agents, projects, conversations, plugins, schedules and mcp crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
 - **App and session sockets.** [app_socket](../packages/service/src/app_socket/mod.rs)
   upgrades a `/ws` socket, announces the remote device that opened it, and cuts it when that
@@ -175,15 +178,15 @@ worktree.
   checks the launch UUID on the peer before requesting a project, marks the launch sent
   before the spawn, then settles or retries it. Pending first prompts reuse the same
   [retry policy](../packages/mesh/src/launch_queue/retry.rs). See [the offline queue](MESH.md#offline-queue).
-- **Project MCP tools.** The [MCP domain](../packages/service/src/domain/mcp/) owns the project tools end to end:
+- **Project MCP tools.** The [MCP domain](../packages/mcp/src/) owns the project tools end to end:
   transport, source identity, target selection, permissions and effects.
-  [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) takes each tool's description and
+  [project_schema.rs](../packages/mcp/src/servers/project_schema.rs) takes each tool's description and
   input from the `*_schema.rs` modules beside it.
   The agents domain holds what a runtime knows of these servers, under
   [builtin_mcp](../packages/agents/src/builtin_mcp/): the ordered tool lists, the trust granted to an
   attached server and its connection state.
   The spawn schema reads the live provider registry.
-  [spawn_arguments.rs](../packages/service/src/domain/mcp/spawn_arguments.rs) decodes what an agent passes to
+  [spawn_arguments.rs](../packages/mcp/src/spawn_arguments.rs) decodes what an agent passes to
   `project_spawn_session` and normalizes branch modes.
 - **Agent contracts.** [cadencr-agent-api](../packages/agent-api/src/lib.rs) defines runtime
   events, capabilities and sessions, shares catalog caching and CLI error handling,

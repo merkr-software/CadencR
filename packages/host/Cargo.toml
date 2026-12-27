@@ -17,6 +17,7 @@ cadencr-base = { path = "../base" }
 cadencr-conversations = { path = "../conversations" }
 cadencr-editor = { path = "../editor" }
 cadencr-git = { path = "../git" }
+cadencr-mcp = { path = "../mcp" }
 cadencr-mesh = { path = "../mesh" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-plugins = { path = "../plugins" }
@@ -40,7 +41,6 @@ async-trait = "0.1"
 base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
 reqwest = { version = "0.12", features = ["json", "stream"] }
-rmcp = { version = "3.11", features = ["server", "transport-streamable-http-server", "transport-io", "elicitation"] }
 libc = "0.2"
 dotenvy = "0.15"
 # `web-push` depends on `ece -> openssl`. In release builds that previously
@@ -66,6 +66,7 @@ cadencr-base = { path = "../base", features = ["test-support"] }
 cadencr-conversations = { path = "../conversations", features = ["test-support"] }
 cadencr-editor = { path = "../editor", features = ["test-support"] }
 cadencr-git = { path = "../git", features = ["test-support"] }
+cadencr-mcp = { path = "../mcp", features = ["test-support"] }
 cadencr-mesh = { path = "../mesh", features = ["test-support"] }
 cadencr-projects = { path = "../projects", features = ["test-support"] }
 cadencr-schedules = { path = "../schedules", features = ["test-support"] }

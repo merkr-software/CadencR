@@ -744,34 +744,48 @@ mod tests {
     /// alone.
     #[tokio::test]
     async fn control_routes_are_loopback_only_and_peer_routes_never_are() {
+        use super::remote_spa::test_support::{remote_router, renderer, HOST, PEPPER};
+        use crate::domain::mesh::client::NODE_TOKEN_HEADER;
+        use crate::domain::mesh::{node_tokens, scopes::NodeScope};
         use axum::body::Body;
         use axum::http::{Request, StatusCode};
         use tower::ServiceExt;
 
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let pool = crate::shared::test_db::migrated_pool().await;
+        let token = node_tokens::mint(&pool, PEPPER, "peer", &[NodeScope::SessionsSpawn])
+            .await
+            .unwrap();
         let state = crate::app_state::AppState::with_pool(pool);
-        let shared = super::build_api_routes(&state, super::CloneCaller::Remote);
-        let shared = shared.with_state(state.clone());
-        let loopback = super::build_loopback_routes(&state).with_state(state);
-        let status = async |router: &axum::Router, path: &str| {
-            let request = Request::post(path).body(Body::empty()).unwrap();
+        let loopback = super::build_loopback_routes(&state).with_state(state.clone());
+        let renderer = renderer(false);
+        let remote = remote_router(state, renderer.path());
+        let status = async |router: &axum::Router, path: &str, token: Option<&str>| {
+            let mut request = Request::post(path).header("host", HOST);
+            if let Some(token) = token {
+                request = request.header(NODE_TOKEN_HEADER, token);
+            }
+            let request = request.body(Body::empty()).unwrap();
             router.clone().oneshot(request).await.unwrap().status()
         };
+        // A mounted route wants a JSON body.
+        let mounted = StatusCode::UNSUPPORTED_MEDIA_TYPE;
         for control in [
             "/internal/mcp/project/send-message",
             "/internal/mcp/workspace/send-message",
         ] {
-            assert_eq!(status(&shared, control).await, StatusCode::NOT_FOUND);
-            assert_eq!(
-                status(&loopback, control).await,
-                StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                "{control}: mounted, it wants a JSON body"
-            );
+            assert_eq!(status(&loopback, control, None).await, mounted, "{control}");
+            // The remote listener has only its static files there, for GET.
+            let absent = StatusCode::METHOD_NOT_ALLOWED;
+            assert_eq!(status(&remote, control, None).await, absent, "{control}");
         }
         let peer = "/api/mesh/sessions/x/messages";
-        for router in [&shared, &loopback] {
-            assert_eq!(status(router, peer).await, StatusCode::NOT_FOUND);
-        }
+        assert_eq!(status(&remote, peer, Some(&token)).await, mounted);
+        assert_eq!(
+            status(&remote, peer, None).await,
+            StatusCode::UNAUTHORIZED,
+            "only a paired machine is let in"
+        );
+        assert_eq!(status(&loopback, peer, None).await, StatusCode::NOT_FOUND);
     }
 }
 
