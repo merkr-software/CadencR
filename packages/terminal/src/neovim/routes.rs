@@ -10,7 +10,7 @@ use axum::{
 use crate::error::AppError;
 use crate::state::TerminalState;
 
-use super::protocol::{NeovimDetectResponse, NeovimStartResponse, OpenFileRequest};
+use super::protocol::{NeovimStartResponse, OpenFileRequest};
 
 #[utoipa::path(
     post,
@@ -27,32 +27,6 @@ pub async fn start_route(
 ) -> Result<Json<NeovimStartResponse>, AppError> {
     let result = state.neovim_manager.start(feature_id).await?;
     Ok(Json(result))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/neovim/stop",
-    request_body(content = i64, content_type = "application/json"),
-    responses(
-        (status = 200, description = "Stopped"),
-        (status = 404, description = "Not running")
-    )
-)]
-pub async fn stop_route(
-    State(state): State<TerminalState>,
-    Json(feature_id): Json<i64>,
-) -> Result<(), AppError> {
-    state.neovim_manager.stop(feature_id).await
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/neovim/detect",
-    responses((status = 200, body = NeovimDetectResponse))
-)]
-pub async fn detect_route() -> Json<NeovimDetectResponse> {
-    let available = super::service::nvim_available().await;
-    Json(NeovimDetectResponse { available })
 }
 
 /// POST /api/features/{feature_id}/neovim/open
@@ -83,9 +57,7 @@ pub async fn open_file_route(
 
 pub fn routes() -> Router<TerminalState> {
     Router::new()
-        .route("/api/neovim/start", axum::routing::post(start_route))
-        .route("/api/neovim/stop", axum::routing::post(stop_route))
-        .route("/api/neovim/detect", axum::routing::get(detect_route))
+        .route("/api/neovim/start", post(start_route))
         .route(
             "/api/features/{feature_id}/neovim/open",
             post(open_file_route),
@@ -104,14 +76,12 @@ mod tests {
     #[test]
     fn lifecycle_client_requests_use_json() {
         #[derive(OpenApi)]
-        #[openapi(paths(super::start_route, super::stop_route))]
+        #[openapi(paths(super::start_route))]
         struct Api;
 
         let schema = serde_json::to_value(Api::openapi()).unwrap();
-        for path in ["/api/neovim/start", "/api/neovim/stop"] {
-            let content = &schema["paths"][path]["post"]["requestBody"]["content"];
-            assert!(content.get("application/json").is_some());
-            assert!(content.get("text/plain").is_none());
-        }
+        let content = &schema["paths"]["/api/neovim/start"]["post"]["requestBody"]["content"];
+        assert!(content.get("application/json").is_some());
+        assert!(content.get("text/plain").is_none());
     }
 }

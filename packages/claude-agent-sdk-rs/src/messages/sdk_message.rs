@@ -302,17 +302,6 @@ impl SdkMessage {
         }
     }
 
-    /// Returns `true` if this is a `StreamEvent` carrying a `content_block_delta`.
-    pub fn is_content_delta(&self) -> bool {
-        matches!(
-            self,
-            SdkMessage::StreamEvent {
-                event: StreamEventData::ContentBlockDelta { .. },
-                ..
-            }
-        )
-    }
-
     /// Extract `Usage` for context-window tracking.
     ///
     /// Returns usage from `Assistant` messages only — these report per-API-call
@@ -323,16 +312,6 @@ impl SdkMessage {
     pub fn usage(&self) -> Option<&Usage> {
         match self {
             SdkMessage::Assistant { message, .. } => message.usage.as_ref(),
-            _ => None,
-        }
-    }
-
-    /// Extract cumulative usage from the `Result` message (total across all turns).
-    ///
-    /// Use this for cost tracking / billing, NOT for context-window display.
-    pub fn cumulative_usage(&self) -> Option<&Usage> {
-        match self {
-            SdkMessage::Result { usage, .. } => Some(usage),
             _ => None,
         }
     }
@@ -349,15 +328,5 @@ impl SdkMessage {
             }
             _ => None,
         }
-    }
-
-    /// Returns `true` if this is a `compact_boundary` system message.
-    ///
-    /// Cadencr sets the `was_compacted` flag on the session when this is received.
-    pub fn is_compaction(&self) -> bool {
-        matches!(
-            self,
-            SdkMessage::System(SystemMessage::CompactBoundary { .. })
-        )
     }
 }

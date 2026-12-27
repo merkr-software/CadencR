@@ -48,7 +48,6 @@ impl GitMutationGuard {
         Ok(GitMutationPermit {
             guard: Arc::clone(self),
             key,
-            worktree_path: canonical_path,
         })
     }
 
@@ -97,14 +96,6 @@ pub struct GitMutationPermit {
     guard: Arc<GitMutationGuard>,
     /// Registry slot: the owning worktree root.
     key: PathBuf,
-    /// The canonical path the caller asked for, where its Git commands run.
-    worktree_path: PathBuf,
-}
-
-impl GitMutationPermit {
-    pub fn worktree_path(&self) -> &Path {
-        &self.worktree_path
-    }
 }
 
 impl Drop for GitMutationPermit {
@@ -189,17 +180,11 @@ mod tests {
         let second = tempfile::tempdir().unwrap();
         let guard = Arc::new(GitMutationGuard::new());
 
-        let first_permit = guard.try_acquire(first.path()).unwrap();
-        let second_permit = guard.try_acquire(second.path()).unwrap();
+        let _first_permit = guard.try_acquire(first.path()).unwrap();
+        let _second_permit = guard.try_acquire(second.path()).unwrap();
 
-        assert_eq!(
-            first_permit.worktree_path(),
-            first.path().canonicalize().unwrap()
-        );
-        assert_eq!(
-            second_permit.worktree_path(),
-            second.path().canonicalize().unwrap()
-        );
+        assert!(guard.is_active_canonical(&first.path().canonicalize().unwrap()));
+        assert!(guard.is_active_canonical(&second.path().canonicalize().unwrap()));
     }
 
     #[test]
@@ -211,7 +196,7 @@ mod tests {
         let guard = Arc::new(GitMutationGuard::new());
 
         let permit = guard.try_acquire(&project).unwrap();
-        assert_eq!(permit.worktree_path(), project.canonicalize().unwrap());
+        assert!(guard.is_active_canonical(&project.canonicalize().unwrap()));
         assert!(guard.is_active_canonical(&repo.path().canonicalize().unwrap()));
         assert!(matches!(
             guard.try_acquire(repo.path()).unwrap_err(),

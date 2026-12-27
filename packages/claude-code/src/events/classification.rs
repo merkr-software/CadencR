@@ -61,9 +61,7 @@ pub(super) fn classify_message(
             event: map_stream_event(&event),
             parent_tool_use_id,
         },
-        claude_agent_sdk_rs::SdkMessage::ToolUseSummary { data, .. } => {
-            RuntimeEventKind::ToolUseSummary { data }
-        }
+        claude_agent_sdk_rs::SdkMessage::ToolUseSummary { .. } => RuntimeEventKind::ToolUseSummary,
         claude_agent_sdk_rs::SdkMessage::Result {
             is_error,
             subtype,

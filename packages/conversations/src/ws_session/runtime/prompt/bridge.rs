@@ -25,12 +25,8 @@ pub struct PermissionResponse {
     pub request_id: String,
     pub(crate) message_uuid: Option<String>,
     pub(crate) decision: PermissionDecision,
-    #[allow(dead_code)]
-    pub(crate) option_id: Option<String>,
     pub(crate) feedback: Option<String>,
     pub(crate) updated_input: Option<serde_json::Value>,
-    #[allow(dead_code)]
-    pub(crate) is_approval_gate: bool,
 }
 
 pub(crate) struct WsBridgeCanUseTool {
@@ -391,10 +387,8 @@ mod tests {
             request_id: request_id.into(),
             message_uuid: None,
             decision,
-            option_id: None,
             feedback: None,
             updated_input: None,
-            is_approval_gate: false,
         }
     }
 

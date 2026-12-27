@@ -1,4 +1,4 @@
-use super::models::{AgentProviderSettings, ModelSettings, Setting};
+use super::models::Setting;
 use super::repository;
 use crate::error::AppError;
 use sqlx::SqlitePool;
@@ -15,20 +15,12 @@ pub async fn list_settings(pool: &SqlitePool) -> Result<Vec<Setting>, AppError> 
     repository::list_settings(pool).await
 }
 
-pub async fn get_model_settings(pool: &SqlitePool) -> Result<ModelSettings, AppError> {
-    repository::get_model_settings(pool).await
-}
-
 pub async fn set_model_setting(
     pool: &SqlitePool,
     agent_type: &str,
     model_id: &str,
 ) -> Result<(), AppError> {
     repository::set_model_setting(pool, agent_type, model_id).await
-}
-
-pub async fn get_provider_settings(pool: &SqlitePool) -> Result<AgentProviderSettings, AppError> {
-    repository::get_provider_settings(pool).await
 }
 
 pub async fn set_provider_setting(

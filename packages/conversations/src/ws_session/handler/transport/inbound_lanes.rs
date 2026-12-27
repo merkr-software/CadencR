@@ -222,7 +222,7 @@ impl<E: Send + 'static> InboundLanes<E> {
         self.control = None;
         self.concurrent = None;
         // Once the peer has closed, the workers own the drain. Cancelling
-        // the waiter must not interrupt an accepted draft save or destroy.
+        // the waiter must not interrupt an accepted history write or destroy.
         for worker in std::mem::take(&mut self.workers) {
             if let Err(join_error) = worker.await {
                 error!(%join_error, "WebSocket command lane ended abnormally");

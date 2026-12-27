@@ -33,10 +33,6 @@ impl WireRoute {
             to_agent: vec![message],
         }
     }
-
-    pub fn dropped() -> Self {
-        Self::default()
-    }
 }
 
 /// A sender the transform keeps to reach the client on its own (a message the

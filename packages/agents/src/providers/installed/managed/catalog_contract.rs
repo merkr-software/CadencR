@@ -4,7 +4,6 @@ use super::mixed_catalog::SignedMixedCatalog;
 use super::{ManagedProviderIndex, ManagedProviderPackage, SignedManagedProviderIndex};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 #[derive(Debug, Clone, Deserialize, Serialize, utoipa::ToSchema)]
 #[serde(untagged)]
@@ -28,18 +27,6 @@ impl SignedProviderCatalog {
         match self {
             Self::Legacy(index) => index,
             Self::Mixed(_) => panic!("legacy test fixture required"),
-        }
-    }
-    pub fn payload_value(&self) -> Result<Value, serde_json::Error> {
-        match self {
-            Self::Legacy(index) => serde_json::to_value(&index.signed),
-            Self::Mixed(index) => serde_json::to_value(&index.signed),
-        }
-    }
-    pub fn schema_version(&self) -> u32 {
-        match self {
-            Self::Legacy(index) => index.signed.schema_version,
-            Self::Mixed(index) => index.signed.schema_version,
         }
     }
     /// Metadata view only. Callers must establish signature trust first.

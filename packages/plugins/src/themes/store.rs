@@ -235,20 +235,6 @@ pub async fn write_new(
     Ok(())
 }
 
-/// Replace a theme's file with `content` verbatim.
-///
-/// Deliberately accepts content that fails validation: the user is editing, and
-/// a rejected save would mean a half-finished edit could never be persisted.
-/// The returned theme carries the issues, and an invalid theme is simply never
-/// applied — the gate lives on load, where it protects the UI.
-pub async fn write(id: &str, content: &str) -> Result<UserTheme, AppError> {
-    // Read first so an unknown id is a 404 rather than a silent create: `write`
-    // replaces an existing theme, `create` makes new ones.
-    get(id).await?;
-    write_file(&paths::theme_dir(id)?, content)?;
-    get(id).await
-}
-
 /// To the trash, not gone. The folder is a git repository the user built a
 /// theme in — the palette, its history and the conversation about it — so a
 /// mis-click has to be recoverable the way it is everywhere else on their
@@ -320,6 +306,12 @@ mod tests {
             .expect("creates")
     }
 
+    /// What an editor or an agent does to a theme's file.
+    async fn edit_on_disk(id: &str, content: &str) -> UserTheme {
+        write_file(&paths::theme_dir(id).expect("valid id"), content).expect("writes");
+        get(id).await.expect("reads back")
+    }
+
     #[tokio::test]
     async fn listing_an_absent_themes_dir_is_empty_not_an_error() {
         assert!(list().await.expect("lists").is_empty());
@@ -359,7 +351,7 @@ mod tests {
             .insert("--background".into(), "hsl(var(--foreground))".into());
         let broken = serde_json::to_string_pretty(&document).expect("serializes");
 
-        let theme = write("my-theme", &broken).await.expect("writes anyway");
+        let theme = edit_on_disk("my-theme", &broken).await;
         assert!(
             theme.theme.is_none(),
             "invalid theme must not be applicable"
@@ -380,7 +372,7 @@ mod tests {
     #[tokio::test]
     async fn a_file_that_is_not_json_reports_a_document_level_issue() {
         create_dracula("My Theme").await;
-        let theme = write("my-theme", "{ nope").await.expect("writes anyway");
+        let theme = edit_on_disk("my-theme", "{ nope").await;
         assert!(theme.theme.is_none());
         assert_eq!(theme.label, None, "an unparseable file has no name to show");
         assert_eq!(theme.issues.len(), 1);
@@ -388,8 +380,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn writing_or_deleting_an_unknown_theme_is_a_404() {
-        assert!(write("nope", "{}").await.is_err());
+    async fn deleting_an_unknown_theme_is_a_404() {
         assert!(delete("nope").await.is_err());
     }
 
@@ -472,7 +463,7 @@ mod tests {
         let created = create_dracula("My Theme").await;
         let broken = created.content.replace("\"chassis\"", "\"chasis\"");
 
-        let theme = write("my-theme", &broken).await.expect("writes anyway");
+        let theme = edit_on_disk("my-theme", &broken).await;
 
         assert!(theme.theme.is_none(), "an unknown key must not be applied");
         assert_eq!(theme.label.as_deref(), Some("My Theme"));
@@ -513,9 +504,7 @@ mod tests {
             .remove("$schema")
             .expect("was written");
 
-        let theme = write("my-theme", &document.to_string())
-            .await
-            .expect("writes");
+        let theme = edit_on_disk("my-theme", &document.to_string()).await;
         assert_eq!(theme.theme.expect("still valid").schema, None);
         assert!(theme.issues.is_empty());
     }
@@ -532,9 +521,7 @@ mod tests {
             .remove("chrome")
             .expect("chrome was written");
 
-        let theme = write("my-theme", &document.to_string())
-            .await
-            .expect("writes");
+        let theme = edit_on_disk("my-theme", &document.to_string()).await;
         assert_eq!(
             theme.theme.expect("still valid").chrome,
             ThemeChrome::default()

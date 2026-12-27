@@ -2,15 +2,12 @@
 //! glob re-exports the per-test files rely on, the in-memory mock runtime
 //! sessions, and the small `make_*` / `init_session*` helpers.
 
-#![allow(unused_imports)]
-
 // Re-export the handler-internal helpers and types the tests reach for.
 // `super::super` is the `handler` module; these mirror the imports the
 // pre-split inline `tests` module pulled in via `super::*`.
 pub(super) use super::super::dispatch::dispatch_envelope;
 pub(super) use super::super::helpers::{
-    default_permission_mode, default_permission_mode_wire, parse_permission_mode, parse_session_id,
-    persist_and_close_query, post_plan_approval_mode_wire, send_error, send_runtime_session_id,
+    default_permission_mode, parse_permission_mode, parse_session_id, post_plan_approval_mode_wire,
 };
 pub(super) use super::super::session_prompt;
 pub(super) use super::super::types::{QueryState, SdkHandle, SdkSessions, SessionConfig, WsSender};
@@ -20,6 +17,7 @@ pub(super) use crate::state::ConversationsContext;
 pub(super) use crate::ws_session::persistence::WsSessionPersistence;
 pub(super) use crate::ws_session::protocol::*;
 pub(super) use axum::extract::ws::Message;
+pub(super) use cadencr_agents::permission_modes::default_permission_mode_wire;
 pub(super) use std::collections::HashMap;
 pub(super) use std::path::{Path, PathBuf};
 pub(super) use std::sync::atomic::AtomicBool;
@@ -29,7 +27,6 @@ pub(super) use tokio::sync::{mpsc, Mutex, RwLock};
 pub(super) use cadencr_agents::adapter::{
     AgentRuntimeSession, RuntimeAccessMode, RuntimeError, RuntimeEvent, RuntimeEventKind,
     RuntimeMcpServerStatus, RuntimeMessageRx, RuntimePermissionMode, RuntimeSessionHandle,
-    RuntimeSessionWeakHandle,
 };
 pub(super) use cadencr_claude_code::ClaudeCodeSession;
 pub(super) use claude_agent_sdk_rs::Query;

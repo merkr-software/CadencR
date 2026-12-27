@@ -88,11 +88,6 @@ pub struct VerifiedRevision {
     pub facts: ManagedFacts,
 }
 impl VerifiedRevision {
-    /// The hash consent is recorded against, the signed binary included.
-    pub fn permissions_hash(&self) -> String {
-        self.asked().permissions_hash()
-    }
-
     /// What it asks the user to accept.
     pub fn asked(&self) -> Asked<'_> {
         self.facts.asked(&self.manifest)
@@ -489,7 +484,7 @@ pub(super) mod tests {
         }
         assert!(!trusted.files.contains_key(&tab.cmd), "never a web asset");
         assert_ne!(
-            trusted.revision.permissions_hash(),
+            trusted.revision.asked().permissions_hash(),
             trusted.revision.manifest.permissions_hash(),
             "consent binds the signed binary"
         );

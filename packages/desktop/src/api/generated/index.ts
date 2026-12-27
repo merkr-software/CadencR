@@ -1213,11 +1213,6 @@ export interface CheckoutBody {
   refuse_work_in_progress?: boolean;
 }
 
-export interface CheckoutValidateBody {
-  branch: string;
-  project_id: number;
-}
-
 export interface ClaudeCodeSuccessResponse {
   ok: boolean;
 }
@@ -2475,17 +2470,6 @@ export interface CreateThemeResponse {
   workspace: ThemeWorkspace;
 }
 
-export interface CreateWorktreeBody {
-  feature_id: number;
-  feature_title: string;
-  project_id: number;
-}
-
-export interface CreateWorktreeResponse {
-  branch: string;
-  worktree_path: string;
-}
-
 /**
  * The most recent run for an `(action, feature)` pair, embedded in
  * [`CustomAction`] so the header bar can paint status dots from a single
@@ -2688,30 +2672,6 @@ export interface DiffViewedFile {
   file_path: string;
   id: number;
   viewed_at: string;
-}
-
-export interface DraftGetPayload {
-  session_id: number;
-}
-
-export interface DraftResponse {
-  /** @nullable */
-  draftPrompt?: string | null;
-}
-
-export interface DraftResultPayload {
-  /** @nullable */
-  draft?: string | null;
-}
-
-export interface DraftSavePayload {
-  /** @nullable */
-  draft?: string | null;
-  session_id: number;
-}
-
-export interface DraftSavedPayload {
-  success: boolean;
 }
 
 export interface DuplicateManagedThemeRequest {
@@ -3209,13 +3169,6 @@ export interface FeatureLayoutsSuccessResponse {
   success: boolean;
 }
 
-/**
- * Per-feature model overrides. ws-session uses `session`.
- */
-export interface FeatureModelSettings {
-  session: string;
-}
-
 export interface FeaturePendingGateResponse {
   /** `permission` | `question` | `plan` */
   kind: string;
@@ -3427,7 +3380,6 @@ export const TrackedFeature = {
   git_push: "git_push",
   git_merge: "git_merge",
   git_checkout: "git_checkout",
-  git_branch_delete: "git_branch_delete",
   git_stage: "git_stage",
   git_stash: "git_stash",
   git_update_branch: "git_update_branch",
@@ -3564,14 +3516,12 @@ export interface FileBlobSha {
 export interface FileContent {
   /**
    * True if either side holds a NUL byte in its first 8 KB or is not valid
-   * UTF-8 — the same verdict `GET /api/git/file-content` reaches. A side
-   * over 16 MiB, which that endpoint refuses, is judged on its first 8 KB.
+   * UTF-8. The content fields are then `None`.
    */
   is_binary: boolean;
   /**
-   * True if the file is too large to render automatically. When true the
-   * frontend shows a placeholder and the content fields may be `None` in
-   * batch responses (the single-file endpoint always returns content).
+   * True if the file is too large to render automatically: the frontend
+   * shows a placeholder until the user opts in.
    */
   is_large: boolean;
   /** @nullable */
@@ -3587,20 +3537,6 @@ export interface FileContent {
    * Byte size of the file at the old ref (0 if absent).
    * @minimum 0
    */
-  old_size: number;
-}
-
-export interface FileContentBatchItem {
-  file_path: string;
-  is_binary: boolean;
-  is_large: boolean;
-  /** @nullable */
-  new_content?: string | null;
-  /** @minimum 0 */
-  new_size: number;
-  /** @nullable */
-  old_content?: string | null;
-  /** @minimum 0 */
   old_size: number;
 }
 
@@ -3753,15 +3689,6 @@ export interface ForgeConversationLink {
   repository: string;
 }
 
-export interface ForgeHostConfig {
-  /** @nullable */
-  api_base_url?: string | null;
-  kind: GitHost;
-  use_cli_auth?: boolean;
-  /** @nullable */
-  username?: string | null;
-}
-
 export interface ForgeTokenDeleteResponse {
   deleted: boolean;
 }
@@ -3827,16 +3754,6 @@ export interface GateClosedPayload {
   /** @nullable */
   request_id?: string | null;
   session_id: string;
-}
-
-export interface GetFileContentBatchBody {
-  /** @nullable */
-  commit_sha?: string | null;
-  feature_id: number;
-  file_paths: string[];
-  mode: string;
-  /** @nullable */
-  target_branch?: string | null;
 }
 
 export interface GitCapability {
@@ -4112,10 +4029,6 @@ export const GoalStatus = {
   budget_limited: "budget_limited",
   complete: "complete",
 } as const;
-
-export interface HasUncommittedChangesResponse {
-  has_changes: boolean;
-}
 
 export interface HealthResponse {
   /**
@@ -5361,11 +5274,6 @@ export interface MergeChoice {
   method?: MergeChoiceMethod;
 }
 
-export interface MergeConflictResult {
-  conflict_files: string[];
-  has_conflicts: boolean;
-}
-
 export type MergeMode = (typeof MergeMode)[keyof typeof MergeMode];
 
 export const MergeMode = {
@@ -5623,11 +5531,6 @@ export interface ModelSetPayload {
   session_id: string;
 }
 
-export interface ModelSettings {
-  auto_name: string;
-  session: string;
-}
-
 export interface MovePathRequest {
   /** @nullable */
   feature_id?: number | null;
@@ -5642,10 +5545,6 @@ export interface MovePathRequest {
 
 export interface MovePathResponse {
   new_path: string;
-}
-
-export interface NeovimDetectResponse {
-  available: boolean;
 }
 
 /**
@@ -5788,11 +5687,6 @@ export interface OpenLspSessionResponse {
    * `GET /api/lsp/sessions/{session_id}/connect` to WebSocket.
    */
   session_id: string;
-}
-
-export interface OriginalBranchResponse {
-  original_branch: string;
-  worktree_branch: string;
 }
 
 /**
@@ -7832,11 +7726,6 @@ export interface ProviderSetPayload {
   session_id: string;
 }
 
-export interface ProviderSettings {
-  auto_name: string;
-  session: string;
-}
-
 /**
  * Work currently running for a provider.
  */
@@ -8710,11 +8599,6 @@ export interface RetryArchiveCleanupRequest {
   skip_destroy_commands?: boolean;
 }
 
-export interface RetryWorktreeBody {
-  feature_id: number;
-  project_id: number;
-}
-
 export interface RetryWorktreeSetupOkPayload {
   feature_id: number;
 }
@@ -8849,15 +8733,6 @@ export interface RuntimeSessionIdPayload {
   runtime_session_id: string;
   /** Canonical Cadencr session binding, required when this event is mirrored by feature. */
   session_id: string;
-}
-
-export interface SaveDraftRequest {
-  /** @nullable */
-  draft?: string | null;
-}
-
-export interface SaveDraftResponse {
-  success: boolean;
 }
 
 /**
@@ -9227,10 +9102,6 @@ export interface SessionConfigSetPayload {
 
 export interface SessionConfigSnapshotPayload {
   config: RuntimeSessionConfigSnapshot;
-  session_id: string;
-}
-
-export interface SessionDeletedPayload {
   session_id: string;
 }
 
@@ -10197,11 +10068,6 @@ export interface UpdateTitleRequest {
   title: string;
 }
 
-export interface UpdatedResponse {
-  /** @minimum 0 */
-  updated: number;
-}
-
 export interface UpsertCustomModelRequest {
   /** @nullable */
   default_effort_level?: string | null;
@@ -10346,13 +10212,6 @@ export interface WorkingDirResponse {
   path?: string | null;
 }
 
-export interface WorktreeInfo {
-  branch: string;
-  head: string;
-  is_bare: boolean;
-  path: string;
-}
-
 export interface WriteFileRequest {
   content: string;
   /** Last observed revision, or "missing" for exclusive creation. */
@@ -10375,14 +10234,6 @@ export interface WriteSettingsFileRequest {
 
 export interface WriteSettingsFileResponse {
   warnings: SettingWarning[];
-}
-
-export interface WriteThemeRequest {
-  content: string;
-}
-
-export interface WriteThemeResponse {
-  theme: UserTheme;
 }
 
 /**
@@ -10414,7 +10265,6 @@ export const WsSessionAction = {
   ended: "ended",
   error: "error",
   warning: "warning",
-  deleted: "deleted",
   cleared: "cleared",
   lifecycle: "lifecycle",
   retry_worktree_setupok: "retry_worktree_setup.ok",
@@ -10423,8 +10273,6 @@ export const WsSessionAction = {
   user_message: "user_message",
   historyresult: "history.result",
   historyadded: "history.added",
-  draftresult: "draft.result",
-  draftsaved: "draft.saved",
   access_modechanged: "access_mode.changed",
   providersetok: "provider.set.ok",
   compactstarted: "compact.started",
@@ -10703,7 +10551,7 @@ export type WsSessionCommandOneOfFourthreeAction =
   (typeof WsSessionCommandOneOfFourthreeAction)[keyof typeof WsSessionCommandOneOfFourthreeAction];
 
 export const WsSessionCommandOneOfFourthreeAction = {
-  delete: "delete",
+  clear: "clear",
 } as const;
 
 export type WsSessionCommandOneOfFourthree = {
@@ -10715,71 +10563,35 @@ export type WsSessionCommandOneOfFourfiveAction =
   (typeof WsSessionCommandOneOfFourfiveAction)[keyof typeof WsSessionCommandOneOfFourfiveAction];
 
 export const WsSessionCommandOneOfFourfiveAction = {
-  clear: "clear",
+  historyget: "history.get",
 } as const;
 
 export type WsSessionCommandOneOfFourfive = {
   action: WsSessionCommandOneOfFourfiveAction;
-  payload: SessionActionPayload;
+  payload: HistoryGetPayload;
 };
 
 export type WsSessionCommandOneOfFoursevenAction =
   (typeof WsSessionCommandOneOfFoursevenAction)[keyof typeof WsSessionCommandOneOfFoursevenAction];
 
 export const WsSessionCommandOneOfFoursevenAction = {
-  historyget: "history.get",
+  historyadd: "history.add",
 } as const;
 
 export type WsSessionCommandOneOfFourseven = {
   action: WsSessionCommandOneOfFoursevenAction;
-  payload: HistoryGetPayload;
+  payload: HistoryAddPayload;
 };
 
 export type WsSessionCommandOneOfFournineAction =
   (typeof WsSessionCommandOneOfFournineAction)[keyof typeof WsSessionCommandOneOfFournineAction];
 
 export const WsSessionCommandOneOfFournineAction = {
-  historyadd: "history.add",
+  retry_worktree_setup: "retry_worktree_setup",
 } as const;
 
 export type WsSessionCommandOneOfFournine = {
   action: WsSessionCommandOneOfFournineAction;
-  payload: HistoryAddPayload;
-};
-
-export type WsSessionCommandOneOfFiveoneAction =
-  (typeof WsSessionCommandOneOfFiveoneAction)[keyof typeof WsSessionCommandOneOfFiveoneAction];
-
-export const WsSessionCommandOneOfFiveoneAction = {
-  draftget: "draft.get",
-} as const;
-
-export type WsSessionCommandOneOfFiveone = {
-  action: WsSessionCommandOneOfFiveoneAction;
-  payload: DraftGetPayload;
-};
-
-export type WsSessionCommandOneOfFivethreeAction =
-  (typeof WsSessionCommandOneOfFivethreeAction)[keyof typeof WsSessionCommandOneOfFivethreeAction];
-
-export const WsSessionCommandOneOfFivethreeAction = {
-  draftsave: "draft.save",
-} as const;
-
-export type WsSessionCommandOneOfFivethree = {
-  action: WsSessionCommandOneOfFivethreeAction;
-  payload: DraftSavePayload;
-};
-
-export type WsSessionCommandOneOfFivefiveAction =
-  (typeof WsSessionCommandOneOfFivefiveAction)[keyof typeof WsSessionCommandOneOfFivefiveAction];
-
-export const WsSessionCommandOneOfFivefiveAction = {
-  retry_worktree_setup: "retry_worktree_setup",
-} as const;
-
-export type WsSessionCommandOneOfFivefive = {
-  action: WsSessionCommandOneOfFivefiveAction;
   payload: RetryWorktreeSetupPayload;
 };
 
@@ -10811,10 +10623,7 @@ export type WsSessionCommand =
   | WsSessionCommandOneOfFourthree
   | WsSessionCommandOneOfFourfive
   | WsSessionCommandOneOfFourseven
-  | WsSessionCommandOneOfFournine
-  | WsSessionCommandOneOfFiveone
-  | WsSessionCommandOneOfFivethree
-  | WsSessionCommandOneOfFivefive;
+  | WsSessionCommandOneOfFournine;
 
 export type WsSessionEventOneOfAction =
   (typeof WsSessionEventOneOfAction)[keyof typeof WsSessionEventOneOfAction];
@@ -10952,371 +10761,335 @@ export type WsSessionEventOneOfTwothreeAction =
   (typeof WsSessionEventOneOfTwothreeAction)[keyof typeof WsSessionEventOneOfTwothreeAction];
 
 export const WsSessionEventOneOfTwothreeAction = {
-  deleted: "deleted",
+  cleared: "cleared",
 } as const;
 
 export type WsSessionEventOneOfTwothree = {
   action: WsSessionEventOneOfTwothreeAction;
-  payload: SessionDeletedPayload;
+  payload: SessionClearedPayload;
 };
 
 export type WsSessionEventOneOfTwofiveAction =
   (typeof WsSessionEventOneOfTwofiveAction)[keyof typeof WsSessionEventOneOfTwofiveAction];
 
 export const WsSessionEventOneOfTwofiveAction = {
-  cleared: "cleared",
+  lifecycle: "lifecycle",
 } as const;
 
 export type WsSessionEventOneOfTwofive = {
   action: WsSessionEventOneOfTwofiveAction;
-  payload: SessionClearedPayload;
+  payload: SessionLifecyclePayload;
 };
 
 export type WsSessionEventOneOfTwosevenAction =
   (typeof WsSessionEventOneOfTwosevenAction)[keyof typeof WsSessionEventOneOfTwosevenAction];
 
 export const WsSessionEventOneOfTwosevenAction = {
-  lifecycle: "lifecycle",
+  retry_worktree_setupok: "retry_worktree_setup.ok",
 } as const;
 
 export type WsSessionEventOneOfTwoseven = {
   action: WsSessionEventOneOfTwosevenAction;
-  payload: SessionLifecyclePayload;
+  payload: RetryWorktreeSetupOkPayload;
 };
 
 export type WsSessionEventOneOfTwonineAction =
   (typeof WsSessionEventOneOfTwonineAction)[keyof typeof WsSessionEventOneOfTwonineAction];
 
 export const WsSessionEventOneOfTwonineAction = {
-  retry_worktree_setupok: "retry_worktree_setup.ok",
+  gateclosed: "gate.closed",
 } as const;
 
 export type WsSessionEventOneOfTwonine = {
   action: WsSessionEventOneOfTwonineAction;
-  payload: RetryWorktreeSetupOkPayload;
+  payload: GateClosedPayload;
 };
 
 export type WsSessionEventOneOfThreeoneAction =
   (typeof WsSessionEventOneOfThreeoneAction)[keyof typeof WsSessionEventOneOfThreeoneAction];
 
 export const WsSessionEventOneOfThreeoneAction = {
-  gateclosed: "gate.closed",
+  mcp_servers: "mcp_servers",
 } as const;
 
 export type WsSessionEventOneOfThreeone = {
   action: WsSessionEventOneOfThreeoneAction;
-  payload: GateClosedPayload;
+  payload: SessionMcpServersPayload;
 };
 
 export type WsSessionEventOneOfThreethreeAction =
   (typeof WsSessionEventOneOfThreethreeAction)[keyof typeof WsSessionEventOneOfThreethreeAction];
 
 export const WsSessionEventOneOfThreethreeAction = {
-  mcp_servers: "mcp_servers",
+  user_message: "user_message",
 } as const;
 
 export type WsSessionEventOneOfThreethree = {
   action: WsSessionEventOneOfThreethreeAction;
-  payload: SessionMcpServersPayload;
+  payload: UserMessagePayload;
 };
 
 export type WsSessionEventOneOfThreefiveAction =
   (typeof WsSessionEventOneOfThreefiveAction)[keyof typeof WsSessionEventOneOfThreefiveAction];
 
 export const WsSessionEventOneOfThreefiveAction = {
-  user_message: "user_message",
+  historyresult: "history.result",
 } as const;
 
 export type WsSessionEventOneOfThreefive = {
   action: WsSessionEventOneOfThreefiveAction;
-  payload: UserMessagePayload;
+  payload: HistoryResultPayload;
 };
 
 export type WsSessionEventOneOfThreesevenAction =
   (typeof WsSessionEventOneOfThreesevenAction)[keyof typeof WsSessionEventOneOfThreesevenAction];
 
 export const WsSessionEventOneOfThreesevenAction = {
-  historyresult: "history.result",
+  historyadded: "history.added",
 } as const;
 
 export type WsSessionEventOneOfThreeseven = {
   action: WsSessionEventOneOfThreesevenAction;
-  payload: HistoryResultPayload;
+  payload: HistoryAddedPayload;
 };
 
 export type WsSessionEventOneOfThreenineAction =
   (typeof WsSessionEventOneOfThreenineAction)[keyof typeof WsSessionEventOneOfThreenineAction];
 
 export const WsSessionEventOneOfThreenineAction = {
-  historyadded: "history.added",
+  access_modechanged: "access_mode.changed",
 } as const;
 
 export type WsSessionEventOneOfThreenine = {
   action: WsSessionEventOneOfThreenineAction;
-  payload: HistoryAddedPayload;
+  payload: ModeChangedPayload;
 };
 
 export type WsSessionEventOneOfFouroneAction =
   (typeof WsSessionEventOneOfFouroneAction)[keyof typeof WsSessionEventOneOfFouroneAction];
 
 export const WsSessionEventOneOfFouroneAction = {
-  draftresult: "draft.result",
+  providersetok: "provider.set.ok",
 } as const;
 
 export type WsSessionEventOneOfFourone = {
   action: WsSessionEventOneOfFouroneAction;
-  payload: DraftResultPayload;
+  payload: ProviderSetOkPayload;
 };
 
 export type WsSessionEventOneOfFourthreeAction =
   (typeof WsSessionEventOneOfFourthreeAction)[keyof typeof WsSessionEventOneOfFourthreeAction];
 
 export const WsSessionEventOneOfFourthreeAction = {
-  draftsaved: "draft.saved",
+  compactstarted: "compact.started",
 } as const;
 
 export type WsSessionEventOneOfFourthree = {
   action: WsSessionEventOneOfFourthreeAction;
-  payload: DraftSavedPayload;
+  payload: SessionCompactStartedPayload;
 };
 
 export type WsSessionEventOneOfFourfiveAction =
   (typeof WsSessionEventOneOfFourfiveAction)[keyof typeof WsSessionEventOneOfFourfiveAction];
 
 export const WsSessionEventOneOfFourfiveAction = {
-  access_modechanged: "access_mode.changed",
+  compactstopped: "compact.stopped",
 } as const;
 
 export type WsSessionEventOneOfFourfive = {
   action: WsSessionEventOneOfFourfiveAction;
-  payload: ModeChangedPayload;
+  payload: SessionCompactStoppedPayload;
 };
 
 export type WsSessionEventOneOfFoursevenAction =
   (typeof WsSessionEventOneOfFoursevenAction)[keyof typeof WsSessionEventOneOfFoursevenAction];
 
 export const WsSessionEventOneOfFoursevenAction = {
-  providersetok: "provider.set.ok",
+  modelsetok: "model.set.ok",
 } as const;
 
 export type WsSessionEventOneOfFourseven = {
   action: WsSessionEventOneOfFoursevenAction;
-  payload: ProviderSetOkPayload;
+  payload: ModelSetOkPayload;
 };
 
 export type WsSessionEventOneOfFournineAction =
   (typeof WsSessionEventOneOfFournineAction)[keyof typeof WsSessionEventOneOfFournineAction];
 
 export const WsSessionEventOneOfFournineAction = {
-  compactstarted: "compact.started",
+  effortsetok: "effort.set.ok",
 } as const;
 
 export type WsSessionEventOneOfFournine = {
   action: WsSessionEventOneOfFournineAction;
-  payload: SessionCompactStartedPayload;
+  payload: EffortSetOkPayload;
 };
 
 export type WsSessionEventOneOfFiveoneAction =
   (typeof WsSessionEventOneOfFiveoneAction)[keyof typeof WsSessionEventOneOfFiveoneAction];
 
 export const WsSessionEventOneOfFiveoneAction = {
-  compactstopped: "compact.stopped",
+  configsnapshot: "config.snapshot",
 } as const;
 
 export type WsSessionEventOneOfFiveone = {
   action: WsSessionEventOneOfFiveoneAction;
-  payload: SessionCompactStoppedPayload;
+  payload: SessionConfigSnapshotPayload;
 };
 
 export type WsSessionEventOneOfFivethreeAction =
   (typeof WsSessionEventOneOfFivethreeAction)[keyof typeof WsSessionEventOneOfFivethreeAction];
 
 export const WsSessionEventOneOfFivethreeAction = {
-  modelsetok: "model.set.ok",
+  fast_modesetok: "fast_mode.set.ok",
 } as const;
 
 export type WsSessionEventOneOfFivethree = {
   action: WsSessionEventOneOfFivethreeAction;
-  payload: ModelSetOkPayload;
+  payload: FastModeSetOkPayload;
 };
 
 export type WsSessionEventOneOfFivefiveAction =
   (typeof WsSessionEventOneOfFivefiveAction)[keyof typeof WsSessionEventOneOfFivefiveAction];
 
 export const WsSessionEventOneOfFivefiveAction = {
-  effortsetok: "effort.set.ok",
+  modechanged: "mode.changed",
 } as const;
 
 export type WsSessionEventOneOfFivefive = {
   action: WsSessionEventOneOfFivefiveAction;
-  payload: EffortSetOkPayload;
+  payload: ModeChangedPayload;
 };
 
 export type WsSessionEventOneOfFivesevenAction =
   (typeof WsSessionEventOneOfFivesevenAction)[keyof typeof WsSessionEventOneOfFivesevenAction];
 
 export const WsSessionEventOneOfFivesevenAction = {
-  configsnapshot: "config.snapshot",
+  profilechanged: "profile.changed",
 } as const;
 
 export type WsSessionEventOneOfFiveseven = {
   action: WsSessionEventOneOfFivesevenAction;
-  payload: SessionConfigSnapshotPayload;
+  payload: ProfileChangedPayload;
 };
 
 export type WsSessionEventOneOfFivenineAction =
   (typeof WsSessionEventOneOfFivenineAction)[keyof typeof WsSessionEventOneOfFivenineAction];
 
 export const WsSessionEventOneOfFivenineAction = {
-  fast_modesetok: "fast_mode.set.ok",
+  runtime_overrideschanged: "runtime_overrides.changed",
 } as const;
 
 export type WsSessionEventOneOfFivenine = {
   action: WsSessionEventOneOfFivenineAction;
-  payload: FastModeSetOkPayload;
+  payload: RuntimeOverridesChangedPayload;
 };
 
 export type WsSessionEventOneOfSixoneAction =
   (typeof WsSessionEventOneOfSixoneAction)[keyof typeof WsSessionEventOneOfSixoneAction];
 
 export const WsSessionEventOneOfSixoneAction = {
-  modechanged: "mode.changed",
+  branchrewound: "branch.rewound",
 } as const;
 
 export type WsSessionEventOneOfSixone = {
   action: WsSessionEventOneOfSixoneAction;
-  payload: ModeChangedPayload;
+  payload: BranchRewoundPayload;
 };
 
 export type WsSessionEventOneOfSixthreeAction =
   (typeof WsSessionEventOneOfSixthreeAction)[keyof typeof WsSessionEventOneOfSixthreeAction];
 
 export const WsSessionEventOneOfSixthreeAction = {
-  profilechanged: "profile.changed",
+  branchforked: "branch.forked",
 } as const;
 
 export type WsSessionEventOneOfSixthree = {
   action: WsSessionEventOneOfSixthreeAction;
-  payload: ProfileChangedPayload;
+  payload: BranchForkedPayload;
 };
 
 export type WsSessionEventOneOfSixfiveAction =
   (typeof WsSessionEventOneOfSixfiveAction)[keyof typeof WsSessionEventOneOfSixfiveAction];
 
 export const WsSessionEventOneOfSixfiveAction = {
-  runtime_overrideschanged: "runtime_overrides.changed",
+  runtime_session_id: "runtime_session_id",
 } as const;
 
 export type WsSessionEventOneOfSixfive = {
   action: WsSessionEventOneOfSixfiveAction;
-  payload: RuntimeOverridesChangedPayload;
+  payload: RuntimeSessionIdPayload;
 };
 
 export type WsSessionEventOneOfSixsevenAction =
   (typeof WsSessionEventOneOfSixsevenAction)[keyof typeof WsSessionEventOneOfSixsevenAction];
 
 export const WsSessionEventOneOfSixsevenAction = {
-  branchrewound: "branch.rewound",
+  permissionrequest: "permission.request",
 } as const;
 
 export type WsSessionEventOneOfSixseven = {
   action: WsSessionEventOneOfSixsevenAction;
-  payload: BranchRewoundPayload;
+  payload: PermissionRequestPayload;
 };
 
 export type WsSessionEventOneOfSixnineAction =
   (typeof WsSessionEventOneOfSixnineAction)[keyof typeof WsSessionEventOneOfSixnineAction];
 
 export const WsSessionEventOneOfSixnineAction = {
-  branchforked: "branch.forked",
+  prompt_received: "prompt_received",
 } as const;
 
 export type WsSessionEventOneOfSixnine = {
   action: WsSessionEventOneOfSixnineAction;
-  payload: BranchForkedPayload;
+  payload: PromptReceivedPayload;
 };
 
 export type WsSessionEventOneOfSevenoneAction =
   (typeof WsSessionEventOneOfSevenoneAction)[keyof typeof WsSessionEventOneOfSevenoneAction];
 
 export const WsSessionEventOneOfSevenoneAction = {
-  runtime_session_id: "runtime_session_id",
+  stream_status: "stream_status",
 } as const;
 
 export type WsSessionEventOneOfSevenone = {
   action: WsSessionEventOneOfSevenoneAction;
-  payload: RuntimeSessionIdPayload;
+  payload: SessionStreamStatusPayload;
 };
 
 export type WsSessionEventOneOfSeventhreeAction =
   (typeof WsSessionEventOneOfSeventhreeAction)[keyof typeof WsSessionEventOneOfSeventhreeAction];
 
 export const WsSessionEventOneOfSeventhreeAction = {
-  permissionrequest: "permission.request",
+  persistence_status: "persistence_status",
 } as const;
 
 export type WsSessionEventOneOfSeventhree = {
   action: WsSessionEventOneOfSeventhreeAction;
-  payload: PermissionRequestPayload;
+  payload: SessionPersistenceStatusPayload;
 };
 
 export type WsSessionEventOneOfSevenfiveAction =
   (typeof WsSessionEventOneOfSevenfiveAction)[keyof typeof WsSessionEventOneOfSevenfiveAction];
 
 export const WsSessionEventOneOfSevenfiveAction = {
-  prompt_received: "prompt_received",
+  subagent_updated: "subagent_updated",
 } as const;
 
 export type WsSessionEventOneOfSevenfive = {
   action: WsSessionEventOneOfSevenfiveAction;
-  payload: PromptReceivedPayload;
+  payload: SubagentRun;
 };
 
 export type WsSessionEventOneOfSevensevenAction =
   (typeof WsSessionEventOneOfSevensevenAction)[keyof typeof WsSessionEventOneOfSevensevenAction];
 
 export const WsSessionEventOneOfSevensevenAction = {
-  stream_status: "stream_status",
+  prompt_steering: "prompt_steering",
 } as const;
 
 export type WsSessionEventOneOfSevenseven = {
   action: WsSessionEventOneOfSevensevenAction;
-  payload: SessionStreamStatusPayload;
-};
-
-export type WsSessionEventOneOfSevennineAction =
-  (typeof WsSessionEventOneOfSevennineAction)[keyof typeof WsSessionEventOneOfSevennineAction];
-
-export const WsSessionEventOneOfSevennineAction = {
-  persistence_status: "persistence_status",
-} as const;
-
-export type WsSessionEventOneOfSevennine = {
-  action: WsSessionEventOneOfSevennineAction;
-  payload: SessionPersistenceStatusPayload;
-};
-
-export type WsSessionEventOneOfEightoneAction =
-  (typeof WsSessionEventOneOfEightoneAction)[keyof typeof WsSessionEventOneOfEightoneAction];
-
-export const WsSessionEventOneOfEightoneAction = {
-  subagent_updated: "subagent_updated",
-} as const;
-
-export type WsSessionEventOneOfEightone = {
-  action: WsSessionEventOneOfEightoneAction;
-  payload: SubagentRun;
-};
-
-export type WsSessionEventOneOfEightthreeAction =
-  (typeof WsSessionEventOneOfEightthreeAction)[keyof typeof WsSessionEventOneOfEightthreeAction];
-
-export const WsSessionEventOneOfEightthreeAction = {
-  prompt_steering: "prompt_steering",
-} as const;
-
-export type WsSessionEventOneOfEightthree = {
-  action: WsSessionEventOneOfEightthreeAction;
   payload: SessionPromptSteeringPayload;
 };
 
@@ -11362,10 +11135,7 @@ export type WsSessionEvent =
   | WsSessionEventOneOfSevenone
   | WsSessionEventOneOfSeventhree
   | WsSessionEventOneOfSevenfive
-  | WsSessionEventOneOfSevenseven
-  | WsSessionEventOneOfSevennine
-  | WsSessionEventOneOfEightone
-  | WsSessionEventOneOfEightthree;
+  | WsSessionEventOneOfSevenseven;
 
 export type GetAgentCatalogParams = {
   /** Workspace path used to discover project-local provider modes */
@@ -11678,12 +11448,6 @@ export type GetBranchParams = {
   project_id: number;
 };
 
-export type DeleteFeatureBranchParams = {
-  project_id: number;
-  feature_id: number;
-  force?: boolean;
-};
-
 export type CheckBranchDeleteParams = {
   project_id: number;
   feature_id: number;
@@ -11754,27 +11518,8 @@ export type GetFileDiffParams = {
   target_branch?: string;
 };
 
-export type ListFilesParams = {
-  feature_id: number;
-};
-
 export type DeleteForgeTokenParams = {
   hostname: string;
-};
-
-export type HasUncommittedChangesParams = {
-  project_id: number;
-  feature_id: number;
-};
-
-export type CheckMergeConflictsParams = {
-  project_id: number;
-  feature_id: number;
-};
-
-export type GetOriginalBranchParams = {
-  project_id: number;
-  feature_id: number;
 };
 
 export type GetGitPathPrefixParams = {
@@ -11831,18 +11576,6 @@ export type GetGitStatusParams = {
 export type GetUncommittedFilesParams = {
   feature_id: number;
 };
-
-export type RemoveWorktreeParams = {
-  project_id: number;
-  feature_id: number;
-};
-
-export type GetWorktreeInfoParams = {
-  project_id: number;
-  feature_id: number;
-};
-
-export type GetWorktreeInfo200 = null | WorktreeInfo;
 
 export type DeleteWorktreeParams = {
   project_id: number;
@@ -21058,77 +20791,6 @@ export const useDeletePendingDiffComments = <TError = ErrorType<unknown>, TConte
   return useMutation(getDeletePendingDiffCommentsMutationOptions(options), queryClient);
 };
 
-export const markDiffCommentsSent = (featureId: number, signal?: AbortSignal) => {
-  return customInstance<UpdatedResponse>({
-    url: `/api/features/${featureId}/diff-comments/sent`,
-    method: "PUT",
-    signal,
-  });
-};
-
-export const getMarkDiffCommentsSentMutationKey = () => ["markDiffCommentsSent"] as const;
-
-export const getMarkDiffCommentsSentMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof markDiffCommentsSent>>,
-    TError,
-    MarkDiffCommentsSentMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof markDiffCommentsSent>>,
-  TError,
-  MarkDiffCommentsSentMutationVariables,
-  TContext
-> => {
-  const mutationKey = getMarkDiffCommentsSentMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof markDiffCommentsSent>>,
-    MarkDiffCommentsSentMutationVariables
-  > = (props) => {
-    const { featureId } = props ?? {};
-
-    return markDiffCommentsSent(featureId);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type MarkDiffCommentsSentMutationResult = NonNullable<
-  Awaited<ReturnType<typeof markDiffCommentsSent>>
->;
-
-export type MarkDiffCommentsSentMutationError = ErrorType<unknown>;
-export type MarkDiffCommentsSentMutationVariables = { featureId: number };
-
-export const useMarkDiffCommentsSent = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof markDiffCommentsSent>>,
-      TError,
-      MarkDiffCommentsSentMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof markDiffCommentsSent>>,
-  TError,
-  MarkDiffCommentsSentMutationVariables,
-  TContext
-> => {
-  return useMutation(getMarkDiffCommentsSentMutationOptions(options), queryClient);
-};
-
 export const listDiffViewed = (featureId: number, signal?: AbortSignal) => {
   return customInstance<DiffViewedFile[]>({
     url: `/api/features/${featureId}/diff-viewed`,
@@ -21387,77 +21049,6 @@ export const useUnmarkDiffViewed = <TError = ErrorType<unknown>, TContext = unkn
   TContext
 > => {
   return useMutation(getUnmarkDiffViewedMutationOptions(options), queryClient);
-};
-
-export const clearAllDiffViewed = (featureId: number, signal?: AbortSignal) => {
-  return customInstance<DeletedResponse>({
-    url: `/api/features/${featureId}/diff-viewed/files`,
-    method: "DELETE",
-    signal,
-  });
-};
-
-export const getClearAllDiffViewedMutationKey = () => ["clearAllDiffViewed"] as const;
-
-export const getClearAllDiffViewedMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof clearAllDiffViewed>>,
-    TError,
-    ClearAllDiffViewedMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof clearAllDiffViewed>>,
-  TError,
-  ClearAllDiffViewedMutationVariables,
-  TContext
-> => {
-  const mutationKey = getClearAllDiffViewedMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof clearAllDiffViewed>>,
-    ClearAllDiffViewedMutationVariables
-  > = (props) => {
-    const { featureId } = props ?? {};
-
-    return clearAllDiffViewed(featureId);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type ClearAllDiffViewedMutationResult = NonNullable<
-  Awaited<ReturnType<typeof clearAllDiffViewed>>
->;
-
-export type ClearAllDiffViewedMutationError = ErrorType<unknown>;
-export type ClearAllDiffViewedMutationVariables = { featureId: number };
-
-export const useClearAllDiffViewed = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof clearAllDiffViewed>>,
-      TError,
-      ClearAllDiffViewedMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof clearAllDiffViewed>>,
-  TError,
-  ClearAllDiffViewedMutationVariables,
-  TContext
-> => {
-  return useMutation(getClearAllDiffViewedMutationOptions(options), queryClient);
 };
 
 export const getMessagePreview = (featureId: number, signal?: AbortSignal) => {
@@ -23682,125 +23273,6 @@ export const useUpdateFeatureLabel = <TError = ErrorType<unknown>, TContext = un
   return useMutation(getUpdateFeatureLabelMutationOptions(options), queryClient);
 };
 
-export const getFeatureModelSettings = (id: number, signal?: AbortSignal) => {
-  return customInstance<FeatureModelSettings>({
-    url: `/api/features/${id}/model-settings`,
-    method: "GET",
-    signal,
-  });
-};
-
-export const getGetFeatureModelSettingsQueryKey = (id: number) => {
-  return [`/api/features/${id}/model-settings`] as const;
-};
-
-export const getGetFeatureModelSettingsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getFeatureModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureModelSettings>>, TError, TData>
-    >;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetFeatureModelSettingsQueryKey(id);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeatureModelSettings>>> = ({
-    signal,
-  }) => getFeatureModelSettings(id, signal);
-
-  return {
-    queryKey,
-    queryFn,
-    enabled: id !== null && id !== undefined,
-    ...queryOptions,
-  } as UseQueryOptions<Awaited<ReturnType<typeof getFeatureModelSettings>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-};
-
-export type GetFeatureModelSettingsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getFeatureModelSettings>>
->;
-export type GetFeatureModelSettingsQueryError = ErrorType<unknown>;
-
-export function useGetFeatureModelSettings<
-  TData = Awaited<ReturnType<typeof getFeatureModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureModelSettings>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFeatureModelSettings>>,
-          TError,
-          Awaited<ReturnType<typeof getFeatureModelSettings>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetFeatureModelSettings<
-  TData = Awaited<ReturnType<typeof getFeatureModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureModelSettings>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFeatureModelSettings>>,
-          TError,
-          Awaited<ReturnType<typeof getFeatureModelSettings>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetFeatureModelSettings<
-  TData = Awaited<ReturnType<typeof getFeatureModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureModelSettings>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetFeatureModelSettings<
-  TData = Awaited<ReturnType<typeof getFeatureModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureModelSettings>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetFeatureModelSettingsQueryOptions(id, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const setFeatureModelSetting = (
   id: number,
   setFeatureModelSettingRequest: SetFeatureModelSettingRequest,
@@ -24063,125 +23535,6 @@ export const useUpdateFeaturePinned = <TError = ErrorType<unknown>, TContext = u
 > => {
   return useMutation(getUpdateFeaturePinnedMutationOptions(options), queryClient);
 };
-
-export const getFeatureProviderSettings = (id: number, signal?: AbortSignal) => {
-  return customInstance<ProviderSettings>({
-    url: `/api/features/${id}/provider-settings`,
-    method: "GET",
-    signal,
-  });
-};
-
-export const getGetFeatureProviderSettingsQueryKey = (id: number) => {
-  return [`/api/features/${id}/provider-settings`] as const;
-};
-
-export const getGetFeatureProviderSettingsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getFeatureProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureProviderSettings>>, TError, TData>
-    >;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetFeatureProviderSettingsQueryKey(id);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeatureProviderSettings>>> = ({
-    signal,
-  }) => getFeatureProviderSettings(id, signal);
-
-  return {
-    queryKey,
-    queryFn,
-    enabled: id !== null && id !== undefined,
-    ...queryOptions,
-  } as UseQueryOptions<Awaited<ReturnType<typeof getFeatureProviderSettings>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-};
-
-export type GetFeatureProviderSettingsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getFeatureProviderSettings>>
->;
-export type GetFeatureProviderSettingsQueryError = ErrorType<unknown>;
-
-export function useGetFeatureProviderSettings<
-  TData = Awaited<ReturnType<typeof getFeatureProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureProviderSettings>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFeatureProviderSettings>>,
-          TError,
-          Awaited<ReturnType<typeof getFeatureProviderSettings>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetFeatureProviderSettings<
-  TData = Awaited<ReturnType<typeof getFeatureProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureProviderSettings>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFeatureProviderSettings>>,
-          TError,
-          Awaited<ReturnType<typeof getFeatureProviderSettings>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetFeatureProviderSettings<
-  TData = Awaited<ReturnType<typeof getFeatureProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureProviderSettings>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetFeatureProviderSettings<
-  TData = Awaited<ReturnType<typeof getFeatureProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getFeatureProviderSettings>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetFeatureProviderSettingsQueryOptions(id, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
 
 export const setFeatureProviderSetting = (
   id: number,
@@ -25276,78 +24629,6 @@ export function useGetBranch<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const deleteFeatureBranch = (params: DeleteFeatureBranchParams, signal?: AbortSignal) => {
-  return customInstance<GitSuccessResponse>({
-    url: `/api/git/branch`,
-    method: "DELETE",
-    params,
-    signal,
-  });
-};
-
-export const getDeleteFeatureBranchMutationKey = () => ["deleteFeatureBranch"] as const;
-
-export const getDeleteFeatureBranchMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteFeatureBranch>>,
-    TError,
-    DeleteFeatureBranchMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof deleteFeatureBranch>>,
-  TError,
-  DeleteFeatureBranchMutationVariables,
-  TContext
-> => {
-  const mutationKey = getDeleteFeatureBranchMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof deleteFeatureBranch>>,
-    DeleteFeatureBranchMutationVariables
-  > = (props) => {
-    const { params } = props ?? {};
-
-    return deleteFeatureBranch(params);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type DeleteFeatureBranchMutationResult = NonNullable<
-  Awaited<ReturnType<typeof deleteFeatureBranch>>
->;
-
-export type DeleteFeatureBranchMutationError = ErrorType<unknown>;
-export type DeleteFeatureBranchMutationVariables = { params: DeleteFeatureBranchParams };
-
-export const useDeleteFeatureBranch = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof deleteFeatureBranch>>,
-      TError,
-      DeleteFeatureBranchMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof deleteFeatureBranch>>,
-  TError,
-  DeleteFeatureBranchMutationVariables,
-  TContext
-> => {
-  return useMutation(getDeleteFeatureBranchMutationOptions(options), queryClient);
-};
-
 export const checkBranchDelete = (params: CheckBranchDeleteParams, signal?: AbortSignal) => {
   return customInstance<BranchDeleteCheckResponse>({
     url: `/api/git/branch/delete-check`,
@@ -25726,82 +25007,6 @@ export const useCheckoutBranch = <TError = ErrorType<unknown>, TContext = unknow
   TContext
 > => {
   return useMutation(getCheckoutBranchMutationOptions(options), queryClient);
-};
-
-export const validateCheckout = (
-  checkoutValidateBody: CheckoutValidateBody,
-  signal?: AbortSignal,
-) => {
-  return customInstance<GitSuccessResponse>({
-    url: `/api/git/checkout/validate`,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    data: checkoutValidateBody,
-    signal,
-  });
-};
-
-export const getValidateCheckoutMutationKey = () => ["validateCheckout"] as const;
-
-export const getValidateCheckoutMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof validateCheckout>>,
-    TError,
-    ValidateCheckoutMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof validateCheckout>>,
-  TError,
-  ValidateCheckoutMutationVariables,
-  TContext
-> => {
-  const mutationKey = getValidateCheckoutMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof validateCheckout>>,
-    ValidateCheckoutMutationVariables
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return validateCheckout(data);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type ValidateCheckoutMutationResult = NonNullable<
-  Awaited<ReturnType<typeof validateCheckout>>
->;
-export type ValidateCheckoutMutationBody = CheckoutValidateBody;
-export type ValidateCheckoutMutationError = ErrorType<unknown>;
-export type ValidateCheckoutMutationVariables = { data: CheckoutValidateBody };
-
-export const useValidateCheckout = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof validateCheckout>>,
-      TError,
-      ValidateCheckoutMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof validateCheckout>>,
-  TError,
-  ValidateCheckoutMutationVariables,
-  TContext
-> => {
-  return useMutation(getValidateCheckoutMutationOptions(options), queryClient);
 };
 
 export const commit = (commitBody: CommitBody, signal?: AbortSignal) => {
@@ -26702,82 +25907,6 @@ export function useGetFileContent<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const getFileContentBatch = (
-  getFileContentBatchBody: GetFileContentBatchBody,
-  signal?: AbortSignal,
-) => {
-  return customInstance<FileContentBatchItem[]>({
-    url: `/api/git/file-content-batch`,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    data: getFileContentBatchBody,
-    signal,
-  });
-};
-
-export const getGetFileContentBatchMutationKey = () => ["getFileContentBatch"] as const;
-
-export const getGetFileContentBatchMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof getFileContentBatch>>,
-    TError,
-    GetFileContentBatchMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof getFileContentBatch>>,
-  TError,
-  GetFileContentBatchMutationVariables,
-  TContext
-> => {
-  const mutationKey = getGetFileContentBatchMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof getFileContentBatch>>,
-    GetFileContentBatchMutationVariables
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return getFileContentBatch(data);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type GetFileContentBatchMutationResult = NonNullable<
-  Awaited<ReturnType<typeof getFileContentBatch>>
->;
-export type GetFileContentBatchMutationBody = GetFileContentBatchBody;
-export type GetFileContentBatchMutationError = ErrorType<unknown>;
-export type GetFileContentBatchMutationVariables = { data: GetFileContentBatchBody };
-
-export const useGetFileContentBatch = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof getFileContentBatch>>,
-      TError,
-      GetFileContentBatchMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof getFileContentBatch>>,
-  TError,
-  GetFileContentBatchMutationVariables,
-  TContext
-> => {
-  return useMutation(getGetFileContentBatchMutationOptions(options), queryClient);
-};
-
 export const getFileDiff = (params: GetFileDiffParams, signal?: AbortSignal) => {
   return customInstance<DiffResponse>({ url: `/api/git/file-diff`, method: "GET", params, signal });
 };
@@ -26869,105 +25998,6 @@ export function useGetFileDiff<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getGetFileDiffQueryOptions(params, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-export const listFiles = (params: ListFilesParams, signal?: AbortSignal) => {
-  return customInstance<string[]>({ url: `/api/git/files`, method: "GET", params, signal });
-};
-
-export const getListFilesQueryKey = (params?: ListFilesParams) => {
-  return [`/api/git/files`, ...(params ? [params] : [])] as const;
-};
-
-export const getListFilesQueryOptions = <
-  TData = Awaited<ReturnType<typeof listFiles>>,
-  TError = ErrorType<unknown>,
->(
-  params: ListFilesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFiles>>, TError, TData>>;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getListFilesQueryKey(params);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFiles>>> = ({ signal }) =>
-    listFiles(params, signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listFiles>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type ListFilesQueryResult = NonNullable<Awaited<ReturnType<typeof listFiles>>>;
-export type ListFilesQueryError = ErrorType<unknown>;
-
-export function useListFiles<
-  TData = Awaited<ReturnType<typeof listFiles>>,
-  TError = ErrorType<unknown>,
->(
-  params: ListFilesParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFiles>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listFiles>>,
-          TError,
-          Awaited<ReturnType<typeof listFiles>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListFiles<
-  TData = Awaited<ReturnType<typeof listFiles>>,
-  TError = ErrorType<unknown>,
->(
-  params: ListFilesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFiles>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listFiles>>,
-          TError,
-          Awaited<ReturnType<typeof listFiles>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListFiles<
-  TData = Awaited<ReturnType<typeof listFiles>>,
-  TError = ErrorType<unknown>,
->(
-  params: ListFilesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFiles>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListFiles<
-  TData = Awaited<ReturnType<typeof listFiles>>,
-  TError = ErrorType<unknown>,
->(
-  params: ListFilesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFiles>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getListFilesQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;
@@ -27219,125 +26249,6 @@ export const useDeleteForgeToken = <TError = ErrorType<unknown>, TContext = unkn
   return useMutation(getDeleteForgeTokenMutationOptions(options), queryClient);
 };
 
-export const hasUncommittedChanges = (
-  params: HasUncommittedChangesParams,
-  signal?: AbortSignal,
-) => {
-  return customInstance<HasUncommittedChangesResponse>({
-    url: `/api/git/has-uncommitted-changes`,
-    method: "GET",
-    params,
-    signal,
-  });
-};
-
-export const getHasUncommittedChangesQueryKey = (params?: HasUncommittedChangesParams) => {
-  return [`/api/git/has-uncommitted-changes`, ...(params ? [params] : [])] as const;
-};
-
-export const getHasUncommittedChangesQueryOptions = <
-  TData = Awaited<ReturnType<typeof hasUncommittedChanges>>,
-  TError = ErrorType<unknown>,
->(
-  params: HasUncommittedChangesParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof hasUncommittedChanges>>, TError, TData>
-    >;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getHasUncommittedChangesQueryKey(params);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof hasUncommittedChanges>>> = ({ signal }) =>
-    hasUncommittedChanges(params, signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof hasUncommittedChanges>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type HasUncommittedChangesQueryResult = NonNullable<
-  Awaited<ReturnType<typeof hasUncommittedChanges>>
->;
-export type HasUncommittedChangesQueryError = ErrorType<unknown>;
-
-export function useHasUncommittedChanges<
-  TData = Awaited<ReturnType<typeof hasUncommittedChanges>>,
-  TError = ErrorType<unknown>,
->(
-  params: HasUncommittedChangesParams,
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof hasUncommittedChanges>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof hasUncommittedChanges>>,
-          TError,
-          Awaited<ReturnType<typeof hasUncommittedChanges>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useHasUncommittedChanges<
-  TData = Awaited<ReturnType<typeof hasUncommittedChanges>>,
-  TError = ErrorType<unknown>,
->(
-  params: HasUncommittedChangesParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof hasUncommittedChanges>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof hasUncommittedChanges>>,
-          TError,
-          Awaited<ReturnType<typeof hasUncommittedChanges>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useHasUncommittedChanges<
-  TData = Awaited<ReturnType<typeof hasUncommittedChanges>>,
-  TError = ErrorType<unknown>,
->(
-  params: HasUncommittedChangesParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof hasUncommittedChanges>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useHasUncommittedChanges<
-  TData = Awaited<ReturnType<typeof hasUncommittedChanges>>,
-  TError = ErrorType<unknown>,
->(
-  params: HasUncommittedChangesParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof hasUncommittedChanges>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getHasUncommittedChangesQueryOptions(params, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const resetFile = (fileMutationBody: FileMutationBody, signal?: AbortSignal) => {
   return customInstance<GitSuccessResponse>({
     url: `/api/git/index/reset`,
@@ -27555,228 +26466,6 @@ export const useMergeFeatureBranch = <TError = ErrorType<unknown>, TContext = un
 > => {
   return useMutation(getMergeFeatureBranchMutationOptions(options), queryClient);
 };
-
-export const checkMergeConflicts = (params: CheckMergeConflictsParams, signal?: AbortSignal) => {
-  return customInstance<MergeConflictResult>({
-    url: `/api/git/merge-conflicts`,
-    method: "GET",
-    params,
-    signal,
-  });
-};
-
-export const getCheckMergeConflictsQueryKey = (params?: CheckMergeConflictsParams) => {
-  return [`/api/git/merge-conflicts`, ...(params ? [params] : [])] as const;
-};
-
-export const getCheckMergeConflictsQueryOptions = <
-  TData = Awaited<ReturnType<typeof checkMergeConflicts>>,
-  TError = ErrorType<unknown>,
->(
-  params: CheckMergeConflictsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof checkMergeConflicts>>, TError, TData>
-    >;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getCheckMergeConflictsQueryKey(params);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof checkMergeConflicts>>> = ({ signal }) =>
-    checkMergeConflicts(params, signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof checkMergeConflicts>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type CheckMergeConflictsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof checkMergeConflicts>>
->;
-export type CheckMergeConflictsQueryError = ErrorType<unknown>;
-
-export function useCheckMergeConflicts<
-  TData = Awaited<ReturnType<typeof checkMergeConflicts>>,
-  TError = ErrorType<unknown>,
->(
-  params: CheckMergeConflictsParams,
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof checkMergeConflicts>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof checkMergeConflicts>>,
-          TError,
-          Awaited<ReturnType<typeof checkMergeConflicts>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useCheckMergeConflicts<
-  TData = Awaited<ReturnType<typeof checkMergeConflicts>>,
-  TError = ErrorType<unknown>,
->(
-  params: CheckMergeConflictsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof checkMergeConflicts>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof checkMergeConflicts>>,
-          TError,
-          Awaited<ReturnType<typeof checkMergeConflicts>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useCheckMergeConflicts<
-  TData = Awaited<ReturnType<typeof checkMergeConflicts>>,
-  TError = ErrorType<unknown>,
->(
-  params: CheckMergeConflictsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof checkMergeConflicts>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useCheckMergeConflicts<
-  TData = Awaited<ReturnType<typeof checkMergeConflicts>>,
-  TError = ErrorType<unknown>,
->(
-  params: CheckMergeConflictsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof checkMergeConflicts>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getCheckMergeConflictsQueryOptions(params, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-export const getOriginalBranch = (params: GetOriginalBranchParams, signal?: AbortSignal) => {
-  return customInstance<OriginalBranchResponse>({
-    url: `/api/git/original-branch`,
-    method: "GET",
-    params,
-    signal,
-  });
-};
-
-export const getGetOriginalBranchQueryKey = (params?: GetOriginalBranchParams) => {
-  return [`/api/git/original-branch`, ...(params ? [params] : [])] as const;
-};
-
-export const getGetOriginalBranchQueryOptions = <
-  TData = Awaited<ReturnType<typeof getOriginalBranch>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetOriginalBranchParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getOriginalBranch>>, TError, TData>>;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetOriginalBranchQueryKey(params);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOriginalBranch>>> = ({ signal }) =>
-    getOriginalBranch(params, signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getOriginalBranch>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetOriginalBranchQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getOriginalBranch>>
->;
-export type GetOriginalBranchQueryError = ErrorType<unknown>;
-
-export function useGetOriginalBranch<
-  TData = Awaited<ReturnType<typeof getOriginalBranch>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetOriginalBranchParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getOriginalBranch>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getOriginalBranch>>,
-          TError,
-          Awaited<ReturnType<typeof getOriginalBranch>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetOriginalBranch<
-  TData = Awaited<ReturnType<typeof getOriginalBranch>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetOriginalBranchParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getOriginalBranch>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getOriginalBranch>>,
-          TError,
-          Awaited<ReturnType<typeof getOriginalBranch>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetOriginalBranch<
-  TData = Awaited<ReturnType<typeof getOriginalBranch>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetOriginalBranchParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getOriginalBranch>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetOriginalBranch<
-  TData = Awaited<ReturnType<typeof getOriginalBranch>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetOriginalBranchParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getOriginalBranch>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetOriginalBranchQueryOptions(params, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
 
 export const getGitPathPrefix = (params: GetGitPathPrefixParams, signal?: AbortSignal) => {
   return customInstance<GitPathPrefixResponse>({
@@ -29685,261 +28374,6 @@ export function useGetGitVersion<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const createWorktree = (createWorktreeBody: CreateWorktreeBody, signal?: AbortSignal) => {
-  return customInstance<CreateWorktreeResponse>({
-    url: `/api/git/worktree`,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    data: createWorktreeBody,
-    signal,
-  });
-};
-
-export const getCreateWorktreeMutationKey = () => ["createWorktree"] as const;
-
-export const getCreateWorktreeMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createWorktree>>,
-    TError,
-    CreateWorktreeMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof createWorktree>>,
-  TError,
-  CreateWorktreeMutationVariables,
-  TContext
-> => {
-  const mutationKey = getCreateWorktreeMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createWorktree>>,
-    CreateWorktreeMutationVariables
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return createWorktree(data);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type CreateWorktreeMutationResult = NonNullable<Awaited<ReturnType<typeof createWorktree>>>;
-export type CreateWorktreeMutationBody = CreateWorktreeBody;
-export type CreateWorktreeMutationError = ErrorType<unknown>;
-export type CreateWorktreeMutationVariables = { data: CreateWorktreeBody };
-
-export const useCreateWorktree = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof createWorktree>>,
-      TError,
-      CreateWorktreeMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof createWorktree>>,
-  TError,
-  CreateWorktreeMutationVariables,
-  TContext
-> => {
-  return useMutation(getCreateWorktreeMutationOptions(options), queryClient);
-};
-
-/**
- * @summary Remove the conversation's worktree whatever its changes. The project's
-destroy commands still run first; when they fail the worktree is kept, and
-only `DELETE /api/git/worktree/safe` with `skip_destroy_commands` goes past.
- */
-export const removeWorktree = (params: RemoveWorktreeParams, signal?: AbortSignal) => {
-  return customInstance<GitSuccessResponse>({
-    url: `/api/git/worktree`,
-    method: "DELETE",
-    params,
-    signal,
-  });
-};
-
-export const getRemoveWorktreeMutationKey = () => ["removeWorktree"] as const;
-
-export const getRemoveWorktreeMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof removeWorktree>>,
-    TError,
-    RemoveWorktreeMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof removeWorktree>>,
-  TError,
-  RemoveWorktreeMutationVariables,
-  TContext
-> => {
-  const mutationKey = getRemoveWorktreeMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof removeWorktree>>,
-    RemoveWorktreeMutationVariables
-  > = (props) => {
-    const { params } = props ?? {};
-
-    return removeWorktree(params);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type RemoveWorktreeMutationResult = NonNullable<Awaited<ReturnType<typeof removeWorktree>>>;
-
-export type RemoveWorktreeMutationError = ErrorType<unknown>;
-export type RemoveWorktreeMutationVariables = { params: RemoveWorktreeParams };
-
-/**
- * @summary Remove the conversation's worktree whatever its changes. The project's
-destroy commands still run first; when they fail the worktree is kept, and
-only `DELETE /api/git/worktree/safe` with `skip_destroy_commands` goes past.
- */
-export const useRemoveWorktree = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof removeWorktree>>,
-      TError,
-      RemoveWorktreeMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof removeWorktree>>,
-  TError,
-  RemoveWorktreeMutationVariables,
-  TContext
-> => {
-  return useMutation(getRemoveWorktreeMutationOptions(options), queryClient);
-};
-
-export const getWorktreeInfo = (params: GetWorktreeInfoParams, signal?: AbortSignal) => {
-  return customInstance<GetWorktreeInfo200>({
-    url: `/api/git/worktree/info`,
-    method: "GET",
-    params,
-    signal,
-  });
-};
-
-export const getGetWorktreeInfoQueryKey = (params?: GetWorktreeInfoParams) => {
-  return [`/api/git/worktree/info`, ...(params ? [params] : [])] as const;
-};
-
-export const getGetWorktreeInfoQueryOptions = <
-  TData = Awaited<ReturnType<typeof getWorktreeInfo>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetWorktreeInfoParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorktreeInfo>>, TError, TData>>;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetWorktreeInfoQueryKey(params);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorktreeInfo>>> = ({ signal }) =>
-    getWorktreeInfo(params, signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getWorktreeInfo>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorktreeInfoQueryResult = NonNullable<Awaited<ReturnType<typeof getWorktreeInfo>>>;
-export type GetWorktreeInfoQueryError = ErrorType<unknown>;
-
-export function useGetWorktreeInfo<
-  TData = Awaited<ReturnType<typeof getWorktreeInfo>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetWorktreeInfoParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorktreeInfo>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getWorktreeInfo>>,
-          TError,
-          Awaited<ReturnType<typeof getWorktreeInfo>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorktreeInfo<
-  TData = Awaited<ReturnType<typeof getWorktreeInfo>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetWorktreeInfoParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorktreeInfo>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getWorktreeInfo>>,
-          TError,
-          Awaited<ReturnType<typeof getWorktreeInfo>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorktreeInfo<
-  TData = Awaited<ReturnType<typeof getWorktreeInfo>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetWorktreeInfoParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorktreeInfo>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorktreeInfo<
-  TData = Awaited<ReturnType<typeof getWorktreeInfo>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetWorktreeInfoParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorktreeInfo>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetWorktreeInfoQueryOptions(params, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const removeOrphanWorktree = (
   removeOrphanWorktreeBody: RemoveOrphanWorktreeBody,
   signal?: AbortSignal,
@@ -30014,79 +28448,6 @@ export const useRemoveOrphanWorktree = <TError = ErrorType<unknown>, TContext = 
   TContext
 > => {
   return useMutation(getRemoveOrphanWorktreeMutationOptions(options), queryClient);
-};
-
-export const retryWorktreeSetup = (retryWorktreeBody: RetryWorktreeBody, signal?: AbortSignal) => {
-  return customInstance<GitSuccessResponse>({
-    url: `/api/git/worktree/retry`,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    data: retryWorktreeBody,
-    signal,
-  });
-};
-
-export const getRetryWorktreeSetupMutationKey = () => ["retryWorktreeSetup"] as const;
-
-export const getRetryWorktreeSetupMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof retryWorktreeSetup>>,
-    TError,
-    RetryWorktreeSetupMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof retryWorktreeSetup>>,
-  TError,
-  RetryWorktreeSetupMutationVariables,
-  TContext
-> => {
-  const mutationKey = getRetryWorktreeSetupMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof retryWorktreeSetup>>,
-    RetryWorktreeSetupMutationVariables
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return retryWorktreeSetup(data);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type RetryWorktreeSetupMutationResult = NonNullable<
-  Awaited<ReturnType<typeof retryWorktreeSetup>>
->;
-export type RetryWorktreeSetupMutationBody = RetryWorktreeBody;
-export type RetryWorktreeSetupMutationError = ErrorType<unknown>;
-export type RetryWorktreeSetupMutationVariables = { data: RetryWorktreeBody };
-
-export const useRetryWorktreeSetup = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof retryWorktreeSetup>>,
-      TError,
-      RetryWorktreeSetupMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof retryWorktreeSetup>>,
-  TError,
-  RetryWorktreeSetupMutationVariables,
-  TContext
-> => {
-  return useMutation(getRetryWorktreeSetupMutationOptions(options), queryClient);
 };
 
 export const deleteWorktree = (params: DeleteWorktreeParams, signal?: AbortSignal) => {
@@ -33584,98 +31945,6 @@ export const useSyncMeshNow = <TError = ErrorType<unknown>, TContext = unknown>(
   return useMutation(getSyncMeshNowMutationOptions(options), queryClient);
 };
 
-export const detectRoute = (signal?: AbortSignal) => {
-  return customInstance<NeovimDetectResponse>({ url: `/api/neovim/detect`, method: "GET", signal });
-};
-
-export const getDetectRouteQueryKey = () => {
-  return [`/api/neovim/detect`] as const;
-};
-
-export const getDetectRouteQueryOptions = <
-  TData = Awaited<ReturnType<typeof detectRoute>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof detectRoute>>, TError, TData>>;
-}) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getDetectRouteQueryKey();
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof detectRoute>>> = ({ signal }) =>
-    detectRoute(signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof detectRoute>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type DetectRouteQueryResult = NonNullable<Awaited<ReturnType<typeof detectRoute>>>;
-export type DetectRouteQueryError = ErrorType<unknown>;
-
-export function useDetectRoute<
-  TData = Awaited<ReturnType<typeof detectRoute>>,
-  TError = ErrorType<unknown>,
->(
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof detectRoute>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof detectRoute>>,
-          TError,
-          Awaited<ReturnType<typeof detectRoute>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDetectRoute<
-  TData = Awaited<ReturnType<typeof detectRoute>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof detectRoute>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof detectRoute>>,
-          TError,
-          Awaited<ReturnType<typeof detectRoute>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDetectRoute<
-  TData = Awaited<ReturnType<typeof detectRoute>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof detectRoute>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDetectRoute<
-  TData = Awaited<ReturnType<typeof detectRoute>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof detectRoute>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getDetectRouteQueryOptions(options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const migrationStatusRoute = (signal?: AbortSignal) => {
   return customInstance<NeovimMigrationStatus>({
     url: `/api/neovim/migration`,
@@ -33914,77 +32183,6 @@ export const useStartRoute = <TError = ErrorType<void>, TContext = unknown>(
   TContext
 > => {
   return useMutation(getStartRouteMutationOptions(options), queryClient);
-};
-
-export const stopRoute = (stopRouteBody: number, signal?: AbortSignal) => {
-  return customInstance<void>({
-    url: `/api/neovim/stop`,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    data: stopRouteBody,
-    signal,
-  });
-};
-
-export const getStopRouteMutationKey = () => ["stopRoute"] as const;
-
-export const getStopRouteMutationOptions = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof stopRoute>>,
-    TError,
-    StopRouteMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof stopRoute>>,
-  TError,
-  StopRouteMutationVariables,
-  TContext
-> => {
-  const mutationKey = getStopRouteMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof stopRoute>>,
-    StopRouteMutationVariables
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return stopRoute(data);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type StopRouteMutationResult = NonNullable<Awaited<ReturnType<typeof stopRoute>>>;
-export type StopRouteMutationBody = number;
-export type StopRouteMutationError = ErrorType<void>;
-export type StopRouteMutationVariables = { data: number };
-
-export const useStopRoute = <TError = ErrorType<void>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof stopRoute>>,
-      TError,
-      StopRouteMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof stopRoute>>,
-  TError,
-  StopRouteMutationVariables,
-  TContext
-> => {
-  return useMutation(getStopRouteMutationOptions(options), queryClient);
 };
 
 export const openapiSpec = (signal?: AbortSignal) => {
@@ -41324,202 +39522,6 @@ export function useScanProjectIcons<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const startClaudeCodeImport = (
-  id: number,
-  startImportRequest: StartImportRequest,
-  signal?: AbortSignal,
-) => {
-  return customInstance<StartImportResponse>({
-    url: `/api/projects/${id}/imports/claude-code`,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    data: startImportRequest,
-    signal,
-  });
-};
-
-export const getStartClaudeCodeImportMutationKey = () => ["startClaudeCodeImport"] as const;
-
-export const getStartClaudeCodeImportMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof startClaudeCodeImport>>,
-    TError,
-    StartClaudeCodeImportMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof startClaudeCodeImport>>,
-  TError,
-  StartClaudeCodeImportMutationVariables,
-  TContext
-> => {
-  const mutationKey = getStartClaudeCodeImportMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof startClaudeCodeImport>>,
-    StartClaudeCodeImportMutationVariables
-  > = (props) => {
-    const { id, data } = props ?? {};
-
-    return startClaudeCodeImport(id, data);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type StartClaudeCodeImportMutationResult = NonNullable<
-  Awaited<ReturnType<typeof startClaudeCodeImport>>
->;
-export type StartClaudeCodeImportMutationBody = StartImportRequest;
-export type StartClaudeCodeImportMutationError = ErrorType<unknown>;
-export type StartClaudeCodeImportMutationVariables = { id: number; data: StartImportRequest };
-
-export const useStartClaudeCodeImport = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof startClaudeCodeImport>>,
-      TError,
-      StartClaudeCodeImportMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof startClaudeCodeImport>>,
-  TError,
-  StartClaudeCodeImportMutationVariables,
-  TContext
-> => {
-  return useMutation(getStartClaudeCodeImportMutationOptions(options), queryClient);
-};
-
-export const listClaudeCodeConversations = (id: number, signal?: AbortSignal) => {
-  return customInstance<ListImportConversationsResponse>({
-    url: `/api/projects/${id}/imports/claude-code/conversations`,
-    method: "GET",
-    signal,
-  });
-};
-
-export const getListClaudeCodeConversationsQueryKey = (id: number) => {
-  return [`/api/projects/${id}/imports/claude-code/conversations`] as const;
-};
-
-export const getListClaudeCodeConversationsQueryOptions = <
-  TData = Awaited<ReturnType<typeof listClaudeCodeConversations>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listClaudeCodeConversations>>, TError, TData>
-    >;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getListClaudeCodeConversationsQueryKey(id);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listClaudeCodeConversations>>> = ({
-    signal,
-  }) => listClaudeCodeConversations(id, signal);
-
-  return {
-    queryKey,
-    queryFn,
-    enabled: id !== null && id !== undefined,
-    ...queryOptions,
-  } as UseQueryOptions<Awaited<ReturnType<typeof listClaudeCodeConversations>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-};
-
-export type ListClaudeCodeConversationsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof listClaudeCodeConversations>>
->;
-export type ListClaudeCodeConversationsQueryError = ErrorType<unknown>;
-
-export function useListClaudeCodeConversations<
-  TData = Awaited<ReturnType<typeof listClaudeCodeConversations>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listClaudeCodeConversations>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listClaudeCodeConversations>>,
-          TError,
-          Awaited<ReturnType<typeof listClaudeCodeConversations>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListClaudeCodeConversations<
-  TData = Awaited<ReturnType<typeof listClaudeCodeConversations>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listClaudeCodeConversations>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listClaudeCodeConversations>>,
-          TError,
-          Awaited<ReturnType<typeof listClaudeCodeConversations>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListClaudeCodeConversations<
-  TData = Awaited<ReturnType<typeof listClaudeCodeConversations>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listClaudeCodeConversations>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListClaudeCodeConversations<
-  TData = Awaited<ReturnType<typeof listClaudeCodeConversations>>,
-  TError = ErrorType<unknown>,
->(
-  id: number,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listClaudeCodeConversations>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getListClaudeCodeConversationsQueryOptions(id, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const startProviderImport = (
   id: number,
   provider: string,
@@ -44546,108 +42548,6 @@ export const useCreateSchedule = <TError = ErrorType<unknown>, TContext = unknow
   return useMutation(getCreateScheduleMutationOptions(options), queryClient);
 };
 
-export const getSchedule = (id: number, signal?: AbortSignal) => {
-  return customInstance<Schedule>({ url: `/api/schedules/${id}`, method: "GET", signal });
-};
-
-export const getGetScheduleQueryKey = (id: number) => {
-  return [`/api/schedules/${id}`] as const;
-};
-
-export const getGetScheduleQueryOptions = <
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = ErrorType<void>,
->(
-  id: number,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetScheduleQueryKey(id);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSchedule>>> = ({ signal }) =>
-    getSchedule(id, signal);
-
-  return {
-    queryKey,
-    queryFn,
-    enabled: id !== null && id !== undefined,
-    ...queryOptions,
-  } as UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-};
-
-export type GetScheduleQueryResult = NonNullable<Awaited<ReturnType<typeof getSchedule>>>;
-export type GetScheduleQueryError = ErrorType<void>;
-
-export function useGetSchedule<
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = ErrorType<void>,
->(
-  id: number,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getSchedule>>,
-          TError,
-          Awaited<ReturnType<typeof getSchedule>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetSchedule<
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = ErrorType<void>,
->(
-  id: number,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getSchedule>>,
-          TError,
-          Awaited<ReturnType<typeof getSchedule>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetSchedule<
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = ErrorType<void>,
->(
-  id: number,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetSchedule<
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = ErrorType<void>,
->(
-  id: number,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetScheduleQueryOptions(id, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 /**
  * @summary Replace a schedule's rule. Run history is preserved.
  */
@@ -45437,189 +43337,6 @@ export function useGetMessageFullContent<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-export const getSessionDraft = (sessionId: number, signal?: AbortSignal) => {
-  return customInstance<DraftResponse>({
-    url: `/api/sessions/${sessionId}/draft`,
-    method: "GET",
-    signal,
-  });
-};
-
-export const getGetSessionDraftQueryKey = (sessionId: number) => {
-  return [`/api/sessions/${sessionId}/draft`] as const;
-};
-
-export const getGetSessionDraftQueryOptions = <
-  TData = Awaited<ReturnType<typeof getSessionDraft>>,
-  TError = ErrorType<unknown>,
->(
-  sessionId: number,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionDraft>>, TError, TData>>;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetSessionDraftQueryKey(sessionId);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSessionDraft>>> = ({ signal }) =>
-    getSessionDraft(sessionId, signal);
-
-  return {
-    queryKey,
-    queryFn,
-    enabled: sessionId !== null && sessionId !== undefined,
-    ...queryOptions,
-  } as UseQueryOptions<Awaited<ReturnType<typeof getSessionDraft>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-};
-
-export type GetSessionDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getSessionDraft>>>;
-export type GetSessionDraftQueryError = ErrorType<unknown>;
-
-export function useGetSessionDraft<
-  TData = Awaited<ReturnType<typeof getSessionDraft>>,
-  TError = ErrorType<unknown>,
->(
-  sessionId: number,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionDraft>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getSessionDraft>>,
-          TError,
-          Awaited<ReturnType<typeof getSessionDraft>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetSessionDraft<
-  TData = Awaited<ReturnType<typeof getSessionDraft>>,
-  TError = ErrorType<unknown>,
->(
-  sessionId: number,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionDraft>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getSessionDraft>>,
-          TError,
-          Awaited<ReturnType<typeof getSessionDraft>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetSessionDraft<
-  TData = Awaited<ReturnType<typeof getSessionDraft>>,
-  TError = ErrorType<unknown>,
->(
-  sessionId: number,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionDraft>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetSessionDraft<
-  TData = Awaited<ReturnType<typeof getSessionDraft>>,
-  TError = ErrorType<unknown>,
->(
-  sessionId: number,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionDraft>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetSessionDraftQueryOptions(sessionId, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-export const saveSessionDraft = (
-  sessionId: number,
-  saveDraftRequest: SaveDraftRequest,
-  signal?: AbortSignal,
-) => {
-  return customInstance<SaveDraftResponse>({
-    url: `/api/sessions/${sessionId}/draft`,
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    data: saveDraftRequest,
-    signal,
-  });
-};
-
-export const getSaveSessionDraftMutationKey = () => ["saveSessionDraft"] as const;
-
-export const getSaveSessionDraftMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof saveSessionDraft>>,
-    TError,
-    SaveSessionDraftMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof saveSessionDraft>>,
-  TError,
-  SaveSessionDraftMutationVariables,
-  TContext
-> => {
-  const mutationKey = getSaveSessionDraftMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof saveSessionDraft>>,
-    SaveSessionDraftMutationVariables
-  > = (props) => {
-    const { sessionId, data } = props ?? {};
-
-    return saveSessionDraft(sessionId, data);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type SaveSessionDraftMutationResult = NonNullable<
-  Awaited<ReturnType<typeof saveSessionDraft>>
->;
-export type SaveSessionDraftMutationBody = SaveDraftRequest;
-export type SaveSessionDraftMutationError = ErrorType<unknown>;
-export type SaveSessionDraftMutationVariables = { sessionId: number; data: SaveDraftRequest };
-
-export const useSaveSessionDraft = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof saveSessionDraft>>,
-      TError,
-      SaveSessionDraftMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof saveSessionDraft>>,
-  TError,
-  SaveSessionDraftMutationVariables,
-  TContext
-> => {
-  return useMutation(getSaveSessionDraftMutationOptions(options), queryClient);
-};
 
 /**
  * @summary The goal the conversation's agent works towards, null when it has none.
@@ -48211,124 +45928,6 @@ export const useDuplicateManagedTheme = <TError = ErrorType<unknown>, TContext =
   return useMutation(getDuplicateManagedThemeMutationOptions(options), queryClient);
 };
 
-export const previewManagedTheme = (id: string, signal?: AbortSignal) => {
-  return customInstance<ManagedThemeInventoryEntry>({
-    url: `/api/themes/managed/${id}/preview`,
-    method: "GET",
-    signal,
-  });
-};
-
-export const getPreviewManagedThemeQueryKey = (id: string) => {
-  return [`/api/themes/managed/${id}/preview`] as const;
-};
-
-export const getPreviewManagedThemeQueryOptions = <
-  TData = Awaited<ReturnType<typeof previewManagedTheme>>,
-  TError = ErrorType<unknown>,
->(
-  id: string,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof previewManagedTheme>>, TError, TData>
-    >;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getPreviewManagedThemeQueryKey(id);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof previewManagedTheme>>> = ({ signal }) =>
-    previewManagedTheme(id, signal);
-
-  return {
-    queryKey,
-    queryFn,
-    enabled: id !== null && id !== undefined,
-    ...queryOptions,
-  } as UseQueryOptions<Awaited<ReturnType<typeof previewManagedTheme>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-};
-
-export type PreviewManagedThemeQueryResult = NonNullable<
-  Awaited<ReturnType<typeof previewManagedTheme>>
->;
-export type PreviewManagedThemeQueryError = ErrorType<unknown>;
-
-export function usePreviewManagedTheme<
-  TData = Awaited<ReturnType<typeof previewManagedTheme>>,
-  TError = ErrorType<unknown>,
->(
-  id: string,
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof previewManagedTheme>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof previewManagedTheme>>,
-          TError,
-          Awaited<ReturnType<typeof previewManagedTheme>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function usePreviewManagedTheme<
-  TData = Awaited<ReturnType<typeof previewManagedTheme>>,
-  TError = ErrorType<unknown>,
->(
-  id: string,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof previewManagedTheme>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof previewManagedTheme>>,
-          TError,
-          Awaited<ReturnType<typeof previewManagedTheme>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function usePreviewManagedTheme<
-  TData = Awaited<ReturnType<typeof previewManagedTheme>>,
-  TError = ErrorType<unknown>,
->(
-  id: string,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof previewManagedTheme>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function usePreviewManagedTheme<
-  TData = Awaited<ReturnType<typeof previewManagedTheme>>,
-  TError = ErrorType<unknown>,
->(
-  id: string,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof previewManagedTheme>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getPreviewManagedThemeQueryOptions(id, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const updateManagedTheme = (
   id: string,
   installManagedThemeRequest: InstallManagedThemeRequest,
@@ -48404,81 +46003,6 @@ export const useUpdateManagedTheme = <TError = ErrorType<unknown>, TContext = un
   TContext
 > => {
   return useMutation(getUpdateManagedThemeMutationOptions(options), queryClient);
-};
-
-export const writeTheme = (
-  id: string,
-  writeThemeRequest: WriteThemeRequest,
-  signal?: AbortSignal,
-) => {
-  return customInstance<WriteThemeResponse>({
-    url: `/api/themes/${id}`,
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    data: writeThemeRequest,
-    signal,
-  });
-};
-
-export const getWriteThemeMutationKey = () => ["writeTheme"] as const;
-
-export const getWriteThemeMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof writeTheme>>,
-    TError,
-    WriteThemeMutationVariables,
-    TContext
-  >;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof writeTheme>>,
-  TError,
-  WriteThemeMutationVariables,
-  TContext
-> => {
-  const mutationKey = getWriteThemeMutationKey();
-  const { mutation: mutationOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey } };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof writeTheme>>,
-    WriteThemeMutationVariables
-  > = (props) => {
-    const { id, data } = props ?? {};
-
-    return writeTheme(id, data);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type WriteThemeMutationResult = NonNullable<Awaited<ReturnType<typeof writeTheme>>>;
-export type WriteThemeMutationBody = WriteThemeRequest;
-export type WriteThemeMutationError = ErrorType<unknown>;
-export type WriteThemeMutationVariables = { id: string; data: WriteThemeRequest };
-
-export const useWriteTheme = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof writeTheme>>,
-      TError,
-      WriteThemeMutationVariables,
-      TContext
-    >;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof writeTheme>>,
-  TError,
-  WriteThemeMutationVariables,
-  TContext
-> => {
-  return useMutation(getWriteThemeMutationOptions(options), queryClient);
 };
 
 export const deleteTheme = (id: string, signal?: AbortSignal) => {
@@ -49140,115 +46664,6 @@ export function useGetAutoNamePrompt<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const getWorkspaceModelSettings = (signal?: AbortSignal) => {
-  return customInstance<ModelSettings>({
-    url: `/api/workspace/model-settings`,
-    method: "GET",
-    signal,
-  });
-};
-
-export const getGetWorkspaceModelSettingsQueryKey = () => {
-  return [`/api/workspace/model-settings`] as const;
-};
-
-export const getGetWorkspaceModelSettingsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: Partial<
-    UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceModelSettings>>, TError, TData>
-  >;
-}) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetWorkspaceModelSettingsQueryKey();
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceModelSettings>>> = ({
-    signal,
-  }) => getWorkspaceModelSettings(signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorkspaceModelSettingsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getWorkspaceModelSettings>>
->;
-export type GetWorkspaceModelSettingsQueryError = ErrorType<unknown>;
-
-export function useGetWorkspaceModelSettings<
-  TData = Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceModelSettings>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
-          TError,
-          Awaited<ReturnType<typeof getWorkspaceModelSettings>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorkspaceModelSettings<
-  TData = Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceModelSettings>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
-          TError,
-          Awaited<ReturnType<typeof getWorkspaceModelSettings>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorkspaceModelSettings<
-  TData = Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceModelSettings>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorkspaceModelSettings<
-  TData = Awaited<ReturnType<typeof getWorkspaceModelSettings>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceModelSettings>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetWorkspaceModelSettingsQueryOptions(options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const setWorkspaceModelSetting = (
   setModelSettingRequest: SetModelSettingRequest,
   signal?: AbortSignal,
@@ -49324,115 +46739,6 @@ export const useSetWorkspaceModelSetting = <TError = ErrorType<unknown>, TContex
 > => {
   return useMutation(getSetWorkspaceModelSettingMutationOptions(options), queryClient);
 };
-
-export const getWorkspaceProviderSettings = (signal?: AbortSignal) => {
-  return customInstance<ProviderSettings>({
-    url: `/api/workspace/provider-settings`,
-    method: "GET",
-    signal,
-  });
-};
-
-export const getGetWorkspaceProviderSettingsQueryKey = () => {
-  return [`/api/workspace/provider-settings`] as const;
-};
-
-export const getGetWorkspaceProviderSettingsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: Partial<
-    UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceProviderSettings>>, TError, TData>
-  >;
-}) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetWorkspaceProviderSettingsQueryKey();
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceProviderSettings>>> = ({
-    signal,
-  }) => getWorkspaceProviderSettings(signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetWorkspaceProviderSettingsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getWorkspaceProviderSettings>>
->;
-export type GetWorkspaceProviderSettingsQueryError = ErrorType<unknown>;
-
-export function useGetWorkspaceProviderSettings<
-  TData = Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceProviderSettings>>, TError, TData>
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
-          TError,
-          Awaited<ReturnType<typeof getWorkspaceProviderSettings>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorkspaceProviderSettings<
-  TData = Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceProviderSettings>>, TError, TData>
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
-          TError,
-          Awaited<ReturnType<typeof getWorkspaceProviderSettings>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorkspaceProviderSettings<
-  TData = Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceProviderSettings>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetWorkspaceProviderSettings<
-  TData = Awaited<ReturnType<typeof getWorkspaceProviderSettings>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceProviderSettings>>, TError, TData>
-    >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetWorkspaceProviderSettingsQueryOptions(options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
 
 export const setWorkspaceProviderSetting = (
   setProviderSettingRequest: SetProviderSettingRequest,

@@ -31,10 +31,6 @@ pub fn router() -> Router<PluginsState> {
             "/api/themes/managed/{id}",
             axum::routing::delete(remove_managed_theme),
         )
-        .route(
-            "/api/themes/managed/{id}/preview",
-            get(preview_managed_theme),
-        )
         .route("/api/themes/managed/{id}/apply", post(apply_managed_theme))
         .route(
             "/api/themes/managed/{id}/update",
@@ -71,12 +67,6 @@ pub async fn preview_managed_theme_package(
     Json(body): Json<InstallManagedThemeRequest>,
 ) -> Result<Json<UserTheme>, AppError> {
     Ok(Json(service::preview_package(body).await?))
-}
-#[utoipa::path(get, path="/api/themes/managed/{id}/preview", operation_id="previewManagedTheme", params(("id"=String,Path)), responses((status=200, body=ManagedThemeInventoryEntry)))]
-pub async fn preview_managed_theme(
-    Path(id): Path<String>,
-) -> Result<Json<ManagedThemeInventoryEntry>, AppError> {
-    Ok(Json(service::preview(&id).await?))
 }
 #[utoipa::path(post, path="/api/themes/managed/{id}/apply", operation_id="applyManagedTheme", params(("id"=String,Path)), responses((status=200, body=ManagedThemeInventoryEntry)))]
 pub async fn apply_managed_theme(

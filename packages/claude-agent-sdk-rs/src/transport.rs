@@ -14,7 +14,7 @@ pub(crate) use process::CliProcess;
 static BINARY_OVERRIDE: Lazy<RwLock<Option<PathBuf>>> = Lazy::new(|| RwLock::new(None));
 
 /// Cache of the discovery result keyed on the override snapshot. `find_cli` is
-/// hit on every spawn / supported_models / supported_commands call; without
+/// hit on every spawn / supported_models_with_env / supported_commands call; without
 /// this cache we'd re-walk PATH and re-spawn N `--version` subprocesses every
 /// time. Invalidated whenever `set_binary_override` swaps the override.
 static RESOLVED: Lazy<RwLock<Option<(Option<PathBuf>, PathBuf)>>> = Lazy::new(|| RwLock::new(None));

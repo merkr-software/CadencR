@@ -40,7 +40,7 @@ pub use conversation_references::list_conversation_references;
 pub(crate) use conversation_references::{
     resolve_conversation_references, ResolvedConversationReference,
 };
-pub use drafts::{get_draft, get_message_content, save_draft};
+pub use drafts::{get_message_content, save_draft};
 pub use feature_state::{get_feature_agent_state, load_feature_agent_state, AgentStateRequest};
 pub use origins::{get_message_origin, insert_message_origin, origin_matches_session_generated};
 pub(crate) use queries::EXCERPT_MAX_CHARS;

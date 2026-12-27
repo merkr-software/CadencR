@@ -18,7 +18,6 @@ fn stream_event_text_delta() {
         }
     });
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
-    assert!(msg.is_content_delta());
     assert_eq!(msg.session_id(), Some("s1"));
     if let SdkMessage::StreamEvent {
         event: StreamEventData::ContentBlockDelta { delta, .. },
@@ -45,7 +44,13 @@ fn stream_event_thinking_delta() {
         }
     });
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
-    assert!(msg.is_content_delta());
+    assert!(matches!(
+        msg,
+        SdkMessage::StreamEvent {
+            event: StreamEventData::ContentBlockDelta { .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -62,7 +67,13 @@ fn stream_event_input_json_delta() {
         }
     });
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
-    assert!(msg.is_content_delta());
+    assert!(matches!(
+        msg,
+        SdkMessage::StreamEvent {
+            event: StreamEventData::ContentBlockDelta { .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -78,7 +89,6 @@ fn stream_event_message_start() {
         }
     });
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
-    assert!(!msg.is_content_delta());
     assert!(!msg.is_turn_complete());
 }
 
@@ -96,7 +106,13 @@ fn stream_event_content_block_start() {
         }
     });
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
-    assert!(!msg.is_content_delta());
+    assert!(matches!(
+        msg,
+        SdkMessage::StreamEvent {
+            event: StreamEventData::ContentBlockStart { .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -173,9 +189,8 @@ fn result_success() {
     } else {
         panic!("wrong variant");
     }
-    // usage() excludes Result (cumulative), but cumulative_usage() returns it
+    // usage() excludes Result: its counts are cumulative
     assert!(msg.usage().is_none());
-    assert!(msg.cumulative_usage().is_some());
 }
 
 #[test]
@@ -305,7 +320,6 @@ fn system_init() {
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
     assert!(!msg.is_turn_complete());
     assert_eq!(msg.session_id(), Some("sess_abc"));
-    assert!(!msg.is_compaction());
     if let SdkMessage::System(SystemMessage::Init {
         session_id,
         model,
@@ -369,7 +383,10 @@ fn system_compact_boundary() {
         "compact_metadata": { "trigger": "token_limit", "pre_tokens": 90000 }
     });
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
-    assert!(msg.is_compaction());
+    assert!(matches!(
+        msg,
+        SdkMessage::System(SystemMessage::CompactBoundary { .. })
+    ));
     assert_eq!(msg.session_id(), Some("sess_abc"));
 }
 
@@ -435,7 +452,6 @@ fn assistant_message_with_usage() {
     });
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
     assert!(!msg.is_turn_complete());
-    assert!(!msg.is_content_delta());
     let usage = msg.usage().expect("should have usage");
     assert_eq!(usage.input_tokens, 200);
     assert_eq!(usage.output_tokens, 40);
@@ -479,9 +495,7 @@ fn unknown_type_falls_back_to_unknown() {
     assert!(matches!(msg, SdkMessage::Unknown(_)));
     assert_eq!(msg.session_id(), None);
     assert!(!msg.is_turn_complete());
-    assert!(!msg.is_content_delta());
     assert!(msg.usage().is_none());
-    assert!(!msg.is_compaction());
 }
 
 #[test]
@@ -535,7 +549,6 @@ fn malformed_json_produces_error() {
 
 #[test]
 fn helpers_on_non_matching_variants() {
-    // A StreamEvent(message_stop) should NOT be is_content_delta
     let raw = json!({
         "type": "stream_event",
         "uuid": "x",
@@ -544,10 +557,8 @@ fn helpers_on_non_matching_variants() {
         "event": { "type": "message_stop" }
     });
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
-    assert!(!msg.is_content_delta());
     assert!(!msg.is_turn_complete());
     assert!(msg.usage().is_none());
-    assert!(!msg.is_compaction());
 }
 
 // ── Serde roundtrip (Serialize + Deserialize) ─────────────────────────────────
@@ -568,7 +579,13 @@ fn roundtrip_stream_event() {
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
     let serialized = serde_json::to_string(&msg).unwrap();
     let back: SdkMessage = serde_json::from_str(&serialized).unwrap();
-    assert!(back.is_content_delta());
+    assert!(matches!(
+        back,
+        SdkMessage::StreamEvent {
+            event: StreamEventData::ContentBlockDelta { .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -613,7 +630,6 @@ fn roundtrip_system_init() {
     let serialized = serde_json::to_string(&msg).unwrap();
     let back: SdkMessage = serde_json::from_str(&serialized).unwrap();
     assert_eq!(back.session_id(), Some("s1"));
-    assert!(!back.is_compaction());
 }
 
 #[test]
@@ -628,7 +644,10 @@ fn roundtrip_system_compact_boundary() {
     let msg: SdkMessage = serde_json::from_value(raw).unwrap();
     let serialized = serde_json::to_string(&msg).unwrap();
     let back: SdkMessage = serde_json::from_str(&serialized).unwrap();
-    assert!(back.is_compaction());
+    assert!(matches!(
+        back,
+        SdkMessage::System(SystemMessage::CompactBoundary { .. })
+    ));
 }
 
 #[test]

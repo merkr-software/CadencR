@@ -69,17 +69,6 @@ pub async fn delete_diff_comment_handler(
     Ok(Json(SuccessResponse { success: true }))
 }
 
-#[utoipa::path(put, path = "/api/features/{feature_id}/diff-comments/sent",
-    params(("feature_id" = i64, Path,)),
-    responses((status = 200, body = UpdatedResponse)))]
-pub async fn mark_diff_comments_sent_handler(
-    State(state): State<ProjectsState>,
-    Path(feature_id): Path<i64>,
-) -> Result<Json<UpdatedResponse>, AppError> {
-    let updated = repository::mark_as_sent(&state.write_pool, feature_id).await?;
-    Ok(Json(UpdatedResponse { updated }))
-}
-
 #[utoipa::path(delete, path = "/api/features/{feature_id}/diff-comments/pending",
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = DeletedResponse)))]
@@ -146,17 +135,6 @@ pub async fn unmark_diff_viewed_handler(
     Ok(Json(SuccessResponse { success: true }))
 }
 
-#[utoipa::path(delete, path = "/api/features/{feature_id}/diff-viewed/files",
-    params(("feature_id" = i64, Path,)),
-    responses((status = 200, body = DeletedResponse)))]
-pub async fn clear_all_diff_viewed_handler(
-    State(state): State<ProjectsState>,
-    Path(feature_id): Path<i64>,
-) -> Result<Json<DeletedResponse>, AppError> {
-    let deleted = repository::clear_all_viewed(&state.write_pool, feature_id).await?;
-    Ok(Json(DeletedResponse { deleted }))
-}
-
 pub fn diff_comments_router() -> Router<ProjectsContext> {
     Router::new()
         .route(
@@ -166,10 +144,6 @@ pub fn diff_comments_router() -> Router<ProjectsContext> {
         .route(
             "/api/diff-comments/{id}",
             put(update_diff_comment_handler).delete(delete_diff_comment_handler),
-        )
-        .route(
-            "/api/features/{feature_id}/diff-comments/sent",
-            put(mark_diff_comments_sent_handler),
         )
         .route(
             "/api/features/{feature_id}/diff-comments/pending",
@@ -182,9 +156,5 @@ pub fn diff_comments_router() -> Router<ProjectsContext> {
         .route(
             "/api/features/{feature_id}/diff-viewed/file",
             delete(unmark_diff_viewed_handler),
-        )
-        .route(
-            "/api/features/{feature_id}/diff-viewed/files",
-            delete(clear_all_diff_viewed_handler),
         )
 }

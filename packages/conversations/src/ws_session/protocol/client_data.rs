@@ -12,17 +12,6 @@ pub struct HistoryAddPayload {
     pub content: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct DraftGetPayload {
-    pub session_id: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct DraftSavePayload {
-    pub session_id: i64,
-    pub draft: Option<String>,
-}
-
 /// Inbound payload shared by `branch.rewind` and `branch.fork`.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct BranchPayload {

@@ -13,9 +13,6 @@ use crate::shared::git_cli::{
 
 use super::util::{format_bytes, read_file_prefix};
 
-mod batch;
-pub(super) use batch::read_side_for_batch;
-
 /// Refusal code for a path with no text to diff (a directory, a symlink, a
 /// socket…), so a view that only decorates (the editor's change markers) can
 /// tell "nothing to show" from a failure.

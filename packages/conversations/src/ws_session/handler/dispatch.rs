@@ -29,13 +29,7 @@ pub fn command_lane(envelope: &WsEnvelope) -> Lane {
                 | Command::PermissionRespond
                 | Command::GateClose,
             ) => Lane::Control,
-            Some(
-                Command::HistoryGet
-                | Command::HistoryAdd
-                | Command::DraftGet
-                | Command::DraftSave
-                | Command::ConfigGet,
-            ) => Lane::Neutral,
+            Some(Command::HistoryGet | Command::HistoryAdd | Command::ConfigGet) => Lane::Neutral,
             _ => Lane::Ordered,
         },
         _ => Lane::Ordered,
@@ -189,12 +183,9 @@ async fn handle_session_action(
         Command::Compact => {
             session_compact::handle_compact(envelope, sender, sdk_sessions, app_state).await
         }
-        Command::Delete => control::handle_delete(envelope, sender, sdk_sessions, app_state).await,
         Command::Clear => control::handle_clear(envelope, sender, sdk_sessions, app_state).await,
         Command::HistoryGet => session_data::handle_history_get(envelope, sender, app_state).await,
         Command::HistoryAdd => session_data::handle_history_add(envelope, sender, app_state).await,
-        Command::DraftGet => session_data::handle_draft_get(envelope, sender, app_state).await,
-        Command::DraftSave => session_data::handle_draft_save(envelope, sender, app_state).await,
         Command::RetryWorktreeSetup => {
             control::handle_retry_worktree_setup(envelope, sender, app_state).await
         }
@@ -222,13 +213,7 @@ mod tests {
             ),
             (
                 "session",
-                &[
-                    "history.add",
-                    "history.get",
-                    "draft.save",
-                    "draft.get",
-                    "config.get",
-                ],
+                &["history.add", "history.get", "config.get"],
                 Lane::Neutral,
             ),
             (

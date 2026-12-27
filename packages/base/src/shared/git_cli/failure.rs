@@ -98,7 +98,6 @@ pub fn git_output_error(args: &[&str], output: &std::process::Output) -> AppErro
 #[cfg(test)]
 mod tests {
     use std::future::Future;
-    use std::ops::ControlFlow;
     use std::path::Path;
     use std::pin::Pin;
 
@@ -168,13 +167,9 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let d = temp.path(); // In no repository.
         let gone = Path::new("/nonexistent/cadencr-git-cli-caller-test");
-        let each = |_: &[u8]| ControlFlow::Continue(());
         let probe = GitReadDeadline::Probe;
         let checkout = Some((d, d)); // A linked checkout whose marker is missing.
-        let (batch, blob) = (
-            ["cat-file", "--batch-check"],
-            ["cat-file", "blob", "HEAD:a"],
-        );
+        let batch = ["cat-file", "--batch-check"];
         // One row per line: `at!` pairs each runner with the line it is on.
         #[rustfmt::skip]
         let cases = [
@@ -185,7 +180,6 @@ mod tests {
             at!("init", ensure_repository_with_initial_commit(gone, "a@b", "m")),
             at!("diff", run_git_safe(&["diff"], NO, &["a"], d)),
             at!("log", run_git_safe_refs(&["log"], NO, &["main"], d)),
-            at!("show", run_git_safe_refs_bytes(&["show"], NO, &["HEAD"], d)),
             at!("commit", run_git_capture(&["commit"], &["-m", "x"], NO, d)),
             at!("diff", run_git_background(&["diff"], d)),
             at!("status", run_git_background_within(&["status"], d, probe)),
@@ -202,8 +196,6 @@ mod tests {
             at!("show", run_git_background_bounded(&["show"], d, 9)),
             at!("diff", run_git_safe_background_bounded(&["diff"], NO, &["a"], d, 9)),
             at!("log", run_git_safe_refs_background_bounded(&["log"], NO, &["main"], d, 9)),
-            at!("cat-file", run_git_background_head_bytes(&blob, d, 9)),
-            at!("show", run_git_background_stream(&["show"], d, 9, each)),
             at!(none, in_linked_checkout(checkout, d, run_git(&["status"], d))),
             at!(none, in_linked_checkout(checkout, d, run_git_background(&["status"], d))),
             at!(none, in_linked_checkout(checkout, d, async { linked_checkout_env(d) })),

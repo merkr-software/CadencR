@@ -79,12 +79,6 @@ impl std::ops::Deref for ProviderCatalogResponseEntry {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct ProviderSettings {
-    pub session: String,
-    pub auto_name: String,
-}
-
 pub fn validate_agent_type(agent_type: &str) -> bool {
     AGENT_TYPES.contains(&agent_type)
 }
@@ -117,20 +111,9 @@ pub fn model_setting_key(agent_type: &str) -> String {
     format!("model_{agent_type}")
 }
 
-pub fn default_provider_settings() -> ProviderSettings {
-    let default = crate::providers::default_provider_id().to_string();
-    ProviderSettings {
-        session: default.clone(),
-        auto_name: default,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        default_provider_settings, is_workspace_only_agent_type, reject_workspace_only,
-        validate_agent_type,
-    };
+    use super::{is_workspace_only_agent_type, reject_workspace_only, validate_agent_type};
     use crate::error::AppError;
 
     #[test]
@@ -179,14 +162,5 @@ mod tests {
             other => panic!("expected BadRequest, got {other:?}"),
         }
         assert!(reject_workspace_only("session", "feature").is_ok());
-    }
-
-    #[test]
-    fn default_provider_settings_use_default_for_all_agent_types() {
-        let settings = default_provider_settings();
-        let default = crate::providers::default_provider_id();
-
-        assert_eq!(settings.session, default);
-        assert_eq!(settings.auto_name, default);
     }
 }

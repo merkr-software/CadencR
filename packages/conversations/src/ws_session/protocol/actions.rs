@@ -51,7 +51,6 @@ session_events! {
     Ended(SessionEndedPayload) => "ended",
     Error(SessionErrorPayload) => "error",
     Warning(SessionWarningPayload) => "warning",
-    Deleted(SessionDeletedPayload) => "deleted",
     Cleared(SessionClearedPayload) => "cleared",
     Lifecycle(SessionLifecyclePayload) => "lifecycle",
     RetryWorktreeSetupOk(RetryWorktreeSetupOkPayload) => "retry_worktree_setup.ok",
@@ -60,8 +59,6 @@ session_events! {
     UserMessage(UserMessagePayload) => "user_message",
     HistoryResult(HistoryResultPayload) => "history.result",
     HistoryAdded(HistoryAddedPayload) => "history.added",
-    DraftResult(DraftResultPayload) => "draft.result",
-    DraftSaved(DraftSavedPayload) => "draft.saved",
     AccessModeChanged(ModeChangedPayload) => "access_mode.changed",
     ProviderSetOk(ProviderSetOkPayload) => "provider.set.ok",
     CompactStarted(SessionCompactStartedPayload) => "compact.started",
@@ -183,10 +180,6 @@ mod tests {
             cleared.payload,
             serde_json::json!({"session_id": "42", "previous_session_id": null})
         );
-        let draft = WsSessionEvent::DraftResult(DraftResultPayload { draft: None })
-            .envelope()
-            .unwrap();
-        assert_eq!(draft.payload, serde_json::json!({"draft": null}));
         let message = WsSessionEvent::Message(SessionMessagePayload {
             blocks: vec![],
             seq: None,

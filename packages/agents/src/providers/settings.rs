@@ -164,10 +164,7 @@ mod tests {
             );
             assert_eq!(configured_access_mode(&*claude).unwrap(), None);
             assert_eq!(
-                super::super::provider_default_model(claude_code::PROVIDER_ID)
-                    .await
-                    .unwrap_err()
-                    .code(),
+                crate::profile_selection_error(claude.default_model_id().await.unwrap_err()).code(),
                 code
             );
             if code == SETTINGS_READ_FAILED {

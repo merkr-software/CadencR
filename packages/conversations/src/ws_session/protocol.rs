@@ -30,6 +30,7 @@ fn is_allow_for_session_option(option_id: Option<&str>) -> bool {
     matches!(option_id, Some("allow_for_session" | "session"))
 }
 
+#[cfg(test)]
 impl WsSessionCommand {
     pub fn envelope(&self) -> serde_json::Result<WsEnvelope> {
         self.parts()

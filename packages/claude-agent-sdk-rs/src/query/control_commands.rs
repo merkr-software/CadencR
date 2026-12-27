@@ -1,5 +1,5 @@
 //! Control-protocol methods on [`Query`] — `set_permission_mode`,
-//! `set_model`, `set_mcp_servers`, plus the shared
+//! `set_model`, plus the shared
 //! `send_control_request` round-trip helper and `stream_input` for user
 //! messages.
 //!
@@ -8,13 +8,11 @@
 //! ([`super::reader`]) is responsible for matching responses back to the
 //! oneshot senders this module registers in `pending_control`.
 
-use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
 use tokio::sync::oneshot;
 
 use crate::error::SdkError;
-use crate::mcp::McpServerConfig;
 use crate::permissions::PermissionMode;
 
 use super::query_struct::Query;
@@ -109,19 +107,6 @@ impl Query {
         self.send_control_request(serde_json::json!({
             "subtype": "set_permission_mode",
             "mode": mode.as_cli_flag(),
-        }))
-        .await
-        .map(|_| ())
-    }
-
-    /// Hot-swap the MCP server set mid-session.
-    pub async fn set_mcp_servers(
-        &self,
-        servers: HashMap<String, McpServerConfig>,
-    ) -> Result<(), SdkError> {
-        self.send_control_request(serde_json::json!({
-            "subtype": "set_mcp_servers",
-            "mcp_servers": servers,
         }))
         .await
         .map(|_| ())

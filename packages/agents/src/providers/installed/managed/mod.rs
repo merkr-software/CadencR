@@ -152,16 +152,6 @@ impl SignedManagedProviderIndex {
     pub fn validate_contract(&self) -> Result<(), ManagedContractError> {
         validation::validate_signed_index(self)
     }
-
-    /// Resolve one exact provider/version for the running OS and architecture.
-    pub fn resolve_current_platform(
-        &self,
-        provider_id: &str,
-        provider_version: &str,
-        app_version: &str,
-    ) -> Result<ResolvedManagedProviderPackage, ManagedContractError> {
-        validation::resolve_current_platform(self, provider_id, provider_version, app_version)
-    }
 }
 
 impl ManagedProviderIndex {
@@ -265,19 +255,23 @@ mod tests {
 
     #[test]
     fn package_resolution_is_exact_and_compatible() {
-        let index = valid_index();
-        let resolved = index
-            .resolve_current_platform("acme-agent", "1.2.3", "0.12.0")
-            .expect("fixture supports this build platform");
+        let index = valid_index().signed;
+        let resolve = |version| {
+            super::validation::resolve_verified_provider_view(
+                &index,
+                "acme-agent",
+                version,
+                "0.12.0",
+            )
+        };
+        let resolved = resolve("1.2.3").expect("fixture supports this build platform");
         assert_eq!(resolved.provider_id, "acme-agent");
         assert_eq!(resolved.provider_version, "1.2.3");
         assert_eq!(resolved.archive_sha256, "a".repeat(64));
         assert_eq!(resolved.executable, "bin/acme-agent");
         assert_eq!(resolved.assets.icon, "assets/icon.svg");
 
-        let error = index
-            .resolve_current_platform("acme-agent", "1.2.4", "0.12.0")
-            .expect_err("version lookup must not float");
+        let error = resolve("1.2.4").expect_err("version lookup must not float");
         assert_eq!(error.code, ManagedContractErrorCode::PackageNotFound);
     }
 }

@@ -59,7 +59,6 @@ pub struct AcpRuntimeSession {
     pub(in crate::runtime) session_permissions: SessionPermissions,
     pub(in crate::runtime) closing: Arc<AtomicBool>,
     pub(in crate::runtime) manual_compact_running: Arc<AtomicBool>,
-    #[allow(dead_code)]
     pub(in crate::runtime) pid: Option<u32>,
     pub(in crate::runtime) cwd: PathBuf,
     pub(in crate::runtime) context_window: Option<u64>,

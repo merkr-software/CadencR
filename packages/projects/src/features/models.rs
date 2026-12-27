@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::features::archive_cleanup::{CleanupReport, CleanupSelection};
-pub use cadencr_agents::runtime::ProviderSettings as FeatureProviderSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
@@ -224,12 +223,6 @@ pub struct SetFeatureSettingRequest {
     pub value: String,
 }
 
-/// Per-feature model overrides. ws-session uses `session`.
-#[derive(Debug, Serialize, ToSchema)]
-pub struct FeatureModelSettings {
-    pub session: String,
-}
-
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct SetFeatureModelSettingRequest {
     pub model_type: String,
@@ -289,16 +282,6 @@ mod tests {
         let back: FeatureSetting = serde_json::from_str(&json).unwrap();
         assert_eq!(back.key, "instructions");
         assert_eq!(back.value, "do this");
-    }
-
-    #[test]
-    fn test_feature_model_settings_serde_roundtrip() {
-        let settings = FeatureModelSettings {
-            session: "claude-session".to_string(),
-        };
-        let json = serde_json::to_string(&settings).unwrap();
-        let val: serde_json::Value = serde_json::from_str(&json).unwrap();
-        assert_eq!(val["session"], "claude-session");
     }
 
     #[test]

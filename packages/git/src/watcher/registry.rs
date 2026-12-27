@@ -234,16 +234,6 @@ impl GitWatcherRegistry {
         }
     }
 
-    /// Drop every subscription for a given `feature_id`. Provided for
-    /// completeness; the WS layer prefers `unsubscribe_one` so it doesn't
-    /// kick other sessions watching the same feature.
-    #[allow(dead_code)]
-    pub async fn unsubscribe(&self, feature_id: i64) {
-        self.pending.cancel(|pending, _| pending == feature_id);
-        self.detach(|subscriber| subscriber.feature_id == feature_id, None, None)
-            .await;
-    }
-
     /// Drop the subscription tied to one `(feature_id, sender)` pair.
     pub async fn unsubscribe_one(&self, feature_id: i64, sender: &mpsc::UnboundedSender<Message>) {
         self.pending
@@ -639,19 +629,19 @@ mod tests {
             let h = inner.handles.get_mut(&canonical).unwrap();
             h.subscribers.push(Subscriber {
                 feature_id: 1,
-                sender: tx1,
+                sender: tx1.clone(),
             });
             h.subscribers.push(Subscriber {
                 feature_id: 2,
-                sender: tx2,
+                sender: tx2.clone(),
             });
         }
         assert_eq!(registry.subscriber_count(&canonical).await, 2);
 
-        registry.unsubscribe(1).await;
+        registry.unsubscribe_one(1, &tx1).await;
         assert_eq!(registry.subscriber_count(&canonical).await, 1);
 
-        registry.unsubscribe(2).await;
+        registry.unsubscribe_one(2, &tx2).await;
         assert_eq!(registry.handle_count().await, 1);
         registry.shutdown().await;
         assert_eq!(registry.handle_count().await, 0);

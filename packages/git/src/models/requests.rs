@@ -78,15 +78,6 @@ pub struct GetDiffImageParams {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-pub struct GetFileContentBatchBody {
-    pub feature_id: i64,
-    pub file_paths: Vec<String>,
-    pub mode: String,
-    pub commit_sha: Option<String>,
-    pub target_branch: Option<String>,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
 pub struct GetCommitLogParams {
     pub feature_id: i64,
     #[serde(default = "default_commit_limit")]
@@ -179,30 +170,6 @@ pub struct GitOperationControlBody {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-pub struct ListFilesParams {
-    pub feature_id: i64,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct WorktreeInfoParams {
-    pub project_id: i64,
-    pub feature_id: i64,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct CreateWorktreeBody {
-    pub project_id: i64,
-    pub feature_id: i64,
-    pub feature_title: String,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct RemoveWorktreeParams {
-    pub project_id: i64,
-    pub feature_id: i64,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
 pub struct DeleteWorktreeParams {
     pub project_id: i64,
     pub feature_id: i64,
@@ -212,12 +179,6 @@ pub struct DeleteWorktreeParams {
     /// the user's choice once they failed.
     #[serde(default)]
     pub skip_destroy_commands: bool,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct RetryWorktreeBody {
-    pub project_id: i64,
-    pub feature_id: i64,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -243,18 +204,6 @@ pub struct RemoveOrphanWorktreeBody {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-pub struct GetOriginalBranchParams {
-    pub project_id: i64,
-    pub feature_id: i64,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct CheckMergeConflictsParams {
-    pub project_id: i64,
-    pub feature_id: i64,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
 pub struct DeleteFeatureBranchParams {
     pub project_id: i64,
     pub feature_id: i64,
@@ -264,13 +213,6 @@ pub struct DeleteFeatureBranchParams {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct BranchDeleteCheckParams {
-    pub project_id: i64,
-    pub feature_id: i64,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-#[allow(dead_code)]
-pub struct HasUncommittedChangesParams {
     pub project_id: i64,
     pub feature_id: i64,
 }

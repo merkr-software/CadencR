@@ -190,20 +190,6 @@ async fn test_get_branch() {
 }
 
 #[tokio::test]
-async fn test_list_files() {
-    let server = start_test_server().await;
-    let resp = server
-        .client
-        .get(format!("{}/api/git/files?feature_id=1", server.base_url))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(resp.status(), 200);
-    let body: serde_json::Value = resp.json().await.unwrap();
-    assert!(!body.as_array().unwrap().is_empty());
-}
-
-#[tokio::test]
 async fn test_commit_log() {
     let server = start_test_server().await;
     let resp = server
@@ -238,32 +224,6 @@ async fn test_file_content() {
 }
 
 #[tokio::test]
-async fn test_file_content_batch_has_file_path() {
-    let server = start_test_server().await;
-    let resp = server
-        .client
-        .post(format!("{}/api/git/file-content-batch", server.base_url))
-        .json(&serde_json::json!({
-            "feature_id": 1,
-            "file_paths": ["test.txt"],
-            "mode": "worktree"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(resp.status(), 200);
-    let body: serde_json::Value = resp.json().await.unwrap();
-    let items = body.as_array().unwrap();
-    assert!(!items.is_empty());
-    for item in items {
-        assert!(
-            item["file_path"].is_string(),
-            "each item should have file_path"
-        );
-    }
-}
-
-#[tokio::test]
 async fn test_invalid_project_returns_404() {
     let server = start_test_server().await;
     let resp = server
@@ -276,23 +236,6 @@ async fn test_invalid_project_returns_404() {
         .await
         .unwrap();
     assert_eq!(resp.status(), 404);
-}
-
-#[tokio::test]
-async fn test_merge_conflicts_no_conflict() {
-    let server = start_test_server().await;
-    let resp = server
-        .client
-        .get(format!(
-            "{}/api/git/merge-conflicts?project_id=1&feature_id=1",
-            server.base_url
-        ))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(resp.status(), 200);
-    let body: serde_json::Value = resp.json().await.unwrap();
-    assert_eq!(body["has_conflicts"], false);
 }
 
 #[tokio::test]

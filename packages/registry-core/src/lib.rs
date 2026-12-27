@@ -60,9 +60,7 @@ mod policy_renewal;
 pub use policy_renewal::{renew_policy, RenewPolicyRequest};
 mod provider_blocklist;
 mod provider_handoff;
-pub use provider_handoff::{
-    provider_package_is_retired, read_provider_handoffs, ProviderHandoff, ProviderOwner,
-};
+pub use provider_handoff::{read_provider_handoffs, ProviderHandoff, ProviderOwner};
 mod publication_plan;
 mod release_archive;
 mod reserved_publisher;
@@ -120,8 +118,7 @@ pub use archive::{
     pack_archive, pack_provider, PackProviderRequest, PackSpec, PackedArchive, PackedProvider,
 };
 pub use catalog::{
-    prepare_incremental_publication_index, prepare_publication_index, verify_publication_baseline,
-    PreparedSigningPayload,
+    prepare_incremental_publication_index, prepare_publication_index, PreparedSigningPayload,
 };
 pub use discovery::{
     assess_discovery_head, discovery_object_url, discovery_url, validate_discovery_branch,

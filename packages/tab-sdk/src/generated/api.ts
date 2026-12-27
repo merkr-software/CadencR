@@ -552,14 +552,12 @@ export interface FeatureRowSummaryResponse {
 export interface FileContent {
   /**
    * True if either side holds a NUL byte in its first 8 KB or is not valid
-   * UTF-8 — the same verdict `GET /api/git/file-content` reaches. A side
-   * over 16 MiB, which that endpoint refuses, is judged on its first 8 KB.
+   * UTF-8. The content fields are then `None`.
    */
   is_binary: boolean;
   /**
-   * True if the file is too large to render automatically. When true the
-   * frontend shows a placeholder and the content fields may be `None` in
-   * batch responses (the single-file endpoint always returns content).
+   * True if the file is too large to render automatically: the frontend
+   * shows a placeholder until the user opts in.
    */
   is_large: boolean;
   /** @nullable */
@@ -1914,7 +1912,6 @@ export const WsSessionAction = {
   ended: "ended",
   error: "error",
   warning: "warning",
-  deleted: "deleted",
   cleared: "cleared",
   lifecycle: "lifecycle",
   retry_worktree_setupok: "retry_worktree_setup.ok",
@@ -1923,8 +1920,6 @@ export const WsSessionAction = {
   user_message: "user_message",
   historyresult: "history.result",
   historyadded: "history.added",
-  draftresult: "draft.result",
-  draftsaved: "draft.saved",
   access_modechanged: "access_mode.changed",
   providersetok: "provider.set.ok",
   compactstarted: "compact.started",
@@ -2130,10 +2125,6 @@ export interface SessionWarningPayload {
   message: string;
 }
 
-export interface SessionDeletedPayload {
-  session_id: string;
-}
-
 export interface SessionClearedPayload {
   /** @nullable */
   previous_session_id?: string | null;
@@ -2196,15 +2187,6 @@ export interface HistoryResultPayload {
 
 export interface HistoryAddedPayload {
   added: boolean;
-}
-
-export interface DraftResultPayload {
-  /** @nullable */
-  draft?: string | null;
-}
-
-export interface DraftSavedPayload {
-  success: boolean;
 }
 
 export interface ModeChangedPayload {
@@ -2491,10 +2473,6 @@ export type WsSessionEvent =
       payload: SessionWarningPayload;
     }
   | {
-      action: "deleted";
-      payload: SessionDeletedPayload;
-    }
-  | {
       action: "cleared";
       payload: SessionClearedPayload;
     }
@@ -2525,14 +2503,6 @@ export type WsSessionEvent =
   | {
       action: "history.added";
       payload: HistoryAddedPayload;
-    }
-  | {
-      action: "draft.result";
-      payload: DraftResultPayload;
-    }
-  | {
-      action: "draft.saved";
-      payload: DraftSavedPayload;
     }
   | {
       action: "access_mode.changed";

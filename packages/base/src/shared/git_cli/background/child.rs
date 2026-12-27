@@ -12,7 +12,6 @@
 //! abandoned leader stays a zombie that holds the group id, so the group kill
 //! can never reach an unrelated group that reused it.
 
-use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::{ExitStatus, Output, Stdio};
 use std::time::Duration;
@@ -21,7 +20,7 @@ use tokio::io::{AsyncRead, AsyncWriteExt as _};
 use tokio::process::{Child, ChildStderr};
 
 use crate::error::AppError;
-use crate::shared::bounded_command::{feed_capped, read_stream_capped, read_stream_tail};
+use crate::shared::bounded_command::{read_stream_capped, read_stream_tail};
 use crate::shared::process_group::KillGroupOnDrop;
 
 use super::super::launcher::background_git_program;
@@ -190,53 +189,6 @@ pub(super) async fn capture_all(
         // A `Vec` cannot hold more than `usize::MAX` bytes anyway.
         Captured::StdoutExceeded => Err(AppError::internal("an uncapped read exceeded its cap")),
     }
-}
-
-/// Hand stdout of `git <args>` to `on_chunk` as it arrives, at most
-/// `max_bytes` of it. Git is killed (with its group) as soon as `on_chunk`
-/// breaks or the cap is reached; only a Git that reached the end of its
-/// output is held to its exit status.
-pub(super) async fn stream_stdout(
-    call: GitCall<'_>,
-    cwd: &Path,
-    max_bytes: usize,
-    deadline: Option<Duration>,
-    on_chunk: impl FnMut(&[u8]) -> ControlFlow<()>,
-) -> Result<(), AppError> {
-    let (mut child, mut group) = spawn(call, cwd, false)?;
-    let stdout = pipe(call, child.stdout.take(), "stdout")?;
-    let stderr = pipe(call, child.stderr.take(), "stderr")?;
-    // Boxed: the read is nested deep inside request futures, whose layout
-    // the compiler otherwise computes through every level.
-    let work = Box::pin(async {
-        // Both pipes are drained together, so a chatty stderr cannot stall
-        // stdout; an early stop drops the stderr read with the rest.
-        let feed = feed_capped(stdout, max_bytes, on_chunk);
-        let stderr_read = read_stderr(call, stderr);
-        tokio::pin!(feed, stderr_read);
-        let mut stderr = None;
-        let complete = loop {
-            tokio::select! {
-                fed = &mut feed => break fed.map_err(|error| {
-                    call.command_error(format!("Failed to read git stdout: {error}"))
-                })?,
-                read = &mut stderr_read, if stderr.is_none() => stderr = Some(read?),
-            }
-        };
-        if !complete {
-            return Ok(());
-        }
-        let stderr = match stderr {
-            Some(bytes) => bytes,
-            None => stderr_read.await?,
-        };
-        let status = reap(call, &mut child, &mut group).await?;
-        if !status.success() {
-            return Err(call.refusal(&stderr));
-        }
-        Ok(())
-    });
-    within(call, deadline, work).await
 }
 
 #[cfg(all(test, unix))]

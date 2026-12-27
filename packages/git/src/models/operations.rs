@@ -24,22 +24,6 @@ impl FileStageState {
         }
     }
 
-    #[allow(dead_code)] // Retained for consumers merging independently decoded sides.
-    pub fn merge(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Conflicted, _) | (_, Self::Conflicted) => Self::Conflicted,
-            (Self::Both, _)
-            | (_, Self::Both)
-            | (Self::Staged, Self::Unstaged)
-            | (Self::Unstaged, Self::Staged) => Self::Both,
-            (Self::NotApplicable, state) | (state, Self::NotApplicable) => state,
-            (Self::Untracked, state) | (state, Self::Untracked) if state != Self::Untracked => {
-                Self::Both
-            }
-            (state, _) => state,
-        }
-    }
-
     pub fn is_staged(self) -> bool {
         matches!(self, Self::Staged | Self::Both | Self::Conflicted)
     }

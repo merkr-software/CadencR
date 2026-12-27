@@ -187,14 +187,12 @@ const ignoreSessionAction: SessionActionHandler = () => {};
  * Replaces the three hand-mirrored string switches this file used to chain.
  * Exhaustive over `SessionActionName`, so adding a backend action to the
  * contract fails the type-check until it is handled (or explicitly ignored).
- * Two actions are excluded. The socket handler coalesces every `session.message`
+ * One action is excluded: the socket handler coalesces every `session.message`
  * stream delta (`ws-session-socket-handler.ts`), so none reaches this table.
- * `session.deleted` only ever answers a `session.delete` request, which the
- * desktop never sends.
  */
 type HandledSessionAction = Exclude<
   SessionActionName | LegacySessionActionName,
-  typeof SESSION_ACTION.message | typeof SESSION_ACTION.deleted
+  typeof SESSION_ACTION.message
 >;
 
 const SESSION_ACTION_HANDLERS: Record<HandledSessionAction, SessionActionHandler> = {
@@ -204,8 +202,6 @@ const SESSION_ACTION_HANDLERS: Record<HandledSessionAction, SessionActionHandler
   [SESSION_ACTION.retry_worktree_setupok]: ignoreSessionAction,
   [SESSION_ACTION.historyresult]: ignoreSessionAction,
   [SESSION_ACTION.historyadded]: ignoreSessionAction,
-  [SESSION_ACTION.draftresult]: ignoreSessionAction,
-  [SESSION_ACTION.draftsaved]: ignoreSessionAction,
   [SESSION_ACTION.branchneeds_confirm]: ignoreSessionAction,
   [SESSION_ACTION.runtime_session_id]: handleRuntimeSessionId,
   [SESSION_ACTION.prompt_steering]: handlePromptSteering,

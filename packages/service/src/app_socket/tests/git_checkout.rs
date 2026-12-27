@@ -11,7 +11,10 @@ use serde_json::json;
 use tower::ServiceExt;
 
 use super::*;
-use crate::domain::git::{feature_dir::WORKTREE_UNAVAILABLE, repository, routes::git_router};
+use crate::domain::git::{
+    feature_dir::WORKTREE_UNAVAILABLE, models::DeleteFeatureBranchParams, repository,
+    routes::git_router, service::delete_feature_branch,
+};
 use crate::shared::git_cli::run_git;
 
 const PARENT_FILE: &str = "qa-root-only.txt";
@@ -217,13 +220,17 @@ async fn assigned_checkout_outage_refuses_git_routes_and_cannot_write_to_the_pro
             .assert_unavailable(Method::POST, &format!("/api/git/{path}"), body)
             .await;
     }
-    fixture
-        .assert_unavailable(
-            Method::DELETE,
-            "/api/git/branch?project_id=1&feature_id=1",
-            Value::Null,
-        )
-        .await;
+    let error = delete_feature_branch(
+        &fixture.state.git,
+        DeleteFeatureBranchParams {
+            project_id: 1,
+            feature_id: 1,
+            force: false,
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.code(), WORKTREE_UNAVAILABLE, "{error}");
     assert_eq!(
         std::fs::read(fixture.parent.join(".git/index")).unwrap(),
         index

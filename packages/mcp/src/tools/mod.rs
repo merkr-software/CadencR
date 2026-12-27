@@ -24,8 +24,3 @@ mod workspace_activity;
 mod workspace_args;
 mod workspace_conversations;
 mod workspace_projects;
-
-// No server exposes these two: agents read conversations through the tools of
-// `project` and `workspace`.
-mod list_conversations;
-mod read_conversation;

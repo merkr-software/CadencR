@@ -100,10 +100,6 @@ impl SkillParameters {
     pub fn offers_machine(&self) -> bool {
         !self.machine_worktrees.is_empty()
     }
-
-    pub fn is_empty(&self) -> bool {
-        !self.agent && self.members.is_none() && self.worktrees.len() < 2
-    }
 }
 
 /// The values parsed from an invocation's leading flags.
@@ -412,17 +408,6 @@ mod tests {
         assert!(section.contains("`{ \"mode\": \"none\" }`"));
         assert!(!section.contains("`provider`"));
         assert!(!section.contains("thinking_level"));
-    }
-
-    #[test]
-    fn empty_parameters_mean_no_wizard() {
-        assert!(SkillParameters::NONE.is_empty());
-        let single = SkillParameters {
-            worktrees: &[SkillWorktree::New],
-            ..SkillParameters::NONE
-        };
-        assert!(single.is_empty());
-        assert!(!ALL.is_empty());
     }
 
     #[test]

@@ -1,17 +1,9 @@
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use utoipa::ToSchema;
 
-pub use cadencr_agents::runtime::ProviderSettings as AgentProviderSettings;
-
 pub use cadencr_base::settings_store::Setting;
-
-#[derive(Debug, Serialize, ToSchema)]
-pub struct ModelSettings {
-    pub session: String,
-    pub auto_name: String,
-}
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct SetSettingRequest {
@@ -74,17 +66,6 @@ mod tests {
         };
         let json = serde_json::to_string(&s).unwrap();
         assert!(json.contains("\"value\":null"));
-    }
-
-    #[test]
-    fn test_model_settings_serialization() {
-        let ms = ModelSettings {
-            session: "opus[1m]".to_string(),
-            auto_name: "haiku".to_string(),
-        };
-        let json = serde_json::to_string(&ms).unwrap();
-        assert!(json.contains("\"session\""));
-        assert!(json.contains("\"auto_name\""));
     }
 
     #[test]

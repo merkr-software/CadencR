@@ -91,13 +91,6 @@ impl<'a> PeerApi<'a> {
         &self.peer.name
     }
 
-    pub async fn get<R: DeserializeOwned>(&self, path: &str) -> Result<R, AppError> {
-        let (urls, fingerprint) = self.address();
-        let target = self.target(&urls, &fingerprint);
-        let result = self.state.node.net().http.get(&target, path).await;
-        self.answer(result).await
-    }
-
     /// [`Self::get`], `None` when the peer refuses with error `code`.
     pub async fn get_unless<R: DeserializeOwned>(
         &self,

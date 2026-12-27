@@ -154,7 +154,7 @@ pub struct ForgeCredentials {
     pub source: ForgeAuthSource,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ForgeHostConfig {
     pub kind: GitHost,
     pub api_base_url: Option<String>,

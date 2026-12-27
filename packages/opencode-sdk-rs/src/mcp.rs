@@ -14,22 +14,22 @@ pub struct OpenCodeMcpServerStatus {
     pub status: String,
 }
 
-pub async fn list_mcp_servers_from_cli(
-    cwd: Option<&Path>,
-) -> Result<Vec<OpenCodeMcpServerStatus>, SdkError> {
-    let binary = resolve_binary().await?;
-    list_mcp_servers_from_binary(&binary, cwd).await
-}
-
 /// The MCP servers of OpenCode's resolved config (`opencode debug config`),
 /// or an error when it cannot be read or parsed — never the partial guess of
-/// [`list_mcp_servers_from_binary`]'s config-file fallback.
+/// [`list_mcp_servers_without_resolved_config`].
 pub async fn list_mcp_servers_from_resolved_config(
     cwd: Option<&Path>,
 ) -> Result<Vec<OpenCodeMcpServerStatus>, SdkError> {
     let binary = resolve_binary().await?;
+    resolved_config_servers(&binary, cwd).await
+}
+
+async fn resolved_config_servers(
+    binary: &Path,
+    cwd: Option<&Path>,
+) -> Result<Vec<OpenCodeMcpServerStatus>, SdkError> {
     let output = run_opencode_command(
-        &binary,
+        binary,
         cwd,
         &private_server(&["debug", "config"]),
         MCP_LIST_TIMEOUT,
@@ -38,52 +38,8 @@ pub async fn list_mcp_servers_from_resolved_config(
     parse_mcp_config_output(&output)
 }
 
-pub async fn list_mcp_servers_from_binary(
-    binary: &Path,
-    cwd: Option<&Path>,
-) -> Result<Vec<OpenCodeMcpServerStatus>, SdkError> {
-    tracing::info!(
-        binary = %binary.display(),
-        cwd = cwd.map(|path| path.display().to_string()).as_deref().unwrap_or("<none>"),
-        "discovering OpenCode MCP servers"
-    );
-    let config_output = run_opencode_command(
-        binary,
-        cwd,
-        &private_server(&["debug", "config"]),
-        MCP_LIST_TIMEOUT,
-    )
-    .await;
-    match config_output {
-        Ok(output) => {
-            tracing::info!(
-                bytes = output.len(),
-                "OpenCode debug config output received for MCP discovery"
-            );
-            let servers = match parse_mcp_config_output(&output) {
-                Ok(servers) => servers,
-                Err(error) => {
-                    tracing::warn!(%error, "OpenCode debug config output was not parseable");
-                    return fallback_mcp_servers(cwd);
-                }
-            };
-            tracing::info!(
-                count = servers.len(),
-                servers = ?servers,
-                "OpenCode MCP servers parsed from debug config"
-            );
-            Ok(servers)
-        }
-        Err(error) => {
-            tracing::warn!(%error, "failed to read OpenCode resolved config");
-            list_from_config_files_or_mcp_list(binary, cwd).await
-        }
-    }
-}
-
-/// What [`list_mcp_servers_from_cli`] falls back to when OpenCode's resolved
-/// config could not be read: the config files, else `opencode mcp list`. For a
-/// caller that already tried [`list_mcp_servers_from_resolved_config`].
+/// The servers of the config files, else of `opencode mcp list`. For a caller
+/// that already tried [`list_mcp_servers_from_resolved_config`].
 pub async fn list_mcp_servers_without_resolved_config(
     cwd: Option<&Path>,
 ) -> Result<Vec<OpenCodeMcpServerStatus>, SdkError> {
@@ -347,4 +303,39 @@ fn user_home() -> Option<PathBuf> {
 fn dedupe_servers(servers: &mut Vec<OpenCodeMcpServerStatus>) {
     servers.sort_by(|left, right| left.name.cmp(&right.name));
     servers.dedup_by(|left, right| left.name == right.name);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolved_config_servers;
+
+    #[tokio::test]
+    async fn reads_a_resolved_config_larger_than_a_pipe_buffer() {
+        let dir = tempfile::tempdir().unwrap();
+        // Real configs exceed 64 KiB once plugins and agents are resolved.
+        let padding = "x".repeat(100_000);
+        let config = format!(r#"{{"padding":"{padding}","mcp":{{"big":{{"type":"local"}}}}}}"#);
+        std::fs::write(dir.path().join("config.json"), &config).unwrap();
+        let binary = dir.path().join("opencode");
+        std::fs::write(
+            &binary,
+            format!(
+                "#!/bin/sh\ncat '{}'\n",
+                dir.path().join("config.json").display()
+            ),
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
+        let servers = resolved_config_servers(&binary, Some(dir.path()))
+            .await
+            .unwrap();
+
+        assert_eq!(servers.len(), 1);
+        assert_eq!(servers[0].name, "big");
+    }
 }

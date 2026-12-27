@@ -26,7 +26,6 @@ pub(super) async fn upsert_checkpoint(
 
 /// The snapshot commit sha for a message, or `None` when no checkpoint exists
 /// (capture failed, or the message predates the feature).
-#[allow(dead_code)]
 pub async fn get_commit_sha(
     pool: &SqlitePool,
     message_id: i64,

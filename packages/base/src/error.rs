@@ -153,6 +153,7 @@ impl AppError {
         Self::DatabaseError(DatabaseDetail::new(message))
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     #[track_caller]
     pub fn database_busy(message: impl Into<String>) -> Self {
         Self::DatabaseBusy(DatabaseDetail::new(message))

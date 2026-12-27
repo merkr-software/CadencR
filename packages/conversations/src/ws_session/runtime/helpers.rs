@@ -12,8 +12,8 @@ use crate::ws_session::persistence::WsSessionPersistence;
 use crate::ws_session::protocol::RuntimeSessionIdPayload;
 use cadencr_agents::adapter::{AgentRuntimeSession, RuntimeSessionHandle};
 pub(crate) use cadencr_agents::permission_modes::{
-    default_permission_mode, default_permission_mode_wire, parse_permission_mode,
-    post_plan_approval_fallback_mode_wire, post_plan_approval_mode_wire,
+    default_permission_mode, parse_permission_mode, post_plan_approval_fallback_mode_wire,
+    post_plan_approval_mode_wire,
 };
 
 use super::prompt::mcp_servers::mcp_servers_message_from_servers;

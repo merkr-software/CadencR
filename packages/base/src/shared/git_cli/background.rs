@@ -10,8 +10,7 @@ use super::{bytes_to_string_lossy, safe_path_args, safe_ref_args, validate_posit
 mod child;
 mod io;
 pub use io::{
-    run_git_background_bounded, run_git_background_head_bytes, run_git_background_stream,
-    run_git_background_with_stdin, run_git_safe_background_bounded,
+    run_git_background_bounded, run_git_background_with_stdin, run_git_safe_background_bounded,
     run_git_safe_refs_background_bounded, BoundedGitOutput,
 };
 

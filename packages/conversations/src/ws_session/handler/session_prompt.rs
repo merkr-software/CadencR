@@ -6,7 +6,6 @@ mod prompt_send_refusal;
 mod prompt_validation;
 mod user_shell;
 
-#[allow(unused_imports)]
 pub(crate) use super::super::runtime::prompt::spawn_stream_reader;
 pub(in crate::ws_session) use super::super::runtime::prompt::{
     mark_agent_running, user_shell_recovery,

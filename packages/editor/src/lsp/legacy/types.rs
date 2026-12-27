@@ -16,11 +16,9 @@ pub enum ServerRole {
     /// Lint diagnostics (and, for some, formatting). Several can run alongside
     /// the type checker; their diagnostics are merged, never replacing it.
     Linter,
-    /// Formatting-focused server. Part of the role taxonomy; no catalog entry
-    /// currently uses it (formatters are CLI-only via the formatter catalog),
-    /// but it's kept so a future format-over-LSP server slots in without an API
-    /// change.
-    #[allow(dead_code)]
+    /// Formatting-focused server. No built-in entry uses it (formatters are
+    /// CLI-only via the formatter catalog), but a signed marketplace manifest
+    /// can declare it.
     Formatter,
     /// Everything else (config-file servers, single-file servers).
     General,

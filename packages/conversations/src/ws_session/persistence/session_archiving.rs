@@ -1,7 +1,6 @@
 use super::message_store::insert_message;
 use super::WsSessionPersistence;
 use sqlx::SqlitePool;
-use tracing::error;
 
 /// `turn_interrupted` content of a manual compaction a Stop cancelled.
 pub(crate) const COMPACTION_STOPPED_MARKER: &str = "compact";
@@ -97,38 +96,23 @@ impl WsSessionPersistence {
         .await?;
         Ok(())
     }
-
-    /// Persist only the runtime_session_id without changing the provider column.
-    #[allow(dead_code)]
-    pub async fn persist_runtime_session_id_only(
-        pool: &SqlitePool,
-        session_id: i64,
-        runtime_session_id: &str,
-    ) {
-        if let Err(e) = sqlx::query("UPDATE agent_sessions SET runtime_session_id = ? WHERE id = ?")
-            .bind(runtime_session_id)
-            .bind(session_id)
-            .execute(pool)
-            .await
-        {
-            error!(error = %e, "failed to persist runtime session_id");
-        }
-    }
-
-    #[cfg(test)]
-    pub async fn persist_runtime_session_id(&self, runtime_session_id: &str) {
-        let Some(session_id) = self.session_db_id else {
-            return;
-        };
-        Self::persist_runtime_session_id_only(&self.write_pool, session_id, runtime_session_id)
-            .await;
-    }
 }
 
 #[cfg(test)]
 mod session_archiving_tests {
     use super::*;
     use sqlx::sqlite::SqlitePoolOptions;
+
+    async fn store_runtime_session_id(pool: &SqlitePool, id: i64, runtime_session_id: &str) {
+        WsSessionPersistence::persist_runtime_session_id_static(
+            pool,
+            id,
+            "claude_code",
+            runtime_session_id,
+        )
+        .await
+        .unwrap();
+    }
 
     async fn setup_test_db() -> SqlitePool {
         let pool = SqlitePoolOptions::new()
@@ -198,7 +182,7 @@ mod session_archiving_tests {
         let mut p = WsSessionPersistence::new(pool.clone(), 1);
         let id = p.find_or_create_session(None, None).await.unwrap();
 
-        WsSessionPersistence::persist_runtime_session_id_only(&pool, id, "cli-sess-123").await;
+        store_runtime_session_id(&pool, id, "cli-sess-123").await;
         WsSessionPersistence::archive_and_clear(&pool, id, None)
             .await
             .unwrap();
@@ -260,23 +244,6 @@ mod session_archiving_tests {
     }
 
     #[tokio::test]
-    async fn test_persist_runtime_session_id_only() {
-        let pool = setup_test_db().await;
-        let mut p = WsSessionPersistence::new(pool.clone(), 1);
-        let id = p.find_or_create_session(None, None).await.unwrap();
-
-        WsSessionPersistence::persist_runtime_session_id_only(&pool, id, "static-sid-123").await;
-
-        let row: (Option<String>,) =
-            sqlx::query_as("SELECT runtime_session_id FROM agent_sessions WHERE id = ?")
-                .bind(id)
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(row.0.as_deref(), Some("static-sid-123"));
-    }
-
-    #[tokio::test]
     async fn test_resume_flow_persist_restart_resume() {
         let pool = setup_test_db().await;
         let mut p = WsSessionPersistence::new(pool.clone(), 1);
@@ -284,8 +251,7 @@ mod session_archiving_tests {
             .find_or_create_session(Some("sonnet"), None)
             .await
             .unwrap();
-        WsSessionPersistence::persist_runtime_session_id_only(&pool, id, "cli-sess-resume-test")
-            .await;
+        store_runtime_session_id(&pool, id, "cli-sess-resume-test").await;
 
         WsSessionPersistence::cleanup_stale_sessions(&pool)
             .await
@@ -311,7 +277,7 @@ mod session_archiving_tests {
         let pool = setup_test_db().await;
         let mut p = WsSessionPersistence::new(pool.clone(), 1);
         let id = p.find_or_create_session(None, None).await.unwrap();
-        WsSessionPersistence::persist_runtime_session_id_only(&pool, id, "pre-clear-sid").await;
+        store_runtime_session_id(&pool, id, "pre-clear-sid").await;
 
         WsSessionPersistence::archive_and_clear(&pool, id, None)
             .await
@@ -334,7 +300,7 @@ mod session_archiving_tests {
         let pool = setup_test_db().await;
         let mut p = WsSessionPersistence::new(pool.clone(), 1);
         let id = p.find_or_create_session(None, None).await.unwrap();
-        WsSessionPersistence::persist_runtime_session_id_only(&pool, id, "keep-me").await;
+        store_runtime_session_id(&pool, id, "keep-me").await;
         sqlx::query("DROP TABLE agent_messages")
             .execute(&pool)
             .await

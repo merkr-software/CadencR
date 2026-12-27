@@ -18,11 +18,11 @@ pub mod version;
 
 pub use background::{
     git_ref_resolves_background, head_commit_exists, head_is_unborn, ref_exists_exactly,
-    run_git_background, run_git_background_bounded, run_git_background_head_bytes,
-    run_git_background_stream, run_git_background_with_stdin, run_git_background_within,
-    run_git_output_background, run_git_probe_background, run_git_safe_background,
-    run_git_safe_background_bounded, run_git_safe_background_within, run_git_safe_refs_background,
-    run_git_safe_refs_background_bounded, BoundedGitOutput, GitReadDeadline,
+    run_git_background, run_git_background_bounded, run_git_background_with_stdin,
+    run_git_background_within, run_git_output_background, run_git_probe_background,
+    run_git_safe_background, run_git_safe_background_bounded, run_git_safe_background_within,
+    run_git_safe_refs_background, run_git_safe_refs_background_bounded, BoundedGitOutput,
+    GitReadDeadline,
 };
 pub use batch_check::{parse_batch_check_line, BatchCheckEntry};
 pub use failure::git_output_error;
@@ -255,32 +255,11 @@ pub fn run_git_safe_refs<'a>(
 ) -> impl Future<Output = Result<String, AppError>> + 'a {
     let origin = Origin::here();
     async move {
-        let stdout = safe_refs_bytes(origin, subcommand_args, flags, positionals, cwd).await?;
+        validate_positionals(positionals)?;
+        let args = safe_ref_args(subcommand_args, flags, positionals);
+        let stdout = run_raw_bytes(GitCall::new(origin, &args), cwd).await?;
         Ok(bytes_to_string_lossy(stdout))
     }
-}
-
-/// Raw-byte variant of [`run_git_safe_refs`] for binary blobs such as images.
-#[track_caller]
-pub fn run_git_safe_refs_bytes<'a>(
-    subcommand_args: &'a [&'a str],
-    flags: &'a [&'a str],
-    positionals: &'a [&'a str],
-    cwd: &'a Path,
-) -> impl Future<Output = Result<Vec<u8>, AppError>> + 'a {
-    safe_refs_bytes(Origin::here(), subcommand_args, flags, positionals, cwd)
-}
-
-async fn safe_refs_bytes(
-    origin: Origin,
-    subcommand_args: &[&str],
-    flags: &[&str],
-    positionals: &[&str],
-    cwd: &Path,
-) -> Result<Vec<u8>, AppError> {
-    validate_positionals(positionals)?;
-    let args = safe_ref_args(subcommand_args, flags, positionals);
-    run_raw_bytes(GitCall::new(origin, &args), cwd).await
 }
 
 fn safe_path_args<'a>(

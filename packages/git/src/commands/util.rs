@@ -231,9 +231,7 @@ mod tests {
                 .unwrap()
                 .success());
         }
-        let files = ["a.txt".to_string()];
-        let read =
-            || super::super::get_file_content_batch(dir.path(), &files, "main", Some("HEAD"));
+        let read = || super::super::get_diff_side_bytes(dir.path(), "a.txt", Some("main"));
         let head = Some("HEAD".to_string());
 
         let error =

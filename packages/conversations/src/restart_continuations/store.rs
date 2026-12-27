@@ -337,10 +337,6 @@ pub(super) async fn resolve<'e>(
            AND (?1 <> 'resumed' OR (
                intent = 'resume'
                AND NOT EXISTS (SELECT 1 FROM agent_user_stops u WHERE u.session_id = restart_continuations.session_id)
-               AND NOT EXISTS (
-                   SELECT 1 FROM restart_quit_intent
-                   WHERE CASE kind WHEN 'turn' THEN resume_turns ELSE resume_background_work END = 0
-               )
            ))",
     )
     .bind(resolution.as_str())

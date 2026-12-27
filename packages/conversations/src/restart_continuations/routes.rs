@@ -2,7 +2,7 @@
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::{get, post, put};
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 
@@ -10,33 +10,6 @@ use crate::error::AppError;
 use crate::state::ConversationsContext;
 
 pub use super::active_work::ActiveCloseWork;
-
-#[derive(Debug, Deserialize)]
-pub struct ShutdownIntentRequest {
-    resume_agents: bool,
-    /// Background work between turns; follows `resume_agents` when absent.
-    resume_background_work: Option<bool>,
-}
-
-impl ShutdownIntentRequest {
-    /// Whether turns, then background work, resume on the next start.
-    fn resumes(&self) -> (bool, bool) {
-        (
-            self.resume_agents,
-            self.resume_background_work.unwrap_or(self.resume_agents),
-        )
-    }
-}
-
-/// Record the desktop's shutdown intent before it stops the sidecar.
-async fn set_shutdown_intent(
-    State(state): State<ConversationsContext>,
-    Json(body): Json<ShutdownIntentRequest>,
-) -> Result<StatusCode, AppError> {
-    let (turns, background_work) = body.resumes();
-    super::quit_intent::record(&state.write_pool, turns, background_work).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
 
 /// The quit dialog's answer for the agents still working.
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
@@ -88,10 +61,6 @@ pub(crate) async fn get_active_close_work(
 pub fn loopback_router() -> Router<ConversationsContext> {
     Router::new()
         .route(
-            "/api/restart-continuations/shutdown-intent",
-            put(set_shutdown_intent),
-        )
-        .route(
             "/api/restart-continuations/active-work",
             get(get_active_close_work),
         )
@@ -99,25 +68,4 @@ pub fn loopback_router() -> Router<ConversationsContext> {
             "/api/restart-continuations/prepare-desktop-quit",
             post(stop_live_work),
         )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse(json: &str) -> (bool, bool) {
-        serde_json::from_str::<ShutdownIntentRequest>(json)
-            .unwrap()
-            .resumes()
-    }
-
-    #[test]
-    fn background_work_follows_the_agents_unless_told_apart() {
-        assert_eq!(parse(r#"{"resume_agents":false}"#), (false, false));
-        assert_eq!(parse(r#"{"resume_agents":true}"#), (true, true));
-        assert_eq!(
-            parse(r#"{"resume_agents":true,"resume_background_work":false}"#),
-            (true, false)
-        );
-    }
 }

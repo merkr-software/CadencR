@@ -13,7 +13,6 @@ const INSERT_MESSAGE_SQL: &str =
 
 /// A row from the `agent_sessions` table with the fields needed by the WS handler.
 #[derive(Debug, Clone, sqlx::FromRow)]
-#[allow(dead_code)]
 pub struct SessionRow {
     pub id: i64,
     pub feature_id: i64,

@@ -26,7 +26,7 @@ pub(super) use fast_mode::handle_fast_mode_set;
 pub use goal::change_live_goal;
 pub(super) use interrupt::finish_interruption;
 pub use interrupt::{owner_sessions, stop_session, AGENT_STARTING, NOTHING_TO_STOP};
-pub(super) use lifecycle::{handle_clear, handle_delete, handle_destroy, handle_interrupt};
+pub(super) use lifecycle::{handle_clear, handle_destroy, handle_interrupt};
 pub(super) use mode::handle_mode_set;
 pub(super) use model::handle_model_set;
 pub(crate) use permission_dispatch::handle_permission_respond;

@@ -47,15 +47,6 @@ pub enum RuntimeSubagentStatus {
 }
 
 impl RuntimeSubagentStatus {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Running => "running",
-            Self::Completed => "completed",
-            Self::Failed => "failed",
-            Self::Stopped => "stopped",
-        }
-    }
-
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "running" => Some(Self::Running),
@@ -261,15 +252,16 @@ mod tests {
     }
 
     #[test]
-    fn status_round_trips() {
-        for status in [
-            RuntimeSubagentStatus::Running,
-            RuntimeSubagentStatus::Completed,
-            RuntimeSubagentStatus::Failed,
-            RuntimeSubagentStatus::Stopped,
+    fn parses_every_status() {
+        for (name, status) in [
+            ("running", RuntimeSubagentStatus::Running),
+            ("completed", RuntimeSubagentStatus::Completed),
+            ("failed", RuntimeSubagentStatus::Failed),
+            ("stopped", RuntimeSubagentStatus::Stopped),
         ] {
-            assert_eq!(RuntimeSubagentStatus::parse(status.as_str()), Some(status));
+            assert_eq!(RuntimeSubagentStatus::parse(name), Some(status));
         }
+        assert_eq!(RuntimeSubagentStatus::parse("paused"), None);
         assert!(!RuntimeSubagentStatus::Running.is_terminal());
         assert!(RuntimeSubagentStatus::Stopped.is_terminal());
     }

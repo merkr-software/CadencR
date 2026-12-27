@@ -1,33 +1,24 @@
-//! `POST /api/git/checkout/validate` and `POST /api/git/checkout` — switch
-//! the project repo to a branch chosen by the user in the branch picker.
+//! `POST /api/git/checkout` — switch the project repo to a branch chosen by
+//! the user in the branch picker.
 //!
-//! - **validate**: heuristic dry-run (no HEAD movement, no `post-checkout`
-//!   hooks). Reads the dirty tracked-file set first and intersects it with
-//!   `git diff --name-only HEAD <ref>`; returns a git-style overwrite error
-//!   when non-empty. The clean working tree short-circuits before the diff
-//!   even runs.
-//! - **checkout**: authoritative `git checkout`. `run_git_capture` returns
-//!   git's verbatim stderr (home-dir scrubbed) in `AppError::GitRejected`
-//!   on failure — returned as a 4xx `{error, code}` the toast surfaces as-is
-//!   (dirty-tree overlap → 409 `GIT_LOCAL_CHANGES_CONFLICT`, unknown branch →
-//!   422 `GIT_REF_NOT_FOUND`). A checkout another machine asks for
-//!   (`refuse_work_in_progress`) also never overwrites an ignored file here
-//!   (`--no-overwrite-ignore`): Git's default replaces one the target branch
-//!   tracks, a `.env` nothing else holds.
+//! `run_git_capture` returns git's verbatim stderr (home-dir scrubbed) in
+//! `AppError::GitRejected` on failure — returned as a 4xx `{error, code}` the
+//! toast surfaces as-is (dirty-tree overlap → 409 `GIT_LOCAL_CHANGES_CONFLICT`,
+//! unknown branch → 422 `GIT_REF_NOT_FOUND`). A checkout another machine asks
+//! for (`refuse_work_in_progress`) also never overwrites an ignored file here
+//! (`--no-overwrite-ignore`): Git's default replaces one the target branch
+//! tracks, a `.env` nothing else holds.
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use axum::extract::{Json, State};
 
 use crate::error::AppError;
 use crate::feature_dir::{ensure_feature_belongs_to_project, resolve_feature_dir_in_project};
-use crate::models::{CheckoutBody, CheckoutValidateBody, SuccessResponse};
+use crate::models::{CheckoutBody, SuccessResponse};
 use crate::mutation_guard::GitMutationPermit;
-use crate::porcelain::parse_porcelain_v2_entries;
 use crate::repository;
-use crate::shared::git_cli::{run_git_capture, run_git_safe, run_git_safe_refs};
-use crate::shared::git_z;
+use crate::shared::git_cli::run_git_capture;
 use crate::state::GitState;
 
 use super::checkout_guard::LaunchCheckout;
@@ -37,8 +28,8 @@ use super::{local_branch_exists, only_remote_branch, remote_branch_exists};
 /// untracked one. The user's own branch picker keeps Git's default.
 pub const KEEP_IGNORED: &str = "--no-overwrite-ignore";
 
-// Handlers live alongside the service implementation so the routes catalog
-// stays under the 400-line cap. `routes.rs` re-exports both.
+// The handler lives alongside the service implementation so the routes catalog
+// stays under the 400-line cap. `routes.rs` re-exports it.
 
 #[utoipa::path(
     post,
@@ -51,72 +42,6 @@ pub async fn checkout_branch_handler(
     Json(body): Json<CheckoutBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     Ok(Json(checkout(&state, body).await?))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/git/checkout/validate",
-    request_body = CheckoutValidateBody,
-    responses((status = 200, body = SuccessResponse))
-)]
-pub async fn validate_checkout_handler(
-    State(state): State<GitState>,
-    Json(body): Json<CheckoutValidateBody>,
-) -> Result<Json<SuccessResponse>, AppError> {
-    Ok(Json(validate_checkout(&state, body).await?))
-}
-
-async fn validate_checkout(
-    state: &GitState,
-    body: CheckoutValidateBody,
-) -> Result<SuccessResponse, AppError> {
-    let (project_path, resolved) = prepare(state, body.project_id, &body.branch).await?;
-    let repo = Path::new(&project_path);
-
-    // Clean working tree → checkout is always safe. Skips the (expensive on
-    // large repos) tree-diff entirely for the common case.
-    //
-    // TODO(#26): this `git status` is a read but still goes through the
-    // default (potentially lock-taking) path. The race window is narrow
-    // here (single user-initiated call, not a polling loop), so we accept
-    // it for now rather than duplicate `run_git_safe_refs` into a
-    // `_background` variant. Revisit if a real-world race ever surfaces.
-    let status =
-        run_git_safe_refs(&["status"], &["--porcelain=v2", "-z", "-uno"], &[], repo).await?;
-    let dirty_files = parse_porcelain_dirty_files(&status);
-    if dirty_files.is_empty() {
-        return Ok(SuccessResponse::ok());
-    }
-
-    // `--` ends the revisions: a branch named like a tracked folder is
-    // otherwise ambiguous with that path, and Git refuses.
-    crate::shared::git_cli::guard_positionals(&[&resolved])?;
-    let diff = run_git_safe(
-        &[
-            "diff",
-            "--name-only",
-            "--no-renames",
-            "-z",
-            "HEAD",
-            &resolved,
-        ],
-        &[],
-        &[],
-        repo,
-    )
-    .await?;
-    let diff_files: HashSet<String> = git_z::paths(&diff).into_iter().collect();
-    let overlap: Vec<&str> = dirty_files
-        .into_iter()
-        .filter(|p| diff_files.contains(*p))
-        .collect();
-    if overlap.is_empty() {
-        return Ok(SuccessResponse::ok());
-    }
-    let mut overlap = overlap;
-    overlap.sort();
-    overlap.dedup();
-    Err(AppError::git_rejected(format_overwrite_error(&overlap)))
 }
 
 pub(super) async fn checkout(
@@ -193,19 +118,6 @@ pub async fn checkout_project_branch(
     LaunchCheckout::hold(&switched.repo, &switched.branch).await
 }
 
-/// Validate inputs, look up the project path, and resolve the user-supplied
-/// branch name to the local name we'll hand to `git checkout` (DWIM strips
-/// the leading `<remote>/` when the pick is a remote-tracking ref).
-async fn prepare(
-    state: &GitState,
-    project_id: i64,
-    branch: &str,
-) -> Result<(String, String), AppError> {
-    let project_path = repository::get_project_path(&state.read_pool, project_id).await?;
-    let resolved = validated_ref(Path::new(&project_path), branch).await?;
-    Ok((project_path, resolved))
-}
-
 async fn validated_ref(repo: &Path, branch: &str) -> Result<String, AppError> {
     if branch.trim().is_empty() {
         return Err(AppError::BadRequest("branch is required".into()));
@@ -232,89 +144,10 @@ pub async fn resolve_ref(repo: &Path, branch: &str) -> Result<String, AppError> 
     )))
 }
 
-/// Paths of a `git status --porcelain=v2 -z -uno` (tracked-only) listing.
-/// Both sides of a rename are kept so the diff intersection catches the move
-/// whichever side the target branch touches.
-fn parse_porcelain_dirty_files(porcelain: &str) -> Vec<&str> {
-    parse_porcelain_v2_entries(porcelain)
-        .into_iter()
-        .flat_map(|entry| entry.old_path.into_iter().chain([entry.path]))
-        .collect()
-}
-
-fn format_overwrite_error(files: &[&str]) -> String {
-    let mut msg = String::from(
-        "error: Your local changes to the following files would be overwritten by checkout:\n",
-    );
-    for file in files {
-        msg.push('\t');
-        msg.push_str(file);
-        msg.push('\n');
-    }
-    msg.push_str("Please commit your changes or stash them before you switch branches.");
-    msg
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::shared::git_cli::run_git;
-
-    /// Real `status -z` output: before `-z`, the accented rename came back
-    /// C-quoted and never matched the target branch's diff.
-    #[tokio::test]
-    async fn parses_modified_and_renamed_entries_verbatim() {
-        let dir = tempfile::tempdir().unwrap();
-        let repo = dir.path();
-        std::fs::create_dir_all(repo.join("src")).unwrap();
-        for name in ["src/a.rs", "src/b c.rs", "old/résumé.rs"] {
-            std::fs::create_dir_all(repo.join(name).parent().unwrap()).unwrap();
-            std::fs::write(repo.join(name), name).unwrap();
-        }
-        for args in [
-            &["init", "-q", "-b", "main"][..],
-            &["add", "-A"],
-            &[
-                "-c",
-                "user.email=t@e",
-                "-c",
-                "user.name=T",
-                "commit",
-                "-qm",
-                "seed",
-            ],
-            &["mv", "old/résumé.rs", "new résumé.rs"],
-        ] {
-            run_git(args, repo).await.unwrap();
-        }
-        std::fs::write(repo.join("src/a.rs"), "edited").unwrap();
-        std::fs::write(repo.join("src/b c.rs"), "edited").unwrap();
-        let status = run_git(&["status", "--porcelain=v2", "-z", "-uno"], repo)
-            .await
-            .unwrap();
-        let mut dirty = parse_porcelain_dirty_files(&status);
-        dirty.sort();
-        assert_eq!(
-            dirty,
-            vec!["new résumé.rs", "old/résumé.rs", "src/a.rs", "src/b c.rs"],
-            "rename entries must emit both sides so the diff intersection catches the move",
-        );
-    }
-
-    #[test]
-    fn overwrite_message_matches_git_wording() {
-        let msg = format_overwrite_error(&["src/a.rs", "src/b.rs"]);
-        assert!(
-            msg.starts_with("error: Your local changes to the following files would be overwritten by checkout:\n"),
-            "{msg}"
-        );
-        assert!(msg.contains("\tsrc/a.rs\n"));
-        assert!(msg.contains("\tsrc/b.rs\n"));
-        assert!(
-            msg.ends_with("Please commit your changes or stash them before you switch branches."),
-            "{msg}"
-        );
-    }
 
     #[tokio::test]
     async fn checkout_is_refused_while_the_project_worktree_is_busy() {

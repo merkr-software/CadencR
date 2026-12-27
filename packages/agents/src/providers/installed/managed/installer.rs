@@ -381,9 +381,13 @@ pub(crate) mod tests {
         index.signature.key_id = "managed-installer-test".into();
         index.signature.value = base64::engine::general_purpose::STANDARD
             .encode(signing_key.sign(&signing_bytes).to_bytes());
-        let package = index
-            .resolve_current_platform("acme-agent", "1.2.3", env!("CARGO_PKG_VERSION"))
-            .unwrap();
+        let package = super::super::validation::resolve_verified_provider_view(
+            &index.signed,
+            "acme-agent",
+            "1.2.3",
+            env!("CARGO_PKG_VERSION"),
+        )
+        .unwrap();
         let agent = index.signed.packages[0].agent.clone();
         let receipt = ManagedPackageReceipt::builder()
             .schema_version(MANAGED_RECEIPT_SCHEMA_VERSION)

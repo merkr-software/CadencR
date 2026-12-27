@@ -137,6 +137,7 @@ impl PolicySnapshot {
     }
 
     /// Tab ids the policy names: the only tabs a policy change can affect.
+    #[cfg(test)]
     pub fn listed_ids(&self) -> BTreeSet<&str> {
         self.policy
             .iter()

@@ -126,7 +126,7 @@ pub struct GitPathPrefixResponse {
     pub root: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, ToSchema)]
+#[derive(Debug, Clone)]
 pub struct WorktreeInfo {
     pub path: String,
     pub branch: String,
@@ -163,12 +163,6 @@ pub struct FeatureWorktreeInfo {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct MergeConflictResult {
-    pub has_conflicts: bool,
-    pub conflict_files: Vec<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct MergeResult {
     pub success: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -185,17 +179,6 @@ pub struct MergeResult {
     /// tell the user the worktree was left on another branch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warning: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct OriginalBranchResponse {
-    pub original_branch: String,
-    pub worktree_branch: String,
-}
-
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct HasUncommittedChangesResponse {
-    pub has_changes: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -216,12 +199,6 @@ impl SuccessResponse {
             blocked_reason: None,
         }
     }
-}
-
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct CreateWorktreeResponse {
-    pub worktree_path: String,
-    pub branch: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -267,32 +244,6 @@ mod tests {
         let back: CommitLogEntry = serde_json::from_str(&json).unwrap();
         assert_eq!(back.sha, "abc123");
         assert!(back.is_pushed);
-    }
-
-    #[test]
-    fn test_worktree_info_serde_roundtrip() {
-        let wt = WorktreeInfo {
-            path: "/tmp/wt".into(),
-            branch: "feature/test".into(),
-            head: "deadbeef".into(),
-            is_bare: false,
-        };
-        let json = serde_json::to_string(&wt).unwrap();
-        let back: WorktreeInfo = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.path, "/tmp/wt");
-        assert!(!back.is_bare);
-    }
-
-    #[test]
-    fn test_merge_conflict_result_serde_roundtrip() {
-        let mc = MergeConflictResult {
-            has_conflicts: true,
-            conflict_files: vec!["a.rs".into(), "b.rs".into()],
-        };
-        let json = serde_json::to_string(&mc).unwrap();
-        let back: MergeConflictResult = serde_json::from_str(&json).unwrap();
-        assert!(back.has_conflicts);
-        assert_eq!(back.conflict_files.len(), 2);
     }
 
     #[test]

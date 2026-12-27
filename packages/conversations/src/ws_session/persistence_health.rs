@@ -76,10 +76,6 @@ impl SessionPersistenceHealth {
         }
     }
 
-    pub async fn forget_session(&self, session_id: i64) {
-        self.sessions.lock().await.remove(&session_id);
-    }
-
     pub async fn forget_feature(&self, feature_id: i64) {
         self.sessions
             .lock()
@@ -280,7 +276,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn deletion_removes_only_its_session_or_feature() {
+    async fn deletion_removes_only_its_feature() {
         let registry = SessionPersistenceHealth::default();
         for (id, feature) in [(1, 10), (2, 10), (3, 11)] {
             update(
@@ -291,7 +287,6 @@ mod tests {
                 payload(PersistenceStatusState::Failed),
             );
         }
-        registry.forget_session(1).await;
         registry.forget_feature(10).await;
         let entries = registry.sessions.lock().await;
         assert_eq!(entries.len(), 1);

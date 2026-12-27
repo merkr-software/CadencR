@@ -19,8 +19,8 @@ use cadencr_base::settings::{self, SettingOrigin};
 mod error;
 pub use error::SelectionError;
 mod last_used;
+pub use last_used::resolve_selection;
 pub use last_used::PromptedSelection;
-pub use last_used::{remember_session_selection, resolve_selection};
 
 /// Where each half of the selection came from. `ProviderDefault` means no level
 /// set it and the provider's own default applies — the frontend renders that as

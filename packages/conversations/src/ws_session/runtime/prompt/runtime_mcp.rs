@@ -26,6 +26,6 @@ mod tests {
 
         let trust = CadencrMcpTrust::injected_in(config.mcp_servers.as_ref());
         assert!(trust.is_trusted());
-        assert!(trust.allows_tool_name("mcp__cadencr-browser__browser_open_url"));
+        assert!(trust.allows_in_mode("mcp__cadencr-browser__browser_open_url", false));
     }
 }

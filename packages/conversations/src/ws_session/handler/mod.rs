@@ -64,15 +64,7 @@ pub use active_turns::ActiveTurnRegistry;
 // scope so the sibling production submodules can reach them via `super::*`
 // (e.g. `super::send_error`, `super::WsSender`). These are load-bearing for
 // the per-action handlers, not test-only wiring.
-#[allow(unused_imports)]
-use dispatch::dispatch_envelope;
-#[allow(unused_imports)]
-use helpers::{
-    default_permission_mode, default_permission_mode_wire, parse_permission_mode, parse_session_id,
-    persist_and_close_query, post_plan_approval_mode_wire, seed_known_subagents, send_error,
-    send_runtime_session_id,
-};
-#[allow(unused_imports)]
+use helpers::{parse_session_id, seed_known_subagents, send_error, send_runtime_session_id};
 use types::{QueryState, SessionConfig};
 
 // Exception to the inline-rust-tests rule: this dispatch-layer test suite is a

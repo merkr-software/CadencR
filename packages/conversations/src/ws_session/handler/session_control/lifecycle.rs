@@ -144,66 +144,6 @@ pub async fn handle_destroy(
         .ignore_closed();
 }
 
-/// Handle session.delete: hard-delete a session and its messages from the DB.
-pub async fn handle_delete(
-    envelope: WsEnvelope,
-    sender: &WsSender,
-    sdk_sessions: &SdkSessions,
-    app_state: &ConversationsContext,
-) {
-    let payload: SessionActionPayload = match serde_json::from_value(envelope.payload.clone()) {
-        Ok(p) => p,
-        Err(e) => {
-            send_error(sender, &envelope.id, "INVALID_PAYLOAD", &e.to_string());
-            return;
-        }
-    };
-
-    let db_session_id = match parse_session_id(&payload.session_id) {
-        Some(id) => id,
-        None => {
-            send_error(
-                sender,
-                &envelope.id,
-                "INVALID_SESSION_ID",
-                "Invalid session_id",
-            );
-            return;
-        }
-    };
-
-    match WsSessionPersistence::delete_session_static(&app_state.write_pool, db_session_id).await {
-        Ok((feature_id, agent_type)) => {
-            // The DB delete is the source of truth. Only drop the in-memory
-            // handle after it succeeds; failed deletes (for example a running
-            // session) must leave the live handle intact.
-            sdk_sessions.lock().await.remove(&db_session_id);
-            app_state
-                .persistence_health
-                .forget_session(db_session_id)
-                .await;
-
-            app_state
-                .session_status_tx
-                .forget_session(db_session_id, feature_id);
-
-            let _ = agent_type; // agent_type kept for log/symmetry — no further branching.
-
-            let reply = WsSessionEvent::Deleted(SessionDeletedPayload {
-                session_id: db_session_id.to_string(),
-            })
-            .reply_to(&envelope.id)
-            .expect("session event payload should serialize");
-            sender
-                .send(Message::Text(String::from(reply).into()))
-                .ignore_closed();
-        }
-        Err(reason) => {
-            send_error(sender, &envelope.id, "DELETE_FAILED", &reason);
-        }
-    }
-}
-
 /// Handle session.clear: archive conversation and reset to fresh state.
 pub async fn handle_clear(
     envelope: WsEnvelope,

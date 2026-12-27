@@ -171,16 +171,6 @@ impl ProviderHandoff {
     }
 }
 
-/// Return retired status only after authenticating and validating the full payload.
-pub fn provider_package_is_retired(
-    payload: &Value,
-    package: &Value,
-) -> Result<bool, RegistryError> {
-    Ok(records(payload)?
-        .iter()
-        .any(|record| record.retires(package)))
-}
-
 pub(crate) mod catalog;
 pub(crate) use catalog::{active_packages, continuity};
 

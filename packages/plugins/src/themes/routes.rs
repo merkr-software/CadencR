@@ -1,14 +1,11 @@
 use axum::extract::{Json, Path, State};
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post};
 use axum::Router;
 
 use crate::error::AppError;
 use crate::state::PluginsState;
 
-use super::models::{
-    CreateThemeRequest, CreateThemeResponse, DeleteThemeResponse, UserTheme, WriteThemeRequest,
-    WriteThemeResponse,
-};
+use super::models::{CreateThemeRequest, CreateThemeResponse, DeleteThemeResponse, UserTheme};
 use super::store;
 use super::workspace::{self, ThemeWorkspace};
 
@@ -19,10 +16,7 @@ pub fn themes_router() -> Router<PluginsState> {
             "/api/themes",
             get(list_themes_handler).post(create_theme_handler),
         )
-        .route(
-            "/api/themes/{id}",
-            put(write_theme_handler).delete(delete_theme_handler),
-        )
+        .route("/api/themes/{id}", delete(delete_theme_handler))
         .route("/api/themes/{id}/workspace", post(theme_workspace_handler))
 }
 
@@ -65,22 +59,6 @@ async fn create_theme(
             )
         })?;
     Ok(CreateThemeResponse { theme, workspace })
-}
-
-#[utoipa::path(
-    put,
-    path = "/api/themes/{id}",
-    params(("id" = String, Path,)),
-    request_body = WriteThemeRequest,
-    responses((status = 200, body = WriteThemeResponse))
-)]
-pub async fn write_theme_handler(
-    Path(id): Path<String>,
-    Json(body): Json<WriteThemeRequest>,
-) -> Result<Json<WriteThemeResponse>, AppError> {
-    Ok(Json(WriteThemeResponse {
-        theme: store::write(&id, &body.content).await?,
-    }))
 }
 
 #[utoipa::path(

@@ -15,18 +15,6 @@ use super::subscription::{broadcast_envelope, watcher_path};
 use crate::state::GitState;
 
 impl GitWatcherRegistry {
-    /// Send an arbitrary envelope to every WS subscriber registered for
-    /// `feature_id`, regardless of which worktree they're attached to.
-    #[allow(dead_code)]
-    pub async fn broadcast_to_feature(
-        &self,
-        feature_id: i64,
-        envelope: &crate::shared::ws_envelope::WsEnvelope,
-    ) {
-        let senders = self.snapshot_subscribers(feature_id).await;
-        broadcast_envelope(&senders, envelope);
-    }
-
     /// Clone every WS sender currently subscribed for `feature_id`. Used by
     /// long-running streaming endpoints (commit) that want to broadcast many
     /// chunks without re-acquiring the registry lock per chunk.
@@ -80,7 +68,6 @@ impl GitWatcherRegistry {
     }
 
     /// Drop every handle and abort their compute tasks.
-    #[allow(dead_code)]
     pub async fn shutdown(&self) {
         let mut inner = self.inner.lock().await;
         let drained: Vec<_> = inner.handles.drain().collect();
