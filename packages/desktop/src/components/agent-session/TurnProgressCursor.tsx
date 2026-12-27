@@ -46,7 +46,8 @@ const StreamingCursor = memo(function StreamingCursor({
   return (
     <CursorLine spaceAbove={spaceAbove} className="items-center text-primary">
       <span className="animate-pulse">█</span>
-      <span className="font-medium tabular-nums">{label}</span>
+      {/* One line, as the closing line: in a narrow pane a longer time would wrap. */}
+      <span className="min-w-0 truncate font-medium tabular-nums">{label}</span>
     </CursorLine>
   );
 });

@@ -17,6 +17,12 @@
   /* Every instrument — text or icon, read-out or Send — shares one height,
    * and every icon-only one is that size square. */
   --composer-instrument-size: 1.75rem;
+  /* The room each row of instruments takes besides them: a pane of the Agents
+   * page counts on it (`--composer-gain`, agents-view.css). */
+  --composer-top-inset: 0.5rem;
+  --composer-bottom-inset: 0.5rem;
+  /* Why it is capped, and why it has a floor: `AgentPromptBar`. */
+  --composer-max-height: max(calc(var(--app-vh, 100dvh) * 0.4), 16rem);
 }
 @media (pointer: coarse) {
   :root {

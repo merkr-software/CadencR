@@ -160,7 +160,19 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
     compactMode,
   ]);
 
-  return { agentCatalog, projectPath, verbosityMode, summaryMode, messageNavigator, scroll };
+  // Kept while the navigator is off (another tab, another pane in use): the text
+  // stays wrapped as it was.
+  const railLane = navigatorDisplay.rail && onLoadPromptTurn !== undefined;
+
+  return {
+    agentCatalog,
+    projectPath,
+    verbosityMode,
+    summaryMode,
+    messageNavigator,
+    railLane,
+    scroll,
+  };
 }
 
 /**
@@ -201,8 +213,15 @@ function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHan
     handleToggle,
     handleCollapse,
   } = useAgentSessionCollapsible(props, ref);
-  const { agentCatalog, projectPath, verbosityMode, summaryMode, messageNavigator, scroll } =
-    useAgentSessionScrollAndCatalog(props);
+  const {
+    agentCatalog,
+    projectPath,
+    verbosityMode,
+    summaryMode,
+    messageNavigator,
+    railLane,
+    scroll,
+  } = useAgentSessionScrollAndCatalog(props);
   const { sendRef, subagentLink, agentSessionContextValue } = useAgentSessionContextValue(
     props,
     metaBarRef,
@@ -262,6 +281,7 @@ function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHan
     verbosityMode,
     summaryMode,
     messageNavigator,
+    railLane,
     subagentLink,
     scroll,
     isIdle,
@@ -305,6 +325,7 @@ export const AgentSession = memo(
         summaryMode={s.summaryMode}
         searchEnabled={(props.agentTabActive ?? true) && !props.disableShortcuts}
         messageNavigator={s.messageNavigator}
+        railLane={s.railLane}
         showsLaunch
       />
     );

@@ -63,9 +63,10 @@ export function AgentsView(): ReactElement {
   useAgentsKeyboard({ actions, activeId, zoomedId, focusFinder, openAddMenu });
 
   return (
-    // Same chassis hooks as the conversation page: CadencR themes lift the
-    // panes into a raised page card under a header that joins the sidebar band.
-    <div data-feature-chrome="standard" className="flex h-full flex-col bg-background">
+    // One surface, flush with the sidebar, in every chassis: no `data-feature-chrome`,
+    // whose page frame (theme-chrome.css) belongs under a header that joins the
+    // sidebar's band. Each pane has a frame already.
+    <div className="flex h-full flex-col bg-background">
       <AgentsBar
         screen={screen}
         map={
@@ -106,11 +107,7 @@ export function AgentsView(): ReactElement {
         perRow={perRow}
         onTidy={actions.tidy}
       />
-      <div
-        ref={areaRef}
-        data-feature-layout-shell
-        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
-      >
+      <div ref={areaRef} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {geometry ? (
           <AgentsStrip
             scrollerRef={scrollerRef}

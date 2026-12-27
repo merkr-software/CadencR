@@ -107,6 +107,11 @@ interface AgentStreamProps {
   searchEnabled?: boolean;
   /** Scroll hooks for the prompt rail; null/absent hides it (Settings → Appearance → Agent transcript). */
   messageNavigator?: MessageNavigatorControls | null;
+  /**
+   * Keep the prompt rail's lane beside the rows, the rail drawn or not: a rail
+   * that comes and goes with the focus must not wrap the text anew.
+   */
+  railLane?: boolean;
   /** Tell under the first prompt how the conversation gets ready (`LaunchRow`). */
   showsLaunch?: boolean;
 }
@@ -160,8 +165,8 @@ function EmptyStream({ context }: { context: StreamContext }) {
 
 /**
  * A container as wide as the scroller: the rows measure its scrollbar gutter
- * and their column against it (stream-column.css). With the rail on, they give
- * it a lane beside the scrollbar's (`--stream-inline-end`). Its rows read which
+ * and their column against it (stream-column.css). `railLane` gives the rail a
+ * lane beside the scrollbar's (`--stream-inline-end`). Its rows read which
  * visual calls draw their visual from it.
  */
 function StreamColumn({
@@ -298,6 +303,7 @@ export const AgentStream = memo(function AgentStream({
   summaryMode = false,
   searchEnabled = false,
   messageNavigator = null,
+  railLane = false,
   showsLaunch = false,
 }: AgentStreamProps) {
   const { t } = useUiTranslation();
@@ -337,7 +343,7 @@ export const AgentStream = memo(function AgentStream({
   if (displayItems.length === 0) return <EmptyStream context={context} />;
 
   return (
-    <StreamColumn visuals={visuals} railLane={!!messageNavigator?.display.rail}>
+    <StreamColumn visuals={visuals} railLane={railLane}>
       <AgentStreamTools
         items={displayItems}
         toolResultMap={toolResultMap}

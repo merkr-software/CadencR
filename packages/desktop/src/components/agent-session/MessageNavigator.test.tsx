@@ -313,6 +313,12 @@ describe("MessageNavigator", () => {
     expect(showRow).not.toHaveBeenCalled();
   });
 
+  it("stays above a composer opened over the end of the transcript", () => {
+    setup();
+    const { bottom } = screen.getByTestId("message-navigator").style;
+    expect(bottom).toContain("var(--stream-covered, 0px)");
+  });
+
   it("scrolls the transcript with a wheel turned over the rail, and nothing behind it", () => {
     const { transcript } = setup();
     const scrollBy = vi.spyOn(transcript, "scrollBy");

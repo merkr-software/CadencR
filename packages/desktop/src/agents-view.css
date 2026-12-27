@@ -50,10 +50,17 @@
 .agent-pane {
   container: agent-pane / size;
 }
-/* The large pane stays put: what scrolls under it must not show in its margin. */
+/* The others scroll under the large pane, and under the mask it draws around
+ * itself (`frameStyle`), which leaves room for the ring it wears in use. */
 .agent-pane[data-lead] {
   z-index: 4;
-  outline: 9px solid var(--background);
+}
+.agent-pane[data-lead].unified-agent-active {
+  outline-offset: 1px;
+}
+/* The pane draws its own edge: nothing of its ground between it and the title. */
+.agent-pane [data-pane-frame="root"] {
+  padding-top: 0;
 }
 .agent-pane[data-dragged] {
   opacity: 0.5;
@@ -152,33 +159,91 @@ section.agent-pane[data-agent-pane] [data-pane-tab-strip] {
 .agent-pane [data-agent-prompt-bar] {
   padding: 0.25rem 0.5rem 0.5rem;
 }
+/* What the card gains when it opens: its rows of instruments. */
+.agent-pane :is([data-composer-card], [data-stream-dissolve]) {
+  --composer-gain: calc(var(--composer-instrument-size) + var(--composer-bottom-inset));
+}
+.agent-pane
+  :is(
+    [data-composer-card][data-instrument-rows="2"],
+    [data-stream-dissolve]:has(~ * [data-instrument-rows="2"])
+  ) {
+  --composer-gain: calc(
+    2 * var(--composer-instrument-size) + var(--composer-top-inset) + var(--composer-bottom-inset)
+  );
+}
+/* It opens over the end of the transcript, which keeps its height: the text the
+ * user was reading stays where it is, when they come to write and when they
+ * leave. With one row it covers the blank under the last message, with two the
+ * line that closes the turn as well (or the last line of the message, in a
+ * conversation that has no closing line). The transcript ends above it, on a short
+ * dissolve that leaves the last line legible, and by the mask in every theme: a
+ * veil (stream-dissolve.css) would have the covered part to paint too. The clip
+ * leaves the pointer to what covers it. In a pane too short for both, the card
+ * covers the whole transcript and nothing pushes it past the title. The long
+ * selector outweighs the themes. */
+section.agent-pane[data-agent-pane]
+  [data-stream-dissolve]:is(
+    :has(~ * [data-composer-card]:focus-within),
+    :has(~ * [data-composer-card] [aria-expanded="true"])
+  ) {
+  --stream-covered: var(--composer-gain);
+  --stream-dissolve-scale: 0.25;
+  min-height: var(--stream-covered);
+  margin-bottom: calc(-1 * var(--stream-covered));
+  clip-path: inset(0 0 var(--stream-covered));
+  mask-image: var(--stream-dissolve-mask), linear-gradient(#000, #000);
+  mask-size:
+    100% calc(100% - var(--stream-covered)),
+    var(--stream-dissolve-keep, 0px) calc(100% - var(--stream-covered));
+
+  &::before,
+  &::after {
+    content: none;
+  }
+}
 /* Send / newline keys are the same on every pane; the full page teaches them. */
 .agent-pane [data-prompt-keyboard-hint] {
   display: none;
 }
-/* At rest the instruments keep their place out of the flow, so the row's width
- * is still measured and nothing is laid out again when it comes back. A menu
- * opened from the card (its content is elsewhere in the page) keeps it open. */
-.agent-pane [data-composer-card]:not(:focus-within, :has([aria-expanded="true"])) {
+/* At rest the instruments keep their place out of the flow, so the rows are
+ * still measured and nothing is laid out again when they come back. A menu
+ * opened from the card (its content is elsewhere in the page) keeps it open. A
+ * new agent's stays open: there is no transcript yet to give the room to. */
+.agent-pane
+  [data-composer-card]:not(
+    :focus-within,
+    :has([aria-expanded="true"]),
+    [data-empty-conversation] ~ * *
+  ) {
+  /* A long draft leaves the rows their room, so the card gains no less then. */
+  max-height: calc(var(--composer-max-height) - var(--composer-gain));
+
   [data-composer-instruments] {
     position: absolute;
     inset: auto 0 0;
     visibility: hidden;
   }
-  [data-context-tray] {
-    display: none;
-  }
   /* Stopping the agent stays one click away, at the end of the line. */
+  &[data-running] [data-composer-instruments="bottom"] {
+    padding-block: 0 0.3125rem;
+    border-top-width: 0;
+  }
   &[data-running] [data-composer-action]:not([data-composer-action="filled"]) {
-    position: absolute;
-    inset: auto 0.375rem 0.3125rem auto;
     visibility: visible;
   }
-  &[data-running] [data-composer-instruments] :has([data-composer-action]) {
-    position: static;
+  &[data-running] :has(> [data-composer-action]:not([data-composer-action="filled"])) {
+    order: 1;
   }
-  &[data-running] > :has([contenteditable]) {
-    padding-right: 3rem;
+}
+/* The draft stays clear of Stop, open or not: it must not wrap anew. */
+.agent-pane [data-composer-card][data-running] > :has([contenteditable]) {
+  padding-right: 3rem;
+}
+/* Once its row is wider than 30rem, Stop spells its name (composer.css). */
+@container agent-pane (min-width: calc(32rem + 2px)) {
+  .agent-pane [data-composer-card][data-running] > :has([contenteditable]) {
+    padding-right: 5.5rem;
   }
 }
 

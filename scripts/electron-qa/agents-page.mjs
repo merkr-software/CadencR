@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
+import { evaluate, pressKey, typeText } from "../isolated-qa/cdp.mjs";
+import { conversation, modifier, stopButton, until } from "./driver.mjs";
+
+const answers = ["91", "92", "93", "94"].map((turn) => "history-" + turn);
+const longDraft = "A draft tall enough to meet the cap of the composer. ".repeat(40);
+
+/** The transcript's rows, the draft's width and the composer's card in its pane. */
+function look(ui, pane) {
+  return evaluate(
+    ui.session,
+    `(() => {
+      const pane = document.querySelector('${pane}');
+      const box = (element) => {
+        const { left, top, width, bottom } = element.getBoundingClientRect();
+        return [left, top, width, bottom].map((edge) => Math.round(edge * 10) / 10);
+      };
+      const card = pane.querySelector("[data-composer-card]");
+      const instruments = card.querySelector('[data-composer-instruments="bottom"]');
+      const [, top, , bottom] = box(card);
+      const title = box(pane.querySelector("[data-pane-tab-strip]"))[3];
+      return {
+        window: [innerWidth, innerHeight],
+        open: getComputedStyle(instruments).visibility === "visible",
+        instrumentRows: card.dataset.instrumentRows,
+        title,
+        top,
+        height: Math.round(bottom - top),
+        clear: [top - title, box(pane)[3] - bottom],
+        draftWidth: box(card.querySelector("[contenteditable]"))[2],
+        rows: [...pane.querySelectorAll("[data-row-key]")].map((element) => [
+          element.dataset.rowKey,
+          ...box(element),
+        ]),
+      };
+    })()`,
+  );
+}
+
+/** The pane once `ready`, and still: a window that was just resized lays out in steps. */
+function settled(ui, pane, label, ready) {
+  let last;
+  return until(label, async () => {
+    const seen = await look(ui, pane);
+    const still = isDeepStrictEqual(seen, last);
+    last = seen;
+    return still && ready(seen) && seen;
+  });
+}
+
+async function take(ui, pane) {
+  await ui.press(pane + " [contenteditable]");
+  return settled(ui, pane, "open composer", ({ open }) => open);
+}
+
+async function leave(ui, pane) {
+  await ui.press(pane + " [data-agent-pane-title]");
+  return settled(ui, pane, "composer at rest", ({ open }) => !open);
+}
+
+/** Take the pane to write in it, then leave it: nothing the user reads moves. */
+async function takeAndLeave(ui, pane, label, { instrumentRows, squeezed = false }) {
+  const before = await look(ui, pane);
+  const open = await take(ui, pane);
+  const after = await leave(ui, pane);
+
+  assert.equal(open.instrumentRows, instrumentRows, label + ": instrument rows");
+  assert(open.height > before.height, label + ": the composer did not open");
+  assert.equal(open.draftWidth, before.draftWidth, label + ": the draft wraps anew");
+  for (const { clear } of [before, open]) {
+    assert(Math.min(...clear) >= 0, label + ": the composer leaves its pane by " + clear);
+  }
+  assert.deepEqual(after, before, label + ": leaving the pane changed it");
+  // What the open composer covers may move: nobody sees it.
+  const read = open.rows.filter(([, , , , end]) => end > open.title && end <= open.top);
+  assert.equal(read.length === 0, squeezed, label + ": rows left to read");
+  for (const row of read) {
+    assert.deepEqual(
+      row,
+      before.rows.find(([key]) => key === row[0]),
+      label + ": the text moved",
+    );
+  }
+  console.log(label, before.height, "to", open.height, "px,", read.length, "rows still");
+}
+
+/** What moves as the composer opens and folds still gets the click it is pressed for. */
+async function pressMovingControls(ui, pane) {
+  const card = pane + " [data-composer-card]";
+  const queue = pane + " [data-composer-queue]";
+  const stop = pane + ' [aria-label="Stop agent"]';
+  const editor = `document.querySelector('${card} [contenteditable]')`;
+  const drafted = (text) =>
+    until(`draft "${text}"`, async () => {
+      return (await evaluate(ui.session, editor + ".innerText.trim()")) === text;
+    });
+  async function pressStop() {
+    await ui.press(stop);
+    await until("stopped agent", async () => !(await ui.visible(stop)));
+  }
+
+  await take(ui, pane);
+  await pressKey(ui.session, "a", modifier);
+  await pressKey(ui.session, "Backspace");
+  await drafted("");
+  await typeText(ui.session, "Queued from its pane");
+  await drafted("Queued from its pane");
+  await pressKey(ui.session, "Enter", modifier);
+  await ui.press(queue + ' [aria-label="Remove"]');
+  await until("message off the queue", async () => !(await ui.visible(queue)));
+
+  const { rows } = await settled(ui, pane, "open composer", ({ open }) => open);
+  await ui.press(pane + ' [data-testid="message-navigator-tick"]');
+  await settled(ui, pane, "first prompt in view", (seen) => {
+    return seen.open && !isDeepStrictEqual(seen.rows, rows);
+  });
+
+  // An open menu holds the focus, and closes under the press.
+  const history = card + ' [aria-label="Prompt history and stashed drafts"]';
+  await ui.press(history);
+  await until("prompt history", () => ui.visible(history + '[aria-expanded="true"]'));
+  await pressStop();
+
+  await take(ui, pane);
+  await typeText(ui.session, "probe-stop");
+  await drafted("probe-stop");
+  await pressKey(ui.session, "Enter");
+  await until("working agent", () => ui.visible(stop));
+  await leave(ui, pane);
+  await pressStop();
+  await settled(ui, pane, "composer at rest after Stop", ({ open }) => !open);
+}
+
+async function stillText({ state, ui }) {
+  const feature = await conversation(state, "Agents page");
+  await ui.select(feature);
+  for (const answer of answers) {
+    await ui.submit("probe-" + answer);
+    await ui.see("answer-" + answer);
+    await until("finished " + answer, async () => !(await ui.visible(stopButton)));
+  }
+  await ui.send("stop");
+  await ui.press('[data-nav-type="agents"]');
+
+  const pane = `[data-agent-pane="${feature.id}"]`;
+  await ui.press(pane + " [data-agent-pane-title]");
+  // Alone in view: its width, hence its instrument rows, is the window's.
+  await ui.press(pane + ' [aria-label="Enlarge"]');
+  async function resize(width, height) {
+    await ui.session.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 0,
+      mobile: false,
+    });
+    await settled(ui, pane, `window of ${width}×${height}`, ({ window, open }) => {
+      return !open && isDeepStrictEqual(window, [width, height]);
+    });
+  }
+  try {
+    await resize(1200, 800);
+    await takeAndLeave(ui, pane, "Wide pane", { instrumentRows: "1" });
+    await resize(800, 800);
+    await takeAndLeave(ui, pane, "Narrow pane", { instrumentRows: "2" });
+
+    await take(ui, pane);
+    await typeText(ui.session, longDraft);
+    await leave(ui, pane);
+    await takeAndLeave(ui, pane, "Long draft", { instrumentRows: "2" });
+    await resize(800, 360);
+    await takeAndLeave(ui, pane, "Short pane", { instrumentRows: "2", squeezed: true });
+    await resize(800, 800);
+
+    await pressMovingControls(ui, pane);
+    // Its row in the sidebar's inbox moves the others down: let it come first.
+    await ui.see("Review");
+  } finally {
+    await ui.session.send("Emulation.clearDeviceMetricsOverride");
+  }
+  await ui.select(feature, `[data-feature-depth][data-nav-id="${feature.id}"]`);
+}
+
+export const agentsPageScenarios = [
+  ["Take and leave a pane of the Agents page: its text stays, its buttons answer", stillText],
+];

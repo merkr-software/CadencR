@@ -86,8 +86,13 @@
   content: "$" / "";
 }
 
+/* The bottom row has a rule, and room on both sides of its instruments. */
+:root[data-chassis="terminal"] {
+  --composer-bottom-inset: 13px;
+}
+
 :root[data-chassis="terminal"] [data-composer-instruments="bottom"] {
-  padding-block: 6px;
+  padding-block: calc((var(--composer-bottom-inset) - 1px) / 2);
   border-top: 1px solid var(--border);
   background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
 }

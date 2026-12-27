@@ -83,6 +83,33 @@ describe("computeStrip", () => {
     expect(strip(1, { layout: "lead" }).lead).toBeNull();
   });
 
+  it("puts every pane on whole pixels and keeps the gaps, at any window size", () => {
+    for (const layout of ["grid", "columns", "lead"] as const) {
+      for (const [width, height] of [
+        [935, 719],
+        [1201, 801],
+        [1333, 702],
+      ]) {
+        const geometry = strip(8, { width, height, layout, widths: { 1: 1.13, 3: 0.9 } });
+        for (const { left, top, width, height } of geometry.panes) {
+          expect([left, top, width, height].every(Number.isInteger)).toBe(true);
+        }
+        geometry.columns.slice(1).forEach((column, index) => {
+          expect(column.left - right(geometry.columns[index])).toBe(PANE_GAP);
+          const [upper, lower] = geometry.panes.filter(({ id }) => column.ids.includes(id));
+          if (lower) expect(lower.top - (upper.top + upper.height)).toBe(PANE_GAP);
+        });
+      }
+    }
+  });
+
+  it("starts the others past the lead's margin, with room for the active ring", () => {
+    const geometry = strip(4, { layout: "lead" });
+    const lead = geometry.panes[0];
+    expect(geometry.panes[1].left).toBeGreaterThan(right(lead) + PANE_GAP);
+    expect(geometry.panes[1].left).toBe(geometry.start);
+  });
+
   it("lays out nothing for no agent", () => {
     expect(strip(0)).toMatchObject({ panes: [], columns: [], contentWidth: 1200 });
   });

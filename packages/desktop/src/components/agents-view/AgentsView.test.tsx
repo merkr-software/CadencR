@@ -212,6 +212,12 @@ describe("AgentsView", () => {
     await settled();
   });
 
+  it("asks for no page frame, which would double the edge of its panes", async () => {
+    const { container } = await open({ 1: "working" });
+    // What `theme-chrome.css` draws the frame on, around the panes and inside them.
+    expect(container.querySelector('[data-feature-chrome="standard"]')).toBeNull();
+  });
+
   it("takes a pane off, and brings it back when the agent asks something", async () => {
     const { user } = await open({ 1: "working", 2: "working" });
     await user.click(

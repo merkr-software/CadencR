@@ -4,6 +4,9 @@
  * height. Pure: the page measures its viewport, everything else (the map, the
  * edge pills, the keyboard, what is mounted) is read from the result, never
  * from the DOM, so an animation in flight can't give a wrong answer.
+ *
+ * Panes stand on whole pixels: a rounded border between two pixels is painted
+ * over both, at half strength, and reads thicker or fainter than its neighbours.
  */
 
 export const AGENTS_LAYOUTS = ["grid", "columns", "lead"] as const;
@@ -11,6 +14,11 @@ export type AgentsLayout = (typeof AGENTS_LAYOUTS)[number];
 export type PaneDirection = "left" | "right" | "up" | "down";
 
 export const PANE_GAP = 8;
+/**
+ * The lead pane masks the gap around it, where the others scroll (`AgentPane`).
+ * The first of them stands clear of that mask, by the ring it wears when active.
+ */
+const RING_WIDTH = 1;
 /** The narrowest a pane gets on its own: below it the page shows fewer columns. */
 const MIN_FITTED_WIDTH = 300;
 /** The narrowest a pane gets when the user drags its edge. */
@@ -69,7 +77,7 @@ export function computeStrip(input: StripInput): StripGeometry {
   const { ids, width, height } = input;
   const leadId = leadOf(input);
   const leadWidth = leadId === null ? 0 : Math.round((width - 3 * PANE_GAP) * LEAD_SHARE);
-  const start = leadId === null ? PANE_GAP : leadWidth + 2 * PANE_GAP;
+  const start = leadId === null ? PANE_GAP : leadWidth + 2 * PANE_GAP + RING_WIDTH;
   const rest = leadId === null ? ids : ids.filter((id) => id !== leadId);
   const { rows, visibleColumns } = fitRows(input, rest.length, leadId !== null);
   const baseWidth =
@@ -82,9 +90,10 @@ export function computeStrip(input: StripInput): StripGeometry {
 
   let left = start;
   const columns = factors.map((factor, index): StripColumn => {
-    const width = Math.max(MIN_DRAGGED_WIDTH, baseWidth * factor * scale);
-    const column = { ids: rest.slice(index * rows, (index + 1) * rows), left, width };
-    left += width + PANE_GAP;
+    const right = left + Math.max(MIN_DRAGGED_WIDTH, baseWidth * factor * scale);
+    const ids = rest.slice(index * rows, (index + 1) * rows);
+    const column = { ids, left: Math.round(left), width: wholePixels(left, right) };
+    left = right + PANE_GAP;
     return column;
   });
   const inner = height - 2 * PANE_GAP;
@@ -140,10 +149,16 @@ function stackPanes(
   let top = PANE_GAP;
   return ids.map((id, row) => {
     const share = split === null ? 1 / ids.length : row === 0 ? split : 1 - split;
-    const pane = { id, left, top, width, height: usable * share };
-    top += pane.height + PANE_GAP;
+    const bottom = top + usable * share;
+    const pane = { id, left, top: Math.round(top), width, height: wholePixels(top, bottom) };
+    top = bottom + PANE_GAP;
     return pane;
   });
+}
+
+/** The size between two edges once each is on a pixel: the gaps keep theirs. */
+function wholePixels(from: number, to: number): number {
+  return Math.round(to) - Math.round(from);
 }
 
 // ---------------------------------------------------------------------------

@@ -25,6 +25,7 @@ interface AgentSessionStreamContentProps {
   summaryMode: AgentStreamProps["summaryMode"];
   searchEnabled: boolean;
   messageNavigator: AgentStreamProps["messageNavigator"];
+  railLane: AgentStreamProps["railLane"];
   showsLaunch?: AgentStreamProps["showsLaunch"];
 }
 
@@ -44,6 +45,7 @@ export const AgentSessionStreamContent = memo(function AgentSessionStreamContent
   summaryMode,
   searchEnabled,
   messageNavigator,
+  railLane,
   showsLaunch,
 }: AgentSessionStreamContentProps): ReactElement | null {
   if (blocks.length === 0 && !isAgentWorking) return null;
@@ -66,6 +68,7 @@ export const AgentSessionStreamContent = memo(function AgentSessionStreamContent
       summaryMode={summaryMode}
       searchEnabled={searchEnabled}
       messageNavigator={messageNavigator}
+      railLane={railLane}
       showsLaunch={showsLaunch}
     />
   );

@@ -29,7 +29,8 @@ export const STREAM_AT_BOTTOM_THRESHOLD_PX = STREAM_BOTTOM_GAP_PX + 16;
 
 // Ease-out, weighted to the last third: the transcript stays fully legible for
 // most of the strip and only lets go right at the edge. Each stop is the share
-// of the transcript still showing at that height of the strip.
+// of the transcript still showing at that height of the strip. The mask takes a
+// shorter strip from `--stream-dissolve-scale` (agents-view.css).
 const DISSOLVE_STOPS: readonly (readonly [fromBottomPx: number, shown: number])[] = [
   [STREAM_FADE_PX, 1],
   [Math.round(STREAM_FADE_PX * 0.55), 0.55],
@@ -55,7 +56,8 @@ const TOP_FADE_MASK_STOPS = TOP_FADE_STOPS.map(
 const DISSOLVE_MASK = `linear-gradient(to bottom, ${[
   ...TOP_FADE_MASK_STOPS,
   ...DISSOLVE_STOPS.map(
-    ([fromBottom, shown]) => `rgba(0, 0, 0, ${shown}) calc(100% - ${fromBottom}px)`,
+    ([fromBottom, shown]) =>
+      `rgba(0, 0, 0, ${shown}) calc(100% - ${fromBottom}px * var(--stream-dissolve-scale, 1))`,
   ),
 ].join(", ")})`;
 
