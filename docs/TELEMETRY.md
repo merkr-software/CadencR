@@ -302,7 +302,7 @@ never sent.
 The category replaces the raw exception message. JavaScript frames retain only
 packaged `assets/<bundle>.js`, `main/index.js` or `preload/index.js` with numeric
 positions. Frames from user files, URLs, custom tabs and provider output are
-excluded. Service locations refer only to CadencR source files (`src/…`). Local browser-only development reports send no stack frames because they lack
+excluded. Service locations refer only to CadencR source files (`src/…`, or `packages/<domain>/src/…` in the crate of a domain). Local browser-only development reports send no stack frames because they lack
 the trusted packaged bundle manifest. Paired remote devices cannot read or
 change consent or ingest diagnostics; manage telemetry on the host desktop.
 Host consent still governs service-side usage events from operations initiated

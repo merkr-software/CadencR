@@ -288,7 +288,7 @@ mod tests {
             category: DiagnosticCategory::ServiceGit,
             build_id: None,
             frames: vec![DiagnosticFrame {
-                filename: "src/domain/git/commands/worktree.rs".into(),
+                filename: "packages/git/src/commands/worktree.rs".into(),
                 lineno: 42,
                 colno: 9,
             }],
@@ -303,7 +303,7 @@ mod tests {
             json!([
                 "{{ default }}",
                 "service_git",
-                "src/domain/git/commands/worktree.rs"
+                "packages/git/src/commands/worktree.rs"
             ])
         );
         for private in ["private", "secret-branch"] {
@@ -344,7 +344,7 @@ mod tests {
                 category,
                 build_id: None,
                 frames: vec![DiagnosticFrame {
-                    filename: "src/domain/mcp/control/read_audit.rs".into(),
+                    filename: "packages/mcp/src/control/read_audit.rs".into(),
                     lineno: 55,
                     colno: 10,
                 }],
@@ -364,7 +364,7 @@ mod tests {
                 json!([
                     "{{ default }}",
                     category,
-                    "src/domain/mcp/control/read_audit.rs"
+                    "packages/mcp/src/control/read_audit.rs"
                 ])
             );
             for private in ["secret", "private", "SELECT"] {

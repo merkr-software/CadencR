@@ -44,6 +44,22 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/registry-publisher"));
 });
 
+test("the service log and the diagnostics know every crate of the service", () => {
+  const shared = join(import.meta.dirname, "..", "packages", "base", "src", "shared");
+  const read = (name) => readFileSync(join(shared, name), "utf8");
+  const filter = read("service_log.rs")
+    .match(/DEFAULT_FILTER: &str =\s*"([^"]+)"/)[1]
+    .split(",");
+  for (const name of ["service", "host", ...SERVICE_LAYERS]) {
+    assert.ok(filter.includes(`cadencr_${name}=info`), `service_log.rs lacks ${name}`);
+  }
+  const domains = read("diagnostics.rs").match(/DOMAIN_CRATES[^=]+= \[([^\]]+)\]/)[1];
+  assert.deepEqual(
+    [...domains.matchAll(/"([^"]+)"/g)].map(([, name]) => name),
+    SERVICE_LAYERS.filter((name) => name !== "base"),
+  );
+});
+
 const packages = lockedPackages();
 /** The service, the host and the layers under it. */
 const serviceCrates = ["service", "host", ...SERVICE_LAYERS].map((name) => `cadencr-${name}`);
