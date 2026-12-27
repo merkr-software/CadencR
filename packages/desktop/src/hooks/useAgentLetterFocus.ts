@@ -19,7 +19,7 @@ interface UseAgentLetterFocusOptions {
   onFocus: () => void;
 }
 
-function isAgentFocusLetterKey(event: KeyboardEvent): boolean {
+export function isAgentFocusLetterKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return false;
   if (event.isComposing || event.key === "Process") return false;
   return event.key.length === 1 && /^\p{L}$/u.test(event.key);
