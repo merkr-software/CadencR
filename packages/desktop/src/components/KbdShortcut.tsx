@@ -153,6 +153,20 @@ export function KeyboardOnlyShortcutHint({
   );
 }
 
+const DIALOG_SUBMIT_KEYS = ["cmd", "enter"];
+
+/**
+ * The chord of `useDialogSubmitShortcut`, on the dialog button it presses. The
+ * hook looks for it: a dialog that does not show the chord does not answer it.
+ */
+export function DialogSubmitHint() {
+  return (
+    <span {...KBD_HINT_PROPS} data-dialog-submit-hint="" aria-hidden="true" className="shrink-0">
+      <KbdShortcut keys={DIALOG_SUBMIT_KEYS} variant="hint" />
+    </span>
+  );
+}
+
 /**
  * A chord as one key cap per key (`⌘` `⇧` `/`), for reference lists such as
  * the shortcuts modal where each key reads as a physical key.

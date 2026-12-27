@@ -114,6 +114,18 @@ describe("FeatureDeleteDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("deletes on ⌘+Enter even though it opens on Cancel", async () => {
+    const user = userEvent.setup();
+    const { onDelete, onOpenChange } = renderDialog();
+    const deleteButton = screen.getByRole("button", { name: /delete/i });
+    expect(deleteButton.querySelector("[data-kbd-hint]")).toBeInTheDocument();
+
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith(7, undefined);
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it("does not delete on Enter from the option", async () => {
     withRunningShells(1);
     const user = userEvent.setup();

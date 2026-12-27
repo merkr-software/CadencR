@@ -2,7 +2,7 @@ import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useCallback, type ReactElement } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { KbdShortcut } from "@/components/KbdShortcut";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
 import {
   Dialog,
@@ -28,9 +28,6 @@ import { ScheduleTargetEditor } from "./ScheduleTargetEditor";
 import { useScheduleDraft, type ScheduleDraft, type ScheduleDraftParams } from "./useScheduleDraft";
 
 export type ScheduleEditorDialogProps = ScheduleDraftParams;
-
-// Hoisted so `KbdShortcut`'s `keys` prop stays reference-stable across renders.
-const SUBMIT_KEYS: string[] = ["cmd", "enter"];
 
 /**
  * The single schedule editor, used both by the Schedules page and by the
@@ -250,7 +247,7 @@ function Footer({
       <Button type="button" onClick={() => void draft.save()} disabled={!draft.canSave}>
         {draft.busy && <Loader2 className="size-3.5 animate-spin" />}
         {editing ? t("common.save", "Save") : t("schedules.editor.create", "Create schedule")}
-        <KbdShortcut keys={SUBMIT_KEYS} variant="hint" />
+        <DialogSubmitHint />
       </Button>
     </DialogFooter>
   );

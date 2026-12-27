@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { UsageSegmentedControl } from "@/components/usage/UsageSegmentedControl";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import {
   useCustomActionsUiStore,
   type CustomActionEditorRequest,
@@ -114,6 +115,7 @@ function EditorContent({
                 : request.action
                   ? t("common.save", "Save")
                   : t("customActions.create", "Create action")}
+              {editor.isPending ? null : <DialogSubmitHint />}
             </Button>
           </div>
         </DialogFooter>

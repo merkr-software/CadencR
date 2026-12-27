@@ -2,6 +2,8 @@ import { useUiTranslation, UiTrans } from "@/lib/i18n/ui";
 import { memo, type ReactElement } from "react";
 import { Loader2Icon } from "lucide-react";
 import type { StashEntry } from "@/api/generated";
+import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +35,7 @@ export const StashDropConfirmationDialog = memo(function StashDropConfirmationDi
   const handleOpenChange = (nextOpen: boolean): void => {
     if (!pending) onOpenChange(nextOpen);
   };
+  useDialogSubmitShortcut({ open, enabled: !pending && !blocked, onSubmit: onConfirm });
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -76,6 +79,7 @@ export const StashDropConfirmationDialog = memo(function StashDropConfirmationDi
             {pending
               ? t("workspace.git.stashDropConfirmationDialog.dropping", "Dropping…")
               : t("workspace.git.stashDropConfirmationDialog.dropStash", "Drop stash")}
+            {pending ? null : <DialogSubmitHint />}
           </Button>
         </DialogFooter>
       </DialogContent>

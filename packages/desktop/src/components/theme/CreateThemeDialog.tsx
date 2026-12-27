@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import { THEME_LIST, type ThemeDefinition } from "@/lib/themes";
 import { themeDisplayLabel } from "@/lib/themes/display";
 import { ThemeCard } from "./ThemeCard";
@@ -118,6 +119,7 @@ export function CreateThemeDialog({
               {isCreating
                 ? t("appearance.library.creating", "Creating…")
                 : t("appearance.library.create", "Create theme")}
+              {isCreating ? null : <DialogSubmitHint />}
             </Button>
           </div>
           {/* Announced: submitting disables the field the user was in, so the

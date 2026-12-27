@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { KeyboardOnlyShortcutHint } from "@/components/KbdShortcut";
+import { DialogSubmitHint, KeyboardOnlyShortcutHint } from "@/components/KbdShortcut";
 import { RadioCardGroup } from "@/components/settings/RadioCardGroup";
 import { gitMergeRadioOptions } from "@/components/settings/gitMergeRadioOptions";
 import { GIT_MERGE_MODE_KEY, parseGitMergeMode, type GitMergeMode } from "@/lib/git-merge-mode";
@@ -27,10 +27,9 @@ import { useDialogSubmitShortcut } from "./useDialogSubmitShortcut";
 import type { MergeSubmissionController } from "./useMergeSubmission";
 
 // Hoisted to module scope so the `KbdShortcut` `keys` prop is reference-stable
-// across renders — otherwise every dialog re-render would create fresh arrays
+// across renders — otherwise every dialog re-render would create a fresh array
 // and defeat any memoization inside the badge component.
 const ESC_KEYS: string[] = ["esc"];
-const SUBMIT_KEYS: string[] = ["cmd", "enter"];
 // Cap on rendered conflict-file rows. A pathological merge can flag hundreds
 // of files; per `frontend-performance.md` we don't render unbounded lists.
 // The user only needs to see *which* files conflicted — they'll resolve them
@@ -132,7 +131,7 @@ function MergeFooter({
         {failed
           ? t("workspace.git.mergeDialog.retryMerge", "Retry merge")
           : t("workspace.git.mergeDialog.merge", "Merge")}
-        <KeyboardOnlyShortcutHint keys={SUBMIT_KEYS} />
+        <DialogSubmitHint />
       </Button>
     </DialogFooter>
   );

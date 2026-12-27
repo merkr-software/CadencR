@@ -2,7 +2,9 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { useRef, type KeyboardEvent, type ReactElement } from "react";
 import type { Feature } from "@/api/generated";
 import { Button } from "@/components/ui/button";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import { KillTerminalsOption } from "@/components/KillTerminalsOption";
+import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
 import { useKillTerminalsState } from "@/components/use-kill-terminals-state";
 import { useCloseFeatureActivity } from "@/hooks/useCloseFeatureActivity";
 import type { DeleteFeature } from "@/hooks/useFeatureRowMutations";
@@ -20,7 +22,7 @@ interface FeatureDeleteDialogProps {
   open: boolean;
   feature: Feature | undefined;
   /**
-   * The button focused on open, which Enter activates: the `delete-feature`
+   * The button focused on open, which a bare Enter activates: the `delete-feature`
    * shortcut starts on "delete", the sidebar on the safe default.
    */
   initialFocus?: "cancel" | "delete";
@@ -59,6 +61,7 @@ export function FeatureDeleteDialog({
     onDelete(feature.id, killState.killTerminals ? () => closeActivity(activity) : undefined);
     onOpenChange(false);
   };
+  useDialogSubmitShortcut({ open, onSubmit: confirm });
 
   const handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key.toLowerCase() !== "t") return;
@@ -99,6 +102,7 @@ export function FeatureDeleteDialog({
           </Button>
           <Button ref={deleteRef} variant="destructive" onClick={confirm}>
             {t("conversation.featureDeleteDialog.delete", "Delete")}
+            <DialogSubmitHint />
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -5,6 +5,7 @@ import type { CloneJob, Project } from "@/api/generated";
 import { CloneErrorCard } from "@/components/CloneErrorCard";
 import { CloneProgressPanel } from "@/components/CloneProgressPanel";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -175,6 +176,7 @@ function CloneDialogFooter({
         <Button type="submit" disabled={!canSubmit}>
           {working ? <Loader2 className="animate-spin" aria-hidden /> : <GitBranch aria-hidden />}
           {working ? t("project.clone.cloning", "Cloning…") : t("project.clone.submit", "Clone")}
+          {working ? null : <DialogSubmitHint />}
         </Button>
       )}
     </DialogFooter>

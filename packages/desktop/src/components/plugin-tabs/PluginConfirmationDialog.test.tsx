@@ -39,3 +39,14 @@ it("answers no when it is closed, and shows only what its view asked", async () 
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await expect(answer).resolves.toBe(false);
 });
+
+it("is not confirmed by the chord the user sends a prompt with", async () => {
+  render(<PluginConfirmationDialog instanceId="page:github" />);
+  let answer!: Promise<boolean>;
+  act(() => void (answer = requestConfirmation(FROM, MERGE)));
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Enter", metaKey: true });
+  const merge = screen.getByRole("button", { name: "Merge" });
+  expect(merge.querySelector("[data-kbd-hint]")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await expect(answer).resolves.toBe(false);
+});

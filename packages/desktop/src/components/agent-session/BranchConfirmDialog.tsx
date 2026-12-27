@@ -47,6 +47,9 @@ export const BranchConfirmDialog = memo(function BranchConfirmDialog({
       }
       confirmText={t("conversation.stream.branchConfirmDialog.discardRewind", "Discard & rewind")}
       variant="destructive"
+      // It opens once the service has checked the worktree: the user may be back
+      // in the composer, sending with this very chord.
+      submitShortcut={false}
       onConfirm={() => resolveBranchConfirm(true)}
     />
   );

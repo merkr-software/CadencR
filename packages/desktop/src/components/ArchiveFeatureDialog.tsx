@@ -2,7 +2,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { Feature } from "@/api/generated";
 import { Button } from "@/components/ui/button";
-import { KbdShortcut } from "@/components/KbdShortcut";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import {
   ArchiveCleanupOptions,
   useProjectRunsDestroyCommands,
@@ -25,8 +25,6 @@ import {
   useArchiveSubmission,
   useConfirmSubmissionLock,
 } from "@/components/archive-feature-submission";
-
-const SUBMIT_KEYS: string[] = ["cmd", "enter"];
 
 interface ArchiveFeatureDialogProps {
   open: boolean;
@@ -221,7 +219,7 @@ function ArchiveDialogFooter(props: ArchiveDialogFooterProps): ReactElement {
             ? t("conversation.archiveFeatureDialog.archiveForceDelete", "Archive & force delete")
             : t("conversation.archiveFeatureDialog.archive", "Archive")}
         </span>
-        <KbdShortcut keys={SUBMIT_KEYS} variant="hint" />
+        <DialogSubmitHint />
       </Button>
     </DialogFooter>
   );
