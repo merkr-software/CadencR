@@ -10,6 +10,7 @@ use crate::sessions::activity_digest::{
 };
 use crate::sessions::agent_image_sizes;
 use crate::sessions::agent_images::get_agent_image_handler;
+use crate::sessions::conversation_images::{list_conversation_images, ConversationImage};
 use crate::sessions::limits::normalize_agent_message_limit;
 use crate::sessions::models::*;
 use crate::sessions::prompt_index::{
@@ -196,6 +197,19 @@ pub async fn list_session_prompts_handler(
     ))
 }
 
+/// Every image the conversation shows, in reading order, for the image viewer.
+#[utoipa::path(get, path = "/api/features/{feature_id}/images",
+    params(("feature_id" = i64, Path,)),
+    responses((status = 200, body = Vec<ConversationImage>)))]
+pub async fn list_conversation_images_handler(
+    State(state): State<ConversationsContext>,
+    Path(feature_id): Path<i64>,
+) -> Result<Json<Vec<ConversationImage>>, AppError> {
+    Ok(Json(
+        list_conversation_images(&state.read_pool, feature_id).await?,
+    ))
+}
+
 /// What the sidebar row previews: the last agent reply and the todo progress.
 #[utoipa::path(get, path = "/api/features/{feature_id}/row-summary",
     params(("feature_id" = i64, Path,)),
@@ -252,6 +266,10 @@ pub fn sessions_router() -> Router<ConversationsContext> {
         .route(
             "/api/features/{feature_id}/agent-image",
             get(get_agent_image_handler),
+        )
+        .route(
+            "/api/features/{feature_id}/images",
+            get(list_conversation_images_handler),
         )
         .route(
             "/api/features/{feature_id}/agent-state",

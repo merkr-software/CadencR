@@ -1630,6 +1630,7 @@
           "retry": "Réessayer"
         },
         "imageLightbox": {
+          "couldNotListImages": "Impossible de lister les autres images de la conversation",
           "nextImage": "Image suivante (→)",
           "of_many": "{{position}} sur {{count}}",
           "of_one": "{{position}} sur {{count}}",
@@ -1683,7 +1684,6 @@
         "lightboxToolbar": {
           "closeEsc": "Fermer (Échap)",
           "copyImage": "Copier l'image",
-          "fitToScreen0": "Ajuster à l’écran (0)",
           "resetZoom0": "Réinitialiser le zoom (0)",
           "saveImage": "Enregistrer l'image",
           "zoomIn": "Agrandir (+)",
@@ -1714,18 +1714,15 @@
         },
         "mermaidDiagram": {
           "couldNotRenderDiagram": "Impossible d’afficher le diagramme :",
-          "diagram": "Diagramme",
           "renderingDiagram": "Rendu du diagramme…"
         },
         "mermaidDiagramView": {
           "escToClose": "Échap pour fermer",
           "exitFullScreenEsc": "Quitter le plein écran (Échap)",
-          "fullScreen": "Plein écran",
           "resetZoom0": "Réinitialiser le zoom (0)",
           "scrollToPanPinchToZoom": "Faire défiler pour déplacer la vue · pincer pour zoomer · {{PAN_MODIFIER}} + glisser pour déplacer la vue",
           "zoomIn": "Agrandir (+)",
-          "zoomOut": "Réduire (−)",
-          "expandDiagram": "Agrandir le diagramme"
+          "zoomOut": "Réduire (−)"
         },
         "mermaidFullscreen": {
           "diagram": "Diagramme"
@@ -1980,11 +1977,6 @@
         "sessionUsageMeasure": {
           "couldNotRememberTheChartMeasureIt": "Impossible de mémoriser la mesure du graphique. Elle sera réinitialisée à la prochaine session."
         },
-        "sourceToggle": {
-          "source": "Source",
-          "viewRendered": "Afficher {{label}}",
-          "viewSource": "Afficher la source"
-        },
         "status": {
           "autoName": "Renommer automatiquement",
           "awaitingInput": "En attente de votre réponse",
@@ -2141,11 +2133,7 @@
           "showWholeVisual": "Afficher tout le visuel"
         },
         "visualFullscreen": {
-          "copySource": "Copier la source",
-          "escToClose": "Échap pour fermer",
-          "exitFullScreenEsc": "Quitter le plein écran (Échap)",
-          "view": "Afficher {{label}}",
-          "viewSource": "Afficher la source"
+          "view": "Afficher {{label}}"
         },
         "worktreeModePicker": {
           "branchWorktreeBehavior": "Gestion des branches et arbres de travail",

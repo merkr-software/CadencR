@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { blobQueryKey, fetchBlob } from "@/lib/blob-ref";
+import { blobQuery } from "@/lib/blob-ref";
 
 /**
  * Resolve blob hashes to `blob:` object URLs.
@@ -17,12 +17,11 @@ import { blobQueryKey, fetchBlob } from "@/lib/blob-ref";
  * say so rather than sit on a placeholder forever.
  */
 export interface BlobUrls {
+  /** Revoked when the caller unmounts: what outlives it needs the bytes, from `blobs`. */
   urls: ReadonlyMap<string, string>;
+  blobs: ReadonlyMap<string, Blob>;
   failed: ReadonlySet<string>;
 }
-
-/** Release raw image bytes after the last observer has been gone for a while. */
-const BLOB_CACHE_GC_MS = 5 * 60 * 1000;
 
 export function useBlobUrls(hashes: readonly string[]): BlobUrls {
   // De-duplicate so one screenshot repeated in a message is fetched once, and
@@ -31,12 +30,7 @@ export function useBlobUrls(hashes: readonly string[]): BlobUrls {
 
   const results = useQueries({
     queries: unique.map((hash) => ({
-      queryKey: blobQueryKey(hash),
-      queryFn: ({ signal }: { signal?: AbortSignal }) => fetchBlob(hash, signal),
-      staleTime: Infinity,
-      // The object URL is revoked when this leaf unmounts; do not retain the
-      // underlying multi-megabyte Blob forever in the global QueryClient too.
-      gcTime: BLOB_CACHE_GC_MS,
+      ...blobQuery(hash),
       retry: false,
     })),
   });
@@ -88,5 +82,5 @@ export function useBlobUrls(hashes: readonly string[]): BlobUrls {
     };
   }, []);
 
-  return useMemo(() => ({ urls, failed }), [urls, failed]);
+  return useMemo(() => ({ urls, blobs, failed }), [urls, blobs, failed]);
 }

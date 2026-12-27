@@ -17,7 +17,9 @@ interface LargeCodeBlockProps {
   showTerminalButton: boolean;
   onSendToTerminal?: (command: string) => void;
   icon?: ReactNode;
-  leadingActions?: ReactNode;
+  /** Replaces the header's whole action row, the copy button included. */
+  actions?: ReactNode;
+  className?: string;
 }
 
 interface CodeLineIndex {
@@ -106,7 +108,8 @@ function LargeCodeBlockImpl({
   showTerminalButton,
   onSendToTerminal,
   icon,
-  leadingActions,
+  actions,
+  className,
 }: LargeCodeBlockProps): ReactElement {
   const { t } = useUiTranslation();
   const lineIndexRef = useRef<CodeLineIndex | null>(null);
@@ -123,7 +126,8 @@ function LargeCodeBlockImpl({
       code={code}
       showTerminalButton={showTerminalButton}
       onSendToTerminal={onSendToTerminal}
-      leadingActions={leadingActions}
+      actions={actions}
+      className={className}
     >
       <p className="border-b border-border px-3 py-1 text-[11px] text-muted-foreground">
         {t(

@@ -16,10 +16,11 @@ import {
   PROSE_COMPONENTS,
   type HastNode,
 } from "@/components/markdown/shared/prose";
+import { imageStanding } from "@/components/markdown/standalone-images";
 import { HtmlVisual, loadHtmlVisual, once } from "@/components/visuals/visual-loaders";
 import { INITIAL_HEIGHT } from "@/components/visuals/visual-frame-height";
 import { rememberedHeight } from "@/lib/visuals/height-cache";
-import { VisualLoading } from "@/components/visuals/VisualStatus";
+import { VISUAL_BLOCK_MARGIN, VisualLoading } from "@/components/visuals/VisualStatus";
 
 const loadVegaLiteChart = once(() => import("@/components/visuals/VegaLiteChart"));
 const loadGenerativeUi = once(() => import("@/components/generative-ui/GenerativeUiFence"));
@@ -141,7 +142,7 @@ function VisualFallback({
     return <VisualLoading label={loading(t)} height={height} />;
   }
   return (
-    <CodeBlockShell language={language} code={code}>
+    <CodeBlockShell language={language} code={code} className={VISUAL_BLOCK_MARGIN}>
       <div className="p-3 text-xs text-muted-foreground">{loading(t)}</div>
     </CodeBlockShell>
   );
@@ -270,8 +271,15 @@ export function buildMarkdownComponents({
       cacheHighlights,
     }),
     a: MarkdownAnchor,
-    img: ({ src, alt, title, width, height }) => (
-      <MarkdownImg src={src} alt={alt} title={title} width={width} height={height} />
+    img: ({ src, alt, title, width, height, node }) => (
+      <MarkdownImg
+        src={src}
+        alt={alt}
+        title={title}
+        width={width}
+        height={height}
+        standing={imageStanding(node)}
+      />
     ),
     table: MarkdownTableOverride,
   };

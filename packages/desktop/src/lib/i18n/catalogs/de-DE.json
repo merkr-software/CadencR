@@ -1591,6 +1591,7 @@
           "retry": "Erneut versuchen"
         },
         "imageLightbox": {
+          "couldNotListImages": "Die anderen Bilder der Unterhaltung konnten nicht aufgelistet werden",
           "nextImage": "Nächstes Bild (→)",
           "of_one": "{{position}} von {{count}}",
           "of_other": "{{position}} von {{count}}",
@@ -1641,7 +1642,6 @@
         "lightboxToolbar": {
           "closeEsc": "Schließen (Esc)",
           "copyImage": "Bild kopieren",
-          "fitToScreen0": "An Bildschirm anpassen (0)",
           "resetZoom0": "Zoom zurücksetzen (0)",
           "saveImage": "Bild speichern",
           "zoomIn": "Vergrößern (+)",
@@ -1672,18 +1672,15 @@
         },
         "mermaidDiagram": {
           "couldNotRenderDiagram": "Diagramm konnte nicht dargestellt werden:",
-          "diagram": "Diagramm",
           "renderingDiagram": "Diagramm wird dargestellt …"
         },
         "mermaidDiagramView": {
           "escToClose": "Esc zum Schließen",
           "exitFullScreenEsc": "Vollbild verlassen (Esc)",
-          "fullScreen": "Vollbild",
           "resetZoom0": "Zoom zurücksetzen (0)",
           "scrollToPanPinchToZoom": "Scrollen zum Verschieben · Zwei Finger zum Zoomen · Ziehen mit {{PAN_MODIFIER}} zum Verschieben",
           "zoomIn": "Vergrößern (+)",
-          "zoomOut": "Verkleinern (−)",
-          "expandDiagram": "Diagramm vergrößern"
+          "zoomOut": "Verkleinern (−)"
         },
         "mermaidFullscreen": {
           "diagram": "Diagramm"
@@ -1934,11 +1931,6 @@
         "sessionUsageMeasure": {
           "couldNotRememberTheChartMeasureIt": "Die Messgröße des Diagramms konnte nicht gespeichert werden. Sie wird in der nächsten Sitzung zurückgesetzt."
         },
-        "sourceToggle": {
-          "source": "Quelltext",
-          "viewRendered": "{{label}} anzeigen",
-          "viewSource": "Quelltext anzeigen"
-        },
         "status": {
           "autoName": "Automatisch umbenennen",
           "awaitingInput": "Wartet auf Eingabe",
@@ -2091,11 +2083,7 @@
           "showWholeVisual": "Ganze Visualisierung anzeigen"
         },
         "visualFullscreen": {
-          "copySource": "Quelltext kopieren",
-          "escToClose": "Esc zum Schließen",
-          "exitFullScreenEsc": "Vollbild verlassen (Esc)",
-          "view": "{{label}} anzeigen",
-          "viewSource": "Quelltext anzeigen"
+          "view": "{{label}} anzeigen"
         },
         "worktreeModePicker": {
           "branchWorktreeBehavior": "Branch und Worktree",

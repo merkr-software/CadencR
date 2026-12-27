@@ -287,7 +287,7 @@ describe("agentStreamDisplay", () => {
         });
       });
 
-      it("keeps a full visual ~24px from its neighbours, a folded one in the steps' rhythm", () => {
+      it("leaves a full visual the room it brings, a folded one in the steps' rhythm", () => {
         const v1 = block("v1", "", {
           type: "tool_call",
           toolName: VISUAL_CREATE,
@@ -302,15 +302,15 @@ describe("agentStreamDisplay", () => {
         const visuals = new Map([["tu-v1", "superseded" as const]]);
         const items = buildDisplayItems(rows, { compact: false, visuals });
 
-        // Prose (3px leading) to a visual (its 18px margin and 2px kit padding).
+        // A visual's own 30px is more than the gap, so its row adds none.
         expect(Object.fromEntries(items.map((item) => [item.key, item.spaceBelow]))).toEqual({
           t1: 17,
           v1: 0,
-          v2: 2,
+          v2: 0,
           t2: 0,
         });
-        expect(buildDisplayItems(rows, { compact: false })[0].spaceBelow).toBe(1);
-        expect(cursorSpaceAbove(items[2], visuals)).toBe(4);
+        expect(buildDisplayItems(rows, { compact: false })[0].spaceBelow).toBe(0);
+        expect(cursorSpaceAbove(items[2], visuals)).toBe(0);
         expect(cursorSpaceAbove(items[1], visuals)).toBe(20);
       });
 

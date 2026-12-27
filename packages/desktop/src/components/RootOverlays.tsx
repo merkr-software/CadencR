@@ -8,7 +8,6 @@ import { AppCloseDialog } from "@/components/AppCloseDialog";
 import { ServiceStatusNotifier } from "@/components/ServiceStatusNotifier";
 import { WindowStateNotifier } from "@/components/WindowStateNotifier";
 import { ImageLightboxHost } from "@/components/ImageLightbox";
-import { MermaidFullscreenHost } from "@/components/MermaidFullscreen";
 import { VisualFullscreenHost } from "@/components/visuals/VisualFullscreen";
 import { RichContentViewerHost } from "@/components/markdown/RichContentViewer";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
@@ -97,7 +96,6 @@ export const RootOverlays = memo(function RootOverlays({
       <ThemeDrawer />
       <SeasonEffects />
       <ImageLightboxHost />
-      <MermaidFullscreenHost />
       <VisualFullscreenHost />
       <RichContentViewerHost />
       <ArchiveFeatureDialog

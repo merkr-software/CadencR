@@ -1552,6 +1552,7 @@
           "retry": "再試行"
         },
         "imageLightbox": {
+          "couldNotListImages": "会話の他の画像を一覧表示できませんでした",
           "nextImage": "次の画像（→）",
           "of_other": "{{position}} / {{count}}",
           "previousImage": "前の画像（←）"
@@ -1599,7 +1600,6 @@
         "lightboxToolbar": {
           "closeEsc": "閉じる（Esc）",
           "copyImage": "画像をコピー",
-          "fitToScreen0": "画面に合わせる（0）",
           "resetZoom0": "ズームをリセット（0）",
           "saveImage": "画像を保存",
           "zoomIn": "拡大（+）",
@@ -1630,18 +1630,15 @@
         },
         "mermaidDiagram": {
           "couldNotRenderDiagram": "図を表示できませんでした:",
-          "diagram": "図",
           "renderingDiagram": "図を描画中…"
         },
         "mermaidDiagramView": {
           "escToClose": "Esc で閉じる",
           "exitFullScreenEsc": "全画面表示を終了（Esc）",
-          "fullScreen": "全画面表示",
           "resetZoom0": "ズームをリセット（0）",
           "scrollToPanPinchToZoom": "スクロールで移動 · ピンチで拡大・縮小 · {{PAN_MODIFIER}} を押しながらドラッグで移動",
           "zoomIn": "拡大（+）",
-          "zoomOut": "縮小（−）",
-          "expandDiagram": "図を拡大表示"
+          "zoomOut": "縮小（−）"
         },
         "mermaidFullscreen": {
           "diagram": "図"
@@ -1888,11 +1885,6 @@
         "sessionUsageMeasure": {
           "couldNotRememberTheChartMeasureIt": "グラフの集計項目を保存できませんでした。次回セッションでリセットされます。"
         },
-        "sourceToggle": {
-          "source": "ソース",
-          "viewRendered": "{{label}}を表示",
-          "viewSource": "ソースを表示"
-        },
         "status": {
           "autoName": "自動リネーム",
           "awaitingInput": "入力待ち",
@@ -2041,11 +2033,7 @@
           "showWholeVisual": "ビジュアル全体を表示"
         },
         "visualFullscreen": {
-          "copySource": "ソースをコピー",
-          "escToClose": "Esc で閉じる",
-          "exitFullScreenEsc": "全画面表示を終了（Esc）",
-          "view": "{{label}}を表示",
-          "viewSource": "ソースを表示"
+          "view": "{{label}}を表示"
         },
         "worktreeModePicker": {
           "branchWorktreeBehavior": "ブランチ / ワークツリーの動作",

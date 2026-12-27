@@ -31,7 +31,7 @@ interface RichViewerState {
 
 /**
  * The single full-screen rich block, owned globally for the same reason as
- * `mermaid-fullscreen-store`: stream rows are virtualized, so a dialog
+ * `visual-fullscreen-store`: stream rows are virtualized, so a dialog
  * portalled from inside a message dies when that row scrolls away. Only
  * `RichContentViewerHost` subscribes.
  */

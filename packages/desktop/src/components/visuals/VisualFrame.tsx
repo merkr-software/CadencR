@@ -176,7 +176,6 @@ export function VisualFrame({
         />
       </div>
       {(clipped || wasClipped) && <ShowWholeButton onClick={expand} hidden={wasClipped} />}
-      {/* Below the visual, clear of the actions floating over its top corner. */}
       {errors.map((message) => (
         <VisualError
           key={message}

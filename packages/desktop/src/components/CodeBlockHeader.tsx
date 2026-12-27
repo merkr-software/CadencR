@@ -12,16 +12,26 @@ interface CodeBlockHeaderProps {
   onSendToTerminal?: (command: string) => void;
   /** Extra actions rendered in the header's action row, before the copy button. */
   leadingActions?: ReactNode;
+  /** Replaces the whole action row, the copy button included. */
+  actions?: ReactNode;
 }
 
-export function CodeBlockHeader({
-  language,
-  icon,
+export function CodeBlockHeader({ language, icon, actions, ...codeActions }: CodeBlockHeaderProps) {
+  return (
+    <div className={CODE_BLOCK_HEADER_CLASS}>
+      {icon ?? <CodeIcon className="size-3" />}
+      <span className="min-w-0 flex-1 truncate">{language}</span>
+      <div className="flex items-center gap-0.5">{actions ?? <CodeActions {...codeActions} />}</div>
+    </div>
+  );
+}
+
+function CodeActions({
   code,
   showTerminalButton,
   onSendToTerminal,
   leadingActions,
-}: CodeBlockHeaderProps) {
+}: Omit<CodeBlockHeaderProps, "language" | "icon" | "actions">) {
   const { t } = useUiTranslation();
   const [copied, setCopied] = useState(false);
 
@@ -37,43 +47,39 @@ export function CodeBlockHeader({
   }, [code, onSendToTerminal]);
 
   return (
-    <div className={CODE_BLOCK_HEADER_CLASS}>
-      {icon ?? <CodeIcon className="size-3" />}
-      <span className="flex-1">{language}</span>
-      <div className="flex items-center gap-0.5">
-        {leadingActions}
-        {showTerminalButton && (
-          <button
-            type="button"
-            onClick={handleSendToTerminal}
-            className={HEADER_BUTTON_CLASS}
-            title={t("conversation.stream.codeBlockHeader.runInTerminal", "Run in terminal")}
-          >
-            <TerminalIcon className="size-3" />
-            <span>{t("conversation.stream.codeBlockHeader.run", "Run")}</span>
-          </button>
-        )}
+    <>
+      {leadingActions}
+      {showTerminalButton && (
         <button
           type="button"
-          onClick={handleCopy}
+          onClick={handleSendToTerminal}
           className={HEADER_BUTTON_CLASS}
-          title={t("conversation.stream.codeBlockHeader.copyToClipboard", "Copy to clipboard")}
+          title={t("conversation.stream.codeBlockHeader.runInTerminal", "Run in terminal")}
         >
-          {copied ? (
-            <>
-              <CheckIcon className="size-3 text-green-400" />
-              <span className="text-green-400">
-                {t("conversation.stream.codeBlockHeader.copied", "Copied")}
-              </span>
-            </>
-          ) : (
-            <>
-              <CopyIcon className="size-3" />
-              <span>{t("conversation.stream.codeBlockHeader.copy", "Copy")}</span>
-            </>
-          )}
+          <TerminalIcon className="size-3" />
+          <span>{t("conversation.stream.codeBlockHeader.run", "Run")}</span>
         </button>
-      </div>
-    </div>
+      )}
+      <button
+        type="button"
+        onClick={handleCopy}
+        className={HEADER_BUTTON_CLASS}
+        title={t("conversation.stream.codeBlockHeader.copyToClipboard", "Copy to clipboard")}
+      >
+        {copied ? (
+          <>
+            <CheckIcon className="size-3 text-green-400" />
+            <span className="text-green-400">
+              {t("conversation.stream.codeBlockHeader.copied", "Copied")}
+            </span>
+          </>
+        ) : (
+          <>
+            <CopyIcon className="size-3" />
+            <span>{t("conversation.stream.codeBlockHeader.copy", "Copy")}</span>
+          </>
+        )}
+      </button>
+    </>
   );
 }

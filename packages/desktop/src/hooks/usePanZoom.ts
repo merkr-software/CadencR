@@ -26,7 +26,7 @@ const MAX_CONTAIN_FIT = 2;
  * `preview`: fit the viewport's width at any size, never enlarging (the phone
  * layout's clipped preview, which never scrolls).
  */
-type PanZoomFit = "width" | "contain" | "preview";
+export type PanZoomFit = "width" | "contain" | "preview";
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 
@@ -37,8 +37,6 @@ export interface PanZoom {
    * the viewport in different trees).
    */
   containerRef: RefCallback<HTMLDivElement>;
-  /** The element the SVG is injected into; sized to the scaled diagram. */
-  contentRef: React.RefObject<HTMLDivElement | null>;
   /** Inline style for the content wrapper (its scaled width/height). */
   contentStyle: React.CSSProperties;
   scale: number;
@@ -106,17 +104,14 @@ function fitScale(natural: Size, container: HTMLElement | null, fit: PanZoomFit)
   return clamp(Math.min(width / natural.w, height / natural.h), MIN_SCALE, MAX_CONTAIN_FIT);
 }
 
-/** The injected SVG's natural size, from its `viewBox`; re-read for each new diagram. */
-function useDiagramMeasurement(
-  svg: string,
-  contentRef: RefObject<HTMLDivElement | null>,
-): Size | null {
-  const [natural, setNatural] = useState<Size | null>(null);
-  useLayoutEffect(() => {
-    const box = contentRef.current?.querySelector("svg")?.viewBox?.baseVal;
-    setNatural(box && box.width && box.height ? { w: box.width, h: box.height } : null);
-  }, [contentRef, svg]);
-  return natural;
+/** An SVG's natural size, from its root's `viewBox`: known before it is in the page. */
+function naturalSize(svg: string): Size | null {
+  const box = /<svg\b[^>]*?\bviewBox\s*=\s*["']([^"']+)["']/.exec(svg)?.[1];
+  const [, , w, h] = (box ?? "")
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  return w > 0 && h > 0 ? { w, h } : null;
 }
 
 function useWheelZoom(
@@ -170,16 +165,17 @@ export function usePanZoom(
     containerRef.current = element;
     setContainer(element);
   }, []);
-  const contentRef = useRef<HTMLDivElement | null>(null);
   const { scale, setScale, zoomAt } = useAnchoredZoom(containerRef, MIN_SCALE, MAX_SCALE);
-  const natural = useDiagramMeasurement(svg, contentRef);
+  const natural = useMemo(() => naturalSize(svg), [svg]);
   // Re-reads the viewport on every call, so `reset` fits a resized window again.
   const computeFit = useCallback(
     () => (natural ? fitScale(natural, containerRef.current, fit) : 1),
     [natural, fit],
   );
-  // Fit each newly measured diagram before it paints.
-  useLayoutEffect(() => setScale(computeFit()), [computeFit, setScale]);
+  // Fit each new diagram, and each new viewport (back from its source), before it paints.
+  useLayoutEffect(() => {
+    if (container) setScale(computeFit());
+  }, [computeFit, container, setScale]);
   const { isPanning, onPointerDown, onPointerMove, onPointerUp } = usePanHandlers(containerRef);
 
   useWheelZoom(container, zoomAt, fit !== "preview");
@@ -219,7 +215,6 @@ export function usePanZoom(
   return useMemo<PanZoom>(
     () => ({
       containerRef: setContainerRef,
-      contentRef,
       contentStyle,
       scale,
       isPanning,

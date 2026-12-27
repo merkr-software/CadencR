@@ -11,16 +11,14 @@
 use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
 use std::time::Duration;
 
-use percent_encoding::percent_decode_str;
-use regex_lite::Regex;
 use sqlx::SqlitePool;
 use tokio::sync::mpsc;
 use tokio::time::{timeout_at, Instant};
 
-use super::agent_images::{image_path, ImagePath};
+use super::agent_images::ImagePath;
+use super::markdown_images::local_images;
 use super::models::{AgentBlock, AgentImageSize, SessionState};
 use crate::shared::image_file::image_mime_for_path;
 use cadencr_projects::features::service::get_feature_cwd;
@@ -32,24 +30,12 @@ const MAX_WAIT: Duration = Duration::from_millis(120);
 /// Enough for the headers of every format, a JPEG's metadata included.
 const HEADER_BYTES: u64 = 64 * 1024;
 
-/// `![alt](src)`, `![alt](<src> "title")` and `<img src="src">`.
-static IMAGE_SOURCE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r#"!\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))|<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')"#,
-    )
-    .expect("the image source pattern is valid")
-});
-
 pub async fn shown_image_sizes(
     pool: &SqlitePool,
     feature_id: i64,
     sessions: &[SessionState],
 ) -> Vec<AgentImageSize> {
-    // What is no local path (a web image) the client loads by itself.
-    let sources: Vec<(String, ImagePath)> = image_sources(shown_replies(sessions))
-        .into_iter()
-        .filter_map(|src| local_path(&src).map(|path| (src, path)))
-        .collect();
+    let sources = image_sources(shown_replies(sessions));
     if sources.is_empty() {
         return vec![];
     }
@@ -116,30 +102,15 @@ fn shown_replies(sessions: &[SessionState]) -> impl Iterator<Item = &str> {
     })
 }
 
-/// The distinct images `replies` show, in the same order: the latest [`MAX_IMAGES`].
-fn image_sources<'a>(replies: impl Iterator<Item = &'a str>) -> Vec<String> {
+/// The distinct local images `replies` show, latest first: at most [`MAX_IMAGES`].
+fn image_sources<'a>(replies: impl Iterator<Item = &'a str>) -> Vec<(String, ImagePath)> {
     let mut seen = HashSet::new();
-    let mut sources = Vec::new();
-    for reply in replies {
-        let shown: Vec<&str> = IMAGE_SOURCE
-            .captures_iter(reply)
-            .filter_map(|captures| Some(captures.iter().skip(1).flatten().next()?.as_str()))
-            .collect();
-        for src in shown.into_iter().rev() {
-            if sources.len() == MAX_IMAGES {
-                return sources;
-            }
-            if seen.insert(src) {
-                sources.push(src.to_owned());
-            }
-        }
-    }
-    sources
-}
-
-fn local_path(src: &str) -> Option<ImagePath> {
-    let decoded = percent_decode_str(src).decode_utf8().ok()?;
-    image_path(src, &decoded).ok()
+    replies
+        .flat_map(|reply| local_images(reply).into_iter().rev())
+        .filter(|image| seen.insert(image.src.clone()))
+        .take(MAX_IMAGES)
+        .map(|image| (image.src, image.path))
+        .collect()
 }
 
 /// The size an `<img>` gives the file, or `None` when its header does not tell.
@@ -175,16 +146,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn finds_every_way_a_message_shows_an_image() {
-        let reply = "![before](/tmp/a.png) then ![after](/tmp/b.png \"After\")\n\
-            ![spaced](</tmp/my shot.png>) <img width=\"320\" src=\"c.png\"> [link](/tmp/d.png)";
-        assert_eq!(
-            image_sources([reply].into_iter()),
-            ["c.png", "/tmp/my shot.png", "/tmp/b.png", "/tmp/a.png"]
-        );
-    }
-
-    #[test]
     fn a_page_full_of_images_keeps_the_latest() {
         let shots = |from: usize, to: usize| -> String {
             (from..to).map(|n| format!("![]({n}.png) ")).collect()
@@ -192,8 +153,8 @@ mod tests {
         let (earlier, latest) = (shots(0, 40), shots(30, 60));
         let sources = image_sources([latest.as_str(), earlier.as_str()].into_iter());
         assert_eq!(sources.len(), MAX_IMAGES);
-        assert_eq!(sources[0], "59.png");
-        assert_eq!(sources[MAX_IMAGES - 1], "12.png");
+        assert_eq!(sources[0].0, "59.png");
+        assert_eq!(sources[MAX_IMAGES - 1].0, "12.png");
     }
 
     #[tokio::test]
@@ -219,19 +180,6 @@ mod tests {
         assert_eq!(sizes.len(), 1);
         assert_eq!(sizes[0].src, "quick");
         assert_eq!(*measured.lock().unwrap(), ["quick", "stuck"]);
-    }
-
-    #[test]
-    fn only_local_files_are_looked_up() {
-        assert_eq!(local_path("https://example.com/a.png"), None);
-        assert_eq!(
-            local_path("/tmp/my%20shot.png"),
-            Some(ImagePath::Absolute("/tmp/my shot.png".into()))
-        );
-        assert_eq!(
-            local_path("qa/a.png"),
-            Some(ImagePath::Relative("qa/a.png".into()))
-        );
     }
 
     #[test]

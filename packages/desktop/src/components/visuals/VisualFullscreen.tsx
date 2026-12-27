@@ -1,56 +1,46 @@
-import { inlineLabel, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { lazy, Suspense, useState, type ReactElement } from "react";
-import { CodeIcon, EyeIcon, XIcon } from "lucide-react";
-import { CopyButton } from "@/components/CopyButton";
+import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import type { ReactElement } from "react";
 import { FullscreenDialog } from "@/components/FullscreenDialog";
-import { isLargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { lazyChunk } from "@/components/lazy/lazy-chunk";
-import { VisualLoading } from "@/components/visuals/VisualStatus";
-import { cn } from "@/lib/utils";
+import { LazyBoundary } from "@/components/lazy/LazyBoundary";
+import { FullscreenVisualLayout } from "@/components/visuals/FullscreenVisualLayout";
 import { useVisualFullscreenStore, type FullscreenVisual } from "@/stores/visual-fullscreen-store";
 
-// The highlighted source (highlight.js) loads the first time it is shown.
-const VisualSource = lazyChunk(() =>
-  import("@/components/visuals/VisualChrome").then((module) => module.VisualSource),
+const FullscreenDiagram = lazyChunk(() =>
+  import("@/components/visuals/FullscreenDiagram").then((module) => module.default),
 );
-const VegaLiteChart = lazy(() => import("@/components/visuals/VegaLiteChart"));
-const HtmlVisual = lazy(() => import("@/components/visuals/HtmlVisual"));
+const VegaLiteChart = lazyChunk(() =>
+  import("@/components/visuals/VegaLiteChart").then((module) => module.default),
+);
+const HtmlVisual = lazyChunk(() =>
+  import("@/components/visuals/HtmlVisual").then((module) => module.default),
+);
 
-function visualMeta(t: UiTranslator, kind: FullscreenVisual["kind"]) {
-  const meta = {
-    "vega-lite": {
-      label: t("conversation.stream.visual.chart", "Chart"),
-      sourceLanguage: "json",
-      loading: t("conversation.stream.visual.loadingChart", "Loading chart renderer…"),
-    },
-    "cadencr-html": {
-      label: t("conversation.stream.visual.visual", "Visual"),
-      sourceLanguage: "html",
-      loading: t("conversation.stream.visual.loadingHtml", "Loading visual…"),
-    },
-  } as const;
-  return meta[kind];
+function visualLabel(t: UiTranslator, kind: FullscreenVisual["kind"]): string {
+  return {
+    mermaid: t("conversation.stream.mermaidFullscreen.diagram", "Diagram"),
+    "vega-lite": t("conversation.stream.visual.chart", "Chart"),
+    "cadencr-html": t("conversation.stream.visual.visual", "Visual"),
+  }[kind];
 }
 
 /**
- * The app's single full-screen visualization view (`vega-lite` chart or
- * `cadencr-html` visual), mounted once beside `MermaidFullscreenHost` and
+ * The app's single full-screen view of what a message draws (a mermaid
+ * diagram, a `vega-lite` chart, a `cadencr-html` visual), mounted once beside
  * `ImageLightboxHost`.
  */
 export function VisualFullscreenHost(): ReactElement {
   const { t } = useUiTranslation();
   const visual = useVisualFullscreenStore((s) => s.visual);
   const close = useVisualFullscreenStore((s) => s.close);
-  const title = visualMeta(t, visual?.kind ?? "cadencr-html").label;
+  const label = visualLabel(t, visual?.kind ?? "cadencr-html");
   return (
-    <FullscreenDialog open={visual !== null} onClose={close} title={title}>
+    <FullscreenDialog open={visual !== null} onClose={close} title={label}>
       {visual !== null && (
         <VisualFullscreenContent
           key={`${visual.kind}\n${visual.code}`}
           visual={visual}
+          label={label}
           onClose={close}
         />
       )}
@@ -60,87 +50,40 @@ export function VisualFullscreenHost(): ReactElement {
 
 function VisualFullscreenContent({
   visual,
+  label,
   onClose,
 }: {
   visual: FullscreenVisual;
+  label: string;
   onClose: () => void;
 }): ReactElement {
-  const { t } = useUiTranslation();
-  const [showSource, setShowSource] = useState(false);
-  const { label, sourceLanguage, loading } = visualMeta(t, visual.kind);
-  const toggleLabel = showSource
-    ? t("conversation.stream.visualFullscreen.view", "View {{label}}", {
-        label: inlineLabel(label),
-      })
-    : t("conversation.stream.visualFullscreen.viewSource", "View source");
-
+  if (visual.kind === "mermaid") {
+    // The diagram draws its own header: until it loads, only this can close.
+    return (
+      <LazyBoundary label={label} variant="overlay" onDismiss={onClose}>
+        <FullscreenDiagram svg={visual.svg} code={visual.code} label={label} onClose={onClose} />
+      </LazyBoundary>
+    );
+  }
   return (
-    <>
-      <div className="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-border px-3">
-        <span className="mr-2 text-xs text-muted-foreground">
-          {t("conversation.stream.visualFullscreen.escToClose", "Esc to close")}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setShowSource((current) => !current)}
-          title={toggleLabel}
-          aria-label={toggleLabel}
-        >
-          {showSource ? <EyeIcon /> : <CodeIcon />}
-        </Button>
-        <CopyButton
-          text={visual.code}
-          label={t("conversation.stream.visualFullscreen.copySource", "Copy source")}
-          iconClassName="size-4"
-          className="flex size-8 items-center justify-center rounded-md hover:bg-accent hover:text-foreground"
-        />
-        <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          title={t(
-            "conversation.stream.visualFullscreen.exitFullScreenEsc",
-            "Exit full screen (Esc)",
-          )}
-          aria-label={t(
-            "conversation.stream.visualFullscreen.exitFullScreenEsc",
-            "Exit full screen (Esc)",
-          )}
-        >
-          <XIcon />
-        </Button>
-      </div>
-      {showSource && (
-        <div className="min-h-0 flex-1 overflow-auto p-4">
-          {isLargeCodeBlock(visual.code) ? (
-            <pre className="overflow-x-auto p-3 text-xs leading-relaxed">
-              <code>{visual.code}</code>
-            </pre>
-          ) : (
-            <LazyBoundary label={t("lazy.labels.source", "source")} variant="inline">
-              <VisualSource code={visual.code} language={sourceLanguage} />
-            </LazyBoundary>
-          )}
-        </div>
-      )}
-      {/* Keep the rendered visual mounted while viewing source so toggling back
-          neither recompiles Vega nor reloads the sandboxed HTML iframe. */}
-      <div className={cn("min-h-0 flex-1 flex-col p-6", showSource ? "hidden" : "flex")}>
-        <Suspense fallback={<VisualLoading label={loading} />}>
-          {visual.kind === "vega-lite" ? (
-            <VegaLiteChart code={visual.code} variant="fullscreen" />
-          ) : (
-            <HtmlVisual
-              code={visual.code}
-              variant="fullscreen"
-              onEscape={onClose}
-              actions={visual.actions}
-            />
-          )}
-        </Suspense>
-      </div>
-    </>
+    <FullscreenVisualLayout
+      label={label}
+      code={visual.code}
+      sourceLanguage={visual.kind === "vega-lite" ? "json" : "html"}
+      onClose={onClose}
+    >
+      <LazyBoundary label={label}>
+        {visual.kind === "vega-lite" ? (
+          <VegaLiteChart code={visual.code} variant="fullscreen" />
+        ) : (
+          <HtmlVisual
+            code={visual.code}
+            variant="fullscreen"
+            onEscape={onClose}
+            actions={visual.actions}
+          />
+        )}
+      </LazyBoundary>
+    </FullscreenVisualLayout>
   );
 }

@@ -5,15 +5,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
  * (see `agent-image-blob.ts`), so it renders the same in the local window and
  * over remote access.
  */
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useId,
-  useMemo,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { useCallback, useContext, useId, useMemo, type ReactElement, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   DecodedMarkdownImage,
@@ -23,15 +15,20 @@ import {
   ProxiedMarkdownImage,
   type MarkdownImageProps,
 } from "@/components/markdown-image";
+import {
+  ConversationImagesContext,
+  imageFileName,
+  MessageIdContext,
+  openConversationImages,
+} from "@/components/image-lightbox/conversation-gallery";
+import { ImageFigure } from "@/components/image-lightbox/ImageFigure";
 import { agentImageKey, inlineImageSizeKey } from "@/components/markdown-image-size";
 import { useInsideMarkdownLink } from "@/components/markdown/markdown-link";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
-import { agentImageBlob, agentImageBlobQueryKey } from "@/lib/agent-image-blob";
-import { getFileName, isImageFile, isSvgFile } from "@/lib/file-language";
+import { agentImageBlobQuery } from "@/lib/agent-image-blob";
+import { isImageFile, isSvgFile } from "@/lib/file-language";
 import { openImageLightbox } from "@/stores/image-lightbox-store";
-
-const AgentImageFeature = createContext<number | null>(null);
 
 /** Marks a subtree as one feature's conversation, whose local images it can load. */
 export function AgentImageScope({
@@ -43,9 +40,9 @@ export function AgentImageScope({
 }): ReactElement {
   if (featureId === undefined) return <>{children}</>;
   return (
-    <AgentImageFeature.Provider value={featureId}>
+    <ConversationImagesContext.Provider value={featureId}>
       <MarkdownImageProvider value={AgentMarkdownImage}>{children}</MarkdownImageProvider>
-    </AgentImageFeature.Provider>
+    </ConversationImagesContext.Provider>
   );
 }
 
@@ -60,17 +57,6 @@ export function isLocalImageSource(src: string): boolean {
   return isImageFile(src) || isSvgFile(src);
 }
 
-function imageFileName(src: string): string | undefined {
-  const clean = src.split(/[?#]/)[0];
-  const segment = getFileName(clean);
-  if (!segment) return undefined;
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
 /**
  * Images whose size is not remembered: Chromium reports a fallback natural
  * size (fitted in 300×150) for an SVG that declares none, which pinned as its
@@ -83,7 +69,7 @@ function dataUrlMediaType(src: string): string | undefined {
 }
 
 function AgentMarkdownImage(props: MarkdownImageProps): ReactElement {
-  const featureId = useContext(AgentImageFeature);
+  const featureId = useContext(ConversationImagesContext);
   const insideLink = useInsideMarkdownLink();
   if (featureId !== null && props.src && isLocalImageSource(props.src)) {
     return (
@@ -116,7 +102,20 @@ function DirectAgentImage(props: MarkdownImageProps & { src: string }): ReactEle
     () => (dataUrlMediaType(props.src) === SVG_TYPE ? undefined : inlineImageSizeKey(props.src)),
     [props.src],
   );
-  return <DecodedMarkdownImage key={props.src} {...props} onExpand={onExpand} sizeKey={sizeKey} />;
+  const image = (
+    <DecodedMarkdownImage key={props.src} {...props} onExpand={onExpand} sizeKey={sizeKey} />
+  );
+  if (!props.standing) return image;
+  return (
+    <ImageFigure
+      standing={props.standing}
+      src={props.src}
+      mediaType={dataUrlMediaType(props.src)}
+      onExpand={onExpand}
+    >
+      {image}
+    </ImageFigure>
+  );
 }
 
 function LocalAgentImage({
@@ -130,12 +129,7 @@ function LocalAgentImage({
 }): ReactElement {
   const { t } = useUiTranslation();
   const query = useQuery({
-    queryKey: agentImageBlobQueryKey(featureId, props.src),
-    queryFn: ({ signal }) => agentImageBlob(featureId, props.src, signal),
-    // Keeps scroll-back in the virtualized stream cheap without pinning every
-    // screenshot of a long QA run (up to 25 MB each) for minutes.
-    staleTime: 5 * 60_000,
-    gcTime: 60_000,
+    ...agentImageBlobQuery(featureId, props.src),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     // A missing file stays missing, even when its row remounts. Only "not
@@ -158,26 +152,30 @@ function LocalAgentImage({
     : null;
   // Names this image for the lightbox and for its remembered size.
   const imageKey = agentImageKey(featureId, props.src);
+  const messageId = useContext(MessageIdContext);
+  const fileName = imageFileName(props.src);
   const onExpand = useCallback(() => {
     const blob = query.data;
     if (!blob) return;
-    const fileName = imageFileName(props.src);
-    openImageLightbox(
-      [
+    openConversationImages({
+      featureId,
+      messageId,
+      shown: { kind: "posted", src: props.src, alt: props.alt ?? "" },
+      images: [
         {
           id: imageKey,
           src: null,
           blob,
           alt: props.alt || fileName || "",
+          title: props.alt || undefined,
           fileName,
           mediaType: blob.type || undefined,
         },
       ],
-      0,
-    );
-  }, [imageKey, props.alt, props.src, query.data]);
+    });
+  }, [featureId, fileName, imageKey, messageId, props.alt, props.src, query.data]);
 
-  return (
+  const image = (
     <ProxiedMarkdownImage
       {...props}
       url={url}
@@ -185,5 +183,17 @@ function LocalAgentImage({
       onExpand={insideLink ? undefined : onExpand}
       sizeKey={isSvgFile(props.src) ? undefined : imageKey}
     />
+  );
+  if (!props.standing) return image;
+  return (
+    <ImageFigure
+      standing={props.standing}
+      src={errorMessage === null ? url : null}
+      fileName={fileName}
+      mediaType={query.data?.type}
+      onExpand={onExpand}
+    >
+      {image}
+    </ImageFigure>
   );
 }

@@ -9,11 +9,12 @@ import {
   type ReactEventHandler,
   type ReactNode,
 } from "react";
-import { ImageOffIcon, Loader2Icon, Maximize2Icon } from "lucide-react";
+import { ImageOffIcon, Loader2Icon } from "lucide-react";
 import {
   MARKDOWN_IMAGE_CLASS,
   MARKDOWN_IMAGE_NOTICE_CLASS,
 } from "@/components/markdown/shared/classes";
+import type { ImageStanding } from "@/components/markdown/standalone-images";
 import {
   forgetImageSize,
   imageBox,
@@ -32,6 +33,8 @@ export interface MarkdownImageProps {
   title?: string;
   width?: string | number;
   height?: string | number;
+  /** Set for an image on a line of its own; a renderer may give it a block's room. */
+  standing?: ImageStanding;
 }
 
 /**
@@ -85,7 +88,7 @@ export function PlainMarkdownImage({
 }
 
 /** The expandable image's button, without its interaction styles. */
-const EXPANDABLE_IMAGE_BOX_CLASS = "relative inline-block max-w-full rounded align-middle";
+const EXPANDABLE_IMAGE_BOX_CLASS = "inline-block max-w-full rounded align-middle";
 
 /** A transparent picture with `size`'s ratio and no size of its own. */
 function placeholderSource({ width, height }: ImageSize): string {
@@ -121,9 +124,10 @@ function ReservedImageBox({
 }
 
 /**
- * Clickable markdown image that opens full screen when clicking anywhere on
- * the image or its floating top-right button. Rendered as an inline-block
- * `<button>` so it remains valid phrasing content inside `<p>`.
+ * Clickable markdown image: a click anywhere on it opens it full screen.
+ * Nothing is drawn over it; its actions, when it has some, stand around it
+ * (`ImageFigure`). An inline-block `<button>`, so it remains valid phrasing
+ * content inside `<p>`.
  */
 function ExpandableMarkdownImage({
   onExpand,
@@ -137,12 +141,6 @@ function ExpandableMarkdownImage({
   onLoad?: ReactEventHandler<HTMLImageElement>;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const [isTiny, setIsTiny] = useState(false);
-  const handleLoad: ReactEventHandler<HTMLImageElement> = (event) => {
-    const { naturalWidth, naturalHeight } = event.currentTarget;
-    setIsTiny(naturalWidth > 0 && naturalHeight > 0 && Math.min(naturalWidth, naturalHeight) < 48);
-    onLoad?.(event);
-  };
   const label = props.alt
     ? t("conversation.stream.markdownImage.fullScreen", "Full screen: {{image}}", {
         image: props.alt,
@@ -154,17 +152,9 @@ function ExpandableMarkdownImage({
       onClick={onExpand}
       title={props.title ?? t("conversation.stream.markdownImage.fullScreenLabel", "Full screen")}
       aria-label={label}
-      className={`${EXPANDABLE_IMAGE_BOX_CLASS} group/mdimg cursor-zoom-in text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+      className={`${EXPANDABLE_IMAGE_BOX_CLASS} cursor-zoom-in text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
     >
-      <PlainMarkdownImage {...props} onError={onError} onLoad={handleLoad} />
-      {!isTiny && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-2 top-2 z-10 flex size-6 items-center justify-center rounded-md border border-border bg-background/80 text-foreground opacity-0 backdrop-blur-sm transition-opacity group-hover/mdimg:opacity-100 group-focus-visible/mdimg:opacity-100"
-        >
-          <Maximize2Icon className="size-3.5" />
-        </span>
-      )}
+      <PlainMarkdownImage {...props} onError={onError} onLoad={onLoad} />
     </button>
   );
 }

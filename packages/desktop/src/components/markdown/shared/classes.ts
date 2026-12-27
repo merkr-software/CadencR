@@ -23,8 +23,7 @@ export const MARKDOWN_IMAGE_NOTICE_CLASS =
 export const MARKDOWN_IMAGE_LOAD_CLASS =
   "hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary";
 
-export const CODE_BLOCK_CLASS =
-  "my-1 rounded-md border border-border bg-muted/50 overflow-hidden group/codeblock";
+export const CODE_BLOCK_CLASS = "my-3 rounded-md border border-border bg-muted/50 overflow-hidden";
 
 /**
  * Phone layout: a 44px row whose buttons are as tall (DESIGN.md "Hit areas on
