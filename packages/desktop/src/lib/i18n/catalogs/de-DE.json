@@ -8046,6 +8046,8 @@
         "empty": "Es läuft nichts. Agenten, ihre Befehle und deine Terminals erscheinen hier, solange sie laufen.",
         "expand": "{{title}} ausklappen",
         "expandAll": "Alle Unterhaltungen ausklappen",
+        "filter": "Projekte und Prozesse filtern",
+        "noMatch": "Nichts, was gerade läuft, passt zu „{{query}}“.",
         "pid": "PID",
         "runningNow": "Läuft gerade"
       },

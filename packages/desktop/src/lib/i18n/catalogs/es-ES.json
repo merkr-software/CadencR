@@ -8205,6 +8205,8 @@
         "empty": "No hay nada en ejecución. Los agentes, sus comandos y tus terminales aparecen aquí mientras se ejecutan.",
         "expand": "Desplegar {{title}}",
         "expandAll": "Desplegar todas las conversaciones",
+        "filter": "Filtrar proyectos y procesos",
+        "noMatch": "Nada en ejecución coincide con «{{query}}».",
         "pid": "PID",
         "runningNow": "En ejecución"
       },

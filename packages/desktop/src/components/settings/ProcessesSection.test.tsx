@@ -135,7 +135,7 @@ describe("ProcessesSection", () => {
     expect(screen.getByText("rustc")).toBeInTheDocument();
   });
 
-  it("folds every conversation at once from the total", async () => {
+  it("folds and unfolds every conversation at once", async () => {
     answer({ data: [LOGIN, DOCS] });
     const { user } = render(<ProcessesSection />);
     await user.click(screen.getByRole("button", { name: "Collapse Login" }));
@@ -147,8 +147,84 @@ describe("ProcessesSection", () => {
       ["Docs · site1 process", "20%", "900 MB"],
     ]);
 
+    await user.click(screen.getByRole("button", { name: "Expand Docs" }));
     await user.click(screen.getByRole("button", { name: "Expand all conversations" }));
     expect(rowTexts()).toHaveLength(7);
+
+    await user.click(screen.getByRole("radio", { name: "Flat list" }));
+    expect(screen.queryByRole("button", { name: /all conversations$/ })).not.toBeInTheDocument();
+  });
+
+  it("filters by project or process, with the totals of what is left", async () => {
+    answer({ data: [LOGIN, DOCS] });
+    const { user } = render(<ProcessesSection />);
+    const filter = screen.getByRole("textbox", { name: "Filter projects and processes" });
+    await user.type(filter, "rust");
+    expect(rowTexts()).toEqual([
+      ["Process", "PID", "CPU", "Memory"],
+      ["Total1 process", "95%", "120 MB"],
+      ["Login · web1 process", "95%", "120 MB"],
+      ["rustc", "12", "95%", "120 MB"],
+    ]);
+
+    await user.clear(filter);
+    await user.type(filter, "site");
+    expect(rowTexts().map((cells) => cells[0])).toEqual([
+      "Process",
+      "Total1 process",
+      "Docs · site1 process",
+      "node vite.js detached",
+    ]);
+
+    await user.clear(filter);
+    await user.type(filter, "nope");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Nothing running matches “nope”.");
+
+    await user.click(screen.getByRole("button", { name: "Clear filter" }));
+    expect(filter).toHaveFocus();
+    expect(rowTexts()).toHaveLength(7);
+  });
+
+  it("opens every match of a filter, then folds back what was folded before", async () => {
+    answer({ data: [LOGIN, DOCS] });
+    const { user } = render(<ProcessesSection />);
+    const filter = screen.getByRole("textbox", { name: "Filter projects and processes" });
+    await user.click(screen.getByRole("button", { name: "Collapse Login" }));
+    await user.type(filter, "rustc");
+    expect(screen.getByText("rustc")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Collapse all conversations" }));
+    expect(screen.queryByText("rustc")).not.toBeInTheDocument();
+
+    await user.clear(filter);
+    expect(screen.queryByText("rustc")).not.toBeInTheDocument();
+    expect(screen.getByText("node vite.js")).toBeInTheDocument();
+
+    await user.type(filter, "rustc");
+    expect(screen.getByText("rustc")).toBeInTheDocument();
+  });
+
+  it("clears the filter with Escape, which leaves Settings only without one", async () => {
+    answer({ data: [LOGIN] });
+    const leave = vi.fn();
+    document.addEventListener("keydown", leave);
+    const { user } = render(<ProcessesSection />);
+    const filter = screen.getByRole("textbox", { name: "Filter projects and processes" });
+    await user.type(filter, "x");
+    leave.mockClear();
+    await user.keyboard("{Escape}");
+    expect(filter).toHaveValue("");
+    expect(leave).not.toHaveBeenCalled();
+
+    await user.type(filter, "x");
+    await user.click(screen.getByRole("radio", { name: "Flat list" }));
+    leave.mockClear();
+    await user.keyboard("{Escape}");
+    expect(filter).toHaveValue("");
+    expect(leave).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(leave).toHaveBeenCalledOnce();
+    document.removeEventListener("keydown", leave);
   });
 
   it("ranks the processes of every conversation together in the flat list", async () => {
@@ -221,6 +297,7 @@ describe("ProcessesSection", () => {
     const { user, rerender } = render(<ProcessesSection />);
     await user.click(screen.getByRole("button", { name: "Memory" }));
     await user.click(screen.getByRole("button", { name: "Collapse Login" }));
+    await user.type(screen.getByRole("textbox"), "site");
     const left = rowTexts();
 
     answer({ error: new Error("no table") });
@@ -230,6 +307,8 @@ describe("ProcessesSection", () => {
     answer({ data: [LOGIN, DOCS] });
     rerender(<ProcessesSection />);
     expect(rowTexts()).toEqual(left);
+    await user.clear(screen.getByRole("textbox"));
+    expect(screen.getByRole("button", { name: "Expand Login" })).toBeInTheDocument();
   });
 
   it("reports a failed measure instead of the last figures", () => {

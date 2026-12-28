@@ -8205,6 +8205,8 @@
         "empty": "Nada em execução. Os agentes, seus comandos e seus terminais aparecem aqui enquanto estão em execução.",
         "expand": "Expandir {{title}}",
         "expandAll": "Expandir todas as conversas",
+        "filter": "Filtrar projetos e processos",
+        "noMatch": "Nada em execução corresponde a “{{query}}”.",
         "pid": "PID",
         "runningNow": "Em execução"
       },

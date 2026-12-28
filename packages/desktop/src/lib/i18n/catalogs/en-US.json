@@ -8046,6 +8046,8 @@
         "empty": "Nothing is running. Agents, their commands and your terminals show up here while they run.",
         "expand": "Expand {{title}}",
         "expandAll": "Expand all conversations",
+        "filter": "Filter projects and processes",
+        "noMatch": "Nothing running matches “{{query}}”.",
         "pid": "PID",
         "runningNow": "Running now"
       },
