@@ -57,7 +57,7 @@ test("offline qualification uses separate pins and never uploads generated keys"
       .split("\n")
       .filter((line) => line && !line.startsWith("#"))
       .join("\n"),
-    "CADENCR_RELEASE_VERSION=0.15.11\nCADENCR_RELEASE_SHA256=2aef9cc0a044db1abe554b7e675656d5cefc05559af9c2f1996997729d014061\nCADENCR_RELEASE_TAG=cli/v0.15.11",
+    "CADENCR_RELEASE_VERSION=0.15.12\nCADENCR_RELEASE_SHA256=cb26cea32798898bec280ffd0f8b6a400ba13c48187f69b2918b01854970c90f\nCADENCR_RELEASE_TAG=cli/v0.15.12",
   );
   const yaml = readFileSync(workflow, "utf8");
   assert.match(yaml, /scripts\/cli-qualification\.env "\$CLI_ROOT"/);
@@ -411,7 +411,7 @@ test("repository qualification pins select the exact namespaced released asset w
   const args = readFileSync(requests, "utf8").trim().split("\n");
   assert.equal(
     args.at(-1),
-    "https://github.com/merkr-software/CadencR/releases/download/cli/v0.15.11/cadencr-v0.15.11-x86_64-unknown-linux-gnu",
+    "https://github.com/merkr-software/CadencR/releases/download/cli/v0.15.12/cadencr-v0.15.12-x86_64-unknown-linux-gnu",
   );
   assert.equal(existsSync(path.join(root, "output/cadencr")), false);
 });

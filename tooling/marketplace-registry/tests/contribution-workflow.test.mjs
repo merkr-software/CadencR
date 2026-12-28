@@ -60,9 +60,9 @@ test("released CLI pin is the qualified atomic three-field pin", async () => {
   const config = await readFile(new URL("../ci/released-cli.env", import.meta.url), "utf8");
   const version = config.match(/^CADENCR_RELEASE_VERSION=(\S+)$/m)?.[1];
   const digest = config.match(/^CADENCR_RELEASE_SHA256=(\S+)$/m)?.[1];
-  assert.equal(version, "0.15.11");
-  assert.equal(digest, "2aef9cc0a044db1abe554b7e675656d5cefc05559af9c2f1996997729d014061");
-  assert.match(config, /^CADENCR_RELEASE_TAG=cli\/v0\.15\.11$/m);
+  assert.equal(version, "0.15.12");
+  assert.equal(digest, "cb26cea32798898bec280ffd0f8b6a400ba13c48187f69b2918b01854970c90f");
+  assert.match(config, /^CADENCR_RELEASE_TAG=cli\/v0\.15\.12$/m);
   assert.doesNotMatch(config, /URL|latest/);
 });
 
@@ -348,11 +348,11 @@ test("all trusted workflow business operations use released Rust commands withou
   assert.deepEqual(
     pin.split("\n").filter((line) => line && !line.startsWith("#")),
     [
-      "CADENCR_RELEASE_VERSION=0.15.11",
-      "CADENCR_RELEASE_SHA256=2aef9cc0a044db1abe554b7e675656d5cefc05559af9c2f1996997729d014061",
-      "CADENCR_RELEASE_TAG=cli/v0.15.11",
+      "CADENCR_RELEASE_VERSION=0.15.12",
+      "CADENCR_RELEASE_SHA256=cb26cea32798898bec280ffd0f8b6a400ba13c48187f69b2918b01854970c90f",
+      "CADENCR_RELEASE_TAG=cli/v0.15.12",
     ],
   );
-  assert.match(pin, /^# Qualified source ec0453e9c6d52ef3c05cc27594ea18fd8a374b9b\.$/m);
+  assert.match(pin, /^# Qualified source 6c1ab2313a0420bb106b6cd8af1b7c439409d2c8\.$/m);
   assert.match(pin, /no deployment or publication authorization/);
 });
