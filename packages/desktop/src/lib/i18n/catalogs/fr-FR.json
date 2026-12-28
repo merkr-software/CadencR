@@ -8205,6 +8205,8 @@
         "empty": "Rien ne tourne. Les agents, leurs commandes et vos terminaux apparaissent ici tant qu’ils tournent.",
         "expand": "Déplier {{title}}",
         "expandAll": "Déplier toutes les conversations",
+        "filter": "Filtrer les projets et les processus",
+        "noMatch": "Rien de ce qui tourne ne correspond à « {{query}} ».",
         "pid": "PID",
         "runningNow": "En cours"
       },
