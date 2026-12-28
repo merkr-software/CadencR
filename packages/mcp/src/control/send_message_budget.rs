@@ -16,6 +16,27 @@ pub(super) async fn ensure_send_budget(
     if spawned_by(state, source, target).await? {
         return Ok(());
     }
+    enforce_hourly_budget(state, source, tool).await
+}
+
+/// Hourly send-message budget for cross-machine `project_send_session_message`.
+/// Sessions this conversation spawned on the peer do not spend its budget.
+pub(crate) async fn ensure_peer_send_budget(
+    state: &McpControlContext,
+    source: &SessionScope,
+    spawned: bool,
+) -> Result<(), AppError> {
+    if spawned {
+        return Ok(());
+    }
+    enforce_hourly_budget(state, source, SendMessageTool::Project).await
+}
+
+async fn enforce_hourly_budget(
+    state: &McpControlContext,
+    source: &SessionScope,
+    tool: SendMessageTool,
+) -> Result<(), AppError> {
     let recent_send_count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM mcp_tool_audit_log sent
          WHERE tool_name IN (?, ?)

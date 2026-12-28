@@ -13,6 +13,8 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mcp::control::mesh_follow::resume_all;
+use cadencr_service::domain::mesh::follow_wire::{gate_respond_path, PeerGateAnswer};
+use cadencr_service::domain::mesh::peer_api::PeerApi;
 use cadencr_service::shared::cross_machine_id::session_uuid;
 use common::mesh::{exec, free_port, machine, post};
 use common::mesh_follow::{
@@ -123,6 +125,34 @@ async fn a_session_on_another_machine_is_followed_like_a_local_child() {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+    // Unlinked callers cannot list pending gates, and status hides gates.
+    let (status, refused) = post(
+        &a,
+        "/internal/mcp/project/peer-session-status",
+        json!({
+            "source_session_id": 101, "node": b_id, "session_uuid": uuid, "require_linked": true,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+    let (status, unlinked_status) = post(
+        &a,
+        "/internal/mcp/project/peer-session-status",
+        json!({ "source_session_id": 101, "node": b_id, "session_uuid": uuid }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{unlinked_status}");
+    assert_eq!(unlinked_status["gates"], json!([]));
+    let (status, linked_status) = post(
+        &a,
+        "/internal/mcp/project/peer-session-status",
+        json!({
+            "source_session_id": 100, "node": b_id, "session_uuid": uuid, "require_linked": true,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{linked_status}");
+    assert_eq!(linked_status["gates"].as_array().unwrap().len(), 1);
     let (status, answered) =
         post(&a, "/internal/mcp/project/respond-peer-gate", respond(100)).await;
     assert_eq!(status, StatusCode::OK, "{answered}");
@@ -178,6 +208,60 @@ async fn a_session_on_another_machine_is_followed_like_a_local_child() {
         count(&a, "<cadencr-reply %").await,
         4,
         "the lead got none of it"
+    );
+    peer_message_and_gate_boundaries(&a, &b, &b_id, &uuid).await;
+}
+
+/// Messaging an unrelated session on B never grants gate-answering rights,
+/// cross-project peer messages are refused, and B refuses peer gate answers
+/// for sessions not spawned by that machine.
+async fn peer_message_and_gate_boundaries(a: &AppState, b: &AppState, b_id: &str, uuid: &str) {
+    // Session 101 messaged `uuid` above (and holds a follow row), yet did not
+    // spawn it: answering its gates stays forbidden.
+    let (status, refused) = post(
+        a,
+        "/internal/mcp/project/respond-peer-gate",
+        json!({
+            "source_session_id": 101, "node": b_id, "session_uuid": uuid,
+            "request_id": "plan-99", "decision": { "type": "plan", "action": "reject" },
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+
+    // A conversation in another project on A cannot message a session of project 1 on B.
+    exec(a, "INSERT INTO projects (id, name, path, origin_url, origin_identity) VALUES (2, 'other', '/tmp/other', 'https://example.test/acme/other.git', 'example.test/acme/other')", &[]).await;
+    exec(a, "INSERT INTO features (id, project_id, title, status, type) VALUES (12, 2, 'Other project', 'active', 'ws-session')", &[]).await;
+    exec(a, "INSERT INTO agent_sessions (id, feature_id, agent_type, status) VALUES (102, 12, 'session', 'running')", &[]).await;
+    let (status, refused) = post(
+        a,
+        "/internal/mcp/project/send-peer-message",
+        json!({
+            "source_session_id": 102, "node": b_id, "target_session_uuid": uuid,
+            "message": "cross project",
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{refused}");
+    assert_eq!(refused["code"], "MESH_PEER_REFUSED", "{refused}");
+
+    // Directly calling B's gate-respond route for a local session on B that A
+    // never spawned is refused on B itself.
+    exec(b, "INSERT INTO features (id, project_id, title, status, type) VALUES (99, 5, 'Local on B', 'active', 'ws-session')", &[]).await;
+    let local_uuid = "11111111-2222-4333-8444-555555555555";
+    exec(b, "INSERT INTO agent_sessions (id, feature_id, agent_type, status, uuid, pending_permission, runtime_provider) VALUES (999, 99, 'session', 'running', ?, ?, 'claude_code')", &[local_uuid, &plan_gate("local-gate")]).await;
+    let peer = PeerApi::connect(&a.mesh, b_id).await.unwrap();
+    let answer = PeerGateAnswer {
+        request_id: "local-gate".into(),
+        decision: json!({ "type": "plan", "action": "reject" }),
+    };
+    let error = peer
+        .post::<_, serde_json::Value>(&gate_respond_path(local_uuid), &answer, None)
+        .await
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("MESH_GATE_NOT_AUTHORIZED"),
+        "{error}"
     );
 }
 

@@ -8,7 +8,8 @@ use axum::http::StatusCode;
 
 use super::scope::SessionScope;
 use super::spawn_resolve::{
-    codex_mode_escalates, codex_permission_mode_for_spawn, SpawnRuntimeSelection, TargetProject,
+    codex_mode_is_full_access, codex_permission_mode_for_spawn, SpawnRuntimeSelection,
+    TargetProject,
 };
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
@@ -221,8 +222,9 @@ pub(super) async fn enforce_bypass_permission_opt_in(
 }
 
 /// An agent's spawn on another machine is refused what a local one would be.
-/// That machine cannot see who asked, so this one judges its own caller, and
-/// an explicit Codex `fullAccess` against the default configured here.
+/// That machine cannot see who asked, and this one does not know that
+/// machine's configured default, so an explicit `bypassPermissions` or Codex
+/// `fullAccess` is always refused for a restricted caller.
 pub(super) async fn reject_peer_escalation(
     state: &McpControlContext,
     source: &SessionScope,
@@ -233,7 +235,7 @@ pub(super) async fn reject_peer_escalation(
     }
     let requested = trimmed_optional(body.permission_mode.as_deref());
     let codex_escalates = match trimmed_optional(body.codex_permission_mode.as_deref()) {
-        Some(mode) => codex_mode_escalates(state, &mode).await?,
+        Some(mode) => codex_mode_is_full_access(&mode)?,
         None => false,
     };
     let caller = caller_session_modes(state, source.session_id).await?;
@@ -441,6 +443,42 @@ mod tests {
         assert!(reject_peer_escalation(&restricted, &scope, &request(true))
             .await
             .is_ok());
+
+        // An explicit Codex fullAccess on another machine is always treated as
+        // escalating for a restricted caller, regardless of this machine's
+        // local default; an unrestricted caller or an omitted mode passes.
+        let codex_restricted =
+            state_with_caller("codex_cli", Some("default"), Some("default")).await;
+        let codex_full: SpawnSessionRequest = serde_json::from_value(serde_json::json!({
+            "source_feature_id": 2,
+            "source_session_id": 3,
+            "codex_permission_mode": "fullAccess",
+        }))
+        .unwrap();
+        let refused = reject_peer_escalation(&codex_restricted, &scope, &codex_full)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(refused, AppError::Coded { code, .. } if code == "SPAWN_PRIVILEGE_ESCALATION"),
+            "{refused:?}"
+        );
+        let codex_default: SpawnSessionRequest = serde_json::from_value(serde_json::json!({
+            "source_feature_id": 2,
+            "source_session_id": 3,
+        }))
+        .unwrap();
+        assert!(
+            reject_peer_escalation(&codex_restricted, &scope, &codex_default)
+                .await
+                .is_ok()
+        );
+        let codex_unrestricted =
+            state_with_caller("codex_cli", Some("default"), Some("fullAccess")).await;
+        assert!(
+            reject_peer_escalation(&codex_unrestricted, &scope, &codex_full)
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]

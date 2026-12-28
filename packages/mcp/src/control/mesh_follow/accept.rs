@@ -2,6 +2,8 @@
 //! deliver a message to it (`POST /api/mesh/sessions/{session_uuid}/messages`)
 //! and answer one of its gates (`…/gates/respond`), both `sessions.spawn`.
 
+use axum::http::StatusCode;
+
 use super::peer_dispatch::{self, dispatch_peer_prompt};
 use super::peer_waits::{self, Waiter};
 use crate::control::gate_answer::answer_gate;
@@ -16,6 +18,24 @@ use cadencr_conversations::ws_session::runtime::prompt::publish_user_message;
 use cadencr_mesh::follow_wire::{PeerGateAnswer, PeerMessageRequest, PeerMessageResponse};
 use cadencr_mesh::remote::repo as remote_repo;
 
+/// Whether `from_node` spawned `feature_id` on this machine.
+pub(super) async fn spawned_by_node(
+    pool: &sqlx::SqlitePool,
+    from_node: &str,
+    feature_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM mesh_spawn_requests
+             WHERE from_node_id = ?1 AND feature_id = ?2
+         )",
+    )
+    .bind(from_node)
+    .bind(feature_id)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// The message, its hand-over and the caller's wait are recorded together:
 /// sent again (its answer lost, or the service stopped before handing it
 /// over), it is handed over if it never was and reports what became of it
@@ -27,6 +47,22 @@ pub(crate) async fn accept_peer_message(
     request: PeerMessageRequest,
 ) -> Result<PeerMessageResponse, AppError> {
     let (session_id, feature_id) = session_by_uuid(&state.read_pool, session_uuid).await?;
+    if let Some(source_origin) = request.source_origin_identity.as_deref() {
+        let target_origin: Option<String> = sqlx::query_scalar(
+            "SELECT p.origin_identity
+             FROM features f JOIN projects p ON p.id = f.project_id
+             WHERE f.id = ?",
+        )
+        .bind(feature_id)
+        .fetch_optional(&state.read_pool)
+        .await?
+        .flatten();
+        if target_origin.as_deref() != Some(source_origin) {
+            return Err(AppError::BadRequest(
+                "target session does not belong to current project".into(),
+            ));
+        }
+    }
     let message = request.message.trim();
     if message.is_empty() {
         return Err(AppError::BadRequest("message is required".into()));
@@ -77,7 +113,14 @@ pub(crate) async fn accept_peer_gate_answer(
     session_uuid: &str,
     answer: PeerGateAnswer,
 ) -> Result<serde_json::Value, AppError> {
-    let (session_id, _) = session_by_uuid(&state.read_pool, session_uuid).await?;
+    let (session_id, feature_id) = session_by_uuid(&state.read_pool, session_uuid).await?;
+    if !spawned_by_node(&state.read_pool, from_node, feature_id).await? {
+        return Err(AppError::coded(
+            StatusCode::FORBIDDEN,
+            "MESH_GATE_NOT_AUTHORIZED",
+            "only the machine that spawned this session may answer its gates",
+        ));
+    }
     let decision: GateDecision = serde_json::from_value(answer.decision)
         .map_err(|error| AppError::BadRequest(format!("invalid decision: {error}")))?;
     let warnings = answer_gate(state, session_id, &answer.request_id, &decision).await?;

@@ -14,7 +14,7 @@ use axum::http::StatusCode;
 
 use self::first_prompt::{dispatch, first_prompt, Target};
 pub(super) use self::first_prompt::{settle, PendingPrompt};
-use super::spawn_permissions::{SpawnPermissions, INHERIT};
+use super::spawn_permissions::{enforce_bypass_permission_opt_in, SpawnPermissions, INHERIT};
 use super::spawn_persist::insert_spawned_session;
 use super::spawn_placement::reserve_placement;
 use super::spawn_resolve::{
@@ -26,7 +26,6 @@ use crate::error::AppError;
 use crate::shared::cross_machine_id::{feature_uuid, require_canonical_uuid, session_uuid};
 use crate::shared::worktree_paths::default_worktrees_root;
 use crate::state::McpControlContext;
-use cadencr_agents::providers::bypass_permission_opt_in;
 use cadencr_conversations::ws_session::runtime::prompt::McpSettings;
 use cadencr_git::workflow_service::{checkout_project_branch, LaunchCheckout};
 use cadencr_mesh::pushed_branch;
@@ -103,8 +102,8 @@ pub(super) async fn prepare(
     refuse_unplaceable(here, placement(&request.branch), default_worktrees_root).await?;
     let runtime = resolve_spawn_runtime(state, None, &project, runtime_request(request)).await?;
     let permissions = permissions(state, &runtime, request).await?;
+    enforce_bypass_permission_opt_in(state, project.id, &runtime, &permissions).await?;
     let (base_branch, held) = bring_branch_here(state, &project, &request.branch).await?;
-    bypass_permission_opt_in(&*runtime.adapter, &state.read_pool, None, Some(project.id)).await?;
     let feature = NewFeature {
         project_id: project.id,
         title: trimmed_optional(request.title.as_deref()),

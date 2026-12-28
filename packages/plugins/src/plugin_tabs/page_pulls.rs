@@ -321,11 +321,12 @@ pub async fn plugin_page_pull_findings_handler(
 pub async fn plugin_page_pull_finding_handler(
     State(state): State<PluginsState>,
     principal: PluginPrincipal,
-    Path((_number, finding_id)): Path<(i64, i64)>,
+    Path((number, finding_id)): Path<(i64, i64)>,
     Json(change): Json<PluginFindingChange>,
 ) -> Result<axum::http::StatusCode, AppError> {
     granted_manifest(&state, &principal).await?;
-    forge_conversations::set_finding_status(&state.write_pool, finding_id, change.status).await?;
+    forge_conversations::set_finding_status(&state.write_pool, number, finding_id, change.status)
+        .await?;
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 

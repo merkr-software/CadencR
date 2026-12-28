@@ -336,6 +336,18 @@ async fn assert_launch_preflight(a: &AppState, b: &AppState, b_id: &str, b_repo:
     assert!(packed.is_ok(), "{packed:?}");
     git(b_repo, &["branch", "-D", "Origin/main"]);
 
+    // A peer spawn requesting bypassPermissions is refused before creating a
+    // conversation when the target machine/project has not opted into bypass.
+    let before = conversations(b).await;
+    let mut bypass = launch(
+        "0b9f3c4e-9999-4aaa-8bbb-00000000a006",
+        json!({ "mode": "none" }),
+    );
+    bypass["permission_mode"] = json!("bypassPermissions");
+    let refused = deliver(a, b_id, &bypass).await.unwrap_err();
+    assert!(refused.contains("BYPASS_PERMISSIONS_DISABLED"), "{refused}");
+    assert_eq!(conversations(b).await, before, "no conversation on B");
+
     // The control launch: a base B has is delivered.
     let before = conversations(b).await;
     let main = launch(

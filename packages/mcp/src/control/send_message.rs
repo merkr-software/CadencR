@@ -10,6 +10,7 @@ mod send_budget;
 
 use self::persistence::{insert_message_link, persist_immediate_message, ImmediateMessageRequest};
 use self::send_audit::{audit_send_message, audit_send_message_error};
+pub(super) use self::send_budget::ensure_peer_send_budget;
 use self::send_budget::ensure_send_budget;
 use super::generated_message::dispatch_generated_prompt;
 use super::scope::resolve_session_scope;

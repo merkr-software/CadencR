@@ -176,14 +176,17 @@ pub async fn findings(
 
 pub async fn set_finding_status(
     pool: &SqlitePool,
+    number: i64,
     id: i64,
     status: FindingStatus,
 ) -> Result<(), AppError> {
-    let changed = sqlx::query("UPDATE pull_request_findings SET status = ? WHERE id = ?")
-        .bind(status)
-        .bind(id)
-        .execute(pool)
-        .await?;
+    let changed =
+        sqlx::query("UPDATE pull_request_findings SET status = ? WHERE id = ? AND number = ?")
+            .bind(status)
+            .bind(id)
+            .bind(number)
+            .execute(pool)
+            .await?;
     if changed.rows_affected() == 0 {
         return Err(AppError::coded(
             StatusCode::NOT_FOUND,
@@ -368,7 +371,10 @@ mod tests {
         assert_eq!(all[0].side, ThreadSide::New);
         assert!(findings(pool, REPOSITORY, 8).await.unwrap().is_empty());
 
-        set_finding_status(pool, all[0].id, FindingStatus::Taken)
+        let wrong_pr = set_finding_status(pool, 8, all[0].id, FindingStatus::Dismissed).await;
+        assert_eq!(wrong_pr.unwrap_err().code(), "PULLS_FINDING_NOT_FOUND");
+
+        set_finding_status(pool, 7, all[0].id, FindingStatus::Taken)
             .await
             .unwrap();
         let listed = conversations(&state, REPOSITORY).await.unwrap();
@@ -376,7 +382,7 @@ mod tests {
         assert_eq!(listed[0].purpose, Purpose::Address);
         assert_eq!(listed[0].report.as_deref(), Some("Risky"));
 
-        let gone = set_finding_status(pool, 999, FindingStatus::Dismissed).await;
+        let gone = set_finding_status(pool, 7, 999, FindingStatus::Dismissed).await;
         assert_eq!(gone.unwrap_err().code(), "PULLS_FINDING_NOT_FOUND");
     }
 }

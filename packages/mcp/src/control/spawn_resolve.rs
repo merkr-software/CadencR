@@ -277,20 +277,13 @@ pub(super) async fn codex_permission_mode_for_spawn(
     })
 }
 
-/// The peer decides which provider runs. Check an explicit legacy mode here
-/// against this machine's default even if the caller uses another provider.
-pub(super) async fn codex_mode_escalates(
-    state: &McpControlContext,
-    requested: &str,
-) -> Result<bool, AppError> {
+/// The peer decides which provider and default access mode run there, so an
+/// explicit `fullAccess` cannot rely on this machine's local default.
+pub(super) fn codex_mode_is_full_access(requested: &str) -> Result<bool, AppError> {
     let policy = runtime_adapter(CODEX_PROVIDER_ID)
         .and_then(|adapter| adapter.legacy_access_mode())
         .ok_or_else(|| AppError::internal("missing access mode policy for peer spawn"))?;
-    let requested = resolve_mode(&policy, Some(requested))?;
-    Ok(is_above_default(
-        requested,
-        configured_default(state, &policy).await?,
-    ))
+    Ok(resolve_mode(&policy, Some(requested))? == RuntimeAccessMode::FullAccess)
 }
 
 async fn configured_default(

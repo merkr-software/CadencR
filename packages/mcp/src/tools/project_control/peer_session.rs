@@ -41,6 +41,7 @@ async fn peer_session_status(
                 "source_session_id": source_session_id,
                 "node": required_text(args, "node")?,
                 "session_uuid": required_text(args, "session_uuid")?,
+                "require_linked": tool == "project_list_pending_gates",
             }),
         )
         .await?;

@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use tokio::sync::broadcast::error::RecvError;
 
+use super::accept::spawned_by_node;
 use super::peer_waits::{self, Waiter};
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{require_canonical_uuid, session_by_uuid, session_not_found};
@@ -18,6 +19,7 @@ use cadencr_mesh::follow_wire::{
 #[derive(sqlx::FromRow)]
 struct Followed {
     session_id: i64,
+    feature_id: i64,
     status: String,
     conversation_uuid: String,
     title: String,
@@ -84,7 +86,7 @@ async fn bumped(rx: &mut tokio::sync::broadcast::Receiver<i64>, session_id: i64)
 
 async fn load(state: &McpControlContext, session_uuid: &str) -> Result<Followed, AppError> {
     sqlx::query_as(
-        "SELECT s.id AS session_id, s.status, f.uuid AS conversation_uuid, f.title,
+        "SELECT s.id AS session_id, s.feature_id, s.status, f.uuid AS conversation_uuid, f.title,
                 f.status AS feature_status
          FROM agent_sessions s JOIN features f ON f.id = s.feature_id
          WHERE s.uuid = ?",
@@ -104,23 +106,29 @@ async fn snapshot(
 ) -> Result<FollowSnapshot, AppError> {
     let followed = load(state, session_uuid).await?;
     let session_id = followed.session_id;
-    state
-        .conversations
-        .pending_gates
-        .ensure_loaded(&state.read_pool, session_id)
-        .await?;
-    let gates: Vec<PeerGate> = state
-        .conversations
-        .pending_gates
-        .pending_all(session_id)
-        .await
-        .into_iter()
-        .map(|gate| PeerGate {
-            request_id: gate.request_id,
-            kind: gate.kind.as_str().to_string(),
-            payload: gate.payload,
-        })
-        .collect();
+    let can_see_gates =
+        spawned_by_node(&state.read_pool, waiter.node_id, followed.feature_id).await?;
+    let gates: Vec<PeerGate> = if can_see_gates {
+        state
+            .conversations
+            .pending_gates
+            .ensure_loaded(&state.read_pool, session_id)
+            .await?;
+        state
+            .conversations
+            .pending_gates
+            .pending_all(session_id)
+            .await
+            .into_iter()
+            .map(|gate| PeerGate {
+                request_id: gate.request_id,
+                kind: gate.kind.as_str().to_string(),
+                payload: gate.payload,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let (armed, last_ended) =
         peer_waits::last_outcome(&state.read_pool, session_id, waiter).await?;
     let busy =

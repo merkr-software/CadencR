@@ -13,6 +13,7 @@ use super::follows::FollowWants;
 use crate::control::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use crate::control::remote_links;
 use crate::control::scope::{resolve_session_scope, SessionScope};
+use crate::control::send_message::ensure_peer_send_budget;
 use crate::control::send_message_modes::{delivery_mode, reply_mode, DeliveryMode, ReplyMode};
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{require_canonical_uuid, session_uuid};
@@ -78,20 +79,18 @@ async fn respond(
         .await
 }
 
-/// A relationship the other machine confirmed: a spawn's link, or a follow
-/// begun when it accepted a spawn or a message from this conversation (whose
-/// turn the sender then steers). A link the agent declared itself (`handoff`)
-/// names any uuid and authorizes nothing.
-async fn require_linked(
+/// Whether `source_session_id` spawned `(node, session_uuid)` on that peer.
+/// Only `project_spawn_session` writes a `spawned` remote link; messaging an
+/// unrelated session or declaring a link via `link_sessions` never grants gate
+/// authority.
+async fn is_spawned_child(
     state: &McpControlContext,
     source_session_id: i64,
     node: &str,
     session_uuid: &str,
-) -> Result<(), AppError> {
-    let linked: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM agent_session_remote_follows
-                        WHERE source_session_id = ?1 AND node_id = ?2 AND session_uuid = ?3)
-             OR EXISTS (SELECT 1 FROM agent_session_remote_links
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM agent_session_remote_links
                         WHERE source_session_id = ?1 AND target_node_id = ?2
                           AND target_session_uuid = ?3 AND link_type = ?4)",
     )
@@ -100,12 +99,23 @@ async fn require_linked(
     .bind(session_uuid)
     .bind(remote_links::SPAWNED)
     .fetch_one(&state.read_pool)
-    .await?;
-    if linked {
+    .await?)
+}
+
+/// Only the conversation that spawned that remote session may answer or
+/// inspect its gates. A link the agent declared itself (`handoff`) or a
+/// follow opened by messaging an unrelated session authorizes nothing.
+async fn require_linked(
+    state: &McpControlContext,
+    source_session_id: i64,
+    node: &str,
+    session_uuid: &str,
+) -> Result<(), AppError> {
+    if is_spawned_child(state, source_session_id, node, session_uuid).await? {
         return Ok(());
     }
     Err(AppError::BadRequest(
-        "only the conversation that spawned or follows that session may answer its gates".into(),
+        "only the conversation that spawned that session may answer its gates".into(),
     ))
 }
 
@@ -121,8 +131,8 @@ pub(crate) struct PeerMessageToolRequest {
 }
 
 /// `project_send_session_message` with `node`: the message steers the turn
-/// there, and this conversation follows that turn (its gates, and its end
-/// with `reply: "on_turn_end"`).
+/// there, and this conversation follows that turn's end with
+/// `reply: "on_turn_end"` (and its gates only when it spawned that session).
 pub(crate) async fn send_peer_message_handler(
     State(state): State<McpControlContext>,
     Json(body): Json<PeerMessageToolRequest>,
@@ -157,18 +167,37 @@ async fn send(
     }
     let wants_reply = reply_mode(body.reply.as_deref())? == ReplyMode::OnTurnEnd;
     let peer = connect(state, &body.node).await?;
+    let spawned = is_spawned_child(
+        state,
+        source.session_id,
+        peer.id(),
+        &body.target_session_uuid,
+    )
+    .await?;
+    ensure_peer_send_budget(state, source, spawned).await?;
+    let source_origin_identity: Option<String> =
+        sqlx::query_scalar("SELECT origin_identity FROM projects WHERE id = ?")
+            .bind(source.project_id)
+            .fetch_optional(&state.read_pool)
+            .await?
+            .flatten();
+    if source_origin_identity.is_none() && !spawned {
+        return Err(AppError::BadRequest(
+            "current project has no remote origin identity to scope cross-machine messages".into(),
+        ));
+    }
     let request = PeerMessageRequest {
         message: body.message.clone(),
         message_uuid: body
             .message_uuid
             .clone()
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
-        // Always: the wait keeps the turn followed until it ends, even when
-        // only its gates come back here. Its end comes back only when asked:
-        // an earlier message's `on_turn_end` does not ask it for this one.
-        await_reply: true,
+        // Keep the turn followed while it runs when this conversation spawned
+        // it (gates) or asked for its turn end (`on_turn_end`).
+        await_reply: spawned || wants_reply,
         deliver_reply: wants_reply,
         source_session_uuid: session_uuid(&state.read_pool, source.session_id).await?,
+        source_origin_identity,
     };
     let path = messages_path(&body.target_session_uuid);
     let answer: PeerMessageResponse = peer.post(&path, &request, None).await?;
@@ -176,10 +205,12 @@ async fn send(
     let followed = answer.reply_wait_id.is_some();
     if followed {
         let wants = FollowWants {
-            gates: true,
+            gates: spawned,
             completion: wants_reply,
         };
-        follower::begin(state, source, peer.id(), &body.target_session_uuid, wants).await?;
+        if wants.gates || wants.completion {
+            follower::begin(state, source, peer.id(), &body.target_session_uuid, wants).await?;
+        }
     }
     Ok(json!({
         "node_id": peer.id(),
@@ -197,16 +228,31 @@ pub(crate) struct PeerStatusRequest {
     source_session_id: i64,
     node: String,
     session_uuid: String,
+    #[serde(default)]
+    require_linked: bool,
 }
 
 /// `project_get_session_status` and `project_list_pending_gates` with
-/// `node`: the conversation's state and pending gates there, read now.
+/// `node`: the conversation's state and, when spawned by this conversation,
+/// its pending gates.
 pub(crate) async fn peer_session_status_handler(
     State(state): State<McpControlContext>,
     Json(body): Json<PeerStatusRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     resolve_session_scope(&state.write_pool, body.source_session_id).await?;
     require_canonical_uuid(&body.session_uuid, "session_uuid")?;
+    let linked = is_spawned_child(
+        &state,
+        body.source_session_id,
+        &body.node,
+        &body.session_uuid,
+    )
+    .await?;
+    if body.require_linked && !linked {
+        return Err(AppError::BadRequest(
+            "only the conversation that spawned that session may inspect its pending gates".into(),
+        ));
+    }
     let peer = connect(&state, &body.node).await?;
     // Turn ends are delivered by the follow loop, not read here.
     let request = FollowRequest {
@@ -225,7 +271,7 @@ pub(crate) async fn peer_session_status_handler(
         "title": snapshot.title,
         "state": snapshot.state,
         "archived": snapshot.archived,
-        "gates": snapshot.gates,
+        "gates": if linked { snapshot.gates } else { Vec::new() },
         "polling_guidance": "Recovery snapshot only. Followed gates and awaited replies are delivered automatically; do not poll status.",
     })))
 }

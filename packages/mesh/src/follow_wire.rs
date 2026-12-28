@@ -128,6 +128,11 @@ pub struct PeerMessageRequest {
     pub deliver_reply: bool,
     /// The conversation sending it, on the calling machine.
     pub source_session_uuid: String,
+    /// Normalized repository identity (`projects.origin_identity`) of the
+    /// sender's project. When present, the peer verifies the target session
+    /// belongs to the same repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_origin_identity: Option<String>,
 }
 
 fn deliver_reply_by_default() -> bool {
