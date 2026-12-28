@@ -6017,6 +6017,20 @@
           },
           "label": "Plugins",
           "description": "Ce que vous ajoutez à Cadencr, créé ici ou installé : onglets dans les conversations, pages dans la barre latérale, fournisseurs d’agents, thèmes. Les onglets et les pages n’accèdent qu’à ce que vous autorisez et s’ouvrent uniquement dans l’application de bureau."
+        },
+        "guides": {
+          "label": "Guides",
+          "description": "De courtes explications accrochées à l’interface. Vous pouvez toutes les rejouer ici.",
+          "entries": {
+            "show-guides": {
+              "label": "Afficher les guides",
+              "keywords": "visite, tutoriel, prise en main, aide, astuces, nouveautés, désactiver, masquer"
+            },
+            "all-guides": {
+              "label": "Tous les guides",
+              "keywords": "visite, tutoriel, prise en main, aide, astuces, nouveautés, rejouer, revoir"
+            }
+          }
         }
       },
       "notifications": {
@@ -11785,6 +11799,83 @@
         "stopGoalHint": "Arrêter l’objectif",
         "dismiss": "Masquer",
         "dismissHint": "Masquer cet objectif"
+      }
+    },
+    "guides": {
+      "worktrees": {
+        "title": "Un arbre de travail par conversation",
+        "description": "Où travaille un agent, et comment plusieurs agents modifient le même projet en même temps.",
+        "isolation": {
+          "title": "À chaque agent sa propre copie",
+          "body": "Un arbre de travail est un dossier séparé de votre projet, sur sa propre branche. Les agents travaillent côte à côte sans toucher aux fichiers des autres, ni aux vôtres."
+        },
+        "branch": {
+          "title": "Choisissez son point de départ",
+          "body": "La nouvelle branche part de celle-ci. Vous relisez les modifications et les fusionnez quand vous êtes prêt."
+        }
+      },
+      "agentsGrids": {
+        "title": "Plusieurs agents côte à côte",
+        "description": "Suivez plusieurs conversations entières à la fois et répondez-y, dans des grilles que vous composez.",
+        "grids": {
+          "title": "Vos agents, en grilles",
+          "body": "La première grille se remplit toute seule avec les agents qui travaillent ou vous attendent. Ajoutez vos propres grilles pour un projet ou une mission."
+        },
+        "compose": {
+          "title": "Choisissez qui est dans une grille",
+          "body": "Choisissez les conversations une par une, ou suivez tout un projet : ses agents rejoignent la grille dès qu’ils se mettent au travail."
+        },
+        "layout": {
+          "title": "Disposez-les à votre façon",
+          "body": "En grille, en colonnes pleine hauteur, ou un grand agent avec les autres à côté. Chaque grille garde sa disposition."
+        }
+      },
+      "card": {
+        "label": "Guide",
+        "close": "Fermer le guide",
+        "progress": "Étape {{current}} sur {{total}}",
+        "back": "Retour",
+        "done": "Compris",
+        "next": "Suivant",
+        "disable": "Ne plus afficher les guides",
+        "disabledToast": "Les guides sont désactivés. Vous pouvez les réactiver dans Réglages → Guides."
+      },
+      "settings": {
+        "loadError": "Impossible de charger vos réglages de guides. Vous pouvez quand même lancer les guides.",
+        "automatic": {
+          "title": "Guides automatiques",
+          "label": "Afficher les guides",
+          "description": "À la première utilisation d’une nouveauté"
+        },
+        "list": {
+          "title": "Tous les guides",
+          "desktopOnly": "Pour l’instant, les guides ne s’affichent que dans la version ordinateur."
+        }
+      },
+      "list": {
+        "showMe": "Me montrer",
+        "replay": "Revoir",
+        "seen": "Déjà vu",
+        "newIn": "Nouveau dans la version {{version}}",
+        "stepCount_one": "{{count}} étape",
+        "stepCount_many": "{{count}} étapes",
+        "stepCount_other": "{{count}} étapes"
+      },
+      "whatsNew": {
+        "title": "Nouveaux guides",
+        "firstUse": "Ils s’ouvrent aussi à la première utilisation de la fonctionnalité, et restent dans Réglages → Guides.",
+        "inSettings": "Ils restent dans Réglages → Guides."
+      },
+      "tour": {
+        "start": "Découvrir les nouveautés",
+        "progress": "Nouveautés · {{current}} sur {{total}}",
+        "finish": "Terminer",
+        "next": "Guide suivant",
+        "left_one": "Il reste {{count}} guide à découvrir",
+        "left_many": "Il reste {{count}} guides à découvrir",
+        "left_other": "Il reste {{count}} guides à découvrir",
+        "showLeft": "Voir",
+        "openError": "Impossible d’ouvrir les guides"
       }
     }
   }

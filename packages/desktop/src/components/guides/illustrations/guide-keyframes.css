@@ -1,0 +1,345 @@
+/*
+ * Loops of the guide drawings, only under `.guide-illu--animated`.
+ *
+ * One loop per scene, on `--guide-loop`: steps come in at their percentage
+ * (`guide-at-*`), rest, then the story fades out and starts again, six times: a
+ * card left open must not repaint for hours. `--guide-spins` lasts as long. Only
+ * transforms, opacity, the branch's dash offset and the boxes of the layouts
+ * move (scaling those would bend their corners).
+ */
+
+.guide-scene-worktree-isolation,
+.guide-scene-worktree-branch {
+  --guide-loop: 6s;
+  --guide-spins: 26;
+}
+.guide-scene-agents-grids,
+.guide-scene-agents-compose,
+.guide-scene-agents-layout {
+  --guide-loop: 9s;
+  --guide-spins: 39;
+}
+
+.guide-illu--animated
+  :is(
+    .guide-story,
+    .guide-step,
+    .guide-grow,
+    .guide-draw-out,
+    .guide-draw-back,
+    .guide-make-room,
+    .guide-asking,
+    .guide-pointer,
+    .guide-layout-pill,
+    .guide-morph,
+    .guide-follow,
+    .guide-in-grid,
+    .guide-in-columns,
+    .guide-more
+  ) {
+  animation-duration: var(--guide-loop);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: 6;
+}
+.guide-illu--animated .guide-story {
+  animation-name: guide-story;
+}
+.guide-illu--animated .guide-spin {
+  animation: guide-spin 1.4s linear var(--guide-spins);
+}
+.guide-illu--animated .guide-draw-out {
+  stroke-dasharray: 1 1;
+  animation-name: guide-draw-out;
+}
+.guide-illu--animated .guide-draw-back {
+  stroke-dasharray: 1 1;
+  animation-name: guide-draw-back;
+}
+.guide-illu--animated .guide-make-room {
+  animation-name: guide-make-room;
+}
+.guide-illu--animated .guide-asking {
+  animation-name: guide-asking;
+}
+.guide-illu--animated .guide-pointer-answer {
+  animation-name: guide-pointer-answer;
+}
+.guide-illu--animated .guide-pointer-compose {
+  animation-name: guide-pointer-compose;
+}
+.guide-illu--animated .guide-pointer-layout {
+  animation-name: guide-pointer-layout;
+}
+.guide-illu--animated .guide-in-grid {
+  animation-name: guide-in-grid;
+}
+.guide-illu--animated .guide-in-columns {
+  animation-name: guide-in-columns;
+}
+.guide-illu--animated .guide-layout-pill {
+  animation-name: guide-layout-pill;
+}
+.guide-illu--animated .guide-morph {
+  animation-name: guide-morph;
+}
+.guide-illu--animated .guide-follow {
+  animation-name: guide-follow;
+}
+.guide-illu--animated .guide-more {
+  animation-name: guide-more;
+}
+.guide-illu--animated .guide-at-2 {
+  animation-name: guide-at-2;
+}
+.guide-illu--animated .guide-at-3 {
+  animation-name: guide-at-3;
+}
+.guide-illu--animated .guide-at-4 {
+  animation-name: guide-at-4;
+}
+.guide-illu--animated .guide-at-5 {
+  animation-name: guide-at-5;
+}
+.guide-illu--animated .guide-at-6 {
+  animation-name: guide-at-6;
+}
+.guide-illu--animated .guide-at-7 {
+  animation-name: guide-at-7;
+}
+.guide-illu--animated .guide-at-8 {
+  animation-name: guide-at-8;
+}
+.guide-illu--animated .guide-at-10 {
+  animation-name: guide-at-10;
+}
+.guide-illu--animated .guide-at-12 {
+  animation-name: guide-at-12;
+}
+.guide-illu--animated .guide-grow-at-6 {
+  animation-name: guide-grow-at-6;
+}
+.guide-illu--animated .guide-grow-at-7 {
+  animation-name: guide-grow-at-7;
+}
+.guide-illu--animated .guide-grow-at-8 {
+  animation-name: guide-grow-at-8;
+}
+.guide-illu--animated .guide-grow-at-10 {
+  animation-name: guide-grow-at-10;
+}
+.guide-illu--animated .guide-grow-at-11 {
+  animation-name: guide-grow-at-11;
+}
+.guide-illu--animated .guide-grow-at-12 {
+  animation-name: guide-grow-at-12;
+}
+
+/* The kill switch in theme.css only shortens durations: a loop would
+ * then flicker on arbitrary frames. */
+html[data-animations="off"] .guide-illu * {
+  animation: none !important;
+}
+
+/* ───────── Keyframes ───────── */
+
+@keyframes guide-story {
+  0% {
+    opacity: 0;
+  }
+  4%,
+  92% {
+    opacity: 1;
+  }
+  97%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes guide-at-2 {
+  0%,
+  10%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  18%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-at-3 {
+  0%,
+  16%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  24%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-at-4 {
+  0%,
+  22%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  30%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-at-5 {
+  0%,
+  28%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  36%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-at-6 {
+  0%,
+  34%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  42%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-at-7 {
+  0%,
+  40%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  48%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-at-8 {
+  0%,
+  46%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  54%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-at-10 {
+  0%,
+  58%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  66%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-at-12 {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--guide-dx), var(--guide-dy)) scale(var(--guide-s));
+  }
+  78%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-grow-at-6 {
+  0%,
+  34%,
+  100% {
+    transform: scaleX(0);
+  }
+  43%,
+  98% {
+    transform: none;
+  }
+}
+@keyframes guide-grow-at-7 {
+  0%,
+  40%,
+  100% {
+    transform: scaleX(0);
+  }
+  49%,
+  98% {
+    transform: none;
+  }
+}
+@keyframes guide-grow-at-8 {
+  0%,
+  46%,
+  100% {
+    transform: scaleX(0);
+  }
+  55%,
+  98% {
+    transform: none;
+  }
+}
+@keyframes guide-grow-at-10 {
+  0%,
+  58%,
+  100% {
+    transform: scaleX(0);
+  }
+  67%,
+  98% {
+    transform: none;
+  }
+}
+@keyframes guide-grow-at-11 {
+  0%,
+  64%,
+  100% {
+    transform: scaleX(0);
+  }
+  73%,
+  98% {
+    transform: none;
+  }
+}
+@keyframes guide-grow-at-12 {
+  0%,
+  70%,
+  100% {
+    transform: scaleX(0);
+  }
+  79%,
+  98% {
+    transform: none;
+  }
+}

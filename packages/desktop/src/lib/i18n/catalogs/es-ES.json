@@ -6017,6 +6017,20 @@
           },
           "label": "Plugins",
           "description": "Lo que añades a Cadencr, creado aquí o instalado: pestañas en las conversaciones, páginas en la barra lateral, proveedores de agentes, temas. Las pestañas y las páginas solo acceden a lo que permites y solo se abren en la aplicación de escritorio."
+        },
+        "guides": {
+          "label": "Guías",
+          "description": "Explicaciones breves que señalan la interfaz. Aquí puedes volver a ver cualquiera.",
+          "entries": {
+            "show-guides": {
+              "label": "Mostrar guías",
+              "keywords": "recorrido, tutorial, primeros pasos, ayuda, consejos, novedades, desactivar, ocultar"
+            },
+            "all-guides": {
+              "label": "Todas las guías",
+              "keywords": "recorrido, tutorial, primeros pasos, ayuda, consejos, novedades, repetir"
+            }
+          }
         }
       },
       "notifications": {
@@ -11785,6 +11799,83 @@
         "stopGoalHint": "Detener el objetivo",
         "dismiss": "Ocultar",
         "dismissHint": "Ocultar este objetivo"
+      }
+    },
+    "guides": {
+      "worktrees": {
+        "title": "Un árbol de trabajo por conversación",
+        "description": "Dónde trabaja un agente y cómo varios modifican el mismo proyecto a la vez.",
+        "isolation": {
+          "title": "Dale a cada agente su propia copia",
+          "body": "Un árbol de trabajo es una carpeta aparte de tu proyecto, en su propia rama. Los agentes trabajan en paralelo sin tocar los archivos de los demás ni los tuyos."
+        },
+        "branch": {
+          "title": "Elige de dónde parte",
+          "body": "La nueva rama parte de esta. Revisas los cambios y los fusionas cuando quieras."
+        }
+      },
+      "agentsGrids": {
+        "title": "Varios agentes en paralelo",
+        "description": "Sigue y responde a varias conversaciones completas a la vez, en cuadrículas que tú compones.",
+        "grids": {
+          "title": "Tus agentes, en cuadrículas",
+          "body": "La primera cuadrícula se llena sola con los agentes que trabajan o te esperan. Añade tus propias cuadrículas para un proyecto o una misión."
+        },
+        "compose": {
+          "title": "Elige quién está en una cuadrícula",
+          "body": "Elige las conversaciones una a una o sigue un proyecto entero: sus agentes se suman a la cuadrícula cuando empiezan a trabajar."
+        },
+        "layout": {
+          "title": "Disponlos a tu manera",
+          "body": "En cuadrícula, en columnas de altura completa o con un agente grande y los demás al lado. Cada cuadrícula conserva su disposición."
+        }
+      },
+      "card": {
+        "label": "Guía",
+        "close": "Cerrar la guía",
+        "progress": "Paso {{current}} de {{total}}",
+        "back": "Atrás",
+        "done": "Entendido",
+        "next": "Siguiente",
+        "disable": "No mostrar guías",
+        "disabledToast": "Las guías están desactivadas. Vuelve a activarlas en Ajustes → Guías."
+      },
+      "settings": {
+        "loadError": "No se pudieron cargar tus ajustes de guías. Aun así puedes ver las guías.",
+        "automatic": {
+          "title": "Guías automáticas",
+          "label": "Mostrar guías",
+          "description": "Cuando usas algo nuevo por primera vez"
+        },
+        "list": {
+          "title": "Todas las guías",
+          "desktopOnly": "Por ahora, las guías solo se muestran en la vista de escritorio."
+        }
+      },
+      "list": {
+        "showMe": "Ver",
+        "replay": "Ver de nuevo",
+        "seen": "Vista",
+        "newIn": "Novedad de la versión {{version}}",
+        "stepCount_one": "{{count}} paso",
+        "stepCount_many": "{{count}} pasos",
+        "stepCount_other": "{{count}} pasos"
+      },
+      "whatsNew": {
+        "title": "Guías nuevas",
+        "firstUse": "También se abren la primera vez que usas la función y siguen disponibles en Ajustes → Guías.",
+        "inSettings": "Siguen disponibles en Ajustes → Guías."
+      },
+      "tour": {
+        "start": "Descubrir las novedades",
+        "progress": "Novedades · {{current}} de {{total}}",
+        "finish": "Terminar",
+        "next": "Siguiente guía",
+        "left_one": "Te queda {{count}} guía por descubrir",
+        "left_many": "Te quedan {{count}} guías por descubrir",
+        "left_other": "Te quedan {{count}} guías por descubrir",
+        "showLeft": "Ver",
+        "openError": "No se pudieron abrir las guías"
       }
     }
   }

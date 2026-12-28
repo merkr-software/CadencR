@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactElement } from "react";
+import { useRecordGuideBaseline } from "@/components/guides/useRecordGuideBaseline";
 import { PostUpdateChangelogDialog } from "@/components/PostUpdateChangelogDialog";
 import { SeasonInviteDialog } from "@/components/season/SeasonInviteDialog";
 import { readAppLaunch, recordAppLaunch, type AppLaunch } from "@/lib/app-launch";
@@ -35,6 +36,7 @@ export function LaunchDialogs(): ReactElement | null {
   const [step, setStep] = useState<LaunchStep>(() => firstStep(plan));
   const { launch, season } = plan;
   const finishInvite = useCallback(() => setStep("done"), []);
+  useRecordGuideBaseline(launch);
 
   useEffect(() => {
     if (launch.kind !== "same") recordAppLaunch();

@@ -6017,6 +6017,20 @@
           },
           "label": "Plugins",
           "description": "O que você adiciona ao Cadencr, criado aqui ou instalado: abas nas conversas, páginas na barra lateral, provedores de agentes, temas. Abas e páginas só acessam o que você permite e só abrem no aplicativo para computador."
+        },
+        "guides": {
+          "label": "Guias",
+          "description": "Explicações curtas que apontam para a interface. Reveja qualquer uma aqui.",
+          "entries": {
+            "show-guides": {
+              "label": "Mostrar guias",
+              "keywords": "tour, tutorial, primeiros passos, ajuda, dicas, novidades, desativar, ocultar"
+            },
+            "all-guides": {
+              "label": "Todos os guias",
+              "keywords": "tour, tutorial, primeiros passos, ajuda, dicas, novidades, rever"
+            }
+          }
         }
       },
       "notifications": {
@@ -11785,6 +11799,83 @@
         "stopGoalHint": "Interromper o objetivo",
         "dismiss": "Ocultar",
         "dismissHint": "Ocultar este objetivo"
+      }
+    },
+    "guides": {
+      "worktrees": {
+        "title": "Uma worktree por conversa",
+        "description": "Onde um agente trabalha e como vários alteram o mesmo projeto ao mesmo tempo.",
+        "isolation": {
+          "title": "Dê a cada agente sua própria cópia",
+          "body": "Uma worktree é uma pasta separada do seu projeto, em uma branch própria. Os agentes trabalham lado a lado sem mexer nos arquivos uns dos outros, nem nos seus."
+        },
+        "branch": {
+          "title": "Escolha de onde ela parte",
+          "body": "A nova branch parte desta. Você revisa as alterações e faz o merge quando quiser."
+        }
+      },
+      "agentsGrids": {
+        "title": "Vários agentes lado a lado",
+        "description": "Acompanhe e responda a várias conversas inteiras ao mesmo tempo, em grades que você compõe.",
+        "grids": {
+          "title": "Seus agentes, em grades",
+          "body": "A primeira grade se preenche sozinha com os agentes que trabalham ou esperam por você. Adicione suas próprias grades para um projeto ou uma missão."
+        },
+        "compose": {
+          "title": "Escolha quem está em uma grade",
+          "body": "Escolha as conversas uma a uma ou siga um projeto inteiro: os agentes dele entram na grade quando começam a trabalhar."
+        },
+        "layout": {
+          "title": "Organize do seu jeito",
+          "body": "Em grade, em colunas de altura total ou com um agente grande e os outros ao lado. Cada grade mantém sua disposição."
+        }
+      },
+      "card": {
+        "label": "Guia",
+        "close": "Fechar o guia",
+        "progress": "Etapa {{current}} de {{total}}",
+        "back": "Voltar",
+        "done": "Entendi",
+        "next": "Próximo",
+        "disable": "Não mostrar guias",
+        "disabledToast": "Os guias estão desativados. Reative-os em Configurações → Guias."
+      },
+      "settings": {
+        "loadError": "Não foi possível carregar suas configurações de guias. Mesmo assim, você pode ver os guias.",
+        "automatic": {
+          "title": "Guias automáticos",
+          "label": "Mostrar guias",
+          "description": "Quando você usa algo novo pela primeira vez"
+        },
+        "list": {
+          "title": "Todos os guias",
+          "desktopOnly": "Por enquanto, os guias só aparecem no layout para computador."
+        }
+      },
+      "list": {
+        "showMe": "Mostrar",
+        "replay": "Rever",
+        "seen": "Visto",
+        "newIn": "Novidade na versão {{version}}",
+        "stepCount_one": "{{count}} etapa",
+        "stepCount_many": "{{count}} etapas",
+        "stepCount_other": "{{count}} etapas"
+      },
+      "whatsNew": {
+        "title": "Novos guias",
+        "firstUse": "Eles também abrem na primeira vez que você usa o recurso e continuam em Configurações → Guias.",
+        "inSettings": "Eles continuam em Configurações → Guias."
+      },
+      "tour": {
+        "start": "Descobrir as novidades",
+        "progress": "Novidades · {{current}} de {{total}}",
+        "finish": "Concluir",
+        "next": "Próximo guia",
+        "left_one": "Falta {{count}} guia para descobrir",
+        "left_many": "Faltam {{count}} guias para descobrir",
+        "left_other": "Faltam {{count}} guias para descobrir",
+        "showLeft": "Ver",
+        "openError": "Não foi possível abrir os guias"
       }
     }
   }

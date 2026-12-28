@@ -10,6 +10,12 @@ const LAST_SEEN_VERSION_KEY = "cadencr.lastSeenAppVersion";
 
 const invite = vi.hoisted(() => ({ season: null as SeasonOffer | null }));
 
+const recordGuideBaseline = vi.hoisted(() => vi.fn());
+
+vi.mock("@/components/guides/useRecordGuideBaseline", () => ({
+  useRecordGuideBaseline: recordGuideBaseline,
+}));
+
 vi.mock("@/lib/season/season-invite", () => ({
   seasonToOffer: () => invite.season,
 }));
@@ -64,6 +70,15 @@ describe("LaunchDialogs", () => {
 
     act(() => screen.getByRole("button", { name: "changelog from 0.0.1-old" }).click());
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("tells the guides what this launch is, read before it is recorded", () => {
+    localStorage.setItem(LAST_SEEN_VERSION_KEY, "0.0.1-old");
+    render(<LaunchDialogs />);
+    expect(recordGuideBaseline).toHaveBeenLastCalledWith({
+      kind: "updated",
+      previousVersion: "0.0.1-old",
+    });
   });
 
   it("offers the season mode alone on the very first launch", () => {

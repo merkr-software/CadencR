@@ -1,0 +1,232 @@
+/* The loops one scene alone uses; see guide-keyframes.css. */
+
+/* Branch: leaves (10-34%), gains commits, joins back (56-70%). */
+@keyframes guide-draw-out {
+  0%,
+  8% {
+    stroke-dashoffset: 1;
+  }
+  34%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes guide-draw-back {
+  0%,
+  56% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  57% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Side by side: the first conversation, alone in the middle, makes room
+ * (12-24%) and takes it back; the last agent asks until it is answered (57%). */
+@keyframes guide-make-room {
+  0%,
+  12% {
+    transform: translateX(91px);
+  }
+  24%,
+  92% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(91px);
+  }
+}
+@keyframes guide-asking {
+  0%,
+  59% {
+    opacity: 1;
+  }
+  64%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-pointer-answer {
+  0%,
+  40% {
+    opacity: 0;
+    transform: translate(250px, 126px);
+  }
+  44% {
+    opacity: 1;
+  }
+  54% {
+    transform: translate(246px, 72px);
+  }
+  57% {
+    transform: translate(246px, 72px) scale(0.82);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(246px, 72px);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: translate(262px, 112px);
+  }
+}
+
+/* Compose: ticks an agent (18%), then follows a project (45%). */
+@keyframes guide-pointer-compose {
+  0%,
+  5% {
+    transform: translate(96px, 116px);
+  }
+  15% {
+    transform: translate(22px, 22px);
+  }
+  18% {
+    transform: translate(22px, 22px) scale(0.82);
+  }
+  21%,
+  31% {
+    transform: translate(22px, 22px);
+  }
+  42% {
+    transform: translate(110px, 69px);
+  }
+  45% {
+    transform: translate(110px, 69px) scale(0.82);
+  }
+  48%,
+  100% {
+    transform: translate(110px, 69px);
+  }
+}
+
+/* Layouts: each press (27%, 56%) leads to columns, then to one large. */
+@keyframes guide-pointer-layout {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translate(120px, 60px);
+  }
+  16% {
+    opacity: 1;
+  }
+  24% {
+    transform: translate(149px, 19px);
+  }
+  27% {
+    transform: translate(149px, 19px) scale(0.82);
+  }
+  30%,
+  46% {
+    transform: translate(149px, 19px);
+  }
+  53% {
+    transform: translate(183px, 19px);
+  }
+  56% {
+    transform: translate(183px, 19px) scale(0.82);
+  }
+  59%,
+  92% {
+    opacity: 1;
+    transform: translate(183px, 19px);
+  }
+  98%,
+  100% {
+    opacity: 0;
+    transform: translate(183px, 19px);
+  }
+}
+@keyframes guide-in-grid {
+  0%,
+  28% {
+    opacity: 1;
+  }
+  32%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-in-columns {
+  0%,
+  34% {
+    opacity: 0;
+  }
+  39%,
+  57% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-morph {
+  0%,
+  29% {
+    x: var(--guide-gx);
+    y: var(--guide-gy);
+    width: var(--guide-gw);
+    height: var(--guide-gh);
+  }
+  38%,
+  58% {
+    x: var(--guide-cx);
+    y: var(--guide-cy);
+    width: var(--guide-cw);
+    height: var(--guide-ch);
+  }
+  67%,
+  100% {
+    x: var(--guide-lx);
+    y: var(--guide-ly);
+    width: var(--guide-lw);
+    height: var(--guide-lh);
+  }
+}
+@keyframes guide-follow {
+  0%,
+  29% {
+    transform: translate(var(--guide-gdx), var(--guide-gdy));
+  }
+  38%,
+  58% {
+    transform: translate(var(--guide-cdx), var(--guide-cdy));
+  }
+  67%,
+  100% {
+    transform: translate(0px, 0px);
+  }
+}
+@keyframes guide-layout-pill {
+  0%,
+  29% {
+    transform: translateX(0px);
+  }
+  38%,
+  58% {
+    transform: translateX(32px);
+  }
+  67%,
+  93% {
+    transform: translateX(64px);
+  }
+  100% {
+    transform: translateX(0px);
+  }
+}
+@keyframes guide-more {
+  0%,
+  66% {
+    opacity: 0;
+  }
+  74%,
+  100% {
+    opacity: 1;
+  }
+}

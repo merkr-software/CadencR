@@ -410,6 +410,15 @@ mod tests {
         assert!(is_workspace_key_allowed("project_onboarding_dismissed"));
     }
     #[test]
+    fn guide_settings_are_workspace_wide() {
+        // Which guides are new and seen follows the user across devices.
+        for key in ["guides_enabled", "guides_seen", "guides_baseline_version"] {
+            assert!(is_workspace_key_allowed(key), "{key}");
+            assert!(!is_feature_key_allowed(key), "{key}");
+            assert!(!is_project_key_allowed(key), "{key}");
+        }
+    }
+    #[test]
     fn workspace_accepts_agent_stream_verbosity_mode() {
         // Persisted by the global Settings page → "Agent output verbosity"
         // picker via useSetting. Without this, switching modes

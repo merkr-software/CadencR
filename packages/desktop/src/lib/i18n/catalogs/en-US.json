@@ -5978,6 +5978,20 @@
           },
           "label": "Plugins",
           "description": "What you add to Cadencr, made here or installed: tabs in conversations, pages in the sidebar, agent providers, themes. Tabs and pages only see what you allow, and open in the desktop app only."
+        },
+        "guides": {
+          "label": "Guides",
+          "description": "Short explanations that point at the interface. Replay any of them here.",
+          "entries": {
+            "show-guides": {
+              "label": "Show guides",
+              "keywords": "tour, tutorial, onboarding, help, tips, walkthrough, what's new, turn off, disable"
+            },
+            "all-guides": {
+              "label": "All guides",
+              "keywords": "tour, tutorial, onboarding, help, tips, walkthrough, what's new, replay"
+            }
+          }
         }
       },
       "notifications": {
@@ -11537,6 +11551,81 @@
         "stopGoalHint": "Stop the goal",
         "dismiss": "Hide",
         "dismissHint": "Hide this goal"
+      }
+    },
+    "guides": {
+      "worktrees": {
+        "title": "One worktree per conversation",
+        "description": "Where an agent works, and how several of them change the same project at once.",
+        "isolation": {
+          "title": "Give each agent its own copy",
+          "body": "A worktree is a separate folder of your project, on its own branch. Agents work side by side without touching each other's files, or yours."
+        },
+        "branch": {
+          "title": "Choose where it starts",
+          "body": "The new branch leaves from this one. You review the changes and merge them back when you are ready."
+        }
+      },
+      "agentsGrids": {
+        "title": "Several agents side by side",
+        "description": "Follow and answer whole conversations at once, in grids you compose.",
+        "grids": {
+          "title": "Your agents, in grids",
+          "body": "The first grid fills itself with the agents that work or wait for you. Add your own grids for a project or a mission."
+        },
+        "compose": {
+          "title": "Choose who is in a grid",
+          "body": "Pick conversations one by one, or follow a whole project: its agents join the grid when they start working."
+        },
+        "layout": {
+          "title": "Lay them out your way",
+          "body": "Use a grid, full-height columns, or one large agent with the others beside it. Each grid keeps its own layout."
+        }
+      },
+      "card": {
+        "label": "Guide",
+        "close": "Close guide",
+        "progress": "Step {{current}} of {{total}}",
+        "back": "Back",
+        "done": "Got it",
+        "next": "Next",
+        "disable": "Don't show guides",
+        "disabledToast": "Guides are off. Turn them back on in Settings → Guides."
+      },
+      "settings": {
+        "loadError": "Could not load your guide settings. You can still play the guides.",
+        "automatic": {
+          "title": "Automatic guides",
+          "label": "Show guides",
+          "description": "When you first use something new"
+        },
+        "list": {
+          "title": "All guides",
+          "desktopOnly": "For now, guides play in the desktop layout only."
+        }
+      },
+      "list": {
+        "showMe": "Show me",
+        "replay": "Replay",
+        "seen": "Seen",
+        "newIn": "New in {{version}}",
+        "stepCount_one": "{{count}} step",
+        "stepCount_other": "{{count}} steps"
+      },
+      "whatsNew": {
+        "title": "New guides",
+        "firstUse": "They also open the first time you use the feature, and stay in Settings → Guides.",
+        "inSettings": "They stay in Settings → Guides."
+      },
+      "tour": {
+        "start": "Discover what's new",
+        "progress": "What's new · {{current}} of {{total}}",
+        "finish": "Finish",
+        "next": "Next guide",
+        "left_one": "{{count}} guide left to discover",
+        "left_other": "{{count}} guides left to discover",
+        "showLeft": "Show",
+        "openError": "Could not open the guides"
       }
     }
   }

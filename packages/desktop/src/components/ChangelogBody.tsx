@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { ChangelogImage } from "@/components/ChangelogImage";
 import { Markdown } from "@/components/Markdown";
 import { MarkdownImageProvider } from "@/components/markdown-image";
+import { cn } from "@/lib/utils";
 
 /**
  * Discriminated state for changelog rendering, shared by the pre-install
@@ -18,8 +19,11 @@ export type ChangelogBodyState =
 
 export const ChangelogBody = memo(function ChangelogBody({
   state,
+  scrolls = true,
 }: {
   state: ChangelogBodyState;
+  /** Off where the notes sit in something that scrolls already. */
+  scrolls?: boolean;
 }): ReactElement {
   const { t } = useUiTranslation();
   if (state.kind === "loading") {
@@ -41,7 +45,7 @@ export const ChangelogBody = memo(function ChangelogBody({
     );
   }
   return (
-    <div className="max-h-[calc(var(--app-vh)*0.6)] overflow-y-auto pr-1">
+    <div className={cn(scrolls && "max-h-[calc(var(--app-vh)*0.6)] overflow-y-auto pr-1")}>
       <MarkdownImageProvider value={ChangelogImage}>
         <Markdown content={state.markdown} />
       </MarkdownImageProvider>

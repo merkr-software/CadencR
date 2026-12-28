@@ -7,6 +7,7 @@ import type { UnifiedAgentsPerRowSetting } from "@/components/UnifiedAgentsPerRo
 import { Button } from "@/components/ui/button";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import type { AgentsLayout } from "@/lib/agents-view/pane-geometry";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { cn } from "@/lib/utils";
@@ -150,6 +151,7 @@ const ComposeButton = memo(function ComposeButton({
   return (
     <ShortcutTooltip label={hint} keys={keys} alignRight>
       <Button
+        {...guideAnchor("agents.compose")}
         type="button"
         variant={isComposing ? "default" : "outline"}
         size="sm"

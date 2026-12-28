@@ -17,7 +17,7 @@ import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
  * `worktree_reuse_branch` settings (and an optional checkout) before the first
  * `prompt.send` envelope — see `resolveWorktreeChoice` in `lib/worktree-mode`.
  */
-import { memo, useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import { memo, useCallback, type ReactElement } from "react";
 import { CheckIcon, ChevronDownIcon, GitBranchIcon } from "lucide-react";
 
 import { BranchList, BranchRow } from "./worktree-branch-list";
@@ -45,6 +45,7 @@ import {
   type WorktreeMode,
 } from "@/lib/worktree-mode";
 import { useBranchPickerOpen } from "./useBranchPickerOpen";
+import { useWorktreeReuseFlash } from "./useWorktreeReuseFlash";
 import { WorktreeModePicker } from "./WorktreeModePicker";
 import {
   WORKTREE_GROUP,
@@ -54,42 +55,9 @@ import {
   WORKTREE_SEGMENT_TOOLTIP,
 } from "./meta-bar-chip-styles";
 import { SlidingText } from "@/components/SlidingText";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 
 const EMPTY_BRANCHES: BranchInfo[] = [];
-
-const REUSE_FLASH_MS = 420;
-
-/** One-shot pulse when a reusable worktree selection lands after mount. */
-function useWorktreeReuseFlash(isReusable: boolean, selectedBranch: string | null): boolean {
-  const [reuseFlash, setReuseFlash] = useState(false);
-  const skipReuseFlash = useRef(true);
-  const reuseFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (skipReuseFlash.current) {
-      skipReuseFlash.current = false;
-      return;
-    }
-    if (!isReusable || selectedBranch == null) {
-      setReuseFlash(false);
-      return;
-    }
-    setReuseFlash(true);
-    if (reuseFlashTimer.current != null) clearTimeout(reuseFlashTimer.current);
-    reuseFlashTimer.current = setTimeout(() => {
-      setReuseFlash(false);
-      reuseFlashTimer.current = null;
-    }, REUSE_FLASH_MS);
-    return () => {
-      if (reuseFlashTimer.current != null) {
-        clearTimeout(reuseFlashTimer.current);
-        reuseFlashTimer.current = null;
-      }
-    };
-  }, [isReusable, selectedBranch]);
-
-  return reuseFlash;
-}
 
 interface WorktreeButtonGroupProps {
   projectId: number;
@@ -174,6 +142,8 @@ function BranchPicker({
       >
         <AdaptivePopoverTrigger asChild>
           <button
+            // Not in the schedule editor, which binds no shortcut.
+            {...(variant === "manifest" && showShortcut && guideAnchor("worktree.branch"))}
             type="button"
             className={
               variant === "manifest"

@@ -37,6 +37,7 @@ import {
   WORKTREE_SEGMENT_TOOLTIP,
 } from "./meta-bar-chip-styles";
 import { SlidingText } from "@/components/SlidingText";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 
 /** Modes that actually provision a worktree light the segment cyan, matching
  *  the old "Use worktree" active state. `from_branch` (project path) stays
@@ -115,6 +116,9 @@ export const WorktreeModePicker = memo(function WorktreeModePicker({
       >
         <AdaptivePopoverTrigger asChild>
           <button
+            // The schedule editor shows the same sentence but binds no
+            // shortcut: no guide hangs there.
+            {...(variant === "manifest" && enableModeShortcut && guideAnchor("worktree.mode"))}
             type="button"
             className={
               variant === "manifest"

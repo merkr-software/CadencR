@@ -18,7 +18,11 @@ export interface StartConversation {
  * The sidebar's "+" on a project: create a conversation there and open it.
  * Shared with the phone's empty home, so both open the same way.
  */
-export function useStartConversation(): StartConversation {
+export function useStartConversation(options?: {
+  /** Called once the new conversation is opening, even if the caller is gone by then. */
+  onStarted?: () => void;
+}): StartConversation {
+  const onStarted = options?.onStarted;
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -28,6 +32,7 @@ export function useStartConversation(): StartConversation {
         const projectId = variables.data.project_id;
         void invalidateFeatureLists(queryClient, projectId);
         navigateToConversation(navigate, projectId, session.id, { featureKnown: true });
+        onStarted?.();
       },
       onError: (error) =>
         toastError(error, t("projects.conversation.createFailed", "Failed to create conversation")),

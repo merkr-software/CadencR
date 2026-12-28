@@ -1,0 +1,201 @@
+/*
+ * Drawings of the guides (GuideIllustration.tsx): paint and last frame.
+ *
+ * Every rule here describes the last frame of a scene; the loops of
+ * guide-keyframes.css only lead to it. A `still` drawing has no animated class
+ * and "animations off" removes them, so both show that frame.
+ */
+
+/* ───────── Paint ───────── */
+
+.guide-illu {
+  --guide-working: var(--color-blue-500, var(--acc-cyan));
+  --guide-bar: color-mix(in oklab, var(--muted-foreground) 42%, transparent);
+  --guide-outline: color-mix(in oklab, var(--muted-foreground) 55%, var(--border));
+}
+
+.guide-card {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+/* The app's agent glyph, always in the accent: it names what a pane is. */
+.guide-agent {
+  color: var(--primary);
+}
+.guide-bubble {
+  fill: color-mix(in oklab, var(--primary) 16%, transparent);
+}
+.guide-asking-ring {
+  fill: none;
+  stroke: var(--acc-yellow);
+  stroke-width: 1.5;
+}
+/* Hides the working mark the waiting one stands for. */
+.guide-asking-back {
+  fill: var(--card);
+}
+.guide-answer {
+  fill: none;
+  stroke: var(--guide-outline);
+}
+.guide-answer-picked {
+  fill: var(--primary);
+}
+.guide-folder {
+  stroke: var(--guide-outline);
+  stroke-width: 1.5;
+}
+.guide-bar {
+  fill: var(--guide-bar);
+}
+.guide-bar-strong {
+  fill: color-mix(in oklab, var(--muted-foreground) 80%, transparent);
+}
+.guide-bar-primary {
+  fill: var(--primary);
+}
+.guide-bar-on-primary {
+  fill: var(--primary-foreground);
+}
+.guide-added {
+  fill: var(--acc-green);
+}
+.guide-dot-waiting {
+  fill: var(--acc-yellow);
+}
+.guide-spin-track,
+.guide-spin-arc {
+  fill: none;
+  stroke: var(--guide-working);
+  stroke-width: 2.5;
+}
+.guide-spin-track {
+  opacity: 0.25;
+}
+
+.guide-line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.guide-line-main,
+.guide-tree {
+  stroke: var(--guide-outline);
+}
+.guide-tree {
+  stroke-width: 1;
+}
+.guide-line-branch {
+  stroke: var(--primary);
+}
+.guide-chip {
+  fill: color-mix(in oklab, var(--primary) 16%, transparent);
+}
+.guide-commit,
+.guide-commit-branch,
+.guide-commit-merge {
+  fill: var(--card);
+  stroke-width: 3;
+}
+.guide-commit {
+  stroke: var(--guide-outline);
+}
+.guide-commit-branch {
+  stroke: var(--primary);
+}
+.guide-commit-merge {
+  fill: var(--primary);
+  stroke: var(--primary);
+}
+
+.guide-slot {
+  fill: none;
+  stroke: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+  stroke-dasharray: 3 3;
+}
+.guide-picked {
+  fill: color-mix(in oklab, var(--primary) 16%, transparent);
+}
+.guide-folder-glyph {
+  fill: var(--guide-outline);
+}
+.guide-follow-off {
+  fill: var(--guide-bar);
+}
+.guide-follow-on {
+  fill: var(--primary);
+}
+.guide-follow-knob {
+  fill: var(--card);
+}
+.guide-checkbox {
+  fill: none;
+  stroke: var(--guide-outline);
+}
+.guide-check {
+  fill: none;
+  stroke: var(--primary-foreground);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-pointer-shape {
+  fill: var(--foreground);
+  stroke: var(--background);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.guide-glyph {
+  fill: var(--muted-foreground);
+}
+.guide-composer {
+  fill: none;
+  stroke: var(--guide-outline);
+}
+
+/* Final places of what moves. */
+.guide-pointer-answer,
+.guide-asking,
+.guide-in-grid,
+.guide-in-columns {
+  opacity: 0;
+}
+.guide-pointer-compose {
+  transform: translate(110px, 69px);
+}
+.guide-pointer-layout {
+  transform: translate(183px, 19px);
+}
+.guide-layout-pill {
+  fill: color-mix(in oklab, var(--primary) 30%, transparent);
+  transform: translateX(64px);
+}
+.guide-step,
+.guide-mark,
+.guide-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.guide-grow {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+/* ───────── Thumbnail: what would vanish at 72px gets heavier ───────── */
+
+.guide-illu--still :is(.guide-card, .guide-folder, .guide-slot) {
+  vector-effect: non-scaling-stroke;
+}
+.guide-illu--still :is(.guide-line, .guide-commit, .guide-commit-branch) {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+.guide-illu--still :is(.guide-bar, .guide-added) {
+  transform: scaleY(1.6);
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.guide-illu--still .guide-mark {
+  transform: scale(1.5);
+}

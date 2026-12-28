@@ -6,6 +6,7 @@ import type { UnifiedAgentsPerRowSetting } from "@/components/UnifiedAgentsPerRo
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { AGENTS_LAYOUTS, type AgentsLayout } from "@/lib/agents-view/pane-geometry";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useCurrentGrid } from "@/stores/agents-view-store";
 
@@ -29,6 +30,7 @@ export const LayoutControls = memo(function LayoutControls({
   return (
     <>
       <ToggleGroup
+        {...guideAnchor("agents.layout")}
         type="single"
         value={layout}
         onValueChange={(next) => {

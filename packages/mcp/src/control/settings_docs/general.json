@@ -28,6 +28,9 @@
     "season_mode": {
       "description": "Temporary decoration over any theme during the year's events (nothing shows between events): true or false. Off when unset."
     },
+    "guides_enabled": {
+      "description": "In-app guides open by themselves where their concept is first used: true or false. On when unset; off, they open only from the lists of guides."
+    },
     "zoom_global": {
       "description": "Zoom of the desktop app, in percent from 50 to 200 (100 when unset)."
     },
@@ -314,6 +317,12 @@
     },
     "ui_language_initialized": {
       "description": "Whether the interface language was chosen once. The app writes it."
+    },
+    "guides_seen": {
+      "description": "Guides the user closed or finished, as a JSON array of guide ids. The app writes it."
+    },
+    "guides_baseline_version": {
+      "description": "CadencR version the user started from (0.0.0 for a newcomer): decides which guides are new to them. The app writes it once."
     }
   }
 }

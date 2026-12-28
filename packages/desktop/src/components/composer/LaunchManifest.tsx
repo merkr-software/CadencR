@@ -1,10 +1,12 @@
 import { useUiTranslation, UiTrans } from "@/lib/i18n/ui";
-import { memo, type ReactElement, type ReactNode } from "react";
+import { memo, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { useGetProjectSettings } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";
 import { createsBranch } from "@/lib/worktree-mode";
+import { useGuideMoment } from "@/lib/guides/useGuideMoment";
 import { LAUNCH_SENTENCE_CLASS } from "../agent-session/meta-bar-chip-styles";
 import { WorktreeChip, type WorktreeChipProps } from "../agent-session/WorktreeChip";
+import { useSettledWorkspaceActive } from "../workspace-pool/workspace-activity";
 
 const DEFAULT_BRANCH_PREFIX = "feature/";
 
@@ -31,13 +33,17 @@ export const LaunchManifest = memo(function LaunchManifest(
   const { data: projectSettings } = useGetProjectSettings(worktreeProjectId ?? 0, {
     query: { enabled: worktreeProjectId != null && createsBranch(worktreeMode) },
   });
+  // The schedule editor, which binds no shortcut, is not a first use.
+  const { isOnConversationPage, sentenceRef } = useOnConversationPage();
+  const isOnScreen = useSettledWorkspaceActive();
+  useGuideMoment("worktrees", isOnConversationPage && isOnScreen && chip.enableShortcuts !== false);
   if (worktreeProjectId == null || !worktreeMode) return null;
   const prefix =
     settingsArrayToMap(projectSettings)["branch_prefix"]?.trim() || DEFAULT_BRANCH_PREFIX;
 
   return (
     <>
-      <div data-launch-manifest className={LAUNCH_SENTENCE_CLASS}>
+      <div ref={sentenceRef} data-launch-manifest className={LAUNCH_SENTENCE_CLASS}>
         {machinePicker ? (
           <>
             <span className="mr-0.5">
@@ -75,3 +81,14 @@ export const LaunchManifest = memo(function LaunchManifest(
     </>
   );
 });
+
+/** Whether the sentence is shown, and not in a pane of the Agents page. */
+function useOnConversationPage() {
+  const [isOnConversationPage, setIsOnConversationPage] = useState(false);
+  const [sentence, sentenceRef] = useState<HTMLElement | null>(null);
+  // Not in the ref: a tab's content is created apart, then put in its pane.
+  useEffect(() => {
+    setIsOnConversationPage(sentence !== null && sentence.closest("[data-agent-pane]") === null);
+  }, [sentence]);
+  return { isOnConversationPage, sentenceRef };
+}

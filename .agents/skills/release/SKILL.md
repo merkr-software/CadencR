@@ -97,6 +97,7 @@ Never dispatch a tool workflow with `dry_run=false` without the developer's expl
    - Describe a plugin as available in the marketplace only after its signed catalog entry is verified. Use the plugin plan to track releases that still need publication or admission.
    - Images are optional. Add one when it helps communicate the release or explain a user-facing change, and follow [Changelog images](#changelog-images-optional). For an announcement graphic, also follow [Landing news visuals](#landing-news-visuals).
    - The GitHub release page is populated automatically from this exact changelog section by the release workflow, so write it as publish-ready release notes.
+   - For each major new concept of the release, decide whether it deserves an in-app guide, and include the decision in the step 5 stop. A new guide goes in `packages/desktop/src/lib/guides/guide-catalog.ts` with `introducedIn` set to the released version, the `place` that shows it (`useOpenGuide.ts` takes the user there), its anchors, its illustration and its copy in the six catalogs, and the feature's screen calls `useGuideMoment` so the guide opens there. Several guides in one release play as a tour, newest first in the catalog's order. Check that the `introducedIn` of every guide added since the previous tag matches the version being released.
 
 5. **Ask for landing news copy**
    - Ask the developer whether this release needs a landing news post and, if yes, what marketing/commercial text they want to show in addition to the changelog.

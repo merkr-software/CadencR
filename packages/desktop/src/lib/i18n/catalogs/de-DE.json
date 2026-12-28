@@ -5906,6 +5906,20 @@
           },
           "label": "Plugins",
           "description": "Was du zu Cadencr hinzufügst, hier erstellt oder installiert: Tabs in Unterhaltungen, Seiten in der Seitenleiste, Agentenanbieter, Themes. Tabs und Seiten sehen nur, was du erlaubst, und öffnen sich nur in der Desktop-App."
+        },
+        "guides": {
+          "label": "Anleitungen",
+          "description": "Kurze Erklärungen direkt an der Oberfläche. Hier kannst du sie alle noch einmal ansehen.",
+          "entries": {
+            "show-guides": {
+              "label": "Anleitungen anzeigen",
+              "keywords": "tour, tutorial, einführung, hilfe, tipps, neuigkeiten, ausschalten, deaktivieren"
+            },
+            "all-guides": {
+              "label": "Alle Anleitungen",
+              "keywords": "tour, tutorial, einführung, hilfe, tipps, neuigkeiten, wiederholen"
+            }
+          }
         }
       },
       "notifications": {
@@ -11537,6 +11551,81 @@
         "stopGoalHint": "Ziel stoppen",
         "dismiss": "Ausblenden",
         "dismissHint": "Dieses Ziel ausblenden"
+      }
+    },
+    "guides": {
+      "worktrees": {
+        "title": "Ein Worktree pro Unterhaltung",
+        "description": "Wo ein Agent arbeitet und wie mehrere gleichzeitig dasselbe Projekt ändern.",
+        "isolation": {
+          "title": "Gib jedem Agenten seine eigene Kopie",
+          "body": "Ein Worktree ist ein separater Ordner deines Projekts mit eigenem Branch. Agenten arbeiten nebeneinander, ohne die Dateien der anderen oder deine anzufassen."
+        },
+        "branch": {
+          "title": "Wähle den Ausgangspunkt",
+          "body": "Der neue Branch geht von diesem aus. Du prüfst die Änderungen und führst sie zusammen, wenn du so weit bist."
+        }
+      },
+      "agentsGrids": {
+        "title": "Mehrere Agenten nebeneinander",
+        "description": "Verfolge und beantworte mehrere ganze Unterhaltungen auf einmal, in Rastern, die du zusammenstellst.",
+        "grids": {
+          "title": "Deine Agenten in Rastern",
+          "body": "Das erste Raster füllt sich von selbst mit den Agenten, die arbeiten oder auf dich warten. Füge eigene Raster für ein Projekt oder eine Mission hinzu."
+        },
+        "compose": {
+          "title": "Wähle, wer in einem Raster ist",
+          "body": "Wähle Unterhaltungen einzeln aus oder folge einem ganzen Projekt: Seine Agenten kommen ins Raster, sobald sie zu arbeiten beginnen."
+        },
+        "layout": {
+          "title": "Ordne sie an, wie du willst",
+          "body": "Als Raster, in Spalten über die volle Höhe oder ein Agent groß und die anderen daneben. Jedes Raster behält seine Anordnung."
+        }
+      },
+      "card": {
+        "label": "Anleitung",
+        "close": "Anleitung schließen",
+        "progress": "Schritt {{current}} von {{total}}",
+        "back": "Zurück",
+        "done": "Verstanden",
+        "next": "Weiter",
+        "disable": "Keine Anleitungen anzeigen",
+        "disabledToast": "Anleitungen sind ausgeschaltet. Du kannst sie unter Einstellungen → Anleitungen wieder einschalten."
+      },
+      "settings": {
+        "loadError": "Deine Einstellungen für Anleitungen konnten nicht geladen werden. Du kannst die Anleitungen trotzdem ansehen.",
+        "automatic": {
+          "title": "Automatische Anleitungen",
+          "label": "Anleitungen anzeigen",
+          "description": "Wenn du etwas Neues zum ersten Mal verwendest"
+        },
+        "list": {
+          "title": "Alle Anleitungen",
+          "desktopOnly": "Anleitungen gibt es vorerst nur in der Desktop-Ansicht."
+        }
+      },
+      "list": {
+        "showMe": "Zeigen",
+        "replay": "Noch einmal",
+        "seen": "Gesehen",
+        "newIn": "Neu in {{version}}",
+        "stepCount_one": "{{count}} Schritt",
+        "stepCount_other": "{{count}} Schritte"
+      },
+      "whatsNew": {
+        "title": "Neue Anleitungen",
+        "firstUse": "Sie öffnen sich auch, wenn du die Funktion zum ersten Mal verwendest, und bleiben unter Einstellungen → Anleitungen verfügbar.",
+        "inSettings": "Sie bleiben unter Einstellungen → Anleitungen verfügbar."
+      },
+      "tour": {
+        "start": "Neuigkeiten entdecken",
+        "progress": "Neuigkeiten · {{current}} von {{total}}",
+        "finish": "Beenden",
+        "next": "Nächste Anleitung",
+        "left_one": "Noch {{count}} Anleitung zu entdecken",
+        "left_other": "Noch {{count}} Anleitungen zu entdecken",
+        "showLeft": "Anzeigen",
+        "openError": "Die Anleitungen konnten nicht geöffnet werden"
       }
     }
   }

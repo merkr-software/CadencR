@@ -8,6 +8,7 @@ import { PluginsSection } from "./custom-tabs/PluginsSection";
 import { EditorPage } from "./EditorPage";
 import { GeneralPage } from "./GeneralPage";
 import { GitSection } from "./GitSection";
+import { GuidesPage } from "./GuidesPage";
 import { MachinesPage } from "./MachinesPage";
 import { McpSection } from "./McpSection";
 import { NotificationsSection } from "./NotificationsSection";
@@ -36,6 +37,7 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   stats: StatsSection,
   processes: ProcessesSection,
   storage: StorageSection,
+  guides: GuidesPage,
   about: AboutSection,
 };
 

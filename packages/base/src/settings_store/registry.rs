@@ -154,11 +154,21 @@ fn quota_spec(key: &str) -> Option<SettingSpec> {
     }
 }
 
+/// The in-app guides: on until turned off, and the ids of those already seen.
+fn guide_spec(key: &str) -> Option<SettingSpec> {
+    match key {
+        "guides_enabled" => Some(SettingSpec::new(BOOL, Some("true"))),
+        "guides_seen" => Some(SettingSpec::new(ValueKind::StringArray, Some("[]"))),
+        _ => None,
+    }
+}
+
 /// Spec for a workspace/global key, or `None` for free-form keys.
 pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
     if let Some(spec) = editor_tooling_spec(key)
         .or_else(|| sidebar::sidebar_display_spec(key))
         .or_else(|| quota_spec(key))
+        .or_else(|| guide_spec(key))
         .or_else(|| prefixed_workspace_spec(key))
     {
         return Some(spec);
@@ -339,6 +349,19 @@ mod tests {
         ] {
             assert!(!spec.is_valid(invalid), "{invalid}");
         }
+    }
+
+    #[test]
+    fn guides_open_by_themselves_until_turned_off_and_none_is_seen() {
+        let enabled = workspace_spec("guides_enabled").unwrap();
+        assert_eq!(enabled.default, Some("true"));
+        assert!(enabled.is_valid("false") && !enabled.is_valid("off"));
+        let seen = workspace_spec("guides_seen").unwrap();
+        assert_eq!(seen.default, Some("[]"));
+        assert!(seen.is_valid("[]") && seen.is_valid(r#"["worktrees"]"#));
+        assert!(!seen.is_valid("worktrees") && !seen.is_valid("[1]"));
+        // A version string: the desktop hides guides it can't compare with it.
+        assert!(workspace_spec("guides_baseline_version").is_none());
     }
 
     #[test]
