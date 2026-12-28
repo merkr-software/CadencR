@@ -9,6 +9,7 @@ import { useFrozenActionOrder } from "@/hooks/useFrozenActionOrder";
 import { isStrongAction, type ResolvedNextAction } from "@/lib/next-actions";
 import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
+import { useGuideMoment } from "@/lib/guides/useGuideMoment";
 
 interface SectionProps {
   activeFeatureId: number | null;
@@ -38,6 +39,7 @@ function ForMeBlock({ activeFeatureId, onSelectFeature }: SectionProps): ReactEl
     (state) => state.open?.origin === "user" || state.open?.origin === "hover",
   );
   const actions = useFrozenActionOrder(liveActions, pointerOver || gateInUse);
+  useGuideMoment("for-me", actions.length > 0);
   const more = useForMeShowMore(actions.length);
   const { features, kinds } = useMemo(
     () => visibleActions(actions, more.visibleCount),

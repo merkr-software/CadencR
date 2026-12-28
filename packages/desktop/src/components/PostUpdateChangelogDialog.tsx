@@ -4,6 +4,7 @@ import { ExternalLink, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -16,6 +17,7 @@ import { desktopBridge } from "@/lib/desktop-bridge";
 import type { ChangelogBodyState } from "@/components/ChangelogBody";
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { LazyChangelogBody } from "@/components/lazy/changelog-body-chunk";
+import { LazyPostUpdateNewGuides } from "@/components/lazy/new-guides-chunk";
 
 interface PostUpdateChangelogDialogProps {
   /** The version this device ran before the update. */
@@ -66,7 +68,8 @@ export function PostUpdateChangelogDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-3xl">
+      {/* Header and footer stay in reach when guides and notes outgrow the window. */}
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="size-4 text-primary" aria-hidden />
@@ -83,9 +86,14 @@ export function PostUpdateChangelogDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <LazyBoundary label={t("lazy.labels.changelog", "changelog")} variant="inline">
-          <LazyChangelogBody state={changelog} />
-        </LazyBoundary>
+        <DialogBody className="space-y-4">
+          <LazyBoundary label={t("settings.nav.guides.label", "Guides")} variant="inline">
+            <LazyPostUpdateNewGuides previousVersion={previousVersion} onClose={onClose} />
+          </LazyBoundary>
+          <LazyBoundary label={t("lazy.labels.changelog", "changelog")} variant="inline">
+            <LazyChangelogBody state={changelog} scrolls={false} />
+          </LazyBoundary>
+        </DialogBody>
 
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={onClose}>

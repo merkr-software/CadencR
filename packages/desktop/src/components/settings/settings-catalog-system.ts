@@ -1,4 +1,4 @@
-import { BarChart3, Cpu, HardDrive, Info, Server } from "lucide-react";
+import { BarChart3, Cpu, HardDrive, Info, Server, Signpost } from "lucide-react";
 import { SETTINGS_ANCHORS as A } from "./settings-anchor-ids";
 import {
   settingsIcon,
@@ -12,7 +12,14 @@ import {
 export function systemSettings(t: SettingsTranslator): SettingsNavGroup {
   return {
     ...settingsLabel(t, "settings.nav.groups.system", "System"),
-    pages: [machinesPage(t), statsPage(t), processesPage(t), storagePage(t), aboutPage(t)],
+    pages: [
+      machinesPage(t),
+      statsPage(t),
+      processesPage(t),
+      storagePage(t),
+      guidesPage(t),
+      aboutPage(t),
+    ],
   };
 }
 
@@ -160,6 +167,35 @@ function storagePage(t: SettingsTranslator): SettingsPageMeta {
           t,
           "settings.nav.storage.entries.compact-archived-features.keywords",
           "retention, cleanup, disk",
+        ),
+      },
+    ],
+  };
+}
+
+function guidesPage(t: SettingsTranslator): SettingsPageMeta {
+  return {
+    id: "guides",
+    label: "Guides",
+    icon: settingsIcon(Signpost),
+    description: "Short explanations that point at the interface. Replay any of them here.",
+    entries: [
+      {
+        ...settingsLabel(t, "settings.nav.guides.entries.show-guides.label", "Show guides"),
+        anchor: A.guidesEnabled,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.guides.entries.show-guides.keywords",
+          "tour, tutorial, onboarding, help, tips, walkthrough, what's new, turn off, disable",
+        ),
+      },
+      {
+        ...settingsLabel(t, "settings.nav.guides.entries.all-guides.label", "All guides"),
+        anchor: A.guidesList,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.guides.entries.all-guides.keywords",
+          "tour, tutorial, onboarding, help, tips, walkthrough, what's new, replay",
         ),
       },
     ],

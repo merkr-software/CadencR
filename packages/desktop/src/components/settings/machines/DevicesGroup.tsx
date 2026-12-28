@@ -8,6 +8,8 @@ import { desktopBridge } from "@/lib/desktop-bridge";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { canPreventHostSleep, useRemotePreventSleep } from "@/lib/remote/sleep-prevention";
 import { useRemoteDialogError, useRemoteStore } from "@/stores/remote-store";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
+import { useGuideMoment } from "@/lib/guides/useGuideMoment";
 import { SETTINGS_ANCHORS } from "../settings-anchor-ids";
 import { SettingsGroup } from "../SettingsGroup";
 import { SettingsRow } from "../SettingsRow";
@@ -37,6 +39,8 @@ export function DevicesGroup(): React.JSX.Element {
   // also while the status is unknown, so a failed first read is retried.
   useRemoteStatusPoll(status === null || status.enabled);
 
+  useGuideMoment("phone", loaded && status !== null);
+
   let body: React.ReactNode;
   if (!loaded || !status) {
     body =
@@ -46,7 +50,9 @@ export function DevicesGroup(): React.JSX.Element {
   } else {
     body = (
       <>
-        <RemoteAccessRow status={status} />
+        <div {...guideAnchor("machines.devices")}>
+          <RemoteAccessRow status={status} />
+        </div>
         {status.enabled ? (
           <>
             <div className="border-t border-border px-5 py-4">

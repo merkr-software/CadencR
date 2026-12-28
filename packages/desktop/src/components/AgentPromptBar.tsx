@@ -6,6 +6,8 @@ import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { useShowsKeyboardHints } from "@/hooks/useShowsKeyboardHints";
 import { formatKey } from "@/lib/shortcuts/format";
 import { withSideQuestionSkill } from "@/lib/side-question-skill";
+import { supportsDollarSkillReferences } from "@/lib/prompt-command-policy";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 import type { AgentPromptBarHandle, AgentPromptBarProps } from "./agent-prompt-bar-types";
 import { AgentGateStack, AgentPromptStack } from "./AgentPromptStack";
 import { AgentQuestionDrawer } from "./AgentQuestionDrawer";
@@ -17,6 +19,7 @@ import { ShellCommandModeMarker } from "./ShellCommandModeMarker";
 import { SplitSendActions } from "./SplitSendActions";
 import { ToolPermissionPrompt } from "./ToolPermissionPrompt";
 import { AssistMenu } from "./composer/AssistMenu";
+import { ComposerGuideMoments } from "./composer/ComposerGuideMoments";
 import { QueuedSettingsHint } from "./composer/QueuedSettingsHint";
 import { CompactionHint } from "./composer/CompactionHint";
 import { ComposerContextProvider, ComposerDraftProvider } from "./composer/ComposerContext";
@@ -188,6 +191,7 @@ function PromptSurface({
   return (
     <div
       data-composer-card
+      {...guideAnchor("composer.prompt")}
       data-shell-command-mode={controller.isShellCommandMode || undefined}
       data-running={controller.isRunning || undefined}
       data-instrument-rows={rows.split ? 2 : 1}
@@ -195,6 +199,16 @@ function PromptSurface({
       onClick={editorActions.handleSurfaceClick}
     >
       {controller.isRunning && <RunningSweep />}
+      <ComposerGuideMoments
+        isFirstPrompt={props.isFirstPrompt === true}
+        isRunning={controller.isRunning}
+        canSteer={!sending.queuesOnEnter}
+        hasFullSyntax={
+          props.localReferences !== false &&
+          !supportsDollarSkillReferences(controller.promptCommandPolicy)
+        }
+        commands={slashCommands}
+      />
       {props.isFirstPrompt && sending.skillWizard.status !== "requires-git" && props.launchManifest}
       <InstrumentRow
         top

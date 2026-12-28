@@ -1,0 +1,539 @@
+/* Drawings of the git guides: paint, last frames, loops. See guide-keyframes.css. */
+
+.guide-scene-git-ship {
+  --guide-loop: 8s;
+  --guide-spins: 35;
+}
+
+/* ───────── Diff ───────── */
+
+.guide-diff-rule {
+  stroke: var(--border);
+}
+.guide-diff-tint-added {
+  fill: color-mix(in oklab, var(--acc-green) 18%, transparent);
+}
+.guide-diff-tint-removed {
+  fill: color-mix(in oklab, var(--acc-red) 20%, transparent);
+}
+.guide-diff-text-added {
+  fill: color-mix(in oklab, var(--acc-green) 85%, transparent);
+}
+.guide-diff-text-removed {
+  fill: color-mix(in oklab, var(--acc-red) 80%, transparent);
+}
+.guide-diff-sign {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.guide-diff-sign-added {
+  stroke: var(--acc-green);
+}
+.guide-diff-sign-removed {
+  stroke: var(--acc-red);
+}
+
+/* ───────── See every change ───────── */
+
+.guide-changes-first,
+.guide-changes-new {
+  opacity: 0;
+}
+.guide-changes-pointer {
+  transform: translate(62px, 102px);
+}
+.guide-illu--animated .guide-changes-first {
+  animation-name: guide-changes-first;
+}
+.guide-illu--animated .guide-changes-new {
+  animation-name: guide-changes-new;
+}
+.guide-illu--animated .guide-changes-last {
+  animation-name: guide-changes-last;
+}
+.guide-illu--animated .guide-changes-picked {
+  animation-name: guide-changes-picked;
+}
+.guide-illu--animated .guide-changes-pointer {
+  animation-name: guide-changes-pointer;
+}
+
+/* ───────── Comment on a line ───────── */
+
+.guide-comment-box {
+  fill: color-mix(in oklab, var(--primary) 10%, var(--card));
+  stroke: var(--primary);
+}
+.guide-comment-squiggle {
+  fill: none;
+  stroke: var(--acc-red);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.guide-comment-done-disc {
+  fill: var(--acc-green);
+}
+.guide-comment-check {
+  fill: none;
+  stroke: var(--card);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-comment-wrong,
+.guide-comment-send,
+.guide-comment-working,
+.guide-comment-plus,
+.guide-comment-pointer {
+  opacity: 0;
+}
+.guide-comment-open {
+  transform-box: fill-box;
+  transform-origin: center top;
+}
+.guide-comment-plus,
+.guide-comment-done {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.guide-illu--animated .guide-comment-wrong {
+  animation-name: guide-comment-wrong;
+}
+.guide-illu--animated .guide-comment-open {
+  animation-name: guide-comment-open;
+}
+.guide-illu--animated .guide-comment-below {
+  animation-name: guide-comment-below;
+}
+.guide-illu--animated .guide-comment-send {
+  animation-name: guide-comment-send;
+}
+.guide-illu--animated .guide-comment-working {
+  animation-name: guide-comment-working;
+}
+.guide-illu--animated .guide-comment-done {
+  animation-name: guide-comment-done;
+}
+.guide-illu--animated .guide-comment-plus {
+  animation-name: guide-comment-plus;
+}
+.guide-illu--animated .guide-comment-pointer {
+  animation-name: guide-comment-pointer;
+}
+
+/* ───────── Commit, push, pull request ───────── */
+
+.guide-ship-frame,
+.guide-ship-divider {
+  stroke: var(--guide-outline);
+}
+.guide-ship-glyph,
+.guide-ship-chevron,
+.guide-ship-node {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-ship-chevron {
+  stroke: var(--muted-foreground);
+}
+.guide-ship-node {
+  stroke-width: 2;
+}
+.guide-ship-node-on {
+  stroke: var(--primary-foreground);
+}
+.guide-ship-commit,
+.guide-ship-push {
+  opacity: 0;
+}
+.guide-ship-button {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.guide-ship-pointer {
+  transform: translate(158px, 29px);
+}
+.guide-illu--animated :is(.guide-ship-to-push, .guide-ship-to-pull, .guide-ship-to-main) {
+  stroke-dasharray: 1 1;
+}
+.guide-illu--animated .guide-ship-to-push {
+  animation-name: guide-ship-to-push;
+}
+.guide-illu--animated .guide-ship-to-pull {
+  animation-name: guide-ship-to-pull;
+}
+.guide-illu--animated .guide-ship-to-main {
+  animation-name: guide-ship-to-main;
+}
+.guide-illu--animated .guide-ship-commit {
+  animation-name: guide-ship-commit;
+}
+.guide-illu--animated .guide-ship-push {
+  animation-name: guide-ship-push;
+}
+.guide-illu--animated .guide-ship-pull {
+  animation-name: guide-ship-pull;
+}
+.guide-illu--animated .guide-ship-button {
+  animation-name: guide-ship-button;
+}
+.guide-illu--animated .guide-ship-pointer {
+  animation-name: guide-ship-pointer;
+}
+
+/* ───────── Keyframes ───────── */
+
+/* The first file's diff fills (10-36%); the next two are picked at 52% and 72%. */
+@keyframes guide-changes-first {
+  0%,
+  52% {
+    opacity: 1;
+  }
+  54%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-changes-new {
+  0%,
+  53% {
+    opacity: 0;
+  }
+  56%,
+  72% {
+    opacity: 1;
+  }
+  74%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-changes-last {
+  0%,
+  73% {
+    opacity: 0;
+  }
+  76%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-changes-picked {
+  0%,
+  52% {
+    transform: translateY(-50px);
+  }
+  55%,
+  72% {
+    transform: translateY(-25px);
+  }
+  75%,
+  98% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(-50px);
+  }
+}
+@keyframes guide-changes-pointer {
+  0%,
+  38% {
+    opacity: 0;
+    transform: translate(92px, 122px);
+  }
+  42% {
+    opacity: 1;
+  }
+  49% {
+    transform: translate(62px, 77px);
+  }
+  52% {
+    transform: translate(62px, 77px) scale(0.82);
+  }
+  55%,
+  63% {
+    transform: translate(62px, 77px);
+  }
+  69% {
+    transform: translate(62px, 102px);
+  }
+  72% {
+    transform: translate(62px, 102px) scale(0.82);
+  }
+  75%,
+  100% {
+    opacity: 1;
+    transform: translate(62px, 102px);
+  }
+}
+
+/* The line gets its plus (14%), a comment (23%), which is sent (56%). */
+@keyframes guide-comment-pointer {
+  0%,
+  4% {
+    opacity: 0;
+    transform: translate(150px, 100px);
+  }
+  8% {
+    opacity: 1;
+  }
+  14% {
+    transform: translate(84px, 54px);
+  }
+  20% {
+    transform: translate(27px, 53px);
+  }
+  23% {
+    transform: translate(27px, 53px) scale(0.82);
+  }
+  26%,
+  45% {
+    transform: translate(27px, 53px);
+  }
+  53% {
+    transform: translate(251px, 81px);
+  }
+  56% {
+    transform: translate(251px, 81px) scale(0.82);
+  }
+  59% {
+    opacity: 1;
+    transform: translate(251px, 81px);
+  }
+  66%,
+  100% {
+    opacity: 0;
+    transform: translate(258px, 108px);
+  }
+}
+@keyframes guide-comment-plus {
+  0%,
+  11% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  15%,
+  30% {
+    opacity: 1;
+    transform: none;
+  }
+  35%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes guide-comment-open {
+  0%,
+  25% {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+  31%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-comment-below {
+  0%,
+  24% {
+    transform: translateY(-41px);
+  }
+  30%,
+  97% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(-41px);
+  }
+}
+@keyframes guide-comment-send {
+  0%,
+  57% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-comment-working {
+  0%,
+  59% {
+    opacity: 0;
+  }
+  62%,
+  78% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-comment-done {
+  0%,
+  79% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  84%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-comment-wrong {
+  0%,
+  67% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Three presses (14%, 37%, 57%): a commit, a push, a pull request. */
+@keyframes guide-ship-pointer {
+  0%,
+  3% {
+    opacity: 0;
+    transform: translate(196px, 62px);
+  }
+  6% {
+    opacity: 1;
+  }
+  11% {
+    transform: translate(158px, 29px);
+  }
+  14% {
+    transform: translate(158px, 29px) scale(0.82);
+  }
+  17%,
+  34% {
+    transform: translate(158px, 29px);
+  }
+  37% {
+    transform: translate(158px, 29px) scale(0.82);
+  }
+  40%,
+  54% {
+    transform: translate(158px, 29px);
+  }
+  57% {
+    transform: translate(158px, 29px) scale(0.82);
+  }
+  60%,
+  92% {
+    opacity: 1;
+    transform: translate(158px, 29px);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate(158px, 29px);
+  }
+}
+@keyframes guide-ship-button {
+  0%,
+  12%,
+  17%,
+  35%,
+  40%,
+  55%,
+  60%,
+  100% {
+    transform: none;
+  }
+  14%,
+  37%,
+  57% {
+    transform: scale(0.95);
+  }
+}
+@keyframes guide-ship-commit {
+  0%,
+  22% {
+    opacity: 1;
+  }
+  25%,
+  94% {
+    opacity: 0;
+  }
+  97%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-ship-push {
+  0%,
+  24% {
+    opacity: 0;
+  }
+  27%,
+  46% {
+    opacity: 1;
+  }
+  49%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-ship-pull {
+  0%,
+  48% {
+    opacity: 0;
+  }
+  51%,
+  92% {
+    opacity: 1;
+  }
+  95%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-ship-to-push {
+  0%,
+  37% {
+    stroke-dashoffset: 1;
+  }
+  43%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes guide-ship-to-pull {
+  0%,
+  57% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+  62%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes guide-ship-to-main {
+  0%,
+  64% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  74%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}

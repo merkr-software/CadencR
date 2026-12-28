@@ -46,6 +46,8 @@ export const SETTINGS_ANCHORS = {
   machineDevices: MACHINE_DEVICES_SETTINGS_ANCHOR,
   remoteAccessDetails: "remote-access-details",
   planLimits: QUOTA_SETTINGS_ANCHOR,
+  guidesEnabled: "show-guides",
+  guidesList: "all-guides",
   diagnostics: "diagnostics",
   telemetry: "telemetry",
 } as const;

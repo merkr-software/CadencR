@@ -1,0 +1,351 @@
+/* Drawings of the prompt syntax guide: last frames and loops. The message box is in scenes-start.css. */
+
+/* ───────── Mentions: a file, then a conversation ───────── */
+
+.guide-mention-file {
+  fill: color-mix(in oklab, var(--muted-foreground) 16%, transparent);
+  stroke: var(--guide-outline);
+}
+.guide-mention-agent {
+  fill: color-mix(in oklab, var(--primary) 20%, transparent);
+  stroke: var(--primary);
+}
+.guide-mention-menu-file,
+.guide-mention-menu-agent {
+  opacity: 0;
+}
+:is(.guide-mention-type-0, .guide-mention-type-2, .guide-mention-type-4) {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+.guide-illu--animated .guide-mention-type-0 {
+  animation-name: guide-mention-type-0;
+}
+.guide-illu--animated .guide-mention-type-2 {
+  animation-name: guide-mention-type-2;
+}
+.guide-illu--animated .guide-mention-type-4 {
+  animation-name: guide-mention-type-4;
+}
+.guide-illu--animated .guide-mention-file-at-0 {
+  animation-name: guide-mention-file-at-0;
+}
+.guide-illu--animated .guide-mention-agent-at-0 {
+  animation-name: guide-mention-agent-at-0;
+}
+.guide-illu--animated .guide-mention-agent-at-1 {
+  animation-name: guide-mention-agent-at-1;
+}
+.guide-illu--animated .guide-mention-menu-file {
+  animation-name: guide-mention-menu-file;
+}
+.guide-illu--animated .guide-mention-menu-agent {
+  animation-name: guide-mention-menu-agent;
+}
+.guide-illu--animated .guide-mention-row-file {
+  animation-name: guide-mention-row-file;
+}
+.guide-illu--animated .guide-mention-row-agent {
+  animation-name: guide-mention-row-agent;
+}
+.guide-illu--animated .guide-mention-chip-file {
+  animation-name: guide-mention-chip-file;
+}
+.guide-illu--animated .guide-mention-chip-agent {
+  animation-name: guide-mention-chip-agent;
+}
+
+@keyframes guide-mention-type-0 {
+  0%,
+  3% {
+    transform: scaleX(0);
+  }
+  9%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-mention-type-2 {
+  0%,
+  40% {
+    transform: scaleX(0);
+  }
+  44%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-mention-type-4 {
+  0%,
+  79% {
+    transform: scaleX(0);
+  }
+  84%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-mention-file-at-0 {
+  0%,
+  11% {
+    opacity: 0;
+  }
+  11.5%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-mention-agent-at-0 {
+  0%,
+  46% {
+    opacity: 0;
+  }
+  46.5%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-mention-agent-at-1 {
+  0%,
+  49% {
+    opacity: 0;
+  }
+  49.5%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-mention-menu-file {
+  0%,
+  14% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  17%,
+  31% {
+    opacity: 1;
+    transform: none;
+  }
+  33%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes guide-mention-menu-agent {
+  0%,
+  51% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  54%,
+  68% {
+    opacity: 1;
+    transform: none;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes guide-mention-row-file {
+  0%,
+  23% {
+    transform: translateY(-14px);
+  }
+  25%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-mention-row-agent {
+  0%,
+  60% {
+    transform: translateY(-14px);
+  }
+  62%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-mention-chip-file {
+  0%,
+  33% {
+    opacity: 0;
+  }
+  36%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-mention-chip-agent {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  73%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* ───────── Skills: a row of the menu brings agents in ───────── */
+
+.guide-skill-row {
+  fill: color-mix(in oklab, var(--primary) 26%, transparent);
+}
+.guide-skill-link {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+.guide-skill-work {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.guide-skill-pointer {
+  transform: translate(118px, 58px);
+}
+
+.guide-illu--animated .guide-skill-typed {
+  animation-name: guide-skill-typed;
+}
+.guide-illu--animated .guide-skill-menu {
+  animation-name: guide-skill-menu;
+}
+.guide-illu--animated .guide-skill-row {
+  animation-name: guide-skill-row;
+}
+.guide-illu--animated .guide-skill-chip {
+  animation-name: guide-skill-chip;
+}
+.guide-illu--animated .guide-skill-work {
+  animation-name: guide-skill-work;
+}
+.guide-illu--animated .guide-skill-pointer {
+  animation-name: guide-skill-pointer;
+}
+.guide-illu--animated .guide-skill-link {
+  stroke-dasharray: 1 1;
+}
+.guide-illu--animated .guide-skill-link-7 {
+  animation-name: guide-skill-link-7;
+}
+.guide-illu--animated .guide-skill-link-8 {
+  animation-name: guide-skill-link-8;
+}
+.guide-illu--animated .guide-skill-link-10 {
+  animation-name: guide-skill-link-10;
+}
+
+@keyframes guide-skill-typed {
+  0%,
+  7% {
+    opacity: 0;
+  }
+  7.5%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-skill-menu {
+  0%,
+  11% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  15%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-skill-row {
+  0%,
+  26% {
+    opacity: 0;
+  }
+  29%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-skill-chip {
+  0%,
+  32% {
+    opacity: 0;
+  }
+  36%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-skill-work {
+  0%,
+  66% {
+    transform: scaleX(0);
+  }
+  80%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-skill-link-7 {
+  0%,
+  33% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  34% {
+    opacity: 1;
+  }
+  43%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes guide-skill-link-8 {
+  0%,
+  39% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  40% {
+    opacity: 1;
+  }
+  49%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes guide-skill-link-10 {
+  0%,
+  51% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  52% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes guide-skill-pointer {
+  0%,
+  15% {
+    transform: translate(152px, 96px);
+  }
+  27% {
+    transform: translate(118px, 58px);
+  }
+  30% {
+    transform: translate(118px, 58px) scale(0.82);
+  }
+  33%,
+  100% {
+    transform: translate(118px, 58px);
+  }
+}

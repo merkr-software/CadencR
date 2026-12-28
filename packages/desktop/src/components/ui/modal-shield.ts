@@ -1,3 +1,10 @@
+/** On `<body>` while a modal layer is open; `modal-shield.css` reads it too. */
+export const MODAL_OPEN_ATTRIBUTE = "data-modal-open";
+
+export function isModalOpen(): boolean {
+  return document.body.hasAttribute(MODAL_OPEN_ATTRIBUTE);
+}
+
 /**
  * A modal layer (menu, dialog, palette) makes the page behind it inert. Radix
  * does it by writing `pointer-events: none` on `<body>`, a property every
@@ -18,12 +25,12 @@ export function installModalShield(): () => void {
 
   // Runs before the next paint, and before any other pointer event.
   const observer = new MutationObserver(() => {
-    body.toggleAttribute("data-modal-open", body.style.pointerEvents === "none");
+    body.toggleAttribute(MODAL_OPEN_ATTRIBUTE, body.style.pointerEvents === "none");
   });
   observer.observe(body, { attributes: true, attributeFilter: ["style"] });
   return () => {
     observer.disconnect();
     shield.remove();
-    body.removeAttribute("data-modal-open");
+    body.removeAttribute(MODAL_OPEN_ATTRIBUTE);
   };
 }

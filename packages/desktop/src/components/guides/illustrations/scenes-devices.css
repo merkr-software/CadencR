@@ -1,0 +1,226 @@
+/* Drawings of the devices guides: paint, last frames, loops. See guide-keyframes.css. */
+
+/* ───────── Paint and last frames ───────── */
+
+.guide-device {
+  fill: var(--card);
+  stroke: var(--guide-outline);
+  stroke-width: 1.5;
+}
+.guide-device-base {
+  fill: var(--guide-outline);
+}
+.guide-machines-code {
+  stroke: var(--primary);
+}
+.guide-machines-token {
+  fill: color-mix(in oklab, var(--muted-foreground) 14%, transparent);
+}
+.guide-machines-token-on {
+  fill: color-mix(in oklab, var(--primary) 26%, transparent);
+  stroke: var(--primary);
+}
+.guide-machines-chevron {
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.guide-machines-popover {
+  stroke: var(--guide-outline);
+}
+.guide-phone-tap {
+  fill: color-mix(in oklab, var(--foreground) 45%, transparent);
+  stroke: var(--foreground);
+}
+.guide-machines-target {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+.guide-machines-picked .guide-tools-glyph {
+  color: var(--primary);
+}
+.guide-machines-before,
+.guide-machines-menu,
+.guide-machines-pointer,
+.guide-phone-asks,
+.guide-phone-tap {
+  opacity: 0;
+}
+.guide-illu--still .guide-device {
+  vector-effect: non-scaling-stroke;
+}
+
+/* ───────── Loops ───────── */
+
+.guide-illu--animated .guide-machines-sent {
+  animation-name: guide-machines-sent;
+}
+.guide-illu--animated .guide-machines-ours {
+  animation-name: guide-machines-ours;
+}
+.guide-illu--animated .guide-machines-before {
+  animation-name: guide-machines-before;
+}
+.guide-illu--animated .guide-machines-menu {
+  animation-name: guide-machines-menu;
+}
+.guide-illu--animated .guide-machines-hover {
+  animation-name: guide-machines-hover;
+}
+.guide-illu--animated .guide-machines-pointer {
+  animation-name: guide-machines-pointer;
+}
+.guide-illu--animated .guide-phone-asks {
+  animation-name: guide-phone-asks;
+}
+.guide-illu--animated .guide-phone-tap {
+  animation-name: guide-phone-tap;
+}
+
+/* Pair: a copy of the code crosses to this computer (24-38%). */
+@keyframes guide-machines-sent {
+  0%,
+  22% {
+    opacity: 0;
+    transform: translateX(144px);
+  }
+  24% {
+    opacity: 1;
+    transform: translateX(144px);
+  }
+  38%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The list makes room at its top for what comes over. */
+@keyframes guide-machines-ours {
+  0%,
+  52% {
+    transform: translateY(-35px);
+  }
+  60%,
+  94% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(-35px);
+  }
+}
+
+/* Run: opens the machine menu (13%), picks the second one (27%). */
+@keyframes guide-machines-pointer {
+  0%,
+  4% {
+    opacity: 0;
+    transform: translate(120px, 120px);
+  }
+  7% {
+    opacity: 1;
+  }
+  11% {
+    transform: translate(62px, 94px);
+  }
+  13% {
+    transform: translate(62px, 94px) scale(0.82);
+  }
+  15%,
+  19% {
+    transform: translate(62px, 94px);
+  }
+  25% {
+    transform: translate(84px, 70px);
+  }
+  27% {
+    transform: translate(84px, 70px) scale(0.82);
+  }
+  29% {
+    opacity: 1;
+    transform: translate(84px, 70px);
+  }
+  34%,
+  100% {
+    opacity: 0;
+    transform: translate(100px, 84px);
+  }
+}
+@keyframes guide-machines-menu {
+  0%,
+  13% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  17%,
+  29% {
+    opacity: 1;
+    transform: none;
+  }
+  33%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes guide-machines-before {
+  0%,
+  28% {
+    opacity: 1;
+  }
+  32%,
+  96% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-machines-hover {
+  0%,
+  21% {
+    opacity: 0;
+  }
+  24%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Phone: the agent asks (16%), a tap answers it (57%). */
+@keyframes guide-phone-asks {
+  0%,
+  16% {
+    opacity: 0;
+  }
+  21%,
+  60% {
+    opacity: 1;
+  }
+  65%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-phone-tap {
+  0%,
+  48% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.75);
+  }
+  65%,
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}

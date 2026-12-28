@@ -21,6 +21,7 @@ export type SettingsPageId =
   | "stats"
   | "processes"
   | "storage"
+  | "guides"
   | "about";
 
 /** Where a setting renders at all; search and the palette hide it elsewhere. */

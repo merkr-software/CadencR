@@ -1,13 +1,12 @@
 import { memo, useMemo, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { ChevronRight, Search, X } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { KBD_HINT_PROPS, ResolvedKbdChord } from "@/components/KbdShortcut";
 import { HighlightedText } from "@/components/command-palette/PaletteText";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { settingsNavGroups, type SettingsNavGroup, type SettingsPageId } from "./settings-catalog";
 import { moveSettingsNavFocus, SettingsNavItem } from "./SettingsNavItem";
+import { SettingsSearchField } from "./SettingsSearchField";
 import { firstSearchTarget, highlightRanges, searchSettings } from "./settings-search";
 
 /**
@@ -68,9 +67,18 @@ function SettingsNavSidebarImpl({
       <div className={cn("shrink-0", variant === "rail" ? "px-3 pt-3 pb-2" : "px-4 pt-4 pb-2")}>
         <SettingsSearchField
           inputRef={inputRef}
+          label={t("settings.nav.search.field", "Search settings")}
           query={query}
           onQueryChange={onQueryChange}
           onKeyDown={onSearchKeyDown}
+          hint={
+            <span
+              {...KBD_HINT_PROPS}
+              className="pointer-events-none mr-2 hidden text-muted-foreground desktop:inline-flex"
+            >
+              <ResolvedKbdChord shortcutId="settings-search" />
+            </span>
+          }
         />
       </div>
       <nav
@@ -108,60 +116,6 @@ function SettingsNavSidebarImpl({
 }
 
 export const SettingsNavSidebar = memo(SettingsNavSidebarImpl);
-
-function SettingsSearchField({
-  inputRef,
-  query,
-  onQueryChange,
-  onKeyDown,
-}: {
-  inputRef: RefObject<HTMLInputElement | null>;
-  query: string;
-  onQueryChange: (query: string) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
-}): React.JSX.Element {
-  const { t } = useUiTranslation();
-  const searchLabel = t("settings.nav.search.field", "Search settings");
-  return (
-    <div className="relative flex h-8 items-center rounded-md phone:h-11 border border-border bg-background/60 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
-      <Search aria-hidden className="pointer-events-none ml-2.5 size-3.5 text-muted-foreground" />
-      <Input
-        ref={inputRef}
-        variant="ghost"
-        type="search"
-        value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={searchLabel}
-        aria-label={searchLabel}
-        autoComplete="off"
-        spellCheck={false}
-        className="h-full flex-1 px-2 text-[13px] phone:-my-px phone:h-11 [&::-webkit-search-cancel-button]:hidden"
-      />
-      {query ? (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t("settings.nav.search.clear", "Clear search")}
-          onClick={() => {
-            onQueryChange("");
-            inputRef.current?.focus();
-          }}
-          className="mr-1 text-muted-foreground phone:-my-px phone:mr-0 phone:size-11"
-        >
-          <X />
-        </Button>
-      ) : (
-        <span
-          {...KBD_HINT_PROPS}
-          className="pointer-events-none mr-2 hidden text-muted-foreground desktop:inline-flex"
-        >
-          <ResolvedKbdChord shortcutId="settings-search" />
-        </span>
-      )}
-    </div>
-  );
-}
 
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
   return (

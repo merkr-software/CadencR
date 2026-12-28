@@ -6,9 +6,10 @@ import { navigateToConversation } from "@/lib/conversation-route";
 import type { AgentPromptBarHandle } from "../AgentPromptBar";
 
 /**
- * One-shot reactions to Rewind & Fork store signals scoped to this session:
+ * One-shot reactions to store signals scoped to this session:
  *
- * - **composerPrefill** — a rewound/forked draft to drop into the composer.
+ * - **composerPrefill** — a text to drop into the composer: a rewound or forked
+ *   draft, a guide's example.
  * - **forkNavigation** — navigate this (source) client to the just-created fork,
  *   once this conversation is the one on screen; dropped if it goes first.
  *

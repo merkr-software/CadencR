@@ -154,7 +154,8 @@ vi.mock("./useFileDiffSection", () => ({
 }));
 
 // Treat every row as on-screen so lazy per-file diffs load in tests.
-vi.mock("@/hooks/useInViewport", () => ({
+vi.mock("@/hooks/useInViewport", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useInViewport")>()),
   useInViewport: () => ({ setRef: () => {}, inView: true }),
 }));
 

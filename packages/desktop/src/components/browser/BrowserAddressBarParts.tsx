@@ -24,6 +24,8 @@ import type { BrowserTabMetadata } from "@/lib/desktop-bridge";
 import type { BrowserOmniboxSuggestion } from "@/lib/browser-omnibox";
 import { BrowserOmniboxPanel } from "./BrowserOmniboxPanel";
 import { cn } from "@/lib/utils";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
+import { GuideMoment } from "@/components/guides/GuideMoment";
 
 interface BrowserNavControlsProps {
   activeTab: BrowserTabMetadata | null;
@@ -135,7 +137,12 @@ export function BrowserUrlField(props: BrowserUrlFieldProps): ReactElement {
   }
 
   return (
-    <div className="relative min-w-0 flex-1" onBlurCapture={handleFocusOut}>
+    <div
+      {...guideAnchor("browser.address")}
+      className="relative min-w-0 flex-1"
+      onBlurCapture={handleFocusOut}
+    >
+      <GuideMoment id="browser" />
       <div className="flex h-9 min-w-0 items-center gap-2 rounded-lg border border-transparent bg-muted px-2.5 transition-colors focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/20">
         {props.siteControl ?? (
           <GlobeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />

@@ -37,7 +37,6 @@ export interface BranchDeps {
  */
 export const BRANCH_REPLY_TIMEOUT_MS = 120_000;
 
-let prefillNonce = 0;
 let forkNonce = 0;
 
 function branchError(reply: Record<string, unknown>): { code: string; message: string } | null {
@@ -90,7 +89,6 @@ export async function rewindToMessage(
     composerPrefill: {
       sessionId,
       text: typeof reply.draftText === "string" ? reply.draftText : "",
-      nonce: ++prefillNonce,
     },
   });
   // A checkpoint that existed but failed to restore is distinct from one that

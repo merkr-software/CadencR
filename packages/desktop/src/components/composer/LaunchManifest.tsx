@@ -3,6 +3,7 @@ import { memo, type ReactElement, type ReactNode } from "react";
 import { useGetProjectSettings } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";
 import { createsBranch } from "@/lib/worktree-mode";
+import { useGuideMoment, useOnConversationPage } from "@/lib/guides/useGuideMoment";
 import { LAUNCH_SENTENCE_CLASS } from "../agent-session/meta-bar-chip-styles";
 import { WorktreeChip, type WorktreeChipProps } from "../agent-session/WorktreeChip";
 
@@ -31,13 +32,16 @@ export const LaunchManifest = memo(function LaunchManifest(
   const { data: projectSettings } = useGetProjectSettings(worktreeProjectId ?? 0, {
     query: { enabled: worktreeProjectId != null && createsBranch(worktreeMode) },
   });
+  // The schedule editor, which binds no shortcut, is not a first use.
+  const { isOnConversationPage, ref: sentenceRef } = useOnConversationPage();
+  useGuideMoment("worktrees", isOnConversationPage && chip.enableShortcuts !== false);
   if (worktreeProjectId == null || !worktreeMode) return null;
   const prefix =
     settingsArrayToMap(projectSettings)["branch_prefix"]?.trim() || DEFAULT_BRANCH_PREFIX;
 
   return (
     <>
-      <div data-launch-manifest className={LAUNCH_SENTENCE_CLASS}>
+      <div ref={sentenceRef} data-launch-manifest className={LAUNCH_SENTENCE_CLASS}>
         {machinePicker ? (
           <>
             <span className="mr-0.5">

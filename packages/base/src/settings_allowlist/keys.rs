@@ -219,6 +219,14 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // again" checkbox. When "true", adding a new project skips the color +
     // worktree-setup onboarding modal. Missing/unset = show the modal.
     "project_onboarding_dismissed",
+    // In-app guides. `guides_enabled` "false" stops them opening by themselves
+    // (unset means on). The app writes the other two: `guides_seen`, a JSON
+    // array of the closed or finished guide ids, and `guides_baseline_version`,
+    // the app version this user started from ("0.0.0" for a newcomer). See
+    // packages/desktop/src/lib/guides/guide-settings.ts.
+    "guides_enabled",
+    "guides_seen",
+    "guides_baseline_version",
     // Master switch for fluid UI animations. When unset the frontend falls back
     // to the OS `prefers-reduced-motion` media query. Stored as "true" / "false".
     "animations_enabled",

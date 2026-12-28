@@ -49,6 +49,15 @@ describe("useStartConversation", () => {
     });
   });
 
+  it("says when the conversation is opening, and not after a failure", () => {
+    const onStarted = vi.fn();
+    renderHook(() => useStartConversation({ onStarted }));
+    mocks.options?.mutation.onError(new Error("nope"));
+    expect(onStarted).not.toHaveBeenCalled();
+    mocks.options?.mutation.onSuccess({ id: 41 }, { data: { project_id: 3 } });
+    expect(onStarted).toHaveBeenCalledOnce();
+  });
+
   it("reports a failure", () => {
     renderHook(() => useStartConversation());
     const error = new Error("nope");

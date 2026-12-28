@@ -1,3 +1,5 @@
+import { FeatureStatus, type Feature } from "@/api/generated";
+
 /**
  * Last-opened feature, used by the home route and the root error boundary to
  * navigate back to the user's most recent conversation on startup.
@@ -36,6 +38,11 @@ export function parseSavedFeature(value: string | undefined | null): SavedFeatur
 export function readSavedFeature(): SavedFeature | null {
   if (typeof window === "undefined") return null;
   return parseSavedFeature(window.localStorage.getItem(STORAGE_KEY));
+}
+
+/** Whether the app may take the user back to `feature` by itself. */
+export function isRestorableFeature(feature: Feature): boolean {
+  return feature.status !== FeatureStatus.archived;
 }
 
 /** Persist the last-opened feature to localStorage. */

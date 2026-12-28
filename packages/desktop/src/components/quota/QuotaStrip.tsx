@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { scrollEdgeFade, useScrollEdges } from "@/hooks/useScrollEdges";
 import { cn } from "@/lib/utils";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 
 /** Share of the visible width one arrow moves by: the last mark stays in view. */
 const STEP = 0.75;
@@ -21,7 +22,11 @@ export function QuotaStrip({
   const step = (direction: 1 | -1) =>
     element?.scrollBy({ left: direction * element.clientWidth * STEP });
   return (
-    <div data-sidebar-quotas className="relative w-[90%] shrink-0 has-[ul:empty]:hidden">
+    <div
+      data-sidebar-quotas
+      {...guideAnchor("sidebar.limits")}
+      className="relative w-[90%] shrink-0 has-[ul:empty]:hidden"
+    >
       <div
         ref={ref}
         // The scroll padding keeps a mark focused with Tab clear of the arrows.

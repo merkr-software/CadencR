@@ -6,6 +6,7 @@ import type { PrThreadLine, ReviewNavigationTarget } from "@/lib/pr-review-threa
 import { useSetting } from "@/hooks/useSetting";
 import { useTheme } from "@/hooks/useTheme";
 import { GIT_DIFF_VIEW_MODE_KEY, parseGitDiffViewMode } from "@/lib/git-diff-view-mode";
+import { GuideMoment } from "@/components/guides/GuideMoment";
 import { DiffLayout } from "./DiffLayout";
 import { FoldedFoldersNotice } from "./FoldedFoldersNotice";
 import { GitDiffToolbar } from "./GitDiffToolbar";
@@ -192,7 +193,12 @@ function LoadedDiffViewer(props: LoadedDiffViewerProps) {
       </div>
     );
   }
-  return <DiffViewerLayout data={data} fileList={fileList} tree={tree} content={content} />;
+  return (
+    <>
+      <GuideMoment id="review-changes" />
+      <DiffViewerLayout data={data} fileList={fileList} tree={tree} content={content} />
+    </>
+  );
 }
 
 /** No file has a diff: nothing changed, or only `folded` folders did. */

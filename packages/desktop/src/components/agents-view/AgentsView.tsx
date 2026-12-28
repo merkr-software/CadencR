@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactElement } from "react";
+import { useGuideMoment } from "@/lib/guides/useGuideMoment";
 import { useElementSize, type ElementSize } from "@/hooks/useElementSize";
 import {
   computeMap,
@@ -43,6 +44,9 @@ export function AgentsView(): ReactElement {
   const filter = useAgentsFilterSets(chips, isBrowsing);
   const screen = useAgentsScreen(data, filter.sets);
   const { shown, activeId, zoomedId } = screen;
+  // Not over an agent that waits for an answer.
+  const isCalled = activeId !== null && screen.calling.includes(activeId);
+  useGuideMoment("agents-grids", data.isReady && !isComposing && !isCalled);
   const isZoomed = zoomedId !== null;
   const columns = useGridColumns();
   const size = useElementSize(areaRef);

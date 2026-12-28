@@ -6,6 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { watchSize } from "@/hooks/useContentOverflow";
 import { scrollEdgeFade, useScrollEdges } from "@/hooks/useScrollEdges";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useAgentsViewStore } from "@/stores/agents-view-store";
 import { gridTitle } from "./grid-gestures";
@@ -41,7 +42,10 @@ export const GridTabs = memo(function GridTabs({
   const newKeys = useShortcutKeys("agents-new-grid");
   const newLabel = t("agents.view.grids.create", "New grid");
   return (
-    <div className="titlebar-no-drag flex min-w-28 shrink items-center gap-1">
+    <div
+      {...guideAnchor("agents.grids")}
+      className="titlebar-no-drag flex min-w-28 shrink items-center gap-1"
+    >
       <ToggleGroup
         ref={ref}
         type="single"

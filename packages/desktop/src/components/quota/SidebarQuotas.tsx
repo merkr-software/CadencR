@@ -31,6 +31,7 @@ import { formatLeft, quotaWindowLabel } from "@/lib/quota/quota-text";
 import { QUOTA_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
 import { cn } from "@/lib/utils";
 import { availableCatalogProviders } from "@/shared/models";
+import { useGuideMoment } from "@/lib/guides/useGuideMoment";
 import { QuotaDetails } from "./QuotaDetails";
 import { QuotaStrip } from "./QuotaStrip";
 import { SidebarLimitPicker } from "./SidebarLimitPicker";
@@ -179,6 +180,7 @@ function ProviderQuotaMark({
 function QuotaFigure({ shown, blocked }: ShownWindow): ReactElement {
   const { i18n } = useUiTranslation();
   const level = shown?.level;
+  useGuideMoment("usage-limits", level !== undefined);
   return (
     <>
       <span style={level && level !== "ok" ? { color: QUOTA_TONE[level] } : undefined}>

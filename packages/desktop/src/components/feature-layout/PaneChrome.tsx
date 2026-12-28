@@ -7,6 +7,7 @@ import type { LayoutLeaf, TabKind } from "@/stores/feature-layout-schema";
 import { useAutoLayoutStore } from "@/stores/auto-layout-store";
 import { scrollStripWithWheel } from "@/lib/scroll-strip-with-wheel";
 import { cn } from "@/lib/utils";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 
 import { AutoLayoutToggle } from "./AutoLayoutToggle";
 import { LayoutMenu } from "./LayoutMenu";
@@ -285,6 +286,7 @@ function PaneTabs({
     >
       <TabsList
         ref={listRef}
+        {...guideAnchor("layout.tabs")}
         className="flex-1 overflow-x-auto overflow-y-hidden border-b-0 [scrollbar-width:none]"
         onWheel={scrollStripWithWheel}
       >

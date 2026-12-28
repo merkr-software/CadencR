@@ -5906,6 +5906,20 @@
           },
           "label": "Plugins",
           "description": "Was du zu Cadencr hinzufügst, hier erstellt oder installiert: Tabs in Unterhaltungen, Seiten in der Seitenleiste, Agentenanbieter, Themes. Tabs und Seiten sehen nur, was du erlaubst, und öffnen sich nur in der Desktop-App."
+        },
+        "guides": {
+          "label": "Anleitungen",
+          "description": "Kurze Erklärungen direkt an der Oberfläche. Hier kannst du sie alle noch einmal ansehen.",
+          "entries": {
+            "show-guides": {
+              "label": "Anleitungen anzeigen",
+              "keywords": "tour, tutorial, einführung, hilfe, tipps, neuigkeiten, ausschalten, deaktivieren"
+            },
+            "all-guides": {
+              "label": "Alle Anleitungen",
+              "keywords": "tour, tutorial, einführung, hilfe, tipps, neuigkeiten, wiederholen"
+            }
+          }
         }
       },
       "notifications": {
@@ -11539,6 +11553,218 @@
         "stopGoalHint": "Ziel stoppen",
         "dismiss": "Ausblenden",
         "dismissHint": "Dieses Ziel ausblenden"
+      }
+    },
+    "guides": {
+      "worktrees": {
+        "title": "Ein Worktree pro Unterhaltung",
+        "description": "Wo ein Agent arbeitet und wie mehrere gleichzeitig dasselbe Projekt ändern.",
+        "isolation": {
+          "title": "Gib jedem Agenten seine eigene Kopie",
+          "body": "Ein Worktree ist ein separater Ordner deines Projekts mit eigenem Branch. Agenten arbeiten nebeneinander, ohne die Dateien der anderen oder deine anzufassen."
+        },
+        "branch": {
+          "title": "Wähle den Ausgangspunkt",
+          "body": "Der neue Branch geht von diesem aus. Du prüfst die Änderungen und führst sie zusammen, wenn du so weit bist."
+        }
+      },
+      "agentsGrids": {
+        "title": "Mehrere Agenten nebeneinander",
+        "description": "Verfolge und beantworte mehrere ganze Unterhaltungen auf einmal, in Rastern, die du zusammenstellst.",
+        "grids": {
+          "title": "Deine Agenten in Rastern",
+          "body": "Das erste Raster füllt sich von selbst mit den Agenten, die arbeiten oder auf dich warten. Füge eigene Raster für ein Projekt oder eine Mission hinzu."
+        },
+        "compose": {
+          "title": "Wähle, wer in einem Raster ist",
+          "body": "Wähle Unterhaltungen einzeln aus oder folge einem ganzen Projekt: Seine Agenten kommen ins Raster, sobald sie zu arbeiten beginnen."
+        },
+        "layout": {
+          "title": "Ordne sie an, wie du willst",
+          "body": "Als Raster, in Spalten über die volle Höhe oder ein Agent groß und die anderen daneben. Jedes Raster behält seine Anordnung."
+        }
+      },
+      "card": {
+        "label": "Anleitung",
+        "close": "Anleitung schließen",
+        "progress": "Schritt {{current}} von {{total}}",
+        "back": "Zurück",
+        "done": "Verstanden",
+        "next": "Weiter",
+        "disable": "Keine Anleitungen anzeigen",
+        "disabledToast": "Anleitungen sind ausgeschaltet. Du kannst sie unter Einstellungen → Anleitungen wieder einschalten."
+      },
+      "settings": {
+        "loadError": "Deine Einstellungen für Anleitungen konnten nicht geladen werden. Du kannst die Anleitungen trotzdem ansehen.",
+        "automatic": {
+          "title": "Automatische Anleitungen",
+          "label": "Anleitungen anzeigen",
+          "description": "Wenn du etwas Neues zum ersten Mal verwendest"
+        },
+        "list": {
+          "title": "Alle Anleitungen",
+          "desktopOnly": "Anleitungen gibt es vorerst nur in der Desktop-Ansicht.",
+          "filter": "Anleitung suchen",
+          "noMatch": "Keine Anleitung passt zu „{{query}}“."
+        }
+      },
+      "list": {
+        "showMe": "Zeigen",
+        "replay": "Noch einmal",
+        "seen": "Gesehen",
+        "newIn": "Neu in {{version}}",
+        "stepCount_one": "{{count}} Schritt",
+        "stepCount_other": "{{count}} Schritte"
+      },
+      "whatsNew": {
+        "title": "Neue Anleitungen",
+        "firstUse": "Sie öffnen sich auch, wenn du die Funktion zum ersten Mal verwendest, und bleiben unter Einstellungen → Anleitungen verfügbar.",
+        "inSettings": "Sie bleiben unter Einstellungen → Anleitungen verfügbar."
+      },
+      "tour": {
+        "start": "Neuigkeiten entdecken",
+        "progress": "Neuigkeiten · {{current}} von {{total}}",
+        "finish": "Beenden",
+        "next": "Nächste Anleitung",
+        "left_one": "Noch {{count}} Anleitung zu entdecken",
+        "left_other": "Noch {{count}} Anleitungen zu entdecken",
+        "showLeft": "Anzeigen",
+        "openError": "Die Anleitungen konnten nicht geöffnet werden"
+      },
+      "groups": {
+        "start": "Einen Agenten starten",
+        "follow": "Deinen Agenten folgen",
+        "review": "Ihre Arbeit prüfen",
+        "devices": "Auf deinen anderen Geräten"
+      },
+      "openError": "Die Anleitung konnte nicht geöffnet werden",
+      "modeModel": {
+        "title": "Autonomie und Modell",
+        "description": "Wie viel ein Agent allein tun darf und welches Modell die Arbeit macht.",
+        "mode": {
+          "title": "Bestimme, wie viel er allein tut",
+          "body": "Von der Rückfrage vor jeder Änderung bis zum Arbeiten ohne Pause. Du kannst jederzeit wechseln."
+        },
+        "model": {
+          "title": "Wähle das Modell für die Aufgabe",
+          "body": "Ein leichtes Modell antwortet schnell und kostet weniger, ein großes kommt bei schwierigen Aufgaben weiter. Bei manchen wählst du auch, wie lange sie nachdenken."
+        }
+      },
+      "promptSyntax": {
+        "title": "Mehr als Text in einer Nachricht",
+        "description": "Verweise auf Dateien und andere Unterhaltungen, oder rufe einen Skill auf.",
+        "mentions": {
+          "title": "Verweise auf eine Datei oder Unterhaltung",
+          "body": "Tippe @, um eine Datei zu wählen, oder @@ für eine andere Unterhaltung. Der Agent weiß genau, wovon du sprichst."
+        },
+        "skills": {
+          "title": "Rufe einen Befehl oder Skill auf",
+          "body": "Tippe /, um alle zu sehen. Die mit /cadencr: am Anfang holen andere Agenten dazu: um die Arbeit zu prüfen, aufzuteilen oder zu übernehmen."
+        }
+      },
+      "council": {
+        "title": "Mehrere Modelle, eine Aufgabe",
+        "description": "Lass sie über eine Frage debattieren oder um dieselbe Aufgabe wetteifern.",
+        "debate": {
+          "title": "Berufe einen Rat ein",
+          "body": "Beginne deine Nachricht mit /cadencr:council. Die gewählten Modelle antworten, lesen und kritisieren einander, dann bekommst du ein gemeinsames Fazit."
+        },
+        "race": {
+          "title": "Oder starte ein Rennen",
+          "body": "Mit /cadencr:race erledigt jedes Modell dieselbe Aufgabe in seinem eigenen Worktree. Du vergleichst die Ergebnisse und behältst das beste."
+        }
+      },
+      "steer": {
+        "title": "Einem arbeitenden Agenten schreiben",
+        "description": "Korrigiere sofort seinen Kurs oder bereite den nächsten Schritt vor.",
+        "send": {
+          "title": "Lenke ihn um oder reihe das Nächste ein",
+          "body": "Schick eine Nachricht, während ein Agent arbeitet: Er liest sie unterwegs und passt sich an. Soll sie warten, bis er fertig ist, stell sie in die Warteschlange."
+        }
+      },
+      "forMe": {
+        "title": "Wer auf dich wartet",
+        "description": "Fragen, fertige Arbeiten und Fehler, in einer Liste für alle deine Projekte.",
+        "list": {
+          "title": "Du bist dran, in einer Liste",
+          "body": "Wenn ein Agent etwas fragt, fertig wird oder scheitert, rückt seine Unterhaltung in der Seitenleiste nach oben, die dringendste zuerst."
+        }
+      },
+      "rowDetails": {
+        "title": "Eine Unterhaltung auf einen Blick",
+        "description": "Ihre Aufgaben, Änderungen und ihr Verbrauch, ohne sie zu öffnen.",
+        "hover": {
+          "title": "Fahr über eine Unterhaltung, um hineinzusehen",
+          "body": "Du siehst den Stand ihrer Aufgaben, die letzten Nachrichten, die Änderungen sowie Prozessor- und Speicherverbrauch, ohne deine zu verlassen."
+        }
+      },
+      "usageLimits": {
+        "title": "Was von deinem Tarif übrig ist",
+        "description": "Behalte deine Nutzungslimits im Blick und mach nach einer Zurücksetzung weiter.",
+        "strip": {
+          "title": "Deine Limits, immer im Blick",
+          "body": "Fahr über eine Anzeige, um Details zu sehen und das gezeigte Limit zu wählen. Stoppt ein Limit eine Unterhaltung, kannst du sie nach der Zurücksetzung fortsetzen lassen."
+        }
+      },
+      "reviewChanges": {
+        "title": "Prüfen, was ein Agent geändert hat",
+        "description": "Lies seine Änderungen, kommentiere eine Zeile, dann committe oder öffne einen Pull Request.",
+        "views": {
+          "title": "Sieh jede Änderung",
+          "body": "Lies, was noch nicht committet ist, oder alles, was der Branch hinzufügt, bevor es jemand anderes tut."
+        },
+        "comment": {
+          "title": "Kommentiere direkt eine Zeile",
+          "body": "Zeig auf eine Zeile und klick auf +, um zu sagen, was nicht stimmt. Schick deine Kommentare zusammen ab, und der Agent bessert nach."
+        },
+        "actions": {
+          "title": "Commit, Push, Pull Request",
+          "body": "Dieser Button bietet immer den nächsten Schritt an. Der Pfeil daneben öffnet alle anderen."
+        }
+      },
+      "tabs": {
+        "title": "Alles neben der Unterhaltung",
+        "description": "Terminal, Änderungen, Browser und Dateien, in Tabs, die du teilen kannst.",
+        "tools": {
+          "title": "Jede Unterhaltung hat eigene Werkzeuge",
+          "body": "Alle arbeiten dort, wo der Agent arbeitet. Zieh einen Tab an einen Bildschirmrand, um zwei nebeneinander zu behalten."
+        },
+        "auto": {
+          "title": "Lass den Bildschirm dem Agenten folgen",
+          "body": "Mit dem automatischen Layout öffnet sich eine Seite neben der Unterhaltung, statt sie zu verdecken."
+        }
+      },
+      "browser": {
+        "title": "Zeig dem Agenten, was du siehst",
+        "description": "Öffne deine App neben der Unterhaltung und zeig, was sich ändern soll.",
+        "app": {
+          "title": "Öffne deine App hier",
+          "body": "Gib die lokale Adresse oder eine beliebige Website ein. Du siehst die Änderungen des Agenten auf der Seite, direkt neben der Unterhaltung."
+        },
+        "comment": {
+          "title": "Zeig, was sich ändern soll",
+          "body": "Klick auf ein Element der Seite und schreib, was nicht stimmt. Der Agent erhält deine Worte mit genau diesem Element."
+        }
+      },
+      "machines": {
+        "title": "Mehrere Rechner, eine App",
+        "description": "Kopple einen anderen Rechner und starte und verfolge seine Agenten von hier aus.",
+        "pair": {
+          "title": "Kopple einen anderen Rechner",
+          "body": "Installiere CadencR auch dort und verbinde beide mit einem Code. Seine Unterhaltungen erscheinen neben deinen in der Seitenleiste."
+        },
+        "run": {
+          "title": "Starte dort einen Agenten",
+          "body": "Bei einer neuen Unterhaltung wählst du dann, auf welchem Rechner sie läuft. Du verfolgst und beantwortest sie von hier aus, wie die anderen."
+        }
+      },
+      "phone": {
+        "title": "Deine Agenten auf dem Handy",
+        "description": "Antworte Agenten und starte neue, wenn du nicht am Rechner bist, während sie dort weiterarbeiten.",
+        "pair": {
+          "title": "Nimm deine Agenten mit",
+          "body": "Schalte den Fernzugriff ein und scanne den Code mit deinem Handy. Die Agenten bleiben auf diesem Rechner; du antwortest ihnen von überall, wo er erreichbar ist."
+        }
       }
     }
   }
