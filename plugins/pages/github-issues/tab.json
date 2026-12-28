@@ -3,7 +3,7 @@
   "kind": "tab",
   "id": "github-issues",
   "name": "GitHub",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read, review and merge the pull requests of your projects, answer their issues, and have agents work on both.",
   "icon": "icon.svg",
   "api_version": 1,
