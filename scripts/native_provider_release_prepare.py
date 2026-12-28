@@ -76,6 +76,11 @@ RELEASE_NOTES = {
         "Publish verified marketplace listing media (official Cursor icon and screenshots) "
         "for the marketplace-v2-media catalog channel."
     ),
+    ("cursor", "0.1.6"): (
+        "Replace the todo list cleanly when Cursor sends merge:false instead of mixing old and new items, "
+        "rely on live ACP plan updates in CadencR 0.18.0, rebuild todo state on session/load, "
+        "and refresh Rust dependencies to clear transitive advisories."
+    ),
     ("antigravity", "0.1.1"): (
         "Allow empty Antigravity plugins directories, disabled plugin entries, and local file:// folder project resources "
         "during MCP inventory verification so Auto-mode one-time approval for attached CadencR MCP tools succeeds cleanly. "
@@ -95,6 +100,12 @@ RELEASE_NOTES = {
     ("antigravity", "0.1.4"): (
         "Publish verified marketplace listing media (official Google Antigravity icon and screenshots) "
         "for the marketplace-v2-media catalog channel."
+    ),
+    ("antigravity", "0.1.5"): (
+        "Report failed agy turns as real JSON-RPC errors instead of normal replies, "
+        "map agy 1.5.16+ update_steps calls to the CadencR todo list (excluding subagents), "
+        "report account plan limits via agy usage --json on agy 1.5.22+ for CadencR 0.18.0, "
+        "and refresh Rust dependencies to clear transitive advisories."
     ),
 }
 

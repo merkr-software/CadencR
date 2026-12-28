@@ -1,0 +1,189 @@
+---
+title: "CadencR v0.18.0: across your machines"
+date: 2026-12-28
+summary: "Our largest release yet: pair machines into a peer-to-peer mesh, compose live grids of agents, build workspace-wide custom pages, track goals and plan limits with auto-resume, pit models against each other with council and race, and enjoy deep polish everywhere."
+author: "Raphaël - RLE - Le Minor"
+tags: ["release", "mesh", "agents", "plugins", "performance", "polish"]
+---
+
+import DocScreenshot from "@/components/docs/DocScreenshot.astro";
+import announcement from "../../../../../docs/changelog/v0.18.0/across-your-machines.png";
+import meshRunsOnScreenshot from "@/assets/news/v0.18.0/mesh-runs-on.webp";
+import agentsGridsScreenshot from "@/assets/news/v0.18.0/agents-grids.webp";
+import githubPageScreenshot from "@/assets/news/v0.18.0/github-page.webp";
+import agentGoalScreenshot from "@/assets/news/v0.18.0/agent-goal.webp";
+import planLimitsScreenshot from "@/assets/news/v0.18.0/plan-limits.webp";
+import councilWizardScreenshot from "@/assets/news/v0.18.0/council-wizard.webp";
+import composerMarkdownScreenshot from "@/assets/news/v0.18.0/composer-markdown.webp";
+import sidebarDetailsScreenshot from "@/assets/news/v0.18.0/sidebar-details.webp";
+import processesScreenshot from "@/assets/news/v0.18.0/processes.webp";
+import projectSettingsScreenshot from "@/assets/news/v0.18.0/project-settings.webp";
+
+<DocScreenshot
+  src={announcement}
+  preserveSource
+  alt="CadencR v0.18.0 announcement showing three minimal machine tiles linked by glowing emerald mesh lines on dark graphite"
+  caption="Across your machines, with deep polish everywhere."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+**CadencR v0.18.0 is available now. With more than 400 commits since v0.17.3, it is our largest release yet, centered on working across paired machines alongside a rebuilt Agents page, custom plugin pages, visible goals, plan limits with auto-resume, multi-model skills, and deep polish across every workflow.**
+
+Until now, your workspace lived on one computer at a time. In v0.18.0, CadencR connects the machines you already own into a direct peer-to-peer mesh while upgrading almost every part of the daily desktop and mobile experience.
+
+## Work across paired machines
+
+Every CadencR installation, whether the desktop app on your laptop, a workstation at home, or a headless `cadencr serve` host, is now a **machine**. Pair them directly in **Settings → Machines** using a one-time code (or `cadencr pair --machine` and `cadencr pair --join` on servers) with no central server in between. Paired machines sync transitively, authenticate each other with pinned X25519 machine keys and exact-origin TLS pinning, and propagate device and machine revocations everywhere.
+
+Projects match across machines by their normalized Git remote and clone on demand when a machine does not have a repository yet. You can also clone any repository directly from **Add Project → Clone from a URL**.
+
+<DocScreenshot
+  src={meshRunsOnScreenshot}
+  preserveSource
+  alt="CadencR workspace showing a conversation from paired machine Studio Linux in the unified sidebar alongside the open Runs on menu listing Auto, MacBook, and Studio Linux"
+  caption="Follow every machine's conversations in one sidebar and pick where a new task runs, or let Auto choose."
+/>
+
+- **One sidebar, full remote piloting:** Conversations from every paired machine appear together under their shared project (with a new **Machine** grouping view and row badges). Open a remote conversation and drive it with full composer parity: prompts, attachments, queued follow-ups, slash commands, model and permission controls, approval gates, and desktop notifications. Local-only panes such as Terminal, Editor, and Git stay visible and greyed out, telling you which machine hosts them.
+- **Smart Auto placement and synced preferences:** Pick a specific machine in **Runs on**, or leave it on **Auto** to rank online machines by your project's preferred machine (synced across all machines in **Project Settings → General**), repository availability, current agent load, and AC power.
+- **Offline launch queue and machine-targeted schedules:** Offline machines remain selectable. Sending queues the launch locally and delivers it once when that machine comes back online. Schedules can target a specific machine or **Auto** too.
+- **Cross-machine handoff and delegation:** `/cadencr:handoff`, `/cadencr:review`, `/cadencr:rescue`, and `/cadencr:parallelize` can spawn and follow sessions on another machine, relaying permission gates and turn results cleanly back to the caller.
+
+Read the [Work across machines guide](/docs/machines/) for setup, pairing, and placement details.
+
+## A rebuilt Agents page with composable grids
+
+Monitoring five or ten active agents in a single scrolling list makes it easy to lose track of who needs attention. v0.18.0 rebuilds the **Agents** page into a split-view multi-agent cockpit built around **composable grids**.
+
+<DocScreenshot
+  src={agentsGridsScreenshot}
+  preserveSource
+  alt="Rebuilt CadencR Agents page in the One large, the others beside it layout, showing one wide active conversation on the left beside three stacked panes with inline permission and question prompts, custom grid tabs Active, Currency launch, and payments-api, and the attention minimap"
+  caption="Watch an entire mission or project side by side, answer permission and question prompts inline, and keep custom grids for each focus area."
+/>
+
+- **Three stable layouts:** Switch between **Grid**, **Columns**, and **One large, the others beside it**, drag dividers to resize, swap panes by their titles, and double-click any title to enlarge it (`Esc` restores). Panes stay in fixed positions until you click **Tidy up** (with Undo), and each pane's composer opens as an overlay so replying never jumps the transcript.
+- **Custom grids and live groups:** Alongside the automatic **Active** grid, create named grids that mix manually picked conversations with live followed groups (a mission, a project, a state, a provider, or any search). Populate grids from **Compose** mode beside a live layout preview, drag panes onto tabs, or right-click any conversation or project to **Open in a grid**.
+- **Built for rapid triage:** Filter straight to waiting or unread agents with **For me**, jump across off-screen waiting panes via the color-coded minimap, search with plain chips, and navigate entirely from the keyboard with dedicated `⌘⌥` / `Ctrl+Alt` shortcuts.
+
+See the [Agents page guide](/docs/unified-agent-list/) for layouts and shortcuts.
+
+## Custom pages, multi-part plugins, and the GitHub page
+
+Plugins are no longer limited to tabs inside a single conversation. In v0.18.0, plugins can contribute persistent workspace-wide **custom pages** (`contributes.page`) with their own sidebar entry, keeping their state alive as you switch between conversations.
+
+Custom pages support user-chosen origins with origin-bound secrets (relayed by the service without exposing credentials to page code), safe conversation preparation with isolated external ticket context, private agent PR review findings (`project_report_review_findings`), and supervised long-running commands or tunnels shown with live output and Stop controls. **Settings → Plugins** also unifies management into one card per plugin and scaffolds **multi-part plugins** combining tabs, pages, providers, and themes, with shared per-plugin permissions, immediate consent and activation when installing marketplace pages, and custom tab status indicators surfaced right on sidebar rows.
+
+<DocScreenshot
+  src={githubPageScreenshot}
+  preserveSource
+  alt="Official GitHub custom page reviewing pull request 142 with a file list, inline diff, and a private agent finding marked Agent, only you see this alongside Add to my review and Dismiss buttons"
+  caption="The official GitHub page plugin in action: inspect pull requests across your projects and promote private agent review findings into your own review."
+/>
+
+As our flagship example of a custom page, the official **GitHub** page (`github-issues`, shipping to the Marketplace alongside v0.18.0) brings pull requests and issues from all of your workspace repositories into one sidebar entry. Review diffs side-by-side or unified with viewed checkboxes, line comments, and native merge confirmations, or send any issue or pull request to an agent whose findings appear privately beside the diff until you choose **Add to my review**.
+
+Read the [Workspace pages guide](/docs/workspace-pages/) to see how pages work and how to build your own.
+
+## Visible agent goals and plan limits with auto-resume
+
+Long-running tasks are easier to steer when you can see both what an agent is trying to finish and how much room remains on your plan.
+
+- **Visible goals above the composer:** Active goals (`Running`, `Waiting`, `Paused`, `Blocked`, `Usage limit reached`, `Budget used up`, or `Reached`) now appear directly above the composer with token usage, elapsed time, and provider-supported **Pause**, **Resume**, and **Stop** actions (`⌘⌥G` / `Ctrl+Alt+G`). Codex goals are supported in full, Claude Code goals work alongside the new `project_set_goal` MCP tool so Claude can set a goal when you ask, and ACP connectors can plug into the same contract.
+
+<DocScreenshot
+  src={agentGoalScreenshot}
+  preserveSource
+  alt="CadencR conversation showing a Goal Running bar directly above the composer while Claude Code verifies tests for an active /goal objective"
+  caption="Keep an active goal in view above the composer with live status, elapsed time, and quick Pause, Resume, or Stop controls."
+/>
+
+- **Plan limits and opt-in auto-resume:** Track remaining usage limits for Claude Code, Codex, and compatible provider connectors directly in the sidebar above **Settings**. Hover any figure to inspect every window and reset countdown, pick which window stays visible in the sidebar (with a red warning dot if another limit on the same models is reached), and hide individual accounts under **Settings → Usage → Plan limits**. When a usage limit interrupts a turn, an opt-in **Usage limit reached** card above the composer offers **Resume after the reset**, creating a one-time schedule that cancels automatically if you reply first.
+
+<DocScreenshot
+  src={planLimitsScreenshot}
+  preserveSource
+  alt="CadencR sidebar footer showing live Claude and Codex usage percentages with the open Claude limits popover detailing 5-hour and weekly windows, reset times, and the Shown in the sidebar selector"
+  caption="Inspect every quota window from the sidebar footer and choose which limit stays visible."
+  maxWidthClass="mx-auto max-w-sm"
+/>
+
+Check the [Usage and limits guide](/docs/usage-stats/) for provider coverage and schedule behavior.
+
+## Pit models against each other with `/cadencr:council` and `/cadencr:race`
+
+When a design question is hard or an implementation has real trade-offs, one model is not always enough. v0.18.0 adds two multi-model orchestration skills:
+
+- **`/cadencr:council`** sends the same question to multiple models in read-only sessions, runs anonymized critique rounds where each member reviews the others without seeing model names, and synthesizes agreements, remaining disagreements, and a final recommendation.
+- **`/cadencr:race`** gives the same coding task to multiple models in isolated Git worktrees, lets them anonymously review each other's solutions, runs shared checks across every candidate, and recommends a winner. Nothing is merged until you pick one.
+
+<DocScreenshot
+  src={councilWizardScreenshot}
+  preserveSource
+  alt="Composer wizard for /cadencr:council configured with Claude, Codex GPT-6.3-Astra, and OpenCode, displaying read-only enforcement badges, a rounds counter, and a live 3 agents times 2 rounds equals 6 turns preview"
+  caption="Mix models across providers, pick the number of rounds, check each member's read-only guard, and see the turn count before launching."
+/>
+
+Both skills share a multi-member wizard with saved per-skill defaults, no upper cap on members or rounds, and new `read_only` and `follow.stop` capabilities in `project_spawn_session` so stopped children report back cleanly instead of blocking the parent. See the [Prompting guide](/docs/prompting/) for flags and examples.
+
+## A redesigned composer, deeper visibility, and polish everywhere
+
+Beyond the headline features, v0.18.0 packs dozens of medium features, speedups, and quality-of-life refinements that you feel on every turn.
+
+### Redesigned prompt composer and live Markdown
+
+`@file`, `@@conversation`, and `/command` (`$skill`) now render as uniform compact tokens across drafts, sent messages, queues, history, and sticky prompts, quoting file paths with spaces and dating `@@` suggestions. The composer styles Markdown live with dimmed syntax marks and `Shift+Enter` list continuation, copying sent prompts preserves their exact Markdown source, `/` groups results cleanly with a side detail pane on wide composers, every composer control carries consistent shortcut tooltips, and `⌘⇧D` (`Ctrl+Shift+D`) opens the starting branch picker right from the keyboard before your first prompt.
+
+<DocScreenshot
+  src={composerMarkdownScreenshot}
+  preserveSource
+  alt="CadencR prompt composer showing live dimmed Markdown syntax for bold text and inline code alongside compact TypeScript file reference chips"
+  caption="Live Markdown styling and uniform file, conversation, and command tokens from draft to sent message."
+/>
+
+### Conversation details popover and per-conversation CPU and memory
+
+Hover or focus any sidebar conversation row (or long-press on phones) to open a single **conversation details** panel showing status, pending gates, todo progress, your and the agent's latest messages, diff and PR checks, listening ports, plugin indicators, and live CPU and memory usage across the agent, terminals, and detached worktree processes.
+
+<DocScreenshot
+  src={sidebarDetailsScreenshot}
+  preserveSource
+  alt="Sidebar conversation details popover displaying status, the agent's and user's latest messages, branch diff stats, active local port, shell count, browser tab, and live CPU and memory usage"
+  caption="Inspect status, latest messages, diff counts, active ports, and resource use without leaving your current conversation."
+/>
+
+For a workspace-wide view, the new **Settings → Processes** page lists every process spawned by your conversations (including archived ones, with CLI arguments stripped for privacy) grouped by conversation or flat, sortable by CPU or memory, with live filtering by project, conversation, process, or PID and dedicated **Expand all** and **Collapse all** buttons.
+
+<DocScreenshot
+  src={processesScreenshot}
+  preserveSource
+  alt="CadencR Settings Processes page showing total CPU and memory usage broken down per conversation and individual terminal and agent processes"
+  caption="Spot runaway builds or forgotten dev servers immediately in Settings → Processes."
+/>
+
+### Rebuilt Project Settings and live launch timeline
+
+**Project Settings** has been rebuilt with the same navigation rail and pages as App Settings (**General**, **Git & Automation**, **Worktrees**, **Custom actions**, **Editor Tooling**, and **Publication**), flushing pending edits on close, grouping worktrees by active, archived, and unlinked conversations, and surfacing your project's synced **Preferred machine** right under **General**.
+
+<DocScreenshot
+  src={projectSettingsScreenshot}
+  preserveSource
+  alt="Rebuilt CadencR Project Settings dialog with a left navigation rail showing General, Git and Automation, Worktrees, Custom actions, and Editor Tooling alongside color, project icon, and Preferred machine controls"
+  caption="Project Settings now shares the same rail-and-pages layout as App Settings, including synced preferred machine placement."
+/>
+
+Starting a new conversation also draws a branch-style **launch timeline** inside the transcript (synced with the header badge) showing worktree creation, each setup command with live output, and agent startup before folding into a single expandable line once the agent answers. Setup runs persist across reloads and devices, and forked conversations no longer re-run the source's setup scripts.
+
+### More improvements across the workspace
+
+- **Illustrated in-app guides:** New contextual cards appear on the control they explain without stealing focus the first time you meet a new concept (covering v0.18.0's headline features plus nine core existing capabilities), with a post-update tour in **What's new** and searchable replay or disable controls in **Settings → Guides**.
+- **Unified todo progress on by default:** Todo tools are re-enabled on Claude Code, `update_plan` is enabled on Codex (without subagents overwriting the parent list), live ACP `plan` updates render during turns, and sidebar todo counts are on by default across presets except **Focus**, with synchronized counts and a capped, auto-scrolling composer task list.
+- **Faster everywhere:** 2 to 5x faster `regex` file content search with Unicode matching, 4-thread project tree walks and Quick Open, faster background Git reads on macOS, cached and parallel commit graph sizing, incremental diff hashing, single Git stats fetches per opened conversation, deferred off-screen diffs, shield-layer modals that open without restyling the DOM, disabled SQLite global memory stats, and indexed DB and MCP queries.
+- **Zero-jump transcripts and upgraded visuals:** A custom end-anchored virtualized transcript, natural local image sizes in history, cached visual heights, and uniform header heights eliminate scroll jumps on desktop and iOS. Images, diagrams, charts, and visuals share non-overlapping top toolbars, and the image lightbox browses every image across the entire conversation with pointer-centered pinch and wheel zoom.
+- **Clearer errors, retries, and Codex MCP speed:** Compact provider-first error rows, inline retry cursors, automatic Claude Code recovery after transient API failures (up to 3 attempts), descriptive Codex and OpenCode 1.x retry reasons, and annotated plus pre-approved trusted CadencR MCP tools that eliminate ~3-second Codex Auto Review pauses.
+- **Richer MCP tools and Marketplace polish:** Agents can list, rename, label, archive, and unarchive conversations across projects, read outcomes and changed files for up to 20 sessions in bulk, and read descriptive settings catalogs to configure the sidebar. External MCP servers show official MCP Registry logos, the sidebar Marketplace badge jumps straight to **Updates**, long relayed child replies fold cleanly, and gate notifications describe what the gate actually asks.
+- **~12,200 translation fixes and everyday bug fixes:** A complete human-quality audit across German, Spanish, French, Japanese, and Brazilian Portuguese, calendar-based seasonal events (retiring the Christmas snowfall and garland), expanded opt-in usage analytics (prompting only users who previously opted in before sending v2 events), fixes for corrupted streamed tool JSON fragments, macOS concurrent terminals, LSP crash recovery, remote phone HTML visuals and iOS edge swipes, and updated `serde_json`, `rustix`, `domutils`, `es-toolkit`, and `axios` dependencies.
+
+**CadencR v0.18.0 is available now.** [Download the release or read the complete changelog](https://github.com/merkr-software/CadencR/releases/tag/v0.18.0).
