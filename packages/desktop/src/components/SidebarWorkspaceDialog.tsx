@@ -125,7 +125,12 @@ export function SidebarWorkspaceDialog({
       <DialogContent
         className="sm:max-w-md"
         onOpenAutoFocus={(event) => {
-          if (phone) event.preventDefault();
+          if (!phone) return;
+          event.preventDefault();
+          // Start inside the dialog without opening the phone's keyboard.
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus({ preventScroll: true });
+          }
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();

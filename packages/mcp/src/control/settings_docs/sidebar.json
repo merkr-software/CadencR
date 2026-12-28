@@ -327,7 +327,8 @@
       "description": "What stays visible when the sidebar is collapsed.",
       "values": {
         "conversations": "Every conversation with something going on",
-        "attention": "Only conversations waiting on you"
+        "attention": "Only conversations waiting on you",
+        "zen": "Move the pointer to the left edge to reveal the floating sidebar on desktop"
       },
       "interactions": "Shows only while the sidebar is collapsed (sidebar_collapsed, or sidebar_auto_collapse in a narrow window)."
     },
@@ -359,6 +360,10 @@
     "sidebar_active_view": {
       "description": "The id of the saved view shown below the blocks, or \"\" for none.",
       "interactions": "Must be an id of sidebar_views. While a view shows, sidebar_lens has no effect."
+    },
+    "sidebar_workspaces": {
+      "description": "Sidebar workspaces as a JSON object with workspaces and projectWorkspaceIds. Each workspace has a unique id, a name and optional icon, defaultModel, defaultProfile, lightThemeId and darkThemeId. A defaultModel contains providerId and modelId. A defaultProfile contains providerId and profileId.",
+      "interactions": "Keep the workspace with id default. projectWorkspaceIds maps project IDs to workspace IDs. Unassigned projects appear in Default. Pins follow their project when it moves."
     },
     "sidebar_conversation_order": {
       "description": "The order conversations were dragged into: a JSON array of feature ids (feature_id, not session_id).",

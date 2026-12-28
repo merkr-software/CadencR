@@ -192,6 +192,7 @@ describe("global sidebar collapse", () => {
       http.get(`${API_BASE_URL}/api/workspace/settings/custom_tab_replacements`, () =>
         HttpResponse.json({ value: null }),
       ),
+      http.get(`${API_BASE_URL}/api/plugin-tabs`, () => HttpResponse.json([])),
     );
     const setBrowserSuppressed = vi.fn(() => Promise.resolve());
     setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });

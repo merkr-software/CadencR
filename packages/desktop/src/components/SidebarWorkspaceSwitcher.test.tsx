@@ -80,7 +80,9 @@ describe("SidebarWorkspaceSwitcher", () => {
     await user.click(await screen.findByRole("button", { name: "Workspace settings" }));
     const settings = await screen.findByRole("dialog", { name: "Workspace settings" });
     expect(screen.queryByRole("dialog", { name: "Workspaces" })).not.toBeInTheDocument();
-    expect(within(settings).getByRole("textbox", { name: "Workspace name" })).not.toHaveFocus();
+    await waitFor(() => expect(settings).toHaveFocus());
+    await user.tab();
+    expect(within(settings).getByRole("textbox", { name: "Workspace name" })).toHaveFocus();
 
     for (const [field, choice] of [
       ["Default profile", "Work profile"],

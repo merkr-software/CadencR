@@ -6,12 +6,12 @@ import { PhoneMenuAttentionDot } from "@/components/PhoneMenuAttentionDot";
 import { SeasonModeButton } from "@/components/season/SeasonModeButton";
 import { useDockedSidebar } from "@/hooks/useDockedSidebar";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { useSidebarRailMode } from "@/hooks/useSidebarRailMode";
 import { useTrafficLightsAnchor } from "@/hooks/useTrafficLightsAnchor";
 import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { useSidebarRailMode } from "@/stores/sidebar-config-store";
 
 interface SidebarCollapsedChromeProps {
   visible: boolean;

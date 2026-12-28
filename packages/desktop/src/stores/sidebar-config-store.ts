@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useIsTouchDevice } from "@/hooks/useIsTouchDevice";
 import {
   DEFAULT_SIDEBAR_CONFIG,
   type SidebarConfig,
@@ -21,4 +22,11 @@ export const useSidebarConfigStore = create<SidebarConfigState>(() => ({
 
 export function useSidebarOption<K extends SidebarOptionId>(id: K): SidebarConfig[K] {
   return useSidebarConfigStore((state) => state.config[id]);
+}
+
+/** Touch layouts reopen a hidden sidebar from the header or drawer. */
+export function useSidebarRailMode(isMobile: boolean): SidebarConfig["rail"] {
+  const rail = useSidebarOption("rail");
+  const touch = useIsTouchDevice();
+  return rail === "zen" && (isMobile || touch) ? "none" : rail;
 }

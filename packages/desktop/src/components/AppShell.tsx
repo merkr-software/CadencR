@@ -8,9 +8,9 @@ import { SidebarAttentionProvider } from "@/components/SidebarAttentionProvider"
 import { SidebarRail } from "@/components/SidebarRail";
 import { SidebarZenReveal } from "@/components/SidebarZenReveal";
 import { useIsResizing } from "@/hooks/useIsResizing";
-import { useSidebarRailMode } from "@/hooks/useSidebarRailMode";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "@/lib/sidebar-width";
 import { cn } from "@/lib/utils";
+import { useSidebarRailMode } from "@/stores/sidebar-config-store";
 
 interface AppShellProps {
   isMobile: boolean;
