@@ -17,15 +17,11 @@ export const STREAM_FADE_PX = 32;
  *
  * Bigger than the strip so a settled transcript ends clear of it. Because this
  * is scrollable-but-empty it also has to be forgiven by every "are we at the
- * bottom?" check — see `STREAM_AT_BOTTOM_THRESHOLD_PX`.
+ * bottom?" check (`EndFollow`): resting on the last message *is* the bottom.
+ * `--stream-end-room` adds to it where something opens over the transcript's
+ * end (agents-view.css).
  */
 export const STREAM_BOTTOM_GAP_PX = 40;
-
-/**
- * At this distance from the end the view counts as at the bottom: the blank
- * space above, plus some slack. Resting on the last message *is* the bottom.
- */
-export const STREAM_AT_BOTTOM_THRESHOLD_PX = STREAM_BOTTOM_GAP_PX + 16;
 
 // Ease-out, weighted to the last third: the transcript stays fully legible for
 // most of the strip and only lets go right at the edge. Each stop is the share
