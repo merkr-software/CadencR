@@ -161,7 +161,7 @@ test("official plugins have a separate read-only job included in the required ga
 
 test("Electron exercises both PR platforms and checks the macOS-only process test ran", () => {
   const job = ci.jobs.electron;
-  assert.deepEqual(job.strategy.matrix.os, ["ubuntu-latest", "macos-latest"]);
+  assert.deepEqual(job.strategy.matrix.os, ["ubuntu-latest", "macos-15"]);
   assert.equal(job["runs-on"], "${{ matrix.os }}");
   assert.equal(job.strategy["fail-fast"], false);
   assert.equal(job.if, undefined);
