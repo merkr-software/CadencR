@@ -20,6 +20,8 @@ function look(ui, pane) {
       const instruments = card.querySelector('[data-composer-instruments="bottom"]');
       const [, top, , bottom] = box(card);
       const title = box(pane.querySelector("[data-pane-tab-strip]"))[3];
+      const transcript = pane.querySelector("[data-stream-dissolve]");
+      const covered = parseFloat(getComputedStyle(transcript).marginBottom);
       return {
         window: [innerWidth, innerHeight],
         open: getComputedStyle(instruments).visibility === "visible",
@@ -27,6 +29,10 @@ function look(ui, pane) {
         title,
         top,
         height: Math.round(bottom - top),
+        // Where the transcript is cut, and the end of its last line: "Working", or
+        // the one that closes the turn.
+        clip: box(transcript)[3] + covered,
+        end: box(pane.querySelector("[data-stream-end-gap]"))[1],
         clear: [top - title, box(pane)[3] - bottom],
         draftWidth: box(card.querySelector("[contenteditable]"))[2],
         rows: [...pane.querySelectorAll("[data-row-key]")].map((element) => [
@@ -54,6 +60,10 @@ async function take(ui, pane) {
   return settled(ui, pane, "open composer", ({ open }) => open);
 }
 
+function assertLastLineShows({ end, clip }, label) {
+  assert(end <= clip, `${label}: the composer covers the last line by ${end - clip} px`);
+}
+
 async function leave(ui, pane) {
   await ui.press(pane + " [data-agent-pane-title]");
   return settled(ui, pane, "composer at rest", ({ open }) => !open);
@@ -75,6 +85,7 @@ async function takeAndLeave(ui, pane, label, { instrumentRows, squeezed = false 
   // What the open composer covers may move: nobody sees it.
   const read = open.rows.filter(([, , , , end]) => end > open.title && end <= open.top);
   assert.equal(read.length === 0, squeezed, label + ": rows left to read");
+  if (!squeezed) assertLastLineShows(open, label);
   for (const row of read) {
     assert.deepEqual(
       row,
@@ -127,6 +138,11 @@ async function pressMovingControls(ui, pane) {
   await drafted("probe-stop");
   await pressKey(ui.session, "Enter");
   await until("working agent", () => ui.visible(stop));
+  await until("Working line", async () => {
+    const transcript = `document.querySelector('${pane} [data-transcript-scroller]')`;
+    return /^\W*Working/m.test(await evaluate(ui.session, transcript + ".innerText"));
+  });
+  assertLastLineShows(await settled(ui, pane, "working pane", ({ open }) => open), "Working");
   await leave(ui, pane);
   await pressStop();
   await settled(ui, pane, "composer at rest after Stop", ({ open }) => !open);

@@ -239,7 +239,12 @@ export class TranscriptScroll {
   private readonly onResize = (entries: ResizeObserverEntry[]): void => {
     for (const { target, borderBoxSize } of entries) {
       const height = borderBoxSize?.[0]?.blockSize ?? 0;
-      if (target === this.dom?.footer) this.footerHeight = height;
+      if (target === this.dom?.footer) {
+        this.footerHeight = height;
+        const gap = target.querySelector<HTMLElement>("[data-stream-end-gap]")?.offsetHeight;
+        // None in a hidden tab: it keeps the one it had.
+        if (gap) this.end.gap = gap;
+      }
       const key = target.getAttribute(ROW_KEY_ATTRIBUTE);
       // A row in a hidden tab has no height: it keeps the one it had.
       if (key !== null && height > 0) this.heights.set(key, height);

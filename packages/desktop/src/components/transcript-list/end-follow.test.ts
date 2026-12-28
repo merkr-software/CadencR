@@ -56,6 +56,17 @@ describe("EndFollow", () => {
     expect(follow([0, 30], 41)).toEqual([true, false]);
   });
 
+  it("counts a taller blank end as the end", () => {
+    const end = new EndFollow();
+    end.gap = 76;
+    const at = (distanceToEnd: number, overflow = 5000): boolean => {
+      end.following = end.judge({ distanceToEnd, overflow });
+      return end.following;
+    };
+    expect(at(30, 76)).toBe(true);
+    expect([at(400), at(93), at(92)]).toEqual([false, false, true]);
+  });
+
   it("knows the view is on its way back until it is there", () => {
     const end = new EndFollow();
     const at = (distanceToEnd: number): boolean => {

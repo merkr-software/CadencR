@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render } from "@/test-utils";
 import { announceTabMove } from "@/components/feature-layout/tab-moves";
@@ -45,10 +46,21 @@ function renderItem(item: DisplayItem) {
   return item.kind === "gap" ? <div data-history-gap-id={item.gap.id} /> : <p>{item.key}</p>;
 }
 
-function setup(items: DisplayItem[], render_ = renderItem, isLive = () => false) {
+function setup(
+  items: DisplayItem[],
+  render_ = renderItem,
+  isLive = () => false,
+  footer: ReactNode = "end",
+) {
   const scroll = new TranscriptScroll(isLive);
   const view = (next: DisplayItem[]) => (
-    <TranscriptList scroll={scroll} items={next} renderItem={render_} header={null} footer="end" />
+    <TranscriptList
+      scroll={scroll}
+      items={next}
+      renderItem={render_}
+      header={null}
+      footer={footer}
+    />
   );
   const { rerender } = render(view(items));
   layout.run(12);
@@ -132,6 +144,15 @@ describe("TranscriptList at the end", () => {
     comeToRest();
     layout.run(12);
     expect(bottomOf("r49")).toBe(LAST_ROW_BOTTOM);
+    expect(scroll.isFollowing()).toBe(true);
+  });
+
+  it("counts the last row in view as the end, however tall the blank under it", () => {
+    layout.footer = 76;
+    const blank = <div data-stream-end-gap data-test-height="76" />;
+    const { scroll } = setup(rows(50), renderItem, () => false, blank);
+    scrollUp(400);
+    layout.scroll(320);
     expect(scroll.isFollowing()).toBe(true);
   });
 

@@ -121,7 +121,9 @@ interface AgentStreamProps {
 // anything that comes to rest against that edge rests under the ramp. Keeping
 // the gap here means the transcript scrolls *through* the fade while a settled
 // last message stays clear of it.
-const STREAM_BOTTOM_GAP_STYLE: CSSProperties = { height: STREAM_BOTTOM_GAP_PX };
+const STREAM_BOTTOM_GAP_STYLE: CSSProperties = {
+  height: `calc(${STREAM_BOTTOM_GAP_PX}px + var(--stream-end-room, 0px))`,
+};
 
 const StreamFooter = memo(function StreamFooter({ context }: { context: StreamContext }) {
   return (
@@ -135,7 +137,7 @@ const StreamFooter = memo(function StreamFooter({ context }: { context: StreamCo
           onlyRetries={context.launching}
         />
       )}
-      <div aria-hidden style={STREAM_BOTTOM_GAP_STYLE} />
+      <div aria-hidden data-stream-end-gap style={STREAM_BOTTOM_GAP_STYLE} />
     </>
   );
 });

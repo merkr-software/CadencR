@@ -161,27 +161,40 @@ section.agent-pane[data-agent-pane] [data-pane-tab-strip] {
 }
 /* What the card gains when it opens: its rows of instruments. */
 .agent-pane :is([data-composer-card], [data-stream-dissolve]) {
-  --composer-gain: calc(var(--composer-instrument-size) + var(--composer-bottom-inset));
+  --composer-one-row: calc(var(--composer-instrument-size) + var(--composer-bottom-inset));
+  --composer-two-rows: calc(
+    var(--composer-one-row) + var(--composer-instrument-size) + var(--composer-top-inset)
+  );
+  --composer-gain: var(--composer-one-row);
 }
 .agent-pane
   :is(
     [data-composer-card][data-instrument-rows="2"],
     [data-stream-dissolve]:has(~ * [data-instrument-rows="2"])
   ) {
-  --composer-gain: calc(
-    2 * var(--composer-instrument-size) + var(--composer-top-inset) + var(--composer-bottom-inset)
-  );
+  --composer-gain: var(--composer-two-rows);
+}
+/* The transcript's blank end (`STREAM_BOTTOM_GAP_PX`, 40px) grows to hold what the
+ * open card covers and 4px more, or the card would hide the last line: "Working",
+ * or what closes the turn. */
+.agent-pane [data-stream-dissolve] {
+  --stream-end-room: max(0px, var(--composer-gain) - 36px);
+}
+/* Up to this width, Stop and Steer can send the instruments to a second row for
+ * the time of a turn: its room is always there, so the text stays as they go. */
+@container agent-pane (max-width: 48rem) {
+  .agent-pane [data-stream-dissolve] {
+    --stream-end-room: max(0px, var(--composer-two-rows) - 36px);
+  }
 }
 /* It opens over the end of the transcript, which keeps its height: the text the
  * user was reading stays where it is, when they come to write and when they
- * leave. With one row it covers the blank under the last message, with two the
- * line that closes the turn as well (or the last line of the message, in a
- * conversation that has no closing line). The transcript ends above it, on a short
- * dissolve that leaves the last line legible, and by the mask in every theme: a
- * veil (stream-dissolve.css) would have the covered part to paint too. The clip
- * leaves the pointer to what covers it. In a pane too short for both, the card
- * covers the whole transcript and nothing pushes it past the title. The long
- * selector outweighs the themes. */
+ * leave. At the transcript's end it covers the blank under the last line only.
+ * The transcript ends above it, on a short dissolve that leaves the last line
+ * legible, and by the mask in every theme: a veil (stream-dissolve.css) would have
+ * the covered part to paint too. The clip leaves the pointer to what covers it. In
+ * a pane too short for both, the card covers the whole transcript and nothing
+ * pushes it past the title. The long selector outweighs the themes. */
 section.agent-pane[data-agent-pane]
   [data-stream-dissolve]:is(
     :has(~ * [data-composer-card]:focus-within),
