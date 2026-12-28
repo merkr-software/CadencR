@@ -16,6 +16,7 @@ import { ModelMetaChip, type Model, type Provider } from "./ModelMetaChip";
 import { useInstrumentPlacement } from "../composer/InstrumentPlacement";
 import type { InstrumentSlot } from "../composer/instrument-layout";
 import { META_BAR_CHIP } from "./meta-bar-chip-styles";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 import {
   MetaBarLeadingChips,
   MetaBarTrailingGroup,
@@ -26,6 +27,8 @@ import {
   useMetaBarForwardRef,
   useMetaBarContainerClassName,
 } from "./meta-bar-context";
+
+const MODEL_ANCHOR = guideAnchor("composer.model");
 
 export interface MetaBarProps {
   sessionConfigControls?: SessionConfigControls;
@@ -183,6 +186,7 @@ const MetaBarImpl = forwardRef<MetaBarHandle, MetaBarProps>(function MetaBar(pro
         place(
           "model",
           <ModelMetaChip
+            anchor={MODEL_ANCHOR}
             variant={section === "instruments" ? "instrument" : "chip"}
             open={internalModelPickerOpen}
             onOpenChange={setInternalModelPickerOpen}

@@ -86,3 +86,23 @@ export function Step({
     </g>
   );
 }
+
+/** A page with a folded corner. */
+export function FileGlyph({ x, y }: { x: number; y: number }): ReactElement {
+  return (
+    <path
+      className="guide-file-glyph"
+      d={`M${x + 1.5} ${y}h4.5l3 3v6.5a1.5 1.5 0 0 1 -1.5 1.5h-6a1.5 1.5 0 0 1 -1.5 -1.5v-8a1.5 1.5 0 0 1 1.5 -1.5z`}
+    />
+  );
+}
+
+/** Done, or picked: a check in a disc. */
+export function CheckDisc({ x, y }: { x: number; y: number }): ReactElement {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <circle className="guide-follow-on" r={8} />
+      <path className="guide-check" d="M-3.4 0.3l2.4 2.4 4.4-5" />
+    </g>
+  );
+}

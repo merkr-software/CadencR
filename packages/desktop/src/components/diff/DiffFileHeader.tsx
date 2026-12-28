@@ -7,6 +7,7 @@ import type { ThemeAppearance } from "@/lib/themes";
 import { CopyButton } from "./CopyButton";
 import { NumStat } from "@/components/NumStat";
 import { Checkbox } from "@/components/ui/checkbox";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 import { pierreDiffCountColors } from "./DiffStatusIcon";
 import { GitDiffFileActionError, GitDiffFileHeaderActions } from "./GitDiffFileHeaderActions";
 import type { GitFileIndexActions } from "./useGitFileIndexActions";
@@ -155,6 +156,7 @@ export function DiffFileHeader({
     <>
       <div
         data-diff-file-header
+        {...guideAnchor("git.file")}
         className={`group/header sticky top-0 z-10 flex w-full items-center gap-2 bg-sidebar px-4 py-2.5 text-sm text-foreground hover:bg-accent ${isFocused ? "ring-1 ring-inset ring-primary bg-accent" : ""}`}
       >
         <DiffFileHeaderPrefix

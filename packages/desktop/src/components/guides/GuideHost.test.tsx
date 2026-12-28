@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useGuideStore } from "@/stores/guide-store";
+import { LAST_GUIDE_KEY } from "@/lib/guides/guide-storage";
 import type { GuideId, GuideOrigin } from "@/lib/guides/guide-types";
 import { addGuideAnchor, stubGuideLayout } from "@/test/guide-anchors";
 import { GuideHost } from "./GuideHost";
@@ -131,6 +132,15 @@ describe("GuideHost", () => {
     expect(card()).toBeNull();
     expect(mocks.markSeen).toHaveBeenCalledWith("worktrees");
     expect(document.activeElement).toBe(opener);
+  });
+
+  it("notes when a guide was last on screen, for the next one to wait", async () => {
+    render(<GuideHost />);
+    anchor("worktree.mode");
+    await play("user");
+    await advance(60_000);
+    fireEvent.click(button("Close guide"));
+    expect(Number(localStorage.getItem(LAST_GUIDE_KEY))).toBe(Date.now());
   });
 
   it("leaves Escape to the app unless the focus is in the card", async () => {

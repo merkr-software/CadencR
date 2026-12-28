@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { GIT_VIEW_SPINNER_DELAY_MS, gitTargetLabel, gitViews } from "./gitViews";
 import { useSegmentedThumb } from "./useSegmentedThumb";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 
 export type GitViewMode = "uncommitted" | "vs-target" | "pr" | "graph" | "branches" | "stashes";
 
@@ -94,6 +95,7 @@ export const GitTabToggle = memo(function GitTabToggle({
       role="tablist"
       aria-label={t("workspace.git.gitTabToggle.gitViewMode", "Git view mode")}
       ref={listRef}
+      {...guideAnchor("git.views")}
       className="relative flex min-w-0 items-center gap-0.5 rounded-lg border border-border bg-card/70 p-1"
     >
       {thumb && (

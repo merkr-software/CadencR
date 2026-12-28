@@ -9,6 +9,8 @@
 /* ───────── Paint ───────── */
 
 .guide-illu {
+  --guide-loop: 9s;
+  --guide-spins: 39;
   --guide-working: var(--color-blue-500, var(--acc-cyan));
   --guide-bar: color-mix(in oklab, var(--muted-foreground) 42%, transparent);
   --guide-outline: color-mix(in oklab, var(--muted-foreground) 55%, var(--border));
@@ -119,6 +121,12 @@
 }
 .guide-folder-glyph {
   fill: var(--guide-outline);
+}
+.guide-file-glyph {
+  fill: none;
+  stroke: color-mix(in oklab, var(--muted-foreground) 80%, transparent);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
 }
 .guide-follow-off {
   fill: var(--guide-bar);

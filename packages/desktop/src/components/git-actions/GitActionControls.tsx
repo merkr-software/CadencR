@@ -15,6 +15,7 @@ import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 import { gitActionIcon } from "./GitActionPopover";
 import {
   GitActionPopoverContent,
@@ -73,7 +74,7 @@ export function GitActionControls({
         : GitCommit;
   const primaryDisabled = statusRetry.issue ? retrying : primaryAction === null;
   return (
-    <div className="inline-flex items-center">
+    <div {...guideAnchor("git.actions")} className="inline-flex items-center">
       {active ? (
         <GitActivityButton
           action={active.action}

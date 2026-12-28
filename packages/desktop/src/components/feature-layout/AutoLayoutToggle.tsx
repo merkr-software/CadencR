@@ -13,6 +13,7 @@ import { useAutoLayoutStore } from "@/stores/auto-layout-store";
 import { useFeatureLayoutContext } from "./FeatureLayoutContext";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { trackFeature } from "@/lib/feature-usage";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 
 /** Length of the ring's one-shot animation (`auto-layout-pulse` in auto-layout.css). */
 const PULSE_DURATION_MS = 1_100;
@@ -70,6 +71,7 @@ export function AutoLayoutToggle({ featureId }: { featureId: number }): ReactNod
       <Button
         variant="ghost"
         size="icon"
+        {...guideAnchor("layout.auto")}
         aria-label={t("workspace.tools.autoLayoutToggle.autoLayout", "Auto layout")}
         aria-pressed={active}
         data-state={active ? "on" : "off"}

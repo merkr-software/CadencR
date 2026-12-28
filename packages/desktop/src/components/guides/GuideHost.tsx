@@ -6,7 +6,10 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { useGuideStore } from "@/stores/guide-store";
 import { useAutoGuide } from "./useAutoGuide";
 
-/** Mounted once. Nothing but two store reads until a concept or a guide shows up. */
+/**
+ * Mounted once. A concept of the sidebar is nearly always on screen, so most
+ * of the time this follows the preferences; the player loads with a guide.
+ */
 export function GuideHost(): ReactElement | null {
   const isMobile = useIsMobile();
   const playing = useGuideStore((state) => state.playing);

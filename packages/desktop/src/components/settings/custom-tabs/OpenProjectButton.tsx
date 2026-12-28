@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Code2, Loader2 } from "lucide-react";
-import { FeatureStatus, getListFeaturesQueryOptions, type Project } from "@/api/generated";
+import { getListFeaturesQueryOptions, type Project } from "@/api/generated";
 import { navigateToFeatureIdOrHome } from "@/components/project-feature-navigation";
 import { Button } from "@/components/ui/button";
 import { toastError } from "@/lib/api-errors";
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
+import { isRestorableFeature } from "@/lib/saved-feature";
 
 /** To the project a plugin is built in, on its latest conversation. */
 export function OpenProjectButton({ project }: { project: Project }): React.JSX.Element {
@@ -19,7 +20,7 @@ export function OpenProjectButton({ project }: { project: Project }): React.JSX.
     queryClient
       .fetchQuery(getListFeaturesQueryOptions({ project_id: project.id, include_archived: false }))
       .then((features) => {
-        const latest = features.find((feature) => feature.status !== FeatureStatus.archived);
+        const latest = features.find(isRestorableFeature);
         navigateToFeatureIdOrHome(navigate, project.id, latest?.id);
       })
       .catch((error: unknown) =>

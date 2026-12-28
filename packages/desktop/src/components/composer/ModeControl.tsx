@@ -9,6 +9,7 @@ import {
   AdaptiveMenuTrigger,
 } from "@/components/PhoneSheetMenu";
 import { cn } from "@/lib/utils";
+import type { GuideAnchor } from "@/lib/guides/guide-anchor";
 import { type ModeRisk, getVisibleModes, type ProviderMode } from "@/lib/provider-modes";
 import { activeProviderMode } from "@/lib/active-provider-mode";
 import type { RuntimeProviderModeOption } from "@/api/agentRuntime";
@@ -31,6 +32,8 @@ export interface ModeControlProps {
   incompatibleReason?: string | null;
   /** Off where Shift+Tab doesn't set this control: the schedule editor, a skill wizard without the keys. */
   showShortcut?: boolean;
+  /** `guideAnchor()`, on the control a guide explains. */
+  anchor?: GuideAnchor;
 }
 
 /**
@@ -49,6 +52,7 @@ export const ModeControl = memo(function ModeControl({
   onSelect,
   incompatibleReason,
   showShortcut = true,
+  anchor,
 }: ModeControlProps): ReactElement | null {
   const { t, i18n } = useUiTranslation();
   const visible = getVisibleModes(providerId, enabledOptInModes ?? [], providerModes);
@@ -84,6 +88,7 @@ export const ModeControl = memo(function ModeControl({
             <button
               type="button"
               data-composer-mode
+              {...anchor}
               data-risk={active.risk}
               key={announcement.flashKey}
               aria-label={t(

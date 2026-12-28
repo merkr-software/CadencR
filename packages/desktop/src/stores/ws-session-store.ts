@@ -96,6 +96,7 @@ function createBranchActions(
   | "rewindToMessage"
   | "forkFromMessage"
   | "resolveBranchConfirm"
+  | "prefillComposer"
   | "consumeComposerPrefill"
   | "consumeForkNavigation"
 > {
@@ -107,6 +108,7 @@ function createBranchActions(
       void branch.forkFromMessage(branchDeps, sessionId, messageId);
     },
     resolveBranchConfirm: (confirmed) => branch.resolveBranchConfirm(branchDeps, confirmed),
+    prefillComposer: (sessionId, text) => set({ composerPrefill: { sessionId, text } }),
     consumeComposerPrefill: (sessionId) => {
       if (get().composerPrefill?.sessionId === sessionId) set({ composerPrefill: null });
     },

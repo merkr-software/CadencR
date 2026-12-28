@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareVersions } from "@/lib/marketplace-versions";
-import { GUIDES, guideById, MAX_GUIDE_STEPS } from "./guide-catalog";
+import { GUIDE_GROUPS, GUIDES, guideById, MAX_GUIDE_STEPS } from "./guide-catalog";
 
 describe("guide catalog", () => {
   it("gives every guide a unique id and a version that reads", () => {
@@ -9,6 +9,11 @@ describe("guide catalog", () => {
       expect(compareVersions(guide.introducedIn, "0.0.0")).not.toBeNull();
       expect(guideById(guide.id)).toBe(guide);
     }
+  });
+
+  it("lists every guide under a heading, and leaves no heading empty", () => {
+    const groups = new Set(GUIDES.map(({ group }) => group));
+    expect([...groups].toSorted()).toEqual(GUIDE_GROUPS.map(({ id }) => id).toSorted());
   });
 
   it("keeps every guide between one step and the maximum", () => {

@@ -11849,7 +11849,9 @@
         },
         "list": {
           "title": "Todas las guías",
-          "desktopOnly": "Por ahora, las guías solo se muestran en la vista de escritorio."
+          "desktopOnly": "Por ahora, las guías solo se muestran en la vista de escritorio.",
+          "filter": "Buscar una guía",
+          "noMatch": "Ninguna guía coincide con «{{query}}»."
         }
       },
       "list": {
@@ -11876,6 +11878,141 @@
         "left_other": "Te quedan {{count}} guías por descubrir",
         "showLeft": "Ver",
         "openError": "No se pudieron abrir las guías"
+      },
+      "groups": {
+        "start": "Iniciar un agente",
+        "follow": "Seguir a tus agentes",
+        "review": "Revisar su trabajo",
+        "devices": "En tus otros dispositivos"
+      },
+      "openError": "No se pudo abrir la guía",
+      "modeModel": {
+        "title": "Autonomía y modelo",
+        "description": "Cuánto puede hacer un agente por su cuenta y qué modelo hace el trabajo.",
+        "mode": {
+          "title": "Decide cuánto hace por su cuenta",
+          "body": "Desde pedirte permiso antes de cada cambio hasta trabajar sin parar. Puedes cambiarlo en cualquier momento."
+        },
+        "model": {
+          "title": "Elige el modelo para la tarea",
+          "body": "Un modelo ligero responde rápido y cuesta menos; uno grande llega más lejos en tareas difíciles. En algunos también eliges cuánto piensan."
+        }
+      },
+      "promptSyntax": {
+        "title": "Más que texto en un mensaje",
+        "description": "Señala archivos y otras conversaciones, o invoca una habilidad.",
+        "mentions": {
+          "title": "Señala un archivo o una conversación",
+          "body": "Escribe @ para elegir un archivo o @@ para elegir otra conversación. El agente sabe exactamente de qué hablas."
+        },
+        "skills": {
+          "title": "Invoca un comando o una habilidad",
+          "body": "Escribe / para ver la lista completa. Las que empiezan por /cadencr: hacen intervenir a otros agentes: para revisar el trabajo, repartirlo o continuarlo."
+        }
+      },
+      "council": {
+        "title": "Varios modelos en una tarea",
+        "description": "Haz que debatan una pregunta o compitan en el mismo trabajo.",
+        "debate": {
+          "title": "Reúne un consejo",
+          "body": "Empieza tu mensaje con /cadencr:council. Los modelos que elijas responden, se leen y se critican, y tú recibes una sola conclusión."
+        },
+        "race": {
+          "title": "O lanza una carrera",
+          "body": "Con /cadencr:race, cada modelo hace la misma tarea en su propio árbol de trabajo. Comparas los resultados y te quedas con el mejor."
+        }
+      },
+      "steer": {
+        "title": "Escribir a un agente que trabaja",
+        "description": "Corrige su rumbo al momento o prepara lo siguiente.",
+        "send": {
+          "title": "Redirígelo o pon en cola lo siguiente",
+          "body": "Envía un mensaje mientras un agente trabaja: lo lee por el camino y se adapta. Para guardar uno hasta que termine, ponlo en cola."
+        }
+      },
+      "forMe": {
+        "title": "Quién te espera",
+        "description": "Preguntas, trabajos terminados y fallos, en una sola lista para todos tus proyectos.",
+        "list": {
+          "title": "Tu turno, en una sola lista",
+          "body": "Cuando un agente pregunta, termina o falla, su conversación sube a lo alto de la barra lateral, la más urgente primero."
+        }
+      },
+      "rowDetails": {
+        "title": "Una conversación de un vistazo",
+        "description": "Sus tareas, sus cambios y lo que consume, sin abrirla.",
+        "hover": {
+          "title": "Pasa el cursor sobre una conversación para ver dentro",
+          "body": "Ves cómo van sus tareas, los últimos mensajes, los cambios y el procesador y la memoria que usa, sin salir de la tuya."
+        }
+      },
+      "usageLimits": {
+        "title": "Lo que queda de tu plan",
+        "description": "Vigila tus límites de uso y reanuda tras un reinicio.",
+        "strip": {
+          "title": "Tus límites, siempre a la vista",
+          "body": "Pasa el cursor sobre un indicador para ver el detalle y elegir qué límite muestra. Si un límite detiene una conversación, puedes hacer que se reanude tras el reinicio."
+        }
+      },
+      "reviewChanges": {
+        "title": "Revisar lo que cambió un agente",
+        "description": "Lee sus cambios, comenta una línea y luego haz commit o abre una pull request.",
+        "views": {
+          "title": "Ve cada cambio",
+          "body": "Lee lo que aún no tiene commit, o todo lo que aporta la rama, antes que nadie."
+        },
+        "comment": {
+          "title": "Comenta directamente en una línea",
+          "body": "Señala una línea y pulsa + para decir qué falla. Envía tus comentarios juntos y el agente corrige su trabajo."
+        },
+        "actions": {
+          "title": "Commit, push, pull request",
+          "body": "Este botón ofrece siempre el siguiente paso. La flecha de al lado abre todos los demás."
+        }
+      },
+      "tabs": {
+        "title": "Todo junto a la conversación",
+        "description": "Su terminal, cambios, navegador y archivos, en pestañas que puedes dividir.",
+        "tools": {
+          "title": "Cada conversación tiene sus herramientas",
+          "body": "Todas trabajan donde trabaja el agente. Arrastra una pestaña a un borde de la pantalla para tener dos a la vista."
+        },
+        "auto": {
+          "title": "Deja que la pantalla siga al agente",
+          "body": "Con la disposición automática, una página que se abre se coloca junto a la conversación en lugar de taparla."
+        }
+      },
+      "browser": {
+        "title": "Muestra al agente lo que ves",
+        "description": "Abre tu aplicación junto a la conversación y señala lo que hay que cambiar.",
+        "app": {
+          "title": "Abre tu aplicación aquí",
+          "body": "Escribe su dirección local o cualquier sitio. Ves los cambios del agente en la página, justo al lado de la conversación."
+        },
+        "comment": {
+          "title": "Señala lo que hay que cambiar",
+          "body": "Haz clic en un elemento de la página y escribe qué falla. El agente recibe tus palabras con el elemento exacto."
+        }
+      },
+      "machines": {
+        "title": "Varias máquinas, una sola aplicación",
+        "description": "Empareja otro ordenador y luego inicia y sigue sus agentes desde aquí.",
+        "pair": {
+          "title": "Empareja otro ordenador",
+          "body": "Instala CadencR también allí y enlaza los dos con un código. Sus conversaciones se suman a las tuyas en la barra lateral."
+        },
+        "run": {
+          "title": "Inicia un agente allí",
+          "body": "Una conversación nueva te deja entonces elegir en qué máquina se ejecuta. La sigues y respondes desde aquí, como las demás."
+        }
+      },
+      "phone": {
+        "title": "Tus agentes en tu teléfono",
+        "description": "Responde e inicia agentes lejos de tu ordenador, mientras siguen trabajando en él.",
+        "pair": {
+          "title": "Llévate a tus agentes contigo",
+          "body": "Activa el acceso remoto y escanea el código con tu teléfono. Los agentes siguen en este ordenador; les respondes desde cualquier lugar donde sea accesible."
+        }
       }
     }
   }

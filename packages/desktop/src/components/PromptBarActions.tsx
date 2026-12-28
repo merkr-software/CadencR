@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { ImageAttachmentButton } from "./ImageAttachmentButton";
 import { AutoMessageMenu } from "./AutoMessageMenu";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 import { ShortcutTooltip } from "./ShortcutTooltip";
 
 export interface PromptBarScheduleControl {
@@ -75,7 +76,7 @@ export function PromptBarActions({
       />
       {isRunning && <StopAction onStop={onStop} stopping={stopping} />}
       {showActionGroup && (
-        <div className="inline-flex items-center">
+        <div {...guideAnchor("composer.send")} className="inline-flex items-center">
           {showSendButton && (
             <SendAction
               onSend={onSend}

@@ -1,0 +1,446 @@
+/* Drawings of the start guides: paint, last frames, loops. See guide-keyframes.css. */
+
+.guide-scene-model-choice,
+.guide-scene-prompt-skills {
+  --guide-loop: 8s;
+  --guide-spins: 35;
+}
+
+/* ───────── The message box and its menus ───────── */
+
+.guide-prompt-box,
+.guide-prompt-menu {
+  stroke: var(--guide-outline);
+}
+.guide-symbol {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-symbol-quiet {
+  stroke: var(--guide-outline);
+}
+
+/* ───────── Mode: two requests answered, then none ───────── */
+
+.guide-mode-done-disc {
+  fill: var(--acc-green);
+}
+.guide-mode-allowed {
+  fill: none;
+  stroke: var(--guide-outline);
+}
+.guide-mode-request {
+  fill: color-mix(in oklab, var(--acc-yellow) 22%, var(--card));
+}
+.guide-mode-end {
+  fill: var(--guide-outline);
+}
+.guide-mode-end-ask {
+  fill: var(--acc-yellow);
+}
+/* Not a .guide-bar: thumbnails make those thicker. */
+.guide-mode-track,
+.guide-model-notch {
+  fill: var(--guide-bar);
+}
+.guide-mode-notch {
+  fill: var(--card);
+}
+.guide-mode-knob {
+  fill: var(--foreground);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.guide-mode-fill {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.guide-mode-low,
+.guide-mode-asking,
+.guide-mode-running {
+  opacity: 0;
+}
+.guide-mode-pointer {
+  transform: translate(133px, 113px);
+}
+
+.guide-illu--animated .guide-mode-asking {
+  animation-name: guide-mode-asking;
+}
+.guide-illu--animated .guide-mode-request-place {
+  animation-name: guide-mode-request-place;
+}
+.guide-illu--animated .guide-mode-running {
+  animation-name: guide-mode-running;
+}
+.guide-illu--animated .guide-mode-done-3 {
+  animation-name: guide-mode-done-3;
+}
+.guide-illu--animated .guide-mode-done-4 {
+  animation-name: guide-mode-done-4;
+}
+.guide-illu--animated .guide-mode-fill {
+  animation-name: guide-mode-fill;
+}
+.guide-illu--animated .guide-mode-low {
+  animation-name: guide-mode-low;
+}
+.guide-illu--animated .guide-mode-high {
+  animation-name: guide-mode-high;
+}
+.guide-illu--animated .guide-mode-knob {
+  animation-name: guide-mode-knob;
+}
+.guide-illu--animated .guide-mode-pointer {
+  animation-name: guide-mode-pointer;
+}
+
+@keyframes guide-mode-asking {
+  0%,
+  8% {
+    opacity: 0;
+  }
+  10%,
+  18% {
+    opacity: 1;
+  }
+  20%,
+  27% {
+    opacity: 0;
+  }
+  29%,
+  36% {
+    opacity: 1;
+  }
+  38%,
+  100% {
+    opacity: 0;
+  }
+}
+/* From the first step to the second, while no request shows. */
+@keyframes guide-mode-request-place {
+  0%,
+  22% {
+    transform: none;
+  }
+  24%,
+  100% {
+    transform: translateY(15px);
+  }
+}
+@keyframes guide-mode-running {
+  0%,
+  8% {
+    opacity: 1;
+    transform: none;
+  }
+  9%,
+  21% {
+    opacity: 0;
+    transform: none;
+  }
+  21.1% {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  23%,
+  27% {
+    opacity: 1;
+    transform: translateY(15px);
+  }
+  28%,
+  54% {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  54.1% {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  56%,
+  63% {
+    opacity: 1;
+    transform: translateY(30px);
+  }
+  63.1%,
+  71% {
+    opacity: 1;
+    transform: translateY(45px);
+  }
+  71.1%,
+  100% {
+    opacity: 0;
+    transform: translateY(45px);
+  }
+}
+@keyframes guide-mode-done-3 {
+  0%,
+  62% {
+    opacity: 0;
+  }
+  64%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-mode-done-4 {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  72%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-mode-fill {
+  0%,
+  48% {
+    transform: scaleX(0.04);
+  }
+  54%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-mode-low {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  52%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-mode-high {
+  0%,
+  52% {
+    opacity: 0;
+  }
+  54%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-mode-knob {
+  0%,
+  48% {
+    transform: translateX(-76px);
+  }
+  54%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-mode-pointer {
+  0%,
+  6% {
+    transform: translate(252px, 88px);
+  }
+  15% {
+    transform: translate(246px, 42px);
+  }
+  17.5% {
+    transform: translate(246px, 42px) scale(0.82);
+  }
+  20%,
+  27% {
+    transform: translate(246px, 42px);
+  }
+  33% {
+    transform: translate(246px, 57px);
+  }
+  35.5% {
+    transform: translate(246px, 57px) scale(0.82);
+  }
+  38% {
+    transform: translate(246px, 57px);
+  }
+  46% {
+    transform: translate(57px, 113px);
+  }
+  48% {
+    transform: translate(57px, 113px) scale(0.82);
+  }
+  54% {
+    transform: translate(133px, 113px) scale(0.82);
+  }
+  57%,
+  100% {
+    transform: translate(133px, 113px);
+  }
+}
+
+/* ───────── Model: picked in the menu, then two more notches ───────── */
+
+.guide-model-disc {
+  fill: var(--primary);
+}
+.guide-model-bolt {
+  fill: var(--acc-yellow);
+}
+.guide-model-chip {
+  fill: color-mix(in oklab, var(--muted-foreground) 16%, transparent);
+}
+.guide-model-chevron {
+  fill: none;
+  stroke: var(--guide-outline);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-model-before,
+.guide-model-row-before {
+  opacity: 0;
+}
+.guide-model-pointer {
+  transform: translate(170px, 107px);
+}
+
+.guide-illu--animated .guide-model-before,
+.guide-illu--animated .guide-model-row-before {
+  animation-name: guide-model-before;
+}
+.guide-illu--animated .guide-model-row {
+  animation-name: guide-model-row;
+}
+.guide-illu--animated .guide-model-landing {
+  animation-name: guide-model-landing;
+}
+.guide-illu--animated .guide-model-name {
+  animation-name: guide-model-name;
+}
+.guide-illu--animated .guide-model-notch-1 {
+  animation-name: guide-model-notch-1;
+}
+.guide-illu--animated .guide-model-notch-2 {
+  animation-name: guide-model-notch-2;
+}
+.guide-illu--animated .guide-model-pointer {
+  animation-name: guide-model-pointer;
+}
+
+@keyframes guide-model-before {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  38%,
+  95% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-model-row {
+  0%,
+  35% {
+    opacity: 0;
+  }
+  38%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-model-landing {
+  0%,
+  37% {
+    opacity: 0;
+    transform: translateY(-39px);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-39px);
+  }
+  48%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guide-model-name {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  49%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-model-notch-1 {
+  0%,
+  59% {
+    opacity: 0;
+  }
+  61%,
+  94% {
+    opacity: 1;
+  }
+  98%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-model-notch-2 {
+  0%,
+  68% {
+    opacity: 0;
+  }
+  70%,
+  94% {
+    opacity: 1;
+  }
+  98%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-model-pointer {
+  0%,
+  6% {
+    transform: translate(84px, 110px);
+  }
+  9% {
+    transform: translate(84px, 110px) scale(0.82);
+  }
+  12%,
+  20% {
+    transform: translate(84px, 110px);
+  }
+  32% {
+    transform: translate(134px, 70px);
+  }
+  35% {
+    transform: translate(134px, 70px) scale(0.82);
+  }
+  38%,
+  46% {
+    transform: translate(134px, 70px);
+  }
+  56% {
+    transform: translate(152px, 109px);
+  }
+  59% {
+    transform: translate(152px, 109px) scale(0.82);
+  }
+  62%,
+  65% {
+    transform: translate(152px, 109px);
+  }
+  68% {
+    transform: translate(152px, 109px) scale(0.82);
+  }
+  71% {
+    transform: translate(152px, 109px);
+  }
+  78%,
+  100% {
+    transform: translate(170px, 107px);
+  }
+}

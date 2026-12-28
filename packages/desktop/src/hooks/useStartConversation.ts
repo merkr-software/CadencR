@@ -20,7 +20,7 @@ export interface StartConversation {
  */
 export function useStartConversation(options?: {
   /** Called once the new conversation is opening, even if the caller is gone by then. */
-  onStarted?: () => void;
+  onStarted?: (featureId: number) => void;
 }): StartConversation {
   const onStarted = options?.onStarted;
   const { t } = useUiTranslation();
@@ -32,7 +32,7 @@ export function useStartConversation(options?: {
         const projectId = variables.data.project_id;
         void invalidateFeatureLists(queryClient, projectId);
         navigateToConversation(navigate, projectId, session.id, { featureKnown: true });
-        onStarted?.();
+        onStarted?.(session.id);
       },
       onError: (error) =>
         toastError(error, t("projects.conversation.createFailed", "Failed to create conversation")),

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addGuideAnchor, stubGuideLayout } from "@/test/guide-anchors";
 import { findGuideAnchor } from "./guide-anchor";
 import { GUIDES } from "./guide-catalog";
+import type { GuideAnchorId } from "./guide-types";
 
 beforeEach(stubGuideLayout);
 
@@ -10,6 +11,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+/** A conversation is the same row, pinned or in its project: either will do. */
+const OWNERS: Partial<Record<GuideAnchorId, number>> = { "sidebar.conversation": 2 };
+
 const SOURCES = import.meta.glob<string>("../../components/**/*.tsx", {
   query: "?raw",
   import: "default",
@@ -17,13 +21,14 @@ const SOURCES = import.meta.glob<string>("../../components/**/*.tsx", {
 });
 
 // A guide whose anchor a redesign dropped never opens, and nothing else says so.
-it.each(GUIDES.flatMap(({ steps }) => steps.map(({ anchor }) => anchor)))(
+it.each([...new Set(GUIDES.flatMap(({ steps }) => steps.map(({ anchor }) => anchor)))])(
   "has an element in the interface for %s",
   (anchor) => {
     const owners = Object.values(SOURCES).filter((source) =>
       source.includes(`guideAnchor("${anchor}")`),
     );
-    expect(owners).toHaveLength(1);
+    // Two components could show at once, and the guide would take either.
+    expect(owners).toHaveLength(OWNERS[anchor] ?? 1);
   },
 );
 

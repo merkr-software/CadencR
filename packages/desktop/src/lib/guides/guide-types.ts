@@ -1,26 +1,93 @@
 import type { UiTranslator } from "@/lib/i18n/ui";
 import type { ShortcutId } from "@/lib/shortcuts/registry";
 
-export type GuideId = "worktrees" | "agents-grids";
+export type GuideId =
+  | "mode-model"
+  | "worktrees"
+  | "steer"
+  | "for-me"
+  | "review-changes"
+  | "tabs"
+  | "browser"
+  | "prompt-syntax"
+  | "agents-grids"
+  | "council"
+  | "machines"
+  | "phone"
+  | "usage-limits"
+  | "row-details";
 
-/** Where the user is taken to play a guide (`useOpenGuide`). */
-export type GuidePlace = "agents" | "new-conversation";
+/** What a guide is about: the headings of Settings → Guides. */
+export type GuideGroupId = "start" | "follow" | "review" | "devices";
 
-/** The places a guide can hang on: each is one `guideAnchor()` in the interface. */
+/**
+ * Where the user is taken to play a guide (`useOpenGuide`). The conversation
+ * places go to the last one opened. The sidebar shows on every page.
+ */
+export type GuidePlace =
+  | "sidebar"
+  | "agents"
+  | "new-conversation"
+  | "conversation"
+  | "git"
+  | "browser"
+  | "machines"
+  | "devices";
+
+/**
+ * The places a guide can hang on (`guideAnchor()`). One may show several times,
+ * as rows do: the first in sight is taken.
+ */
 export type GuideAnchorId =
+  | "composer.prompt"
+  | "composer.mode"
+  | "composer.model"
+  | "composer.send"
   | "worktree.mode"
   | "worktree.branch"
+  | "sidebar.for-me"
+  | "sidebar.conversation"
+  | "sidebar.limits"
   | "agents.grids"
   | "agents.compose"
-  | "agents.layout";
+  | "agents.layout"
+  | "layout.tabs"
+  | "layout.auto"
+  | "git.views"
+  | "git.file"
+  | "git.actions"
+  | "browser.address"
+  | "browser.comment"
+  | "machines.paired"
+  | "machines.devices";
 
 /** The drawings of the guides, one per step (`components/guides/illustrations/`). */
 export type GuideIllustrationId =
+  | "mode-autonomy"
+  | "model-choice"
   | "worktree-isolation"
   | "worktree-branch"
+  | "steer-queue"
+  | "for-me"
+  | "git-changes"
+  | "git-comment"
+  | "git-ship"
+  | "tabs-tools"
+  | "tabs-auto-layout"
+  | "browser-app"
+  | "browser-comment"
+  | "prompt-mentions"
+  | "prompt-skills"
   | "agents-grids"
   | "agents-compose"
-  | "agents-layout";
+  | "agents-layout"
+  | "council-debate"
+  | "council-race"
+  | "machines-pair"
+  | "machines-run"
+  | "phone-follow"
+  | "usage-limits"
+  | "row-details";
 
 export interface GuideStepCopy {
   title: string;
@@ -50,8 +117,14 @@ export interface Guide {
    * never sees it by itself.
    */
   introducedIn: string;
+  group: GuideGroupId;
   /** The screen that shows its anchors. */
   place: GuidePlace;
+  /**
+   * Written, never sent, in the conversation a replay starts, to show what the
+   * guide is about. A guide that opens by itself leaves the draft alone.
+   */
+  draft?: string;
   steps: readonly GuideStep[];
   copy: (t: UiTranslator) => GuideCopy;
 }

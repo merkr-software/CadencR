@@ -7,6 +7,7 @@ import { useSidebarSectionReorder, type SectionFold } from "@/hooks/useSidebarSe
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { cn } from "@/lib/utils";
 import type { SidebarBlockId } from "@/stores/sidebar-surface-store";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 
 /**
  * The design system's `eyebrow` (DESIGN.md): the sidebar's blocks and Projects
@@ -109,6 +110,7 @@ export function SidebarBlock({
       aria-label={label}
       data-sidebar-block={block}
       data-sidebar-section={block}
+      {...(block === "for-me" && guideAnchor("sidebar.for-me"))}
       {...reorder.target}
       className={cn("relative mb-3 flex shrink-0 flex-col gap-0.5 px-1", SECTION_DIVIDER_CLASS)}
     >

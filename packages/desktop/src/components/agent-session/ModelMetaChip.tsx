@@ -5,6 +5,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { ProviderIcon } from "@/lib/provider-icons";
 import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
 import { cn } from "@/lib/utils";
+import type { GuideAnchor } from "@/lib/guides/guide-anchor";
 import {
   RuntimeModelPicker,
   type RuntimeModelPickerModel,
@@ -62,6 +63,8 @@ interface ModelMetaChipProps {
   variant?: "chip" | "instrument";
   /** Off where the model and effort shortcuts set another session (a skill wizard without the keys). */
   showShortcuts?: boolean;
+  /** `guideAnchor()`, on the control a guide explains. */
+  anchor?: GuideAnchor;
 }
 
 export function ModelMetaChip({
@@ -82,6 +85,7 @@ export function ModelMetaChip({
   onModelSelected,
   variant = "chip",
   showShortcuts = true,
+  anchor,
 }: ModelMetaChipProps): ReactNode {
   const { t } = useUiTranslation();
   const selectedThinkingEffort =
@@ -99,7 +103,7 @@ export function ModelMetaChip({
   };
 
   return (
-    <div className={variant === "instrument" ? MODEL_INSTRUMENT_GROUP : MODEL_GROUP}>
+    <div {...anchor} className={variant === "instrument" ? MODEL_INSTRUMENT_GROUP : MODEL_GROUP}>
       {onModelChange ? (
         <ShortcutTooltip
           label={t("conversation.stream.modelMetaChip.openModelPicker", "Open model picker")}

@@ -30,13 +30,11 @@ interface BranchConfirmState {
   reason: string;
 }
 
-/** One-shot signal to prefill a session's composer with a rewound/forked draft. */
+/** One-shot signal to prefill a session's composer: a rewound or forked draft, a guide's example. */
 interface ComposerPrefill {
   /** Store key of the session whose composer should receive the text. */
   sessionId: string;
   text: string;
-  /** Bumped each time so an identical text still retriggers the effect. */
-  nonce: number;
 }
 
 /**
@@ -124,6 +122,8 @@ export interface WsSessionStore {
   forkFromMessage: (sessionId: string, messageId: number) => void;
   /** Resolve a pending `branchConfirm` (re-runs the rewind when confirmed). */
   resolveBranchConfirm: (confirmed: boolean) => void;
+  /** Write `text` in the session's composer, now or once it is mounted. Nothing is sent. */
+  prefillComposer: (sessionId: string, text: string) => void;
   /** Clear `composerPrefill` once the target composer has applied it. */
   consumeComposerPrefill: (sessionId: string) => void;
   /** Clear `forkNavigation` once the source session has navigated to the fork. */

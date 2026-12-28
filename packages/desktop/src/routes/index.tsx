@@ -1,20 +1,14 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, type ReactElement } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import {
-  FeatureStatus,
-  useListProjects,
-  useListFeatures,
-  type Feature,
-  type Project,
-} from "../api/generated";
+import { useListProjects, useListFeatures, type Project } from "../api/generated";
 import { CenteredMessage, PhoneHomeFrame } from "@/components/PhoneHomeChrome";
 import { useStageLanding } from "@/components/app-stage/stage-landing";
 import { NewConversation } from "@/components/phone-inbox/PhoneInboxNewConversation";
 import { PhoneInbox } from "@/components/phone-inbox/PhoneInbox";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { navigateToConversation } from "@/lib/conversation-route";
-import { readSavedFeature } from "@/lib/saved-feature";
+import { isRestorableFeature, readSavedFeature } from "@/lib/saved-feature";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -24,10 +18,6 @@ export const Route = createFileRoute("/")({
     return result;
   },
 });
-
-function isRestorableFeature(feature: Feature): boolean {
-  return feature.status !== FeatureStatus.archived;
-}
 
 interface HomePageStatusProps {
   activeFeatureCount: number;

@@ -18,6 +18,9 @@ import { ModeControl } from "../composer/ModeControl";
 import { META_BAR_CHIP } from "./meta-bar-chip-styles";
 import { AccessModePopover } from "./AccessModePopover";
 import { getDisplayMode } from "./meta-bar-codex-modes";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
+
+const MODE_ANCHOR = guideAnchor("composer.mode");
 
 type MetaBarDerivedStateInput = Pick<
   MetaBarProps,
@@ -244,6 +247,7 @@ export function MetaBarLeadingChips(props: LeadingChipsProps) {
 
       {section === "instruments" && (
         <ModeControl
+          anchor={MODE_ANCHOR}
           providerId={props.providerId}
           permissionMode={props.permissionMode}
           accessMode={props.accessMode}

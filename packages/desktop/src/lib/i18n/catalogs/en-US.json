@@ -11601,7 +11601,9 @@
         },
         "list": {
           "title": "All guides",
-          "desktopOnly": "For now, guides play in the desktop layout only."
+          "desktopOnly": "For now, guides play in the desktop layout only.",
+          "filter": "Find a guide",
+          "noMatch": "No guide matches “{{query}}”."
         }
       },
       "list": {
@@ -11626,6 +11628,141 @@
         "left_other": "{{count}} guides left to discover",
         "showLeft": "Show",
         "openError": "Could not open the guides"
+      },
+      "groups": {
+        "start": "Starting an agent",
+        "follow": "Following your agents",
+        "review": "Checking their work",
+        "devices": "On your other devices"
+      },
+      "openError": "Could not open the guide",
+      "modeModel": {
+        "title": "Autonomy and model",
+        "description": "How much an agent may do on its own, and which model does the work.",
+        "mode": {
+          "title": "Decide how much it does alone",
+          "body": "From asking you before each change to working without stopping. You can switch at any moment."
+        },
+        "model": {
+          "title": "Pick the model for the task",
+          "body": "A light model answers fast and costs less, a large one goes further on hard work. Some also let you choose how long they think."
+        }
+      },
+      "promptSyntax": {
+        "title": "More than text in a message",
+        "description": "Point at files and other conversations, or call a skill.",
+        "mentions": {
+          "title": "Point at a file or a conversation",
+          "body": "Type @ to pick a file, or @@ to pick another conversation. The agent knows exactly what you are talking about."
+        },
+        "skills": {
+          "title": "Call a command or a skill",
+          "body": "Type / to see them all. Those that start with /cadencr: bring in other agents: to review the work, split it up or take it over."
+        }
+      },
+      "council": {
+        "title": "Several models on one task",
+        "description": "Let them debate a question, or compete on the same work.",
+        "debate": {
+          "title": "Hold a council",
+          "body": "Start your message with /cadencr:council. The models you pick answer, read each other and argue, then you get one conclusion."
+        },
+        "race": {
+          "title": "Or run a race",
+          "body": "With /cadencr:race, each model does the same task in its own worktree. You compare the results and keep the best one."
+        }
+      },
+      "steer": {
+        "title": "Write to an agent at work",
+        "description": "Correct its course right away, or line up what comes next.",
+        "send": {
+          "title": "Steer it, or queue what comes next",
+          "body": "Send a message while an agent works: it reads it on the way and adjusts. To keep one for when it has finished, queue it."
+        }
+      },
+      "forMe": {
+        "title": "Who is waiting for you",
+        "description": "Questions, finished work and failures, in one list for all your projects.",
+        "list": {
+          "title": "Your turn, in one list",
+          "body": "When an agent asks something, finishes or fails, its conversation comes to the top of the sidebar, most urgent first."
+        }
+      },
+      "rowDetails": {
+        "title": "A conversation at a glance",
+        "description": "Its tasks, its changes and what it uses, without opening it.",
+        "hover": {
+          "title": "Hover a conversation to see inside",
+          "body": "You see how far its tasks are, the last messages, the changes, and the processor and memory it uses, without leaving yours."
+        }
+      },
+      "usageLimits": {
+        "title": "What is left of your plan",
+        "description": "Keep an eye on your usage limits, and resume after a reset.",
+        "strip": {
+          "title": "Your limits, always in sight",
+          "body": "Hover a mark for the details and to choose which limit it shows. When a limit stops a conversation, you can have it resume after the reset."
+        }
+      },
+      "reviewChanges": {
+        "title": "Review what an agent changed",
+        "description": "Read its changes, comment on a line, then commit or open a pull request.",
+        "views": {
+          "title": "See every change",
+          "body": "Read what is not committed yet, or everything the branch adds, before anyone else does."
+        },
+        "comment": {
+          "title": "Comment right on a line",
+          "body": "Point at a line and press + to say what is wrong. Send your comments together, and the agent corrects its work."
+        },
+        "actions": {
+          "title": "Commit, push, open a pull request",
+          "body": "This button always offers the next step. The arrow beside it opens all the others."
+        }
+      },
+      "tabs": {
+        "title": "Everything beside the conversation",
+        "description": "Its terminal, changes, browser and files, in tabs you can split.",
+        "tools": {
+          "title": "Each conversation has its own tools",
+          "body": "They all work where the agent works. Drag a tab to an edge of the screen to keep two of them side by side."
+        },
+        "auto": {
+          "title": "Let the screen follow the agent",
+          "body": "With auto layout, a page that opens takes its place beside the conversation instead of covering it."
+        }
+      },
+      "browser": {
+        "title": "Show the agent what you see",
+        "description": "Open your app beside the conversation, and point at what to change.",
+        "app": {
+          "title": "Open your app here",
+          "body": "Type its local address, or any site. You watch the agent's changes on the page, right beside the conversation."
+        },
+        "comment": {
+          "title": "Point at what to change",
+          "body": "Click an element of the page and write what is wrong. The agent receives your words with the exact element."
+        }
+      },
+      "machines": {
+        "title": "Several machines, one app",
+        "description": "Pair another computer, then start and follow its agents from here.",
+        "pair": {
+          "title": "Pair another computer",
+          "body": "Install CadencR there too, then link the two with a code. Its conversations join yours in the sidebar."
+        },
+        "run": {
+          "title": "Start an agent over there",
+          "body": "A new conversation then lets you choose which machine it runs on. You follow and answer it from here, like the others."
+        }
+      },
+      "phone": {
+        "title": "Your agents on your phone",
+        "description": "Answer and start agents away from your computer, while they keep working on it.",
+        "pair": {
+          "title": "Take your agents with you",
+          "body": "Turn on remote access and scan the code with your phone. The agents stay on this computer; you answer them from anywhere it can be reached."
+        }
       }
     }
   }

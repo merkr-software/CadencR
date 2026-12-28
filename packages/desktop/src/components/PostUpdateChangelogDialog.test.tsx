@@ -15,6 +15,11 @@ const guides = vi.hoisted(() => ({
   remote: false,
 }));
 
+// Two guides of different versions: the real catalog grows with each release.
+vi.mock("@/lib/guides/guide-catalog", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/guides/guide-catalog")>();
+  return { ...actual, GUIDES: [actual.guideById("agents-grids"), actual.guideById("worktrees")] };
+});
 vi.mock("@/lib/guides/guide-settings", () => ({
   useGuidePreferences: () => guides.preferences,
 }));

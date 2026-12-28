@@ -31,6 +31,8 @@ import { SidebarForMeDoneAction } from "@/components/SidebarForMeDoneAction";
 import { useCrossProjectRowSwipe } from "@/components/useFeatureRowSwipe";
 import type { AllocatedPort, Feature, FeatureWorktreeInfo } from "@/api/generated";
 import type { NextActionKind } from "@/lib/next-actions";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
+import { useGuideMoment } from "@/lib/guides/useGuideMoment";
 
 interface PinnedConversationRowProps {
   feature: Feature;
@@ -75,6 +77,8 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
   const { title: liveTitle, isAutoNaming } = useFeatureTitle(feature.id);
   const state = useProjectFeatureRowState(feature, feature.project_id, isActive, hasLiveWorktree);
   const { prefetchFeature } = state;
+  // One row is enough to say that there are conversations to hover.
+  useGuideMoment("row-details", isActive);
   const facts = useCrossProjectRowFacts(
     { feature, liveTitle: liveTitle ?? undefined, worktree, shellCount, ports },
     state,
@@ -102,6 +106,7 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
         tabIndex={0}
         data-nav-item
         data-nav-type="feature"
+        {...guideAnchor("sidebar.conversation")}
         data-nav-id={String(feature.id)}
         data-nav-project-id={String(feature.project_id)}
         data-sidebar-pointed={state.isPointed || undefined}

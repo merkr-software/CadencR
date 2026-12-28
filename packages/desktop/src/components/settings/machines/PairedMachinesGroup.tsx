@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { isBrowserRemote } from "@/lib/remote/device-token";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
+import { useGuideMoment } from "@/lib/guides/useGuideMoment";
 import { SETTINGS_ANCHORS } from "../settings-anchor-ids";
 import { SettingsGroup } from "../SettingsGroup";
 import { ErrorRow, LoadingRow } from "../SettingsStateRows";
@@ -40,6 +42,7 @@ export function PairedMachinesGroup(): React.JSX.Element {
     },
   });
   const host = !isBrowserRemote();
+  useGuideMoment("machines", host && query.isSuccess);
   const nodes = query.data ?? [];
   const self = nodes.find((node) => node.is_self);
   const peers = nodes.filter((node) => !node.is_self);
@@ -117,7 +120,7 @@ function PeerActions({ onAdd }: { onAdd: () => void }): React.JSX.Element {
     },
   });
   return (
-    <div className="flex items-center gap-2">
+    <div {...guideAnchor("machines.paired")} className="flex items-center gap-2">
       <Button
         variant="ghost"
         size="sm"
@@ -143,7 +146,10 @@ function PeerActions({ onAdd }: { onAdd: () => void }): React.JSX.Element {
 function NoPeers({ host, onAdd }: { host: boolean; onAdd: () => void }): React.JSX.Element {
   const { t } = useUiTranslation();
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
+    <div
+      {...guideAnchor("machines.paired")}
+      className="flex flex-col items-center gap-3 px-6 py-8 text-center"
+    >
       <div className="space-y-1.5">
         <p className="text-sm font-semibold">
           {t("settings.machines.peers.empty.title", "No other machine yet")}

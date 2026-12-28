@@ -7,6 +7,7 @@ import { returnLostFocus } from "@/lib/focus-navigation";
 import { findGuideAnchor } from "@/lib/guides/guide-anchor";
 import { guideById } from "@/lib/guides/guide-catalog";
 import { useGuidePreferences } from "@/lib/guides/guide-settings";
+import { LAST_GUIDE_KEY, noteGuideTime } from "@/lib/guides/guide-storage";
 import type { Guide, GuideOrigin, GuideStepCopy } from "@/lib/guides/guide-types";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useGuideStore, type PlayingGuide } from "@/stores/guide-store";
@@ -25,6 +26,11 @@ import { useModalOpen } from "./useModalOpen";
 /** The guide being played: its card beside the element it explains. */
 export function GuidePlayer({ playing }: { playing: PlayingGuide }): ReactElement | null {
   const { t } = useUiTranslation();
+  // As it opens too: the app may quit with the guide on screen.
+  useEffect(() => {
+    noteGuideTime(LAST_GUIDE_KEY);
+    return () => noteGuideTime(LAST_GUIDE_KEY);
+  }, []);
   const guide = guideById(playing.id);
   const index = Math.min(playing.step, guide.steps.length - 1);
   const step = guide.steps[index];

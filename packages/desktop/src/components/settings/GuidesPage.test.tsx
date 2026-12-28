@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@/test-utils";
+import { act, fireEvent, render, screen, within } from "@/test-utils";
+import { GUIDES } from "@/lib/guides/guide-catalog";
+import { guidesNewSince } from "@/lib/guides/guide-eligibility";
 import { GuidesPage } from "./GuidesPage";
 
 const mocks = vi.hoisted(() => ({
@@ -77,15 +79,33 @@ describe("GuidesPage", () => {
 
   it("offers a tour of what updates brought while several are unseen", () => {
     const discover = () => screen.queryByRole("button", { name: "Discover what's new" });
-    mocks.preferences.baseline = "0.0.5";
+    const news = guidesNewSince(GUIDES, "0.17.3", new Set()).map(({ id }) => id);
+    mocks.preferences.seen = new Set(news.slice(2));
     const { unmount } = render(<GuidesPage />);
     act(() => discover()?.click());
-    expect(mocks.open).toHaveBeenCalledWith("agents-grids", ["agents-grids", "worktrees"]);
+    expect(mocks.open).toHaveBeenCalledWith(news[0], news.slice(0, 2));
     unmount();
 
-    mocks.preferences.seen = new Set(["worktrees"]);
+    mocks.preferences.seen = new Set(news.slice(1));
     render(<GuidesPage />);
     expect(discover()).not.toBeInTheDocument();
+  });
+
+  it("groups the guides, and filters them by what they say", () => {
+    render(<GuidesPage />);
+    const checking = () => screen.queryByRole("region", { name: "Checking their work" });
+    expect(checking()).toContainElement(
+      screen.getByRole("group", { name: "Review what an agent changed" }),
+    );
+    const filter = screen.getByRole("searchbox", { name: "Find a guide" });
+    // A word of a step, not of the title.
+    fireEvent.change(filter, { target: { value: "full-height COLUMNS" } });
+    expect(screen.getAllByRole("group")).toEqual([grids()]);
+    expect(checking()).not.toBeInTheDocument();
+
+    fireEvent.change(filter, { target: { value: "zzz" } });
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(screen.getByText("No guide matches “zzz”.")).toBeInTheDocument();
   });
 
   it("locks the buttons while a guide opens", () => {

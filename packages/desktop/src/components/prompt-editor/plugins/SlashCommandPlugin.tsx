@@ -5,7 +5,7 @@ import { commandRowId, type CommandRow } from "@/components/composer/picker/comm
 import { usePicker } from "@/components/composer/picker/usePicker";
 import { usePickerTrigger } from "@/components/composer/picker/usePickerTrigger";
 import { useSlashCommand } from "@/hooks/useSlashCommand";
-import { useProjectMcpEnabled, useWorkspaceMcpEnabled } from "@/lib/mcp-settings";
+import { useCadencrSkillsEnabled } from "@/lib/mcp-settings";
 import type { PromptCommandTriggerChar } from "@/lib/prompt-command-policy";
 import { isSlashCommandDisabled, type SlashCommand } from "@/lib/slash-command";
 import { AnchoredPopover, replaceTriggerWithReference } from "./trigger-utils";
@@ -37,12 +37,8 @@ export function SlashCommandPlugin({
     () => commands?.filter((command) => allowedKinds.includes(command.kind)),
     [allowedKinds, commands],
   );
-  // Cadencr virtual skills call both the project MCP (spawn/link/gates) and
-  // the workspace MCP (session graph, project listing) tools, so both must be
-  // on. When either is off the skills are listed with the reason, not hidden.
-  const { enabled: projectMcpEnabled } = useProjectMcpEnabled();
-  const { enabled: workspaceMcpEnabled } = useWorkspaceMcpEnabled();
-  const cadencrEnabled = projectMcpEnabled && workspaceMcpEnabled;
+  // When they are off the skills are listed with the reason, not hidden.
+  const cadencrEnabled = useCadencrSkillsEnabled();
   const isDisabled = useCallback(
     (row: CommandRow) => isSlashCommandDisabled(row.command, cadencrEnabled),
     [cadencrEnabled],

@@ -24,6 +24,7 @@ import type { BrowserTabMetadata } from "@/lib/desktop-bridge";
 import { BrowserExternalButton } from "./BrowserExternalButton";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { KBD_HINT_PROPS } from "@/components/KbdShortcut";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
 
 interface BrowserToolbarActionsProps {
   activeTab: BrowserTabMetadata | null;
@@ -230,6 +231,7 @@ export const BrowserToolbarActions = memo(function BrowserToolbarActions(
       <Button
         type="button"
         size="sm"
+        {...guideAnchor("browser.comment")}
         className="shrink-0 @max-[36rem]:px-2"
         disabled={disabled}
         onClick={props.onAddComment}

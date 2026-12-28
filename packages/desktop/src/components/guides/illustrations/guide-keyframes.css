@@ -1,11 +1,15 @@
 /*
  * Loops of the guide drawings, only under `.guide-illu--animated`.
  *
- * One loop per scene, on `--guide-loop`: steps come in at their percentage
- * (`guide-at-*`), rest, then the story fades out and starts again, six times: a
- * card left open must not repaint for hours. `--guide-spins` lasts as long. Only
- * transforms, opacity, the branch's dash offset and the boxes of the layouts
- * move (scaling those would bend their corners).
+ * One loop per scene, on `--guide-loop` (set in guide-illustrations.css, unless
+ * a scene has its own): steps come in at their percentage (`guide-at-*`), rest,
+ * then the story fades out and starts again, six times: a card left open must
+ * not repaint for hours. `--guide-spins` lasts as long. Only transforms,
+ * opacity, the branch's dash offset and the boxes of the layouts move (scaling
+ * those would bend their corners).
+ *
+ * A scene's own movement carries `guide-anim` (the loop's duration and count)
+ * and a class of its own, to which its `scenes-*.css` gives keyframes.
  */
 
 .guide-scene-worktree-isolation,
@@ -13,15 +17,10 @@
   --guide-loop: 6s;
   --guide-spins: 26;
 }
-.guide-scene-agents-grids,
-.guide-scene-agents-compose,
-.guide-scene-agents-layout {
-  --guide-loop: 9s;
-  --guide-spins: 39;
-}
 
 .guide-illu--animated
   :is(
+    .guide-anim,
     .guide-story,
     .guide-step,
     .guide-grow,

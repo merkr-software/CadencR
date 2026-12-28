@@ -49,3 +49,14 @@ export function useProjectMcpEnabled(): UseMcpEnabledResult {
 export function useWorkspaceMcpEnabled(): UseMcpEnabledResult {
   return useMcpEnabledSetting(WORKSPACE_MCP_ENABLED_SETTING_KEY);
 }
+
+/**
+ * Whether the `/cadencr:*` skills can run. They call the tools of both the
+ * project MCP (spawn, link, gates) and the workspace MCP (session graph,
+ * project listing), so both must be on.
+ */
+export function useCadencrSkillsEnabled(): boolean {
+  const { enabled: isProjectOn } = useProjectMcpEnabled();
+  const { enabled: isWorkspaceOn } = useWorkspaceMcpEnabled();
+  return isProjectOn && isWorkspaceOn;
+}

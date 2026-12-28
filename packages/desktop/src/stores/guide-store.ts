@@ -14,7 +14,7 @@ export interface PlayingGuide {
 interface GuideState {
   /** The guide on screen: one at a time. */
   playing: PlayingGuide | null;
-  /** The guides whose concept is on screen now, the latest last. */
+  /** The guides whose concept is on screen now; one per surface that shows it. */
   moments: readonly GuideId[];
   /** Closed or finished since the app started: never again by themselves. */
   over: ReadonlySet<GuideId>;

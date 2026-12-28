@@ -1,0 +1,362 @@
+/* Drawings of the tools guides: paint, last frames, loops. See guide-keyframes.css. */
+
+.guide-scene-tabs-tools,
+.guide-scene-tabs-auto-layout {
+  --guide-loop: 8s;
+  --guide-spins: 35;
+}
+
+/* ───────── Paint ───────── */
+
+.guide-tools-glyph {
+  color: var(--muted-foreground);
+}
+.guide-tools-glyph-on {
+  color: var(--primary);
+}
+.guide-tools-rule {
+  fill: none;
+  stroke: var(--border);
+}
+.guide-tools-composer path {
+  fill: none;
+  stroke: var(--guide-outline);
+}
+.guide-tools-send {
+  fill: var(--primary);
+}
+.guide-tools-prompt {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-tools-caret {
+  fill: var(--muted-foreground);
+}
+.guide-tools-chip,
+.guide-tools-comment {
+  fill: var(--card);
+  stroke: var(--primary);
+}
+.guide-tools-drop {
+  fill: color-mix(in oklab, var(--primary) 40%, transparent);
+}
+.guide-tools-toggle-back {
+  fill: var(--card);
+}
+.guide-tools-toggle {
+  fill: color-mix(in oklab, var(--primary) 30%, transparent);
+}
+.guide-tools-field {
+  fill: color-mix(in oklab, var(--muted-foreground) 14%, transparent);
+}
+.guide-tools-block {
+  fill: color-mix(in oklab, var(--muted-foreground) 24%, transparent);
+}
+.guide-tools-tile {
+  fill: none;
+  stroke: var(--guide-outline);
+}
+.guide-tools-plain {
+  fill: color-mix(in oklab, var(--muted-foreground) 38%, var(--card));
+}
+.guide-tools-target {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+
+/* ───────── Last frames ───────── */
+
+.guide-tools-tab,
+.guide-tools-drop,
+.guide-tools-dragged,
+.guide-tools-pointer-drag,
+.guide-tools-pointer-toggle,
+.guide-tools-pointer-comment {
+  opacity: 0;
+}
+.guide-tools-yield {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+/* ───────── Loops ───────── */
+
+.guide-illu--animated .guide-tools-yield {
+  animation-name: guide-tools-yield;
+}
+.guide-illu--animated .guide-tools-tab {
+  animation-name: guide-tools-tab;
+}
+.guide-illu--animated .guide-tools-drop {
+  animation-name: guide-tools-drop;
+}
+.guide-illu--animated .guide-tools-dragged {
+  animation-name: guide-tools-dragged;
+}
+.guide-illu--animated .guide-tools-pointer-drag {
+  animation-name: guide-tools-pointer-drag;
+}
+.guide-illu--animated .guide-tools-pointer-toggle {
+  animation-name: guide-tools-pointer-toggle;
+}
+.guide-illu--animated .guide-tools-write-1 {
+  animation-name: guide-tools-write-1;
+}
+.guide-illu--animated .guide-tools-write-2 {
+  animation-name: guide-tools-write-2;
+}
+.guide-illu--animated .guide-tools-type {
+  animation-name: guide-tools-type;
+  animation-timing-function: steps(9);
+}
+.guide-illu--animated .guide-tools-hover {
+  animation-name: guide-tools-hover;
+}
+.guide-illu--animated .guide-tools-sent {
+  animation-name: guide-tools-sent;
+}
+.guide-illu--animated .guide-tools-pointer-comment {
+  animation-name: guide-tools-pointer-comment;
+}
+
+/* The window splits: the conversation gives way as the other half comes in. */
+@keyframes guide-tools-yield {
+  0%,
+  50% {
+    transform: var(--guide-before);
+  }
+  60%,
+  97% {
+    transform: none;
+  }
+  98%,
+  100% {
+    transform: var(--guide-before);
+  }
+}
+
+/* Tabs: grabbed (16%), held over the right edge (42%), dropped (50%). */
+@keyframes guide-tools-tab {
+  0%,
+  16% {
+    opacity: 1;
+  }
+  20%,
+  46% {
+    opacity: 0.35;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-tools-dragged {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translate(68px, 7px);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(72px, 11px);
+  }
+  40%,
+  49% {
+    opacity: 1;
+    transform: translate(206px, 63px);
+  }
+  53%,
+  100% {
+    opacity: 0;
+    transform: translate(206px, 63px);
+  }
+}
+@keyframes guide-tools-drop {
+  0%,
+  33% {
+    opacity: 0;
+  }
+  38%,
+  49% {
+    opacity: 1;
+  }
+  54%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-tools-pointer-drag {
+  0%,
+  4% {
+    opacity: 0;
+    transform: translate(130px, 90px);
+  }
+  7% {
+    opacity: 1;
+  }
+  13% {
+    transform: translate(87px, 21px);
+  }
+  16% {
+    transform: translate(87px, 21px) scale(0.82);
+  }
+  20% {
+    transform: translate(91px, 25px) scale(0.82);
+  }
+  40%,
+  47% {
+    transform: translate(225px, 77px) scale(0.82);
+  }
+  50%,
+  56% {
+    opacity: 1;
+    transform: translate(225px, 77px);
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translate(225px, 77px);
+  }
+}
+
+/* Auto layout: the toggle is pressed (12%); the rest happens by itself. */
+@keyframes guide-tools-pointer-toggle {
+  0%,
+  2% {
+    opacity: 0;
+    transform: translate(214px, 84px);
+  }
+  4% {
+    opacity: 1;
+  }
+  9% {
+    transform: translate(264px, 22px);
+  }
+  12% {
+    transform: translate(264px, 22px) scale(0.82);
+  }
+  15%,
+  19% {
+    opacity: 1;
+    transform: translate(264px, 22px);
+  }
+  27%,
+  100% {
+    opacity: 0;
+    transform: translate(276px, 50px);
+  }
+}
+@keyframes guide-tools-write-1 {
+  0%,
+  22% {
+    transform: scaleX(0);
+  }
+  32%,
+  98% {
+    transform: none;
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+@keyframes guide-tools-write-2 {
+  0%,
+  78% {
+    transform: scaleX(0);
+  }
+  86%,
+  98% {
+    transform: none;
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+/* Browser: the address, typed. */
+@keyframes guide-tools-type {
+  0%,
+  5% {
+    transform: scaleX(0);
+  }
+  15%,
+  98% {
+    transform: none;
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+/* Comment: the button is pointed at (15%), clicked (26%); the words sent (59%). */
+@keyframes guide-tools-hover {
+  0%,
+  15% {
+    opacity: 0;
+  }
+  18%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-tools-sent {
+  0%,
+  59% {
+    opacity: 0;
+    transform: translate(-150px, 46px);
+  }
+  62% {
+    opacity: 1;
+    transform: translate(-150px, 46px);
+  }
+  72%,
+  98% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-150px, 46px);
+  }
+}
+@keyframes guide-tools-pointer-comment {
+  0%,
+  5% {
+    opacity: 0;
+    transform: translate(150px, 104px);
+  }
+  8% {
+    opacity: 1;
+  }
+  18%,
+  23% {
+    transform: translate(66px, 68px);
+  }
+  26% {
+    transform: translate(66px, 68px) scale(0.82);
+  }
+  29%,
+  48% {
+    transform: translate(66px, 68px);
+  }
+  56% {
+    transform: translate(130px, 109px);
+  }
+  59% {
+    transform: translate(130px, 109px) scale(0.82);
+  }
+  62%,
+  66% {
+    opacity: 1;
+    transform: translate(130px, 109px);
+  }
+  71%,
+  100% {
+    opacity: 0;
+    transform: translate(130px, 109px);
+  }
+}

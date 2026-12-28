@@ -25,6 +25,8 @@ import { useSidebarRowActionListener } from "@/hooks/useSidebarRowActionListener
 import { useLabelEditAfterMenu } from "@/hooks/useRowLabelEditor";
 import { useRowReorder } from "@/hooks/useRowReorder";
 import { useFeatureRowSwipe } from "@/components/useFeatureRowSwipe";
+import { guideAnchor } from "@/lib/guides/guide-anchor";
+import { useGuideMoment } from "@/lib/guides/useGuideMoment";
 
 const ROW_KEYDOWN_IGNORED_SELECTOR = [
   "input",
@@ -230,6 +232,8 @@ export const ProjectFeatureRow = memo(function ProjectFeatureRow(
   });
   const reorder = useRowReorder(navRef, feature.id, props.labelEditor !== undefined);
   const swipe = useProjectRowSwipe(navRef, props, state);
+  // One row is enough to say that there are conversations to hover.
+  useGuideMoment("row-details", state.isActive);
 
   return (
     <ConversationRowSurface
@@ -256,6 +260,7 @@ export const ProjectFeatureRow = memo(function ProjectFeatureRow(
         tabIndex={0}
         data-nav-item
         data-nav-type="feature"
+        {...guideAnchor("sidebar.conversation")}
         data-nav-id={String(feature.id)}
         data-nav-project-id={String(projectId)}
         data-feature-depth={hierarchyDepth}

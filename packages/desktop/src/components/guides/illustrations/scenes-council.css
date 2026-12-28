@@ -1,0 +1,244 @@
+/* Drawings of the council guides: paint, last frames, loops. See guide-keyframes.css. */
+
+/* ───────── Paint and last frames ───────── */
+
+/* Several models: one glyph, three tints. */
+.guide-voice-a {
+  --guide-voice: var(--guide-working);
+}
+.guide-voice-b {
+  --guide-voice: var(--primary);
+}
+.guide-voice-c {
+  --guide-voice: color-mix(in oklab, var(--foreground) 80%, transparent);
+}
+.guide-council-disc {
+  fill: var(--card);
+  stroke: var(--guide-voice);
+  stroke-width: 1.5;
+}
+.guide-council-disc + .guide-agent {
+  color: var(--guide-voice);
+}
+.guide-council-said {
+  fill: var(--guide-voice);
+}
+.guide-council-conclusion {
+  stroke: var(--guide-outline);
+  stroke-width: 1.5;
+}
+.guide-council-track {
+  stroke-width: 2;
+}
+.guide-council-back {
+  fill: var(--surface-sunken);
+}
+.guide-council-picture {
+  fill: color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+}
+.guide-council-kept {
+  fill: color-mix(in oklab, var(--primary) 14%, transparent);
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+.guide-council-apart,
+.guide-council-remark,
+.guide-council-slot {
+  opacity: 0;
+}
+.guide-council-lost {
+  opacity: 0.45;
+}
+rect.guide-council-run {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.guide-council-pointer {
+  transform: translate(252px, 70px);
+}
+
+/* ───────── Loops ───────── */
+
+.guide-illu--animated .guide-council-apart {
+  animation-name: guide-council-apart;
+}
+.guide-illu--animated .guide-council-together {
+  animation-name: guide-council-together;
+}
+.guide-illu--animated .guide-council-remark-1 {
+  animation-name: guide-council-remark-1;
+}
+.guide-illu--animated .guide-council-remark-2 {
+  animation-name: guide-council-remark-2;
+}
+.guide-illu--animated .guide-council-run-a {
+  animation-name: guide-council-run-a;
+}
+.guide-illu--animated .guide-council-run-b {
+  animation-name: guide-council-run-b;
+}
+.guide-illu--animated .guide-council-run-c {
+  animation-name: guide-council-run-c;
+}
+.guide-illu--animated .guide-council-slot {
+  animation-name: guide-council-slot;
+}
+.guide-illu--animated .guide-council-lost {
+  animation-name: guide-council-lost;
+}
+.guide-illu--animated .guide-council-pointer {
+  animation-name: guide-council-pointer;
+}
+
+/* Debate: the three bubbles close up (64%) and become one. */
+@keyframes guide-council-apart {
+  0%,
+  64% {
+    opacity: 1;
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(var(--guide-dx));
+  }
+  74%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--guide-dx));
+  }
+}
+@keyframes guide-council-together {
+  0%,
+  68% {
+    opacity: 0;
+  }
+  73%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-council-remark-1 {
+  0%,
+  30% {
+    opacity: 0;
+    transform: none;
+  }
+  33% {
+    opacity: 1;
+    transform: none;
+  }
+  41% {
+    opacity: 1;
+    transform: translateX(var(--guide-dx));
+  }
+  44%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--guide-dx));
+  }
+}
+@keyframes guide-council-remark-2 {
+  0%,
+  47% {
+    opacity: 0;
+    transform: none;
+  }
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+  58% {
+    opacity: 1;
+    transform: translateX(var(--guide-dx));
+  }
+  61%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--guide-dx));
+  }
+}
+
+/* Race: each agent and the trail behind it, at its own pace. */
+@keyframes guide-council-run-a {
+  0%,
+  8% {
+    transform: translateX(var(--guide-dx)) scaleX(var(--guide-sx));
+  }
+  36%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-council-run-b {
+  0%,
+  8% {
+    transform: translateX(var(--guide-dx)) scaleX(var(--guide-sx));
+  }
+  48%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-council-run-c {
+  0%,
+  8% {
+    transform: translateX(var(--guide-dx)) scaleX(var(--guide-sx));
+  }
+  29%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-council-slot {
+  0%,
+  58% {
+    opacity: 1;
+  }
+  59%,
+  95% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-council-lost {
+  0%,
+  71% {
+    opacity: 1;
+  }
+  77%,
+  100% {
+    opacity: 0.45;
+  }
+}
+/* It looks at the last result, the first, then keeps the middle one (71%). */
+@keyframes guide-council-pointer {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translate(272px, 128px);
+  }
+  50% {
+    opacity: 1;
+  }
+  53%,
+  56% {
+    transform: translate(252px, 110px);
+  }
+  61%,
+  64% {
+    transform: translate(252px, 27px);
+  }
+  69% {
+    transform: translate(252px, 70px);
+  }
+  71% {
+    transform: translate(252px, 70px) scale(0.82);
+  }
+  74%,
+  100% {
+    opacity: 1;
+    transform: translate(252px, 70px);
+  }
+}

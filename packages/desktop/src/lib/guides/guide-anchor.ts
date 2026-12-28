@@ -2,8 +2,10 @@ import type { GuideAnchorId } from "./guide-types";
 
 const ANCHOR_ATTRIBUTE = "data-guide-anchor";
 
+export type GuideAnchor = { [ANCHOR_ATTRIBUTE]: GuideAnchorId };
+
 /** Spread on the element a guide's step explains. Costs nothing until a guide looks for it. */
-export function guideAnchor(id: GuideAnchorId): { [ANCHOR_ATTRIBUTE]: GuideAnchorId } {
+export function guideAnchor(id: GuideAnchorId): GuideAnchor {
   return { [ANCHOR_ATTRIBUTE]: id };
 }
 

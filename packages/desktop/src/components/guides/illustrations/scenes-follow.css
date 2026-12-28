@@ -1,0 +1,492 @@
+/* Drawings of the follow guides: paint, last frames, loops. See guide-keyframes.css. */
+
+.guide-scene-row-details {
+  --guide-loop: 8s;
+  --guide-spins: 35;
+}
+
+/* ───────── Paint ───────── */
+
+.guide-sidebar-row-back {
+  fill: var(--card);
+}
+.guide-sidebar-row-idle {
+  fill: var(--guide-bar);
+}
+.guide-sidebar-row-done {
+  fill: var(--acc-green);
+}
+.guide-sidebar-row-failed,
+.guide-details-removed {
+  fill: var(--acc-red);
+}
+.guide-sidebar-row-tint-done {
+  fill: color-mix(in oklab, var(--acc-green) 16%, transparent);
+}
+.guide-sidebar-row-tint-waiting {
+  fill: color-mix(in oklab, var(--acc-yellow) 20%, transparent);
+}
+.guide-sidebar-row-tint-failed {
+  fill: color-mix(in oklab, var(--acc-red) 18%, transparent);
+}
+:is(.guide-sidebar-row-done, .guide-sidebar-row-failed) + .guide-check {
+  stroke: var(--card);
+}
+.guide-forme-inbox,
+.guide-steer-turn,
+.guide-steer-clock,
+.guide-details-gauge,
+.guide-details-gauge-track,
+.guide-details-gauge-glyph,
+.guide-sidebar-rule,
+.guide-limits-clock,
+.guide-limits-stopped {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-forme-inbox,
+.guide-steer-turn,
+.guide-steer-clock {
+  stroke: var(--primary);
+  stroke-width: 1.3;
+}
+.guide-steer-queue-row {
+  fill: color-mix(in oklab, var(--primary) 8%, transparent);
+  stroke: var(--primary);
+  stroke-dasharray: 3 3;
+}
+.guide-sidebar-rule {
+  stroke: var(--border);
+}
+.guide-details-card {
+  stroke: var(--guide-outline);
+}
+.guide-details-gauge,
+.guide-details-gauge-track {
+  stroke-width: 3;
+}
+.guide-details-gauge-track {
+  stroke: color-mix(in oklab, var(--muted-foreground) 22%, transparent);
+}
+.guide-details-gauge-processor {
+  stroke: var(--primary);
+}
+.guide-details-gauge-memory {
+  stroke: var(--guide-working);
+}
+.guide-details-gauge-glyph {
+  stroke: var(--muted-foreground);
+}
+.guide-limits-track {
+  fill: color-mix(in oklab, var(--muted-foreground) 22%, transparent);
+}
+.guide-limits-pause {
+  fill: color-mix(in oklab, var(--acc-yellow) 16%, transparent);
+}
+.guide-limits-clock {
+  stroke: var(--acc-yellow);
+  stroke-width: 1.5;
+}
+.guide-limits-empty {
+  fill: none;
+  stroke: var(--acc-red);
+  stroke-width: 1.5;
+}
+.guide-limits-stopped {
+  stroke: var(--acc-yellow);
+  stroke-width: 2.5;
+}
+
+/* ───────── Last frames ───────── */
+
+.guide-forme-window {
+  opacity: 0.5;
+}
+.guide-steer-typed,
+.guide-steer-queued,
+.guide-pointer-steer,
+.guide-limits-low,
+.guide-limits-out {
+  opacity: 0;
+}
+.guide-steer-typed,
+.guide-limits-level {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.guide-limits-level {
+  transform: scaleX(0.92);
+}
+.guide-pointer-details {
+  transform: translate(90px, 58px);
+}
+
+/* ───────── Loops ───────── */
+
+.guide-illu--animated {
+  & .guide-forme-project {
+    animation-name: guide-forme-project;
+  }
+  & .guide-forme-done {
+    animation-name: guide-forme-done;
+  }
+  & .guide-forme-waiting {
+    animation-name: guide-forme-waiting;
+  }
+  & .guide-forme-failed {
+    animation-name: guide-forme-failed;
+  }
+  & .guide-pointer-details {
+    animation-name: guide-pointer-details;
+  }
+  & .guide-details-dial {
+    stroke-dasharray: 1 1;
+    animation-name: guide-details-dial;
+  }
+  & .guide-steer-busy {
+    animation-name: guide-steer-busy;
+  }
+  & .guide-steer-typed-now {
+    animation-name: guide-steer-typed-now;
+  }
+  & .guide-steer-typed-later {
+    animation-name: guide-steer-typed-later;
+  }
+  & .guide-steer-turned {
+    animation-name: guide-steer-turned;
+  }
+  & .guide-steer-turned-on {
+    animation-name: guide-steer-turned-on;
+  }
+  & .guide-steer-next {
+    animation-name: guide-steer-next;
+  }
+  & .guide-steer-queued {
+    animation-name: guide-steer-queued;
+  }
+  & .guide-pointer-steer {
+    animation-name: guide-pointer-steer;
+  }
+  & .guide-limits-level {
+    animation-name: guide-limits-level;
+  }
+  & .guide-limits-low {
+    animation-name: guide-limits-low;
+  }
+  & .guide-limits-out {
+    animation-name: guide-limits-out;
+  }
+  & .guide-limits-busy {
+    animation-name: guide-limits-busy;
+  }
+  & .guide-limits-hand {
+    animation-name: guide-limits-hand;
+  }
+  & .guide-limits-line-1 {
+    animation-name: guide-limits-line-1;
+  }
+  & .guide-limits-line-2 {
+    animation-name: guide-limits-line-2;
+  }
+}
+
+/* For me: three rows rise in turn (18%, 42%, 66%), one row pitch (19px) apart;
+ * what they pass moves down to make room. */
+@keyframes guide-forme-project {
+  0%,
+  18% {
+    transform: translateY(-57px);
+  }
+  26%,
+  42% {
+    transform: translateY(-38px);
+  }
+  50%,
+  66% {
+    transform: translateY(-19px);
+  }
+  74%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-forme-done {
+  0%,
+  18% {
+    transform: none;
+  }
+  26%,
+  42% {
+    transform: translateY(-38px);
+  }
+  50%,
+  66% {
+    transform: translateY(-19px);
+  }
+  74%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-forme-waiting {
+  0%,
+  42% {
+    transform: translateY(57px);
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-forme-failed {
+  0%,
+  66% {
+    transform: translateY(57px);
+  }
+  74%,
+  100% {
+    transform: none;
+  }
+}
+
+/* Row details: the pointer comes to rest (13%), the card fills in. */
+@keyframes guide-pointer-details {
+  0%,
+  3% {
+    transform: translate(66px, 112px);
+  }
+  13%,
+  100% {
+    transform: translate(90px, 58px);
+  }
+}
+@keyframes guide-details-dial {
+  0%,
+  56% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+  74%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Steer (press at 11%), then queue (35%); the agent is done at 60%. */
+@keyframes guide-steer-busy {
+  0%,
+  58% {
+    opacity: 1;
+  }
+  61%,
+  74% {
+    opacity: 0;
+  }
+  78%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-steer-typed-now {
+  0%,
+  3% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  9%,
+  11% {
+    opacity: 1;
+    transform: none;
+  }
+  12%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-steer-typed-later {
+  0%,
+  22% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  31%,
+  35% {
+    opacity: 1;
+    transform: none;
+  }
+  36%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-steer-turned {
+  0%,
+  18% {
+    transform: scaleX(0);
+  }
+  27%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-steer-turned-on {
+  0%,
+  27% {
+    transform: scaleX(0);
+  }
+  58%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-steer-next {
+  0%,
+  77% {
+    transform: scaleX(0);
+  }
+  85%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-steer-queued {
+  0%,
+  35% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  41%,
+  67% {
+    opacity: 1;
+    transform: none;
+  }
+  71%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes guide-pointer-steer {
+  0% {
+    opacity: 1;
+    transform: translate(200px, 74px);
+  }
+  8% {
+    transform: translate(224px, 106px);
+  }
+  11% {
+    transform: translate(224px, 106px) scale(0.82);
+  }
+  14%,
+  25% {
+    transform: translate(224px, 106px);
+  }
+  32% {
+    transform: translate(248px, 106px);
+  }
+  35% {
+    transform: translate(248px, 106px) scale(0.82);
+  }
+  38%,
+  42% {
+    opacity: 1;
+    transform: translate(248px, 106px);
+  }
+  46%,
+  100% {
+    opacity: 0;
+    transform: translate(248px, 106px);
+  }
+}
+
+/* Limits: the gauge drains (6-42%), the agent stops until the reset (62%). */
+@keyframes guide-limits-level {
+  0%,
+  6% {
+    transform: scaleX(0.92);
+  }
+  42%,
+  60% {
+    transform: scaleX(0);
+  }
+  68%,
+  100% {
+    transform: scaleX(0.92);
+  }
+}
+@keyframes guide-limits-low {
+  0%,
+  22% {
+    opacity: 0;
+  }
+  26%,
+  58% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-limits-out {
+  0%,
+  37% {
+    opacity: 0;
+  }
+  41%,
+  59% {
+    opacity: 1;
+  }
+  62%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes guide-limits-busy {
+  0%,
+  38% {
+    opacity: 1;
+  }
+  41%,
+  60% {
+    opacity: 0;
+  }
+  63%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-limits-hand {
+  0%,
+  44% {
+    transform: none;
+  }
+  61%,
+  100% {
+    transform: rotate(720deg);
+  }
+}
+@keyframes guide-limits-line-1 {
+  0%,
+  6% {
+    transform: scaleX(0);
+  }
+  22%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-limits-line-2 {
+  0%,
+  23% {
+    transform: scaleX(0);
+  }
+  38%,
+  100% {
+    transform: none;
+  }
+}

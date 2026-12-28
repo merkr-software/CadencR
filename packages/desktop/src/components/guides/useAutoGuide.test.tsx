@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, renderHook } from "@testing-library/react";
+import { LAST_AUTO_GUIDE_KEY, LAST_GUIDE_KEY } from "@/lib/guides/guide-storage";
+import type { GuideId } from "@/lib/guides/guide-types";
 import { useGuideStore } from "@/stores/guide-store";
 import { addGuideAnchor, stubGuideLayout } from "@/test/guide-anchors";
 import {
   AUTO_GUIDE_QUIET_MS,
   AUTO_GUIDE_RETRY_MS,
   AUTO_GUIDE_SETTLE_MS,
-  LAST_AUTO_GUIDE_KEY,
   useAutoGuide,
 } from "./useAutoGuide";
 import { MODAL_OPEN_ATTRIBUTE } from "@/components/ui/modal-shield";
@@ -22,7 +23,7 @@ vi.mock("@/lib/guides/guide-settings", () => ({ useGuidePreferences: () => prefs
 
 const advance = (ms: number): void => void act(() => vi.advanceTimersByTime(ms));
 const playing = () => useGuideStore.getState().playing;
-const enter = (id: "worktrees" | "agents-grids" = "worktrees") =>
+const enter = (id: GuideId = "worktrees") =>
   act(() => void useGuideStore.getState().enterMoment(id));
 
 beforeEach(() => {
@@ -64,6 +65,23 @@ describe("useAutoGuide", () => {
     expect(playing()).toMatchObject({ id: "agents-grids", origin: "auto" });
     // It takes nothing from what a newcomer is still to be shown.
     expect(localStorage.getItem(LAST_AUTO_GUIDE_KEY)).toBe("42");
+  });
+
+  it("brings nothing right after a guide the user played", () => {
+    localStorage.setItem(LAST_GUIDE_KEY, String(Date.now() - 1000));
+    renderHook(() => useAutoGuide());
+    enter();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("passes over a guide whose element is out of sight for the next one", () => {
+    prefs.baseline = "0.0.5";
+    renderHook(() => useAutoGuide());
+    advance(AUTO_GUIDE_QUIET_MS);
+    enter("mode-model");
+    enter("worktrees");
+    advance(AUTO_GUIDE_SETTLE_MS);
+    expect(playing()).toMatchObject({ id: "worktrees" });
   });
 
   it("opens at most one a day to a newcomer, and runs no timer meanwhile", () => {

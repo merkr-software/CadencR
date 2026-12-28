@@ -12,7 +12,8 @@ interface RootObserver {
 // once its last row detaches.
 const roots = new Map<Element | null, Map<string, RootObserver>>();
 
-function observeInRoot(
+/** Calls `onChange` as `el` enters and leaves `root` (null: the window). Returns how to stop. */
+export function observeInRoot(
   root: Element | null,
   rootMargin: string,
   el: Element,

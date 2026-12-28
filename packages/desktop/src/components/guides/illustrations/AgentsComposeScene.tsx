@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { AgentGlyph, AgentPane, Pointer } from "./agent-chat";
 import { Bar, StatusMark, Step } from "./guide-parts";
+import { ProjectHeader } from "./sidebar-parts";
 
 /** Picked alone, then the two a followed project brings together. */
 const PANES = [
@@ -39,11 +40,7 @@ function ProjectGroup(): ReactElement {
   return (
     <>
       <path className="guide-line guide-tree" d="M22 77V108M22 87H29M22 108H29" />
-      <path
-        className="guide-folder-glyph"
-        d="M16 64.5a2 2 0 0 1 2-2h3l1.5 1.5h4a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2z"
-      />
-      <Bar x={33} y={66} width={40} className="guide-bar-strong" />
+      <ProjectHeader x={11} y={68} title={40} />
       <rect className="guide-follow-off" x={96} y={62} width={22} height={12} rx={6} />
       <circle className="guide-follow-knob" cx={102} cy={68} r={4} />
       <Step at={7}>
