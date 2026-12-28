@@ -51,4 +51,18 @@ if grep -Eq 'Linux|AppImage|\.deb|\.rpm' "$tmp_dir/release-notes.md"; then
   fail "the macOS release must not advertise Linux packages it does not ship"
 fi
 
+# Large release sections (> 16 KiB pipe buffer on macOS) must not hit SIGPIPE.
+large_dir="$tmp_dir/large"
+mkdir -p "$large_dir"
+{
+  printf '# Changelog\n\n## v2.0.0 - 2026-12-28\n\nPrevious release: v1.9.9 - 2026-12-20\n\n### ✨ Added\n\n'
+  for i in $(seq 1 250); do
+    printf -- '- [**Desktop**] Detailed release note bullet %03d covering enough text to exceed the macOS 16 KiB pipe buffer.\n' "$i"
+  done
+  printf '\n## v1.9.9 - 2026-12-20\n\n- Older release.\n'
+} > "$large_dir/CHANGELOG.md"
+(cd "$large_dir" && "$script" v2.0.0 release-notes.md)
+grep -q '^## v2\.0\.0 - 2026-12-28$' "$large_dir/release-notes.md" \
+  || fail "expected large release section to extract cleanly"
+
 echo "release-notes tests passed"

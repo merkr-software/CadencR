@@ -52,7 +52,7 @@ extract_release_notes() {
     fail "CHANGELOG.md does not contain a section for $tag"
   }
 
-  if ! tail -n +2 "$tmp" | grep -Eq '[^[:space:]]'; then
+  if ! awk 'NR > 1 && /[^[:space:]]/ { found = 1; exit } END { exit(found ? 0 : 1) }' "$tmp"; then
     rm -f "$tmp"
     fail "CHANGELOG.md section for $tag has no release note body"
   fi

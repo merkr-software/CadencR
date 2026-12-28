@@ -1944,12 +1944,12 @@
               "built": true
             },
             "dist/assets/index.css": {
-              "sha256": "32947d74db219443dde1614d71071ef52f3cf266c983a4955454d27626293de3",
+              "sha256": "71781f8cfe1ac88904826debe0d4b13d4d09abf41216cfde74ba9f5cb0d5b329",
               "mode": "100644",
               "built": true
             },
             "dist/assets/index.js": {
-              "sha256": "ba93dea6575c9f50898099c5c017c62dbd07afb06bf52af9a0d93ce11b116bff",
+              "sha256": "79f6b4e1a9ccd417b65941bb7e58f86ecdb0cb5d70532858a12b2f098a343fe3",
               "mode": "100644",
               "built": true
             },
