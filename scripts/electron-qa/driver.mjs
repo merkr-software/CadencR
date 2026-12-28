@@ -26,7 +26,7 @@ export const sendButton = workspace + ' [aria-label="Send message"]:enabled';
 export const stopButton = workspace + ' [aria-label="Stop agent"]';
 export const panel = workspace + " .agent-prompt-gate-panel";
 export const rail = workspace + " [data-composer-queue]";
-export const dialog = '[role="dialog"]';
+export const dialog = '[role="dialog"]:not([data-slot="guide-card"])';
 
 export async function conversation(state, title, project = state.project) {
   const { id } = await api(state, "features", "POST", {
@@ -56,6 +56,9 @@ export async function seed(state) {
   ];
   await api(state, "workspace/settings/sidebar_expanded_projects", "PUT", {
     value: JSON.stringify(projects.map((p) => p.id)),
+  });
+  await api(state, "workspace/settings/guides_enabled", "PUT", {
+    value: "false",
   });
   for (const project of projects) {
     await api(state, `projects/${project.id}/settings`, "PUT", {

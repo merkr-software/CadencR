@@ -5,6 +5,7 @@ import {
   api,
   composer,
   conversation,
+  dialog,
   events,
   gate,
   history,
@@ -168,7 +169,7 @@ function scenario(name, exercise) {
       // Install response interception before starting the live turn.
       await queue.ui.send(hold);
       await exercise(queue);
-      assert(!(await ctx.ui.visible('[role="dialog"]')));
+      assert(!(await ctx.ui.visible(dialog)));
     } finally {
       await queue.close();
     }

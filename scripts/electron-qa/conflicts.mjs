@@ -123,7 +123,7 @@ async function changed(ctx) {
   await until("overwrite conflict in dialog", () =>
     evaluate(
       ui.session,
-      `document.querySelector('[role="dialog"] [role="alert"]')?.innerText.includes("Reload or explicitly overwrite the disk version.")`,
+      `document.querySelector('${dialog} [role="alert"]')?.innerText.includes("Reload or explicitly overwrite the disk version.")`,
     ),
   );
   await preserved(ui, file, second);

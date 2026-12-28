@@ -5,6 +5,7 @@ import {
   api,
   cancellation,
   connect,
+  dialog,
   disconnect,
   events,
   gate,
@@ -88,13 +89,11 @@ export async function firstStream(ctx) {
     await ui.press(
       `[data-workspace-slot="active"] button[data-state="closed"]:has(img[alt="${from}"])`,
     );
-    await ui.press(`[role="dialog"] [cmdk-item][aria-label="${to}"]`);
+    await ui.press(`${dialog} [cmdk-item][aria-label="${to}"]`);
     await until(provider + " " + model, async () => {
       const f = await api(state, "features/" + first.id);
       return (
-        f.runtime_provider === provider &&
-        f.model_session === model &&
-        !(await ui.visible('[role="dialog"]'))
+        f.runtime_provider === provider && f.model_session === model && !(await ui.visible(dialog))
       );
     });
   }

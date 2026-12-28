@@ -34,6 +34,7 @@ if (typeof window !== "undefined") {
 function isUserQuiet(): boolean {
   return (
     document.visibilityState === "visible" &&
+    navigator.onLine !== false &&
     !isModalOpen() &&
     !hasOpenOverlay() &&
     performance.now() - lastKeyAt >= AUTO_GUIDE_QUIET_MS

@@ -1,9 +1,10 @@
-import type { ReactElement } from "react";
-import { LazyGuidePlayer } from "@/components/lazy/guide-player-chunk";
+import { useEffect, useState, type ComponentType, type ReactElement } from "react";
+import { LazyGuidePlayer, preloadGuidePlayer } from "@/components/lazy/guide-player-chunk";
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
+import { isChunkLoadFailure } from "@/components/lazy/lazy-chunk";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { useGuideStore } from "@/stores/guide-store";
+import { useGuideStore, type PlayingGuide } from "@/stores/guide-store";
 import { useAutoGuide } from "./useAutoGuide";
 
 /**
@@ -19,16 +20,57 @@ export function GuideHost(): ReactElement | null {
   return (
     <>
       {hasMoment && <AutoGuide />}
-      {playing && (
-        // Holds only the chunk's loading and failure states: the card is portaled.
-        <div className="fixed right-4 bottom-4 z-[49] rounded-md border border-border bg-popover shadow-md empty:hidden">
-          <LazyBoundary label={t("guides.card.label", "Guide")} variant="inline">
+      {playing &&
+        (playing.origin === "user" ? (
+          <LazyBoundary
+            label={t("guides.card.label", "Guide")}
+            variant="overlay"
+            onDismiss={() => useGuideStore.getState().close()}
+          >
             <LazyGuidePlayer key={playing.run} playing={playing} />
           </LazyBoundary>
-        </div>
-      )}
+        ) : (
+          <AutoGuidePlayer playing={playing} />
+        ))}
     </>
   );
+}
+
+/**
+ * Loads the player chunk quietly for an automatic guide. Nobody asked for it,
+ * so a transient offline or stale-chunk fetch failure closes it silently rather
+ * than blocking the workspace with a reload banner, and leaves the chunk
+ * unpoisoned for later attempts.
+ */
+function AutoGuidePlayer({ playing }: { playing: PlayingGuide }): ReactElement | null {
+  const [Player, setPlayer] = useState<ComponentType<{ playing: PlayingGuide }> | null>(null);
+  const [fatalError, setFatalError] = useState<{ error: unknown } | null>(null);
+  useEffect(() => {
+    let active = true;
+    preloadGuidePlayer().then(
+      (Component) => {
+        if (active) setPlayer(() => Component);
+      },
+      (error: unknown) => {
+        if (!active) return;
+        if (isChunkLoadFailure(error)) {
+          console.warn("[guides] skipped automatic guide after chunk load failure", error);
+          const current = useGuideStore.getState().playing;
+          if (current?.origin === "auto") {
+            useGuideStore.getState().markOver(current.id);
+            useGuideStore.getState().close();
+          }
+          return;
+        }
+        setFatalError({ error });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (fatalError) throw fatalError.error;
+  return Player ? <Player key={playing.run} playing={playing} /> : null;
 }
 
 function AutoGuide(): null {

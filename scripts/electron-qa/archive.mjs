@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { clickablePoint, evaluate, pressKey, typeText } from "../isolated-qa/cdp.mjs";
 import { checkArchiveResult, checkArchiveTarget, snapshotProject } from "./archive-git.mjs";
-import { api, events, until } from "./driver.mjs";
+import { api, dialog, events, until } from "./driver.mjs";
 
 const title = "Archive QA worktree";
-const dialog = '[role="dialog"]';
 const submit = dialog + ' button[data-variant="default"]:enabled';
 
 async function conversations(state) {

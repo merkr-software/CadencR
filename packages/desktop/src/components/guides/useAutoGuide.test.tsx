@@ -141,6 +141,18 @@ describe("useAutoGuide", () => {
     expect(playing()).toMatchObject({ id: "worktrees" });
   });
 
+  it("waits while offline, and keeps the day's guide until back online", () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    renderHook(() => useAutoGuide());
+    enter();
+    advance(AUTO_GUIDE_SETTLE_MS + AUTO_GUIDE_RETRY_MS * 2);
+    expect(playing()).toBeNull();
+    expect(localStorage.getItem(LAST_AUTO_GUIDE_KEY)).toBeNull();
+    online.mockReturnValue(true);
+    advance(AUTO_GUIDE_RETRY_MS);
+    expect(playing()).toMatchObject({ id: "worktrees" });
+  });
+
   it("does not bring back a guide whose close is not saved yet", () => {
     prefs.baseline = "0.17.3";
     renderHook(() => useAutoGuide());
