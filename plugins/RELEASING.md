@@ -255,7 +255,7 @@ unchanged. A provider without a `MEDIA` entry prepares the same bytes as before.
 
 #### Activating listing media
 
-The pinned CLIs (`0.15.11` in
+The pinned CLIs (`0.15.12` in
 `tooling/marketplace-registry/ci/released-cli.env`,
 `scripts/cli-qualification.env`, and `scripts/official-plugin-author-cli.env`)
 support submission media. The 11 official themes, `typescript-language-server`,

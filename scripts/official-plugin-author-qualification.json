@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
   "author_release_contract": "QUALIFIED",
-  "cli_version": "0.15.11",
-  "cli_sha256": "2aef9cc0a044db1abe554b7e675656d5cefc05559af9c2f1996997729d014061"
+  "cli_version": "0.15.12",
+  "cli_sha256": "cb26cea32798898bec280ffd0f8b6a400ba13c48187f69b2918b01854970c90f"
 }
