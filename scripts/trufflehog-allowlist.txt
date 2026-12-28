@@ -219,8 +219,10 @@ fea9faa98751ac6e1d6a3e06f599eeea32bebd060eea918e8a5097708edc138a
 
 # v0.18.0 synthetic URI/Postgres credentials in credential-stripping and redaction unit tests.
 # Independently reviewed; exact detector/value/commit/file/line fingerprints.
-# packages/agents/src/extensions/mcp_icon.rs:284 (88f774b526): https://user:secret@example.com
+# packages/agents/src/extensions/mcp_icon.rs:284 (88f774b526): synthetic example.com URI test
 97dd6975d261336aef991b884381771d2497c8dadd3c339847ea1fbc4051a7e7
+# scripts/trufflehog-allowlist.txt:222 (e7563e9c06): comment echo of the synthetic fixture above
+9f613c1c84199b5406d09759c47794f1505fa954a0aeb0f53573f731508aa4b4
 # packages/process/src/process_usage/name.rs:215,218 (954ac0aa31): synthetic URI and Postgres URL redaction tests
 38fbfaff6fb5239385604529cd3311ea6ddb95e7cac09eca6cbc479d4ae695c2
 3f456cb3df497df8e2d0d83ea34cd865d4276127b81162e4324a4d12e4efe7f0
