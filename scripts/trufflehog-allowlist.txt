@@ -216,3 +216,21 @@ fea9faa98751ac6e1d6a3e06f599eeea32bebd060eea918e8a5097708edc138a
 # v0.16.4 browser-popup-controller.test.ts:60 (7f826b3ed).
 # Synthetic example.com credentials in a popup URL denied before navigation.
 8cc75fd63c88be8586aef1ad228eec985731ab1d75e2b6e9f1e3cbc148ebfc17
+
+# v0.18.0 synthetic URI/Postgres credentials in credential-stripping and redaction unit tests.
+# Independently reviewed; exact detector/value/commit/file/line fingerprints.
+# packages/agents/src/extensions/mcp_icon.rs:284 (88f774b526): https://user:secret@example.com
+97dd6975d261336aef991b884381771d2497c8dadd3c339847ea1fbc4051a7e7
+# packages/process/src/process_usage/name.rs:215,218 (954ac0aa31): synthetic URI and Postgres URL redaction tests
+38fbfaff6fb5239385604529cd3311ea6ddb95e7cac09eca6cbc479d4ae695c2
+3f456cb3df497df8e2d0d83ea34cd865d4276127b81162e4324a4d12e4efe7f0
+# packages/service/src/domain/projects/{clone,redact,remote_url,origin,remote_identity}.rs (229aceb51c, 6f502de1e6): synthetic clone/origin redaction tests
+84bc417fe5e47d223d34bd7a6ac1e10433ec61ba624473fb1aca30f7ad9e2840
+584ad0d3685d896b6e80bc3664bf816f4e5426b10020a7881c0ceebb8b6400e8
+0ac13bfc4982a4e728aa6d1a231e7b1265ba852854deadf9d74c78a32be958d1
+20d8c52ebf58d8a0e5d1046a0502924f7cf9d2eb4cf0b2ae7a8e44204eb1bd8d
+416c58777032e2a70f6eff12b6d0a4f1ca09aeab2a3e2fd1d27dd70d37486d20
+0f194bb3987f15a604a65e428ff0a2135264815a9ae1b12efaf49c979bda9eb3
+293d51d14c984cb9f63e617c05b374c6bb694a3aada91b147345fedc0c1089cf
+4e0fddd5ef03e847a21675a4bd92e48f2bc6aa0c8374c34da7ac173fc6c49a85
+f3a7e99a79187312cfd4fd18370314779b81d23c5a5787f70e5cbf624d9e846c
