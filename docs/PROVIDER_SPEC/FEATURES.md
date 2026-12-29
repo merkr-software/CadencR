@@ -63,7 +63,7 @@ types and must not branch on provider identity.
 | 17  | Durable session restore                  | ACP optional capability      | ✅          | ✅    | ✅            | ✅       |
 | 18  | Usage limits of the account              | ACP optional capability      | ✅          | ✅    | ❌            | ❌       |
 | 19  | Goals across turns                       | ACP optional capability      | 🟡          | ✅    | ❌            | ❌       |
-| 20  | Import of saved conversations            | ACP optional capability      | ✅          | ✅    | 🟡            | ✅       |
+| 20  | Import of saved conversations            | ACP optional capability      | ✅          | ✅    | ✅            | ✅       |
 
 The Antigravity plugin reports usage limits through the optional
 [`quota` command](./PROVIDER_PACKAGE.md#quota-command).
