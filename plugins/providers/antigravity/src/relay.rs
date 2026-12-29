@@ -4,6 +4,7 @@ mod journal;
 mod pending_requests;
 mod prompt_failures;
 mod unprompted;
+mod writer;
 
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -15,22 +16,25 @@ use std::time::Duration;
 
 use cadencr_provider_sdk::ProviderError;
 use serde_json::Value;
-use tokio::io::{
-    AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader, Lines,
-};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, BufReader, Lines};
 use tokio::process::Child;
 use tokio::sync::Notify;
 use tokio::time::{Instant, Sleep};
 
+use crate::access::AccessMode;
 use crate::cli;
-use crate::config::ConfigMapper;
-use crate::events::{native_brain, EventMapper};
+use crate::config::{ConfigMapper, HostConfigAction};
+use crate::events::{native_brain, AgentAction, EventMapper};
+use crate::guardrails::{GuardrailContext, PathEnv};
+use crate::worktree;
 use journal::{JournalPoller, JournalTracker, JOURNAL_POLL_INTERVAL};
 use pending_requests::PendingRequests;
 use prompt_failures::PromptFailures;
 use unprompted::{ConversationCleaner, UnpromptedSessions};
+use writer::PipeWriter;
 
 const STOP_GRACE: Duration = Duration::from_secs(1);
+const CHILD_FLUSH_GRACE: Duration = Duration::from_millis(250);
 
 struct FrameMapper {
     config: ConfigMapper,
@@ -38,24 +42,34 @@ struct FrameMapper {
     pending: PendingRequests,
     failures: PromptFailures,
     unprompted: UnpromptedSessions,
+    process_cwd: PathBuf,
+    path_env: PathEnv,
 }
 
 impl FrameMapper {
-    fn new(brain: Option<PathBuf>) -> Self {
+    fn new(brain: Option<PathBuf>, process_cwd: PathBuf, path_env: PathEnv) -> Self {
         Self {
             config: ConfigMapper::default(),
             events: EventMapper::new(brain),
             pending: PendingRequests::default(),
             failures: PromptFailures::default(),
             unprompted: UnpromptedSessions::default(),
+            process_cwd,
+            path_env,
         }
     }
 }
 
 pub async fn run(binary: &Path, args: &[OsString]) -> Result<ExitCode, ProviderError> {
+    let process_cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let brain = native_brain(args);
+    let path_env = PathEnv::from_env(brain.clone());
+    let extra_add_dirs = worktree::extra_add_dir_args(&process_cwd, path_env.home.as_deref(), args);
+
     let mut command = cli::command(binary);
     command
         .arg("acp")
+        .args(&extra_add_dirs)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -72,36 +86,39 @@ pub async fn run(binary: &Path, args: &[OsString]) -> Result<ExitCode, ProviderE
             "Antigravity CLI stdio pipes were unavailable.",
         ));
     };
-    let brain = native_brain(args);
-    let mut mapper = FrameMapper::new(brain.clone());
+    let mut mapper = FrameMapper::new(brain.clone(), process_cwd, path_env);
     if args.is_empty() {
-        if let Some(home) = std::env::var_os("HOME") {
-            mapper.events.set_mcp_config_home(PathBuf::from(home));
+        if let Some(home) = mapper.path_env.home.clone() {
+            mapper.events.set_mcp_config_home(home);
         }
     }
     let state = RefCell::new(mapper);
     let host_changed = Notify::new();
     let cleaner = ConversationCleaner::new(binary, args);
-    let mut host_output = tokio::io::stdout();
+    let child_writer = PipeWriter::spawn(child_input, "Antigravity");
+    let host_writer = PipeWriter::spawn(tokio::io::stdout(), "Cadencr");
     let (agent_ended, result) = tokio::select! {
-        result = relay_lines(tokio::io::stdin(), child_input, "Cadencr", |message| {
-            let mut state = state.borrow_mut();
-            state.pending.observe_host(message);
-            state.failures.observe_host(message);
-            state.unprompted.observe_host(message);
-            state.config.map_host(message);
-            state.events.map_host(message);
-            host_changed.notify_one();
-        }) => (false, result),
-        result = relay_agent(child_output, &mut host_output, &state, &host_changed, JournalTracker::new(brain), &cleaner) => (true, result),
+        result = relay_host(tokio::io::stdin(), &child_writer, &host_writer, &state, &host_changed) => {
+            let child_died = result
+                .as_ref()
+                .is_err_and(|err| err.kind() == io::ErrorKind::BrokenPipe);
+            (child_died, result)
+        }
+        result = relay_agent(child_output, &host_writer, &child_writer, &state, &host_changed, JournalTracker::new(brain), &cleaner) => (true, result),
         result = stop_signal() => (false, result),
     };
+    let child_flush = child_writer.finish(CHILD_FLUSH_GRACE).await;
     let status = stop_child(&mut child).await;
     if agent_ended {
-        return Err(agent_ended_error(&state, &mut host_output, result, status).await);
+        return Err(agent_ended_error(&state, host_writer, result, status).await);
     }
+    let host_flush = host_writer.finish(STOP_GRACE).await;
     result?;
-    status?;
+    host_flush?;
+    let status = status?;
+    if !status.success() {
+        child_flush?;
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -109,7 +126,7 @@ pub async fn run(binary: &Path, args: &[OsString]) -> Result<ExitCode, ProviderE
 /// the host still waits on, then say why the connector stops.
 async fn agent_ended_error(
     state: &RefCell<FrameMapper>,
-    host_output: &mut (impl AsyncWrite + Unpin),
+    host_writer: PipeWriter,
     relay: io::Result<()>,
     status: io::Result<ExitStatus>,
 ) -> ProviderError {
@@ -127,12 +144,14 @@ async fn agent_ended_error(
         replies
     };
     let mut answered = Ok(());
-    for reply in &replies {
-        answered = write_message(host_output, reply).await;
+    for reply in replies {
+        answered = host_writer.send(reply).await;
         if answered.is_err() {
             break;
         }
     }
+    let flushed = host_writer.finish(STOP_GRACE).await;
+    let answered = answered.and(flushed);
     let error = match (relay, status) {
         (Err(error), _) | (Ok(()), Err(error)) => ProviderError::from(error),
         (Ok(()), Ok(status)) => ProviderError::new(format!(
@@ -147,9 +166,46 @@ async fn agent_ended_error(
     }
 }
 
+async fn relay_host(
+    reader: impl AsyncRead + Unpin,
+    child_writer: &PipeWriter,
+    host_writer: &PipeWriter,
+    state: &RefCell<FrameMapper>,
+    host_changed: &Notify,
+) -> io::Result<()> {
+    let mut lines = BufReader::new(reader).lines();
+    while let Some(line) = lines.next_line().await? {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let mut message = parse_message(&line, "Cadencr")?;
+        let action = {
+            let mut state = state.borrow_mut();
+            let action = state.config.handle_host(&mut message);
+            if matches!(action, HostConfigAction::Forward) {
+                state.pending.observe_host(&message);
+                state.failures.observe_host(&message);
+                state.unprompted.observe_host(&message);
+                state.events.map_host(&mut message);
+            }
+            action
+        };
+        match action {
+            HostConfigAction::Forward => {
+                host_changed.notify_one();
+                child_writer.send(message).await?;
+            }
+            HostConfigAction::Reply(reply) => host_writer.send(reply).await?,
+            HostConfigAction::Drop => {}
+        }
+    }
+    Ok(())
+}
+
 async fn relay_agent(
     reader: impl AsyncRead + Unpin,
-    mut writer: impl AsyncWrite + Unpin,
+    host_writer: &PipeWriter,
+    child_writer: &PipeWriter,
     state: &RefCell<FrameMapper>,
     host_changed: &Notify,
     tracker: JournalTracker,
@@ -179,7 +235,7 @@ async fn relay_agent(
             event = next_agent_input(&mut lines, timer, release) => match event? {
                 AgentInput::Line(None) => return Ok(()),
                 AgentInput::Line(Some(line)) => {
-                    forward_agent_line(&line, &mut writer, state, cleaner).await?;
+                    forward_agent_line(&line, host_writer, child_writer, state, cleaner).await?;
                 }
                 AgentInput::DetachedDeadline => {
                     let frame = {
@@ -188,13 +244,13 @@ async fn relay_agent(
                             .or_else(|| mapper.events.take_finished_work())
                     };
                     if let Some(frame) = frame {
-                        write_message(&mut writer, &frame).await?;
+                        host_writer.send(frame).await?;
                     }
                 }
                 AgentInput::WorkFinished => {
                     let frame = state.borrow_mut().events.take_finished_work();
                     if let Some(frame) = frame {
-                        write_message(&mut writer, &frame).await?;
+                        host_writer.send(frame).await?;
                     }
                 }
             },
@@ -207,7 +263,7 @@ async fn relay_agent(
             } => {
                 let (finished, output) = result.map_err(io::Error::other)?;
                 for frame in poller.finish(state, finished, output) {
-                    write_message(&mut writer, &frame).await?;
+                    host_writer.send(frame).await?;
                 }
             }
             () = std::future::ready(()), if !poller.queued.is_empty() => {
@@ -215,7 +271,7 @@ async fn relay_agent(
                     let forward = state.borrow().events.can_forward_subagent(&frame);
                     if forward {
                         state.borrow_mut().events.observe_child(&mut frame);
-                        write_message(&mut writer, &frame).await?;
+                        host_writer.send(frame).await?;
                     }
                 }
             }
@@ -228,7 +284,8 @@ async fn relay_agent(
 
 async fn forward_agent_line(
     line: &str,
-    writer: &mut (impl AsyncWrite + Unpin),
+    host_writer: &PipeWriter,
+    child_writer: &PipeWriter,
     state: &RefCell<FrameMapper>,
     cleaner: &ConversationCleaner,
 ) -> io::Result<()> {
@@ -238,18 +295,37 @@ async fn forward_agent_line(
     let message = parse_message(line, "Antigravity")?;
     let messages = state.borrow_mut().failures.observe_agent(message);
     for mut message in messages {
-        let discard = {
-            let mut state = state.borrow_mut();
-            state.pending.observe_agent(&message);
-            state.config.map_agent(&mut message);
-            state.events.map_agent(&mut message);
-            state.unprompted.observe_agent(&message)
+        let (action, discard) = {
+            let mut mapper = state.borrow_mut();
+            let mapper = &mut *mapper;
+            mapper.pending.observe_agent(&message);
+            mapper.config.map_agent(&mut message);
+            let action = if message.get("method").and_then(Value::as_str)
+                == Some("session/request_permission")
+            {
+                let session_id = message.pointer("/params/sessionId").and_then(Value::as_str);
+                let info = mapper.config.guardrail_info(session_id);
+                let ctx = (info.access != AccessMode::Default).then(|| {
+                    let cwd = info.cwd.unwrap_or(mapper.process_cwd.as_path());
+                    GuardrailContext::for_session(info.access, info.mode, cwd, &mapper.path_env)
+                });
+                mapper
+                    .events
+                    .map_agent_with_guardrails(&mut message, ctx.as_ref())
+            } else {
+                mapper.events.map_agent_with_guardrails(&mut message, None)
+            };
+            let discard = mapper.unprompted.observe_agent(&message);
+            (action, discard)
         };
         // Before the reply: once the host has it, it stops this connector.
         if let Some(discard) = discard {
             cleaner.discard(&discard).await;
         }
-        write_message(writer, &message).await?;
+        match action {
+            AgentAction::ForwardToHost => host_writer.send(message).await?,
+            AgentAction::ReplyToChild(reply) => child_writer.send(reply).await?,
+        }
     }
     Ok(())
 }
@@ -280,28 +356,6 @@ async fn next_agent_input(
     }
 }
 
-async fn relay_lines<R, W>(
-    reader: R,
-    mut writer: W,
-    sender: &str,
-    mut map: impl FnMut(&mut Value),
-) -> io::Result<()>
-where
-    R: AsyncRead + Unpin,
-    W: AsyncWrite + Unpin,
-{
-    let mut lines = BufReader::new(reader).lines();
-    while let Some(line) = lines.next_line().await? {
-        if line.trim().is_empty() {
-            continue;
-        }
-        let mut message = parse_message(&line, sender)?;
-        map(&mut message);
-        write_message(&mut writer, &message).await?;
-    }
-    Ok(())
-}
-
 fn parse_message(line: &str, sender: &str) -> io::Result<Value> {
     serde_json::from_str(line).map_err(|error| {
         io::Error::new(
@@ -309,13 +363,6 @@ fn parse_message(line: &str, sender: &str) -> io::Result<Value> {
             format!("{sender} sent an invalid ACP message: {error}"),
         )
     })
-}
-
-async fn write_message(writer: &mut (impl AsyncWrite + Unpin), message: &Value) -> io::Result<()> {
-    let mut bytes = serde_json::to_vec(message)?;
-    bytes.push(b'\n');
-    writer.write_all(&bytes).await?;
-    writer.flush().await
 }
 
 async fn stop_child(child: &mut Child) -> io::Result<ExitStatus> {
@@ -349,6 +396,7 @@ async fn stop_signal() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::io::AsyncWriteExt;
 
     #[tokio::test]
     async fn buffered_native_continuation_precedes_an_expired_deadline() {

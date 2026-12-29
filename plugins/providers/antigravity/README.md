@@ -72,6 +72,7 @@ background reply status.
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Model picker                  | Choose **Load models…** to run `agy models` for the signed-in account.                                                                                                                                    |
 | Thinking level and mode       | The cold catalog groups models with multiple thinking levels and reports the levels for each model. The live ACP session confirms the available choices. Some modes depend on account or sandbox support. |
+| Access mode                   | Connector-owned **Access** control (**Default**, **Auto Review**, **Full Access**) with hard guardrails that applies immediately without restarting `agy acp`.                                           |
 | Questions                     | CadencR displays interactive questions as single-choice prompts. If Antigravity prints a numbered question in the chat, send the chosen number as a follow-up message.                                    |
 | Permissions                   | CadencR shows the scope warning supplied by Antigravity for persistent grants.                                                                                                                            |
 | Context usage                 | CadencR displays context usage when Antigravity reports it through ACP.                                                                                                                                   |
@@ -148,6 +149,59 @@ The `agy 1.5.14` ACP evaluator can classify even a read-only MCP call as
 from its own attached servers. A warning on the one-time grant goes through
 Antigravity’s permission flow. Native policy also applies to `browser_evaluate`,
 `browser_open_external_url`, `project_respond_gate`, and external MCP servers. See [Antigravity CLI permissions](https://antigravity.google/docs/permissions#antigravity-cli).
+
+### Access mode and guardrails
+
+The connector exposes a synthetic **Access** control (`Default`, `Auto Review`,
+`Full Access`) without ever passing `--dangerously-skip-permissions` to
+`agy acp` (so Antigravity's terminal sandbox stays available and escalated
+permission requests remain subject to connector guardrails), switching
+immediately without restarting the session:
+
+- **Default** delegates every permission decision to Antigravity's native policy
+  (plus CadencR's verified attached-MCP approval in Auto mode).
+- **Auto Review** auto-approves routine escalated commands (such as `gh`, `git`,
+  build/test tools), workspace/`/tmp` file edits, and external MCP tools, while
+  forwarding CadencR's own MCP servers through CadencR's host trust policy and
+  asking the user before destructive git commands (`git push --force`/`+ref`,
+  `git reset --hard`, `git clean -f`), piped remote or decoded execution
+  (`curl … | sh`, `base64 -d | sh`), `eval`, dynamic `$VAR` command names,
+  file writes/deletes or recursive `rm` outside the workspace/`/tmp`, sensitive
+  credential reads (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.netrc`,
+  `~/.cadencr/database`, external `.env*`), Antigravity security-warned prompts,
+  and Plan-mode mutations.
+- **Full Access** auto-approves escalated commands, file edits, and MCP tools
+  while keeping the hard guardrails active (still asking the user if a command
+  has unclosed quotes, excessive nesting, or missing tool arguments).
+
+Across both **Auto Review** and **Full Access**, hard guardrails automatically
+deny (`reject_once`, falling back to `cancelled` — never `reject_always`, with
+explicit feedback) privilege escalation (`sudo`, `su`, `doas`, `pkexec`,
+`pfexec`, `run0`, `dzdo`, `gsudo`, `sudoedit`, `osascript … administrator
+privileges`, including through wrappers, control flow, substitutions, pipes,
+herestrings/heredocs, or inline scripts), deleting or modifying the user's home
+directory, filesystem root, critical OS paths, sensitive credential folders/files,
+or CadencR's production database (`~/.cadencr/database` / `$XDG_DATA_HOME/cadencr/database`,
+via file tools, redirects, `rm`, `mv`, `cp`, `tee`, `truncate`, `sqlite3`, `dd`,
+`sed -i`, `find`, `rsync`, `git clean -f`, or recursive `chmod`/`chown`), as
+well as disk wipes, system power commands, and fork bombs. Interactive questions
+(`AskUserQuestion`) and plan approvals (`ExitPlanMode`) always remain
+interactive.
+
+Guardrails apply to every `session/request_permission` request emitted by
+`agy acp`. In Antigravity's native **Auto** mode, Antigravity's own classifier
+evaluates `BypassSandbox` commands first and can execute commands it considers
+safe without sending a permission request over ACP; pairing **Auto Review** or
+**Full Access** with native **Default** or **Accept edits** routes every
+command through the connector's local guardrails instead.
+
+When the connector launches inside a linked Git worktree (or a subdirectory of
+a Git repository whose `.git` metadata lives outside the launch `cwd`), it
+resolves the enclosing Git metadata directories (`commondir`, plus `gitdir` if
+separate) and passes `--add-dir <dir>` to `agy acp` so Git operations work
+inside Antigravity's sandbox without needing sandbox bypass approvals. Non-git
+paths, `/`, top-level OS roots, `$HOME`, and ancestors of `$HOME` are never
+added.
 
 ## Build and test
 

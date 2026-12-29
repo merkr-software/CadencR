@@ -11,17 +11,14 @@ use agent_client_protocol::schema::v1::{
 use cadencr_provider_sdk::ProviderError;
 use serde_json::json;
 
-use crate::{cli, config};
+use crate::cli;
 
 // The host allows ten seconds for the whole discovery subcommand.
 const MODELS_TIMEOUT: Duration = Duration::from_secs(8);
 const MODEL_SIGN_IN: &str = "Error: Please sign in to view available models.";
 const EFFORT_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
-pub async fn discover(
-    binary: &Path,
-    cwd: &Path,
-) -> Result<Vec<SessionConfigOption>, ProviderError> {
+pub async fn discover(binary: &Path, cwd: &Path) -> Result<SessionConfigOption, ProviderError> {
     let mut command = cli::command(binary);
     command.arg("models").current_dir(cwd).stdin(Stdio::null());
     let (output, steering) = tokio::join!(
@@ -60,7 +57,7 @@ pub async fn discover(
     } else {
         model
     };
-    Ok(vec![model, serde_json::from_value(config::catalog_mode())?])
+    Ok(model)
 }
 
 async fn steering_supported(binary: &Path, cwd: &Path) -> bool {

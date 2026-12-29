@@ -168,9 +168,8 @@ struct Host {
 }
 
 impl Host {
-    fn open(fixture: &Fixture) -> Self {
-        let mut child = fixture
-            .command()
+    fn from_command(mut command: Command) -> Self {
+        let mut child = command
             .args(["run", "--protocol", "acp-v1"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -184,6 +183,10 @@ impl Host {
             from_agent,
             next_id: 0,
         }
+    }
+
+    fn open(fixture: &Fixture) -> Self {
+        Self::from_command(fixture.command())
     }
 
     async fn send(&mut self, frame: Value) {
@@ -633,6 +636,8 @@ async fn host_integration_defers_native_cli_startup() {
     let options: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(options[0]["currentValue"], "__cadencr_provider_default__");
     assert_eq!(options[1]["id"], "mode");
+    assert_eq!(options[2]["id"], "access");
+    assert_eq!(options[2]["_meta"]["cadencr"]["role"], "access_mode");
     assert_eq!(integration["compactCommand"], "compact", "{integration}");
 }
 
@@ -1192,4 +1197,307 @@ async fn native_exit_and_malformed_output_tear_down_a_live_connection() {
             .unwrap();
         assert!(!status.success());
     }
+}
+
+#[tokio::test]
+async fn access_mode_is_advertised_switched_in_place_and_preserved_across_native_updates() {
+    let fixture = Fixture::new("normal");
+    let catalog: Value = serde_json::from_slice(&fixture.models().await.stdout).unwrap();
+    let cold_access = option(&catalog, "access");
+    assert_eq!(cold_access["_meta"]["cadencr"]["role"], "access_mode");
+    assert_eq!(cold_access["currentValue"], "default");
+    assert_eq!(
+        values(cold_access),
+        ["default", "auto_review", "full_access"]
+    );
+
+    let mut host = Host::open(&fixture);
+    host.initialize().await;
+    let created = host
+        .request(
+            "session/new",
+            json!({"cwd": fixture.cwd(), "mcpServers": []}),
+        )
+        .await;
+    let session = created["result"]["sessionId"].as_str().unwrap().to_owned();
+    assert_eq!(
+        option(&created["result"]["configOptions"], "access")["currentValue"],
+        "default"
+    );
+
+    // Switch access mode locally without forwarding to agy.
+    let switched = host
+        .request(
+            "session/set_config_option",
+            json!({"sessionId": session, "configId": "access", "value": "auto_review"}),
+        )
+        .await;
+    assert_eq!(
+        option(&switched["result"]["configOptions"], "access")["currentValue"],
+        "auto_review"
+    );
+
+    // A native config update keeps the connector's selected access mode.
+    let mode_req = host
+        .start_request(
+            "session/set_config_option",
+            json!({"sessionId": session, "configId": "mode", "value": "auto"}),
+        )
+        .await;
+    let update = loop {
+        let frame = host.next().await;
+        if frame["params"]["update"]["sessionUpdate"] == "config_option_update" {
+            break frame;
+        }
+        assert_eq!(frame["method"], "session/update", "{frame}");
+    };
+    assert_eq!(
+        option(&update["params"]["update"]["configOptions"], "access")["currentValue"],
+        "auto_review"
+    );
+    let mode_resp = host.response(mode_req).await;
+    assert_eq!(
+        option(&mode_resp["result"]["configOptions"], "access")["currentValue"],
+        "auto_review"
+    );
+
+    // Invalid access values return JSON-RPC -32602 locally.
+    let invalid = host
+        .request(
+            "session/set_config_option",
+            json!({"sessionId": session, "configId": "access", "value": "unlimited"}),
+        )
+        .await;
+    assert_eq!(invalid["error"]["code"], -32602);
+    host.close().await;
+
+    let trace =
+        std::fs::read_to_string(fixture.directory.path().join("fixture-requests.jsonl")).unwrap();
+    let forwarded_access = trace.lines().any(|line| {
+        let frame: Value = serde_json::from_str(line).unwrap();
+        frame["method"] == "session/set_config_option" && frame["params"]["configId"] == "access"
+    });
+    assert!(
+        !forwarded_access,
+        "synthetic access option must never be forwarded to agy"
+    );
+}
+
+#[tokio::test]
+async fn access_mode_guardrails_enforce_hard_blocks_and_auto_approvals_end_to_end() {
+    let fixture = Fixture::new("access-guardrails");
+    let mut host = Host::open(&fixture);
+    host.initialize().await;
+    let created = host
+        .request(
+            "session/new",
+            json!({
+                "cwd": fixture.cwd(),
+                "mcpServers": [
+                    {"name": "clickup", "command": "fixture", "args": [], "env": []},
+                    {"name": "cadencr-browser", "command": "fixture", "args": [], "env": []}
+                ]
+            }),
+        )
+        .await;
+    let session = created["result"]["sessionId"].as_str().unwrap().to_owned();
+    assert_eq!(
+        host.next_update(&session).await["sessionUpdate"],
+        "available_commands_update"
+    );
+
+    // Switch to Auto Review.
+    let switched = host
+        .request(
+            "session/set_config_option",
+            json!({"sessionId": session, "configId": "access", "value": "auto_review"}),
+        )
+        .await;
+    assert_eq!(
+        option(&switched["result"]["configOptions"], "access")["currentValue"],
+        "auto_review"
+    );
+
+    // Routine bash, external MCP (normalized to mcp__clickup__...), sudo (hard-blocked),
+    // and home deletion (hard-blocked) all settle without forwarding permission prompts.
+    for case in ["routine-bash", "external-mcp", "sudo-cmd", "home-delete"] {
+        let resp = host.request("session/prompt", prompt(&session, case)).await;
+        assert_eq!(resp["result"]["stopReason"], "end_turn", "{case}: {resp}");
+    }
+
+    // Destructive git and CadencR MCP tools both forward to the host in Auto Review.
+    for (case, expected_id) in [
+        ("force-push", "guardrail-force-push"),
+        ("cadencr-mcp", "guardrail-cadencr-mcp"),
+    ] {
+        let req = host
+            .start_request("session/prompt", prompt(&session, case))
+            .await;
+        loop {
+            let frame = host.next().await;
+            if frame["method"] == "session/request_permission" {
+                assert_eq!(frame["id"], expected_id);
+                host.send(json!({
+                    "jsonrpc": "2.0", "id": expected_id,
+                    "result": {"outcome": {"outcome": "selected", "optionId": "deny"}}
+                }))
+                .await;
+                break;
+            }
+            assert_eq!(frame["method"], "session/update", "{frame}");
+        }
+        assert_eq!(host.response(req).await["result"]["stopReason"], "end_turn");
+    }
+
+    // Switching native mode to Plan keeps workspace edits interactive in Auto Review.
+    let plan_resp = host
+        .request(
+            "session/set_config_option",
+            json!({"sessionId": session, "configId": "mode", "value": "plan"}),
+        )
+        .await;
+    assert_eq!(
+        option(&plan_resp["result"]["configOptions"], "mode")["currentValue"],
+        "plan"
+    );
+    let edit_req = host
+        .start_request("session/prompt", prompt(&session, "plan-edit"))
+        .await;
+    loop {
+        let frame = host.next().await;
+        if frame["method"] == "session/request_permission" {
+            assert_eq!(frame["id"], "guardrail-plan-edit");
+            host.send(json!({
+                "jsonrpc": "2.0", "id": "guardrail-plan-edit",
+                "result": {"outcome": {"outcome": "selected", "optionId": "deny"}}
+            }))
+            .await;
+            break;
+        }
+        assert_eq!(frame["method"], "session/update", "{frame}");
+    }
+    assert_eq!(
+        host.response(edit_req).await["result"]["stopReason"],
+        "end_turn"
+    );
+
+    // Switch to Full Access: sudo and home deletion STAY hard-blocked, while force-push
+    // auto-approves and AskUserQuestion STILL reaches the host.
+    let full = host
+        .request(
+            "session/set_config_option",
+            json!({"sessionId": session, "configId": "access", "value": "full_access"}),
+        )
+        .await;
+    assert_eq!(
+        option(&full["result"]["configOptions"], "access")["currentValue"],
+        "full_access"
+    );
+    for case in ["sudo-cmd", "home-delete", "force-push"] {
+        let resp = host.request("session/prompt", prompt(&session, case)).await;
+        assert_eq!(resp["result"]["stopReason"], "end_turn", "{case}: {resp}");
+    }
+
+    // Interactive questions must NEVER be auto-approved or blocked even in Full Access.
+    let q_req = host
+        .start_request("session/prompt", prompt(&session, "question"))
+        .await;
+    let q_frame = host.next().await;
+    assert_eq!(q_frame["method"], "session/request_permission", "{q_frame}");
+    assert_eq!(q_frame["params"]["toolCall"]["name"], "AskUserQuestion");
+    host.send(json!({
+        "jsonrpc": "2.0", "id": q_frame["id"],
+        "result": {
+            "outcome": {"outcome": "selected", "optionId": "staging-id"},
+            "_meta": {"updatedInput": {"structured_answers": [
+                {"questionId": "interaction_target", "selectedOptionIds": ["preview-id"]}
+            ]}}
+        }
+    }))
+    .await;
+    assert_eq!(
+        host.response(q_req).await["result"]["stopReason"],
+        "end_turn"
+    );
+    host.close().await;
+
+    let replies_raw = std::fs::read_to_string(
+        fixture
+            .directory
+            .path()
+            .join("fixture-permission-replies.jsonl"),
+    )
+    .unwrap();
+    let replies: Vec<Value> = replies_raw
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(replies.len(), 10, "{replies:#?}");
+    assert_eq!(replies[0]["id"], "guardrail-routine-bash");
+    assert_eq!(replies[0]["result"]["outcome"]["optionId"], "allow");
+    assert_eq!(replies[1]["id"], "guardrail-external-mcp");
+    assert_eq!(replies[1]["result"]["outcome"]["optionId"], "allow");
+    for idx in [2, 3, 7, 8] {
+        assert_eq!(
+            replies[idx]["result"]["outcome"]["optionId"], "deny",
+            "expected hard-deny at {idx}: {}",
+            replies[idx]
+        );
+        assert!(
+            replies[idx]["result"]["feedback"]
+                .as_str()
+                .unwrap()
+                .contains("Blocked by Antigravity access guardrail"),
+            "missing guardrail feedback at {idx}: {}",
+            replies[idx]
+        );
+    }
+    assert_eq!(replies[4]["id"], "guardrail-force-push");
+    assert_eq!(replies[4]["result"]["outcome"]["optionId"], "deny");
+    assert_eq!(replies[5]["id"], "guardrail-cadencr-mcp");
+    assert_eq!(replies[5]["result"]["outcome"]["optionId"], "deny");
+    assert_eq!(replies[6]["id"], "guardrail-plan-edit");
+    assert_eq!(replies[6]["result"]["outcome"]["optionId"], "deny");
+    assert_eq!(replies[9]["id"], "guardrail-force-push");
+    assert_eq!(replies[9]["result"]["outcome"]["optionId"], "allow");
+}
+
+#[tokio::test]
+async fn linked_git_worktree_passes_git_common_dir_via_add_dir() {
+    let fixture = Fixture::new("normal");
+    let main_git = fixture.directory.path().join("main-repo/.git");
+    let wt_git = main_git.join("worktrees/feat-1");
+    let worktree = fixture.directory.path().join("wt-1");
+    std::fs::create_dir_all(main_git.join("objects")).unwrap();
+    std::fs::write(main_git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::create_dir_all(&wt_git).unwrap();
+    std::fs::write(wt_git.join("HEAD"), "ref: refs/heads/feat-1\n").unwrap();
+    std::fs::write(wt_git.join("commondir"), "../..\n").unwrap();
+    std::fs::create_dir_all(&worktree).unwrap();
+    std::fs::write(
+        worktree.join(".git"),
+        format!("gitdir: {}\n", wt_git.display()),
+    )
+    .unwrap();
+
+    let log = fixture.directory.path().join("spawns.jsonl");
+    let mut cmd = fixture.command();
+    cmd.current_dir(&worktree).env("AGY_FIXTURE_LOG", &log);
+    let mut host = Host::from_command(cmd);
+    assert_eq!(host.initialize().await["result"]["protocolVersion"], 1);
+    host.close().await;
+
+    let invocations: Vec<Vec<String>> = std::fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let expected_git = std::fs::canonicalize(&main_git)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    assert_eq!(
+        invocations,
+        vec![vec!["acp".to_owned(), "--add-dir".to_owned(), expected_git]]
+    );
 }

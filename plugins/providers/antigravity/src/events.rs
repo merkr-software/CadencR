@@ -4,13 +4,13 @@
 //! and identifiers. The relay owns transport and session configuration.
 
 mod detached;
-mod mcp;
+pub(crate) mod mcp;
 mod permissions;
 mod questions;
 mod receipts;
 mod steps;
 mod subagents;
-mod tools;
+pub(crate) mod tools;
 mod working;
 
 use std::collections::HashMap;
@@ -24,6 +24,12 @@ pub(crate) use self::receipts::{ObservedUserInput, ReceiptOperation, ReceiptTrac
 pub(crate) use self::subagents::{
     native_brain, native_data_flags, uuid_segment, SubagentOperation, SubagentTracker,
 };
+use crate::guardrails::{self, GuardrailContext, Verdict};
+
+pub(crate) enum AgentAction {
+    ForwardToHost,
+    ReplyToChild(Value),
+}
 
 #[derive(Default)]
 pub(crate) struct EventMapper {
@@ -47,7 +53,24 @@ impl EventMapper {
         self.mcp.home = Some(home);
     }
 
-    pub(crate) fn map_agent(&mut self, message: &mut Value) {
+    pub(crate) fn map_agent_with_guardrails(
+        &mut self,
+        message: &mut Value,
+        guardrails: Option<&GuardrailContext<'_>>,
+    ) -> AgentAction {
+        self.map_agent_inner(message, guardrails)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn map_agent(&mut self, message: &mut Value) -> AgentAction {
+        self.map_agent_inner(message, None)
+    }
+
+    fn map_agent_inner(
+        &mut self,
+        message: &mut Value,
+        guardrails: Option<&GuardrailContext<'_>>,
+    ) -> AgentAction {
         match message.get("method").and_then(Value::as_str) {
             Some("session/update") => {
                 self.subagents.observe_update(message);
@@ -59,12 +82,14 @@ impl EventMapper {
                 if let Some(update) = message.pointer_mut("/params/update") {
                     tools::normalize_update(update, names);
                 }
+                AgentAction::ForwardToHost
             }
-            Some("session/request_permission") => self.map_permission(message),
+            Some("session/request_permission") => self.map_permission(message, guardrails),
             Some("$/cancel_request") => {
                 if let Some(id) = message.pointer("/params/requestId") {
                     self.questions.remove(&id.to_string());
                 }
+                AgentAction::ForwardToHost
             }
             None => {
                 self.mcp.observe_response(message);
@@ -79,8 +104,9 @@ impl EventMapper {
                     }
                     None => {}
                 }
+                AgentAction::ForwardToHost
             }
-            _ => {}
+            _ => AgentAction::ForwardToHost,
         }
     }
 
@@ -187,10 +213,18 @@ impl EventMapper {
         self.working.forget_child(session, carrier);
     }
 
-    fn map_permission(&mut self, message: &mut Value) {
-        let id = request_id(message.get("id"));
+    fn map_permission(
+        &mut self,
+        message: &mut Value,
+        guardrails: Option<&GuardrailContext<'_>>,
+    ) -> AgentAction {
+        let raw_id = message
+            .get("id")
+            .filter(|id| id.is_string() || id.is_number())
+            .cloned();
+        let id = raw_id.as_ref().map(Value::to_string);
         let Some(params) = message.get_mut("params") else {
-            return;
+            return AgentAction::ForwardToHost;
         };
         let mut verified = None;
         if let (Some(id), Some(question)) = (id, Question::from_permission(params)) {
@@ -206,13 +240,32 @@ impl EventMapper {
                 }
                 tools::normalize_permission(call, names);
             }
+            if let (Some(ctx), Some(id)) = (guardrails, raw_id) {
+                match guardrails::evaluate(ctx, params, ordinary) {
+                    Verdict::AllowOnce(option_id) => {
+                        return AgentAction::ReplyToChild(guardrails::allow_once_response(
+                            &id, &option_id,
+                        ));
+                    }
+                    Verdict::Deny(reason) => {
+                        eprintln!(
+                            "Antigravity access guardrail blocked permission request: {reason}"
+                        );
+                        return AgentAction::ReplyToChild(guardrails::deny_response(
+                            &id, params, &reason,
+                        ));
+                    }
+                    Verdict::AskUser => {}
+                }
+            }
             permissions::display_security_warnings(params);
         }
         cadencr_provider_sdk::meta::set_attached_mcp_approval(params, verified.as_deref());
+        AgentAction::ForwardToHost
     }
 }
 
-fn request_id(id: Option<&Value>) -> Option<String> {
+pub(crate) fn request_id(id: Option<&Value>) -> Option<String> {
     id.filter(|id| id.is_string() || id.is_number())
         .map(Value::to_string)
 }
