@@ -218,6 +218,7 @@ function PromptSurface({
       />
       <ContextTray />
       <div
+        data-composer-draft
         className={cn(
           "flex min-h-0 flex-1 items-start gap-1.5 px-4 pb-2",
           rows.split ? "pt-2" : "pt-3.5",

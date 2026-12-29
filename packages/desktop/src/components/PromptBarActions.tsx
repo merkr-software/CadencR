@@ -143,6 +143,7 @@ function SendAction({
       content={hint && <span className="inline-block max-w-xs align-middle">{hint}</span>}
       keys={SEND_KEYS}
       alignRight
+      className="composer-send-slot"
     >
       <button
         type="button"
@@ -223,6 +224,7 @@ function StopAction({
     <ShortcutTooltip
       label={t("conversation.composer.promptBarActions.stopTheAgent", "Stop the agent")}
       keys={[...stopKeys, ...stopKeys]}
+      className="composer-stop-slot"
     >
       <button
         type="button"
