@@ -7,10 +7,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use sqlx::SqlitePool;
+use tokio::sync::OnceCell;
 
 use crate::adapter::{ConversationHistorySource, SavedTranscript};
 use crate::error::AppError;
-use crate::providers::{runtime_adapter, ProviderAdapterHandle};
+use crate::providers::{provider_model_catalog_entry, runtime_adapter, ProviderAdapterHandle};
 
 use super::listing::{self, known_session_ids, source_error, Listed, SeenWorktrees};
 use super::locations::is_available;
@@ -49,10 +50,17 @@ impl HistoryProvider {
         })
     }
 
-    pub fn require(provider: &str) -> Result<Self, AppError> {
-        Self::find(provider).ok_or_else(|| {
-            AppError::BadRequest(format!("Unsupported import provider '{provider}'"))
-        })
+    /// An installed plugin always has a source, so it is asked whether it can
+    /// really read conversations.
+    pub async fn require(provider: &str) -> Result<Self, AppError> {
+        let unsupported =
+            || AppError::BadRequest(format!("Unsupported import provider '{provider}'"));
+        let found = Self::find(provider).ok_or_else(unsupported)?;
+        match found.source().is_supported().await {
+            Ok(true) => Ok(found),
+            Ok(false) => Err(unsupported()),
+            Err(error) => Err(source_error(error)),
+        }
     }
 
     pub(super) fn source(&self) -> &dyn ConversationHistorySource {
@@ -121,12 +129,14 @@ fn summary(listed: Listed, known: &HashSet<String>) -> ImportConversationSummary
 /// One import of several conversations. Where each one ran comes from a list
 /// made now by the service, never from the client.
 pub struct ImportRun {
+    read_pool: SqlitePool,
     write_pool: SqlitePool,
     project_id: i64,
     project_path: String,
     provider: HistoryProvider,
     listed: HashMap<String, Listed>,
     seen: SeenWorktrees,
+    default_model: OnceCell<Option<String>>,
 }
 
 #[bon::bon]
@@ -146,12 +156,14 @@ impl ImportRun {
             .map(|listed| (listed.conversation.session_id.clone(), listed))
             .collect();
         Ok(Arc::new(Self {
+            read_pool: read_pool.clone(),
             write_pool,
             project_id,
             project_path,
             provider,
             listed,
             seen,
+            default_model: OnceCell::new(),
         }))
     }
 
@@ -190,16 +202,39 @@ impl ImportRun {
         if !is_available(&self.project_path, location).await? {
             return skip(SkipReason::WorktreeMissing);
         }
+        let next_model = match &transcript.conversation.model {
+            Some(model) => Some(model.as_str()),
+            None => self.default_model().await,
+        };
         persist_conversation(
             &self.write_pool,
             NewConversation {
                 project_id: self.project_id,
                 provider: &self.provider.id,
                 location,
+                next_model: next_model.map(str::to_owned),
                 transcript,
             },
         )
         .await
+    }
+
+    /// What continues a conversation whose history names no model: an installed
+    /// provider refuses to start without one.
+    async fn default_model(&self) -> Option<&str> {
+        let model = self.default_model.get_or_init(|| async {
+            let provider = &self.provider.id;
+            let cwd = Path::new(&self.project_path);
+            provider_model_catalog_entry(&self.read_pool, Some(cwd), provider, None, None)
+                .await
+                .inspect_err(|error| {
+                    tracing::warn!(%error, %provider, "no default model for imported conversations");
+                })
+                .ok()
+                .flatten()
+                .map(|model| model.id)
+        });
+        model.await.as_deref()
     }
 
     /// Why a conversation the client asked for is not in the list.
@@ -451,6 +486,6 @@ mod tests {
             assert_eq!(status.unwrap().support, ImportSupport::Supported);
             assert!(HistoryProvider::find(builtin).is_some());
         }
-        assert!(HistoryProvider::require("no-such-provider").is_err());
+        assert!(HistoryProvider::require("no-such-provider").await.is_err());
     }
 }

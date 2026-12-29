@@ -20,6 +20,9 @@ pub(super) struct NewConversation<'a> {
     pub project_id: i64,
     pub provider: &'a str,
     pub location: &'a ImportLocation,
+    /// The model of the next prompt. Saved messages only get the one their
+    /// history names.
+    pub next_model: Option<String>,
     pub transcript: SavedTranscript,
 }
 
@@ -33,6 +36,7 @@ pub(super) async fn persist_conversation(
         project_id,
         provider,
         location,
+        next_model,
         transcript: SavedTranscript {
             conversation,
             messages,
@@ -45,9 +49,23 @@ pub(super) async fn persist_conversation(
             reason: SkipReason::AlreadyImported,
         }));
     }
-    let feature_id = insert_feature(&mut tx, project_id, provider, &conversation).await?;
+    let feature_id = insert_feature(
+        &mut tx,
+        project_id,
+        provider,
+        next_model.as_deref(),
+        &conversation,
+    )
+    .await?;
     insert_worktree_settings(&mut tx, feature_id, location).await?;
-    let session_id = insert_session(&mut tx, feature_id, provider, &conversation).await?;
+    let session_id = insert_session(
+        &mut tx,
+        feature_id,
+        provider,
+        next_model.as_deref(),
+        &conversation,
+    )
+    .await?;
     let model = conversation.model.as_deref();
     for message in &messages {
         insert_message(&mut tx, session_id, message, model).await?;
@@ -83,6 +101,7 @@ async fn insert_feature(
     conn: &mut SqliteConnection,
     project_id: i64,
     provider: &str,
+    model: Option<&str>,
     conversation: &SavedConversation,
 ) -> Result<i64, AppError> {
     let inserted = sqlx::query(
@@ -90,7 +109,7 @@ async fn insert_feature(
     )
     .bind(project_id)
     .bind(display_title(conversation))
-    .bind(conversation.model.as_deref())
+    .bind(model)
     .bind(provider)
     .bind(crate::shared::cross_machine_id::new_uuid())
     .execute(conn)
@@ -134,6 +153,7 @@ async fn insert_session(
     conn: &mut SqliteConnection,
     feature_id: i64,
     provider: &str,
+    model: Option<&str>,
     conversation: &SavedConversation,
 ) -> Result<i64, AppError> {
     let ended_at = conversation.updated_at.as_deref();
@@ -145,7 +165,7 @@ async fn insert_session(
     .bind(&conversation.session_id)
     .bind(conversation.started_at.as_deref().or(ended_at))
     .bind(ended_at)
-    .bind(conversation.model.as_deref())
+    .bind(model)
     .bind(crate::shared::cross_machine_id::new_uuid())
     .execute(conn)
     .await?;
@@ -255,6 +275,7 @@ mod tests {
             project_id,
             provider,
             location,
+            next_model: Some("gpt-5.5".into()),
             transcript: transcript(session_id),
         };
         persist_conversation(pool, new).await.unwrap()

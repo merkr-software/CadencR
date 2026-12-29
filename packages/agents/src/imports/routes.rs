@@ -33,7 +33,7 @@ pub async fn list_provider_conversations_handler(
     State(state): State<AgentsState>,
     Path((id, provider)): Path<(i64, String)>,
 ) -> Result<Json<ListImportConversationsResponse>, AppError> {
-    let provider = HistoryProvider::require(&provider)?;
+    let provider = HistoryProvider::require(&provider).await?;
     let conversations = service::list_provider_conversations(
         &state.read_pool,
         &state.import_worktrees,
@@ -56,7 +56,7 @@ pub async fn start_provider_import_handler(
     Path((id, provider)): Path<(i64, String)>,
     Json(body): Json<StartImportRequest>,
 ) -> Result<Json<StartImportResponse>, AppError> {
-    let provider = HistoryProvider::require(&provider)?;
+    let provider = HistoryProvider::require(&provider).await?;
     start_import_job(state, id, provider, body).await
 }
 

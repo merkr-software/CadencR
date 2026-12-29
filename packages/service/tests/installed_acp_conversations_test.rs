@@ -110,6 +110,20 @@ async fn installed_providers_offer_their_saved_conversations() {
     let probes = std::fs::read_to_string(workspace.join(format!("{ACP_ID}.log"))).unwrap();
     assert_eq!(probes, "initialize\n", "probed once for four requests");
 
+    let refused = format!("{}/api/projects/1/imports/{NEITHER_ID}", server.base_url);
+    let body = json!({ "session_ids": ["session-1"] });
+    for request in [
+        server.client.get(format!("{refused}/conversations")),
+        server.client.post(&refused).json(&body),
+    ] {
+        let response = request.send().await.unwrap();
+        assert_eq!(
+            response.status(),
+            400,
+            "a provider without import is refused"
+        );
+    }
+
     let elsewhere = tempfile::tempdir().unwrap();
     for (id, sessions) in [
         (COMMAND_ID, &["command-1"][..]),
@@ -188,5 +202,19 @@ async fn installed_providers_offer_their_saved_conversations() {
         .await
         .unwrap();
         assert_eq!(saved, messages, "{id}");
+
+        // A history that names no model continues on the provider's default,
+        // which is not said to have written its saved messages.
+        let models: (Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT s.model, MAX(m.model) FROM agent_sessions s \
+             JOIN agent_messages m ON m.session_id = s.id WHERE s.feature_id = ?",
+        )
+        .bind(feature_id)
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
+        let default = Some("fixture/default".to_string());
+        let written_by = default.clone().filter(|_| id == COMMAND_ID);
+        assert_eq!(models, (default, written_by), "{id}");
     }
 }

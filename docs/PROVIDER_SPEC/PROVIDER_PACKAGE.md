@@ -486,6 +486,10 @@ transcripts. No conversation is `[]`, never an error.
 | `model`, `branch`          | Optional, 1-256 bytes, no control characters.                                                                                                            |
 | `started_at`, `updated_at` | Optional RFC 3339 dates; `updated_at` is the last activity.                                                                                              |
 
+`model` must be an id of the connector's catalog, because the next prompt uses
+it. Leave it out when the CLI records another name: the conversation then
+continues on the connector's default model.
+
 ### `conversations read`
 
 `conversations read --format cadencr-conversations-v1 --cwd <absolute-path>
