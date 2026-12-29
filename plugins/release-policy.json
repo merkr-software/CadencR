@@ -1924,7 +1924,7 @@
     "page-github-issues": {
       "kind": "page",
       "id": "github-issues",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source_path": "plugins/pages",
       "package": "plugins/pages/package-templates/github-issues.json",
       "preparation": "READY",
@@ -1998,7 +1998,7 @@
               "mode": "100644"
             },
             "tab.json": {
-              "sha256": "56e7fc2c280b3926a74745a6f1bab4ae0bba27084232c5780fb940dec9d61f35",
+              "sha256": "0b5d0b80d283f984e1eea2646a0d8126ab41e77e575976277eef9ad0b014a73e",
               "mode": "100644"
             }
           }
