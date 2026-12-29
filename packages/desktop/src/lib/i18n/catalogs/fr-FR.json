@@ -4996,6 +4996,7 @@
         "submit": "Cloner",
         "progress": "Progression du clonage",
         "alreadyPresent": "{{name}} est déjà un projet ici",
+        "finalizeFailed": "Le projet a été cloné, mais sa configuration n’a pas pu être terminée.",
         "trackingLost": "Cadencr ne parvient pas à suivre ce clonage pour l’instant et continue d’essayer. Le clonage se poursuit ; vous pouvez fermer cette fenêtre.",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s",
@@ -5321,7 +5322,7 @@
         "sendTo": "Envoyer à",
         "when": "Quand",
         "machine": "Machine",
-        "machineAutoHint": "Chaque exécution part sur la machine qu’Auto choisit à ce moment-là. Si aucune n’est éligible, l’exécution échoue au lieu de tourner ici.",
+        "machineAutoHint": "Auto choisit une machine compatible avec l’agent du schedule. Cette machine fournit les valeurs par défaut du modèle et du profil. Si aucune machine n’est éligible, l’exécution échoue au lieu de tourner ici.",
         "machineElsewhereHint": "Chaque exécution y démarre une conversation. Une exécution sur une autre machine ne peut pas dépendre d’une commande.",
         "machineOffline": "{{machine}} (hors ligne)",
         "machineOfflineHint": "Hors ligne pour l’instant : une exécution l’attend ici, et une exécution plus récente remplace celle qui attend encore.",
@@ -5329,6 +5330,8 @@
         "machineProfile": "Un profil appartient à cette machine. Choisissez Cette machine pour l’utiliser."
       },
       "instruments": {
+        "autoModel": "{{provider}} · Modèle choisi à l’exécution",
+        "machineModel": "Modèle par défaut de la machine",
         "accessDescription": "Chaque exécution utilise le mode choisi ici. Ce réglage s’applique uniquement à cette tâche planifiée. Les conversations que vous lancez vous-même conservent leur propre mode.",
         "currentSchedule": "Cette tâche planifiée",
         "loading": "Chargement des réglages de la tâche planifiée",

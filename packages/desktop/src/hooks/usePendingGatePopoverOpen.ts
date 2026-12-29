@@ -1,4 +1,5 @@
-import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { SidebarZenHiddenContext } from "@/components/SidebarZenReveal";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useUsesGateSheet } from "@/hooks/useUsesGateSheet";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
@@ -66,6 +67,7 @@ export function usePendingGatePopoverOpen(
   { isActive, gateReady }: UsePendingGatePopoverOpenOptions,
 ): UsePendingGatePopoverOpenResult {
   const surface = useContext(SidebarSurfaceContext);
+  const zenHidden = useContext(SidebarZenHiddenContext);
   const sample = useSidebarSample();
   const preview = sample !== null;
   const isMobile = useIsMobile();
@@ -83,6 +85,7 @@ export function usePendingGatePopoverOpen(
   const dismissed = usePendingGatePopoverStore((s) => s.dismissedRequestIds.has(requestKey));
   const canAutoOpen = useCanAutoOpenGate();
   const shouldAutoOpen =
+    !zenHidden &&
     allowAutoOpen &&
     mode === "auto" &&
     gateReady &&
@@ -95,6 +98,12 @@ export function usePendingGatePopoverOpen(
     usePendingGatePopoverStore.getState().openGate({ featureId, surface, origin: "auto", preview });
   }, [shouldAutoOpen, featureId, surface, preview]);
 
+  useLayoutEffect(() => {
+    if (zenHidden && origin !== null) {
+      usePendingGatePopoverStore.getState().releaseGate(featureId, surface);
+    }
+  }, [featureId, origin, surface, zenHidden]);
+
   useCloseOnNavigate(featureId, isActive, requestKey);
   useReleaseOnUnmount(featureId, surface, preview);
 
@@ -102,21 +111,28 @@ export function usePendingGatePopoverOpen(
   const onOpenChange = useCallback(
     (next: boolean) => {
       const store = usePendingGatePopoverStore.getState();
+      if (zenHidden && !usesSheet) return;
       if (next) store.openGate({ featureId, surface: sheetOrSurface, origin: "user", preview });
       // The pointer opened it: a click elsewhere is the end of a look, not a refusal.
       else if (origin === "hover") store.releaseGate(featureId, surface);
       else store.closeGate(requestKey);
     },
-    [featureId, sheetOrSurface, preview, requestKey, origin, surface],
+    [featureId, sheetOrSurface, preview, requestKey, origin, surface, usesSheet, zenHidden],
   );
   const close = useCallback(
     () => usePendingGatePopoverStore.getState().closeGate(requestKey),
     [requestKey],
   );
-  const hoverHandlers = useHoverOpen(featureId, surface, preview, mode === "hover" && !isMobile);
+  const hoverHandlers = useHoverOpen(
+    featureId,
+    surface,
+    preview,
+    mode === "hover" && !isMobile && !zenHidden,
+  );
+  const open = origin !== null && !zenHidden;
   return useMemo(
-    () => ({ open: origin !== null, origin, requestKey, onOpenChange, close, hoverHandlers }),
-    [origin, requestKey, onOpenChange, close, hoverHandlers],
+    () => ({ open, origin, requestKey, onOpenChange, close, hoverHandlers }),
+    [open, origin, requestKey, onOpenChange, close, hoverHandlers],
   );
 }
 
@@ -170,7 +186,7 @@ function useHoverOpen(
 ): HoverHandlers | undefined {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Leaving hover mode (or unmounting) drops a pending open or close.
-  useEffect(
+  useLayoutEffect(
     () => () => {
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = null;

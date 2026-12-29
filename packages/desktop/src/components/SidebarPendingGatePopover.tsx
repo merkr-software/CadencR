@@ -28,6 +28,7 @@ import { usePendingGatePopoverOpen } from "@/hooks/usePendingGatePopoverOpen";
 import { useSidebarEdgeAnchor } from "@/hooks/useSidebarEdgeAnchor";
 import { useUsesGateSheet } from "@/hooks/useUsesGateSheet";
 import { GATE_TRIGGER_ATTRIBUTES } from "@/lib/pending-gate-surface";
+import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
 import {
   useGatePopoverOriginOn,
@@ -185,6 +186,7 @@ function QuickReply({
         )}
         data-sidebar-sample={isSample ? "" : undefined}
         aria-labelledby={titleId}
+        inert={!popover.open || undefined}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={keepTypingInQuickReply}
         // The body moves focus in when the user opened it; an automatic one never takes focus.
@@ -211,6 +213,7 @@ function QuickReply({
           popover.hoverHandlers?.onPointerLeave();
         }}
       >
+        <SuppressBrowserViewWhileOpen />
         {shownOrigin ? (
           <GatePopoverFrame
             featureId={featureId}

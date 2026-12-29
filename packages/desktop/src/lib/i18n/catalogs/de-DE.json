@@ -4902,6 +4902,7 @@
         "submit": "Klonen",
         "progress": "Klon-Fortschritt",
         "alreadyPresent": "{{name}} ist hier bereits ein Projekt",
+        "finalizeFailed": "Das Projekt wurde geklont, aber die Einrichtung konnte nicht abgeschlossen werden.",
         "trackingLost": "Cadencr erreicht diesen Klonvorgang gerade nicht und versucht es weiter. Das Klonen läuft weiter; du kannst dieses Fenster schließen.",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s",
@@ -5222,7 +5223,7 @@
         "sendTo": "Senden an",
         "when": "Wann",
         "machine": "Rechner",
-        "machineAutoHint": "Jeder Lauf geht an den Rechner, den Auto dann wählt. Ist keiner geeignet, schlägt der Lauf fehl, statt hier zu laufen.",
+        "machineAutoHint": "Auto wählt einen Rechner, der den Agenten des Zeitplans unterstützt. Dieser Rechner bestimmt das Standardmodell und das Standardprofil. Ist keiner geeignet, schlägt der Lauf fehl, statt hier zu starten.",
         "machineElsewhereHint": "Jeder Lauf startet dort eine Unterhaltung. Läufe auf einem anderen Rechner können nicht an einen Befehl gebunden werden.",
         "machineOffline": "{{machine}} (offline)",
         "machineOfflineHint": "Gerade offline: Ein Lauf wartet hier auf ihn, und ein neuerer Lauf ersetzt einen noch wartenden.",
@@ -5230,6 +5231,8 @@
         "machineProfile": "Ein Profil gehört zu diesem Rechner. Wähle „Dieser Rechner“, um es zu verwenden."
       },
       "instruments": {
+        "autoModel": "{{provider}} · Modell zur Laufzeit",
+        "machineModel": "Standardmodell des Rechners",
         "accessDescription": "Jeder Durchlauf verwendet den hier gewählten Modus. Er gilt nur für diesen Zeitplan. Manuell gestartete Unterhaltungen behalten ihren eigenen Modus.",
         "currentSchedule": "Dieser Zeitplan",
         "loading": "Einstellungen des Zeitplans werden geladen",

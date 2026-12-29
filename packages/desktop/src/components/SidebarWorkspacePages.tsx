@@ -1,5 +1,6 @@
 import { useRef, type ReactElement } from "react";
 import { ActiveSidebarSections } from "@/components/SidebarActiveFeature";
+import { SidebarProjectCreation } from "@/components/SidebarProjectCreation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useSidebarWorkspaceSwipe } from "@/hooks/useSidebarWorkspaceSwipe";
 import { useTheme } from "@/hooks/useTheme";
@@ -24,23 +25,25 @@ export function SidebarWorkspacePages({
   const preview = useSidebarWorkspaceSwipe(trackRef, canSwipe, themeForWorkspace);
 
   return (
-    <div data-sidebar-scroll className="relative min-h-0 min-w-0 flex-1 overflow-clip">
-      <div ref={trackRef} data-sidebar-workspace-track className="absolute inset-0">
-        <WorkspacePage
-          key={activeWorkspace.id}
-          workspace={activeWorkspace}
-          showsSamples={showsSamples}
-        />
-        {preview && (
+    <SidebarProjectCreation>
+      <div data-sidebar-scroll className="relative min-h-0 min-w-0 flex-1 overflow-clip">
+        <div ref={trackRef} data-sidebar-workspace-track className="absolute inset-0">
           <WorkspacePage
-            key={preview.workspace.id}
-            workspace={preview.workspace}
-            direction={preview.direction}
+            key={activeWorkspace.id}
+            workspace={activeWorkspace}
             showsSamples={showsSamples}
           />
-        )}
+          {preview && (
+            <WorkspacePage
+              key={preview.workspace.id}
+              workspace={preview.workspace}
+              direction={preview.direction}
+              showsSamples={showsSamples}
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </SidebarProjectCreation>
   );
 }
 

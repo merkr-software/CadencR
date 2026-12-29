@@ -152,7 +152,7 @@ async fn fire_gated(
 }
 
 async fn deliver(state: &SchedulesContext, schedule: &Schedule, occurrence: &str) -> FireOutcome {
-    match dispatch::run(state, schedule, occurrence).await {
+    match dispatch::run(state, schedule, occurrence, None).await {
         Ok(feature_id) => FireOutcome::Delivered { feature_id },
         Err(error) => {
             tracing::warn!(error = %error, schedule_id = schedule.id, "schedule dispatch failed");

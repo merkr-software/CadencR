@@ -16,6 +16,7 @@ import {
   DEFAULT_SIDEBAR_WORKSPACE_ID,
   findSidebarWorkspace,
   sidebarWorkspaceLabel,
+  type SidebarWorkspace,
 } from "@/lib/sidebar-workspaces";
 
 /** A project's default name: its folder's name. */
@@ -27,7 +28,7 @@ export function projectNameFromPath(folder: string): string {
  * Gives a new project its palette color. A failure only warns: the project
  * exists either way.
  */
-export function useAssignProjectColor(): (project: Project) => Promise<void> {
+function useAssignProjectColor(): (project: Project) => Promise<void> {
   const queryClient = useQueryClient();
   const { mutateAsync: setProjectSetting } = useSetProjectSetting();
   return useCallback(
@@ -53,25 +54,21 @@ export function useAssignProjectColor(): (project: Project) => Promise<void> {
 }
 
 /**
- * Adds `folder` as a project in the active workspace and assigns a palette
- * color. An unconfirmed workspace assignment rejects with a partial-failure
- * message after updating the project list and saving the color.
+ * Finalizes an added or cloned project. An unconfirmed workspace assignment
+ * rejects with a partial-failure message after refreshing the project list
+ * and assigning the palette color.
  */
-export function useAddProjectAtPath(): (folder: string) => Promise<Project> {
+export function useFinalizeNewProject() {
   const queryClient = useQueryClient();
-  const { mutateAsync: createProject } = useCreateProject();
   const assignColor = useAssignProjectColor();
   const configuration = useSidebarWorkspaces();
-  const { activeWorkspace, moveProject } = configuration;
+  const { moveProject } = configuration;
   const defaultWorkspace = findSidebarWorkspace(configuration, DEFAULT_SIDEBAR_WORKSPACE_ID);
   return useCallback(
-    async (folder: string) => {
-      const project = await createProject({
-        data: { name: projectNameFromPath(folder), path: folder },
-      });
+    async (project: Project, workspace: SidebarWorkspace) => {
       const assigned =
-        activeWorkspace.id === DEFAULT_SIDEBAR_WORKSPACE_ID ||
-        (await moveProject(project.id, activeWorkspace.id));
+        workspace.id === DEFAULT_SIDEBAR_WORKSPACE_ID ||
+        (await moveProject(project.id, workspace.id));
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
       await assignColor(project);
       if (!assigned) {
@@ -81,14 +78,30 @@ export function useAddProjectAtPath(): (folder: string) => Promise<Project> {
             "Created {{project}}. Could not assign it to {{workspace}}. Unassigned projects appear in {{defaultWorkspace}}.",
             {
               project: project.name,
-              workspace: sidebarWorkspaceLabel(activeWorkspace, translateUi),
+              workspace: sidebarWorkspaceLabel(workspace, translateUi),
               defaultWorkspace: sidebarWorkspaceLabel(defaultWorkspace, translateUi),
             },
           ),
         );
       }
+    },
+    [assignColor, defaultWorkspace, moveProject, queryClient],
+  );
+}
+
+/** Adds a folder to the workspace that was active when the add started. */
+export function useAddProjectAtPath(): (folder: string) => Promise<Project> {
+  const { mutateAsync: createProject } = useCreateProject();
+  const { activeWorkspace } = useSidebarWorkspaces();
+  const finalize = useFinalizeNewProject();
+  return useCallback(
+    async (folder: string) => {
+      const project = await createProject({
+        data: { name: projectNameFromPath(folder), path: folder },
+      });
+      await finalize(project, activeWorkspace);
       return project;
     },
-    [activeWorkspace, assignColor, createProject, defaultWorkspace, moveProject, queryClient],
+    [activeWorkspace, createProject, finalize],
   );
 }

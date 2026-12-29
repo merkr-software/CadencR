@@ -12,7 +12,7 @@ use tracing::warn;
 use super::deliver_prompt;
 use crate::error::AppError;
 use crate::schedules::models::Schedule;
-use crate::schedules::runtime::{self, ScheduleRuntime};
+use crate::schedules::runtime::{self, RuntimeSelection, ScheduleRuntime};
 use crate::state::SchedulesContext;
 use cadencr_projects::feature_events::FeatureEventAction;
 use cadencr_projects::features::service::{create_feature_with_worktree, delete_feature};
@@ -21,6 +21,7 @@ pub(super) async fn run(
     state: &SchedulesContext,
     schedule: &Schedule,
     occurrence: &str,
+    selected: Option<RuntimeSelection>,
 ) -> Result<i64, AppError> {
     let project_id = schedule.target.project_id.ok_or_else(|| {
         AppError::internal(format!(
@@ -34,6 +35,7 @@ pub(super) async fn run(
         project_id,
         &project_path,
         &schedule.target,
+        selected,
     )
     .await?;
 

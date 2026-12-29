@@ -122,7 +122,13 @@ function ScheduleComposer(props: Omit<ScheduleComposerProps, "placement">): Reac
 }
 
 /** Mirrors the dialog: the composer is controlled by the form state. */
-function Harness({ initial }: { initial: ScheduleTarget }): ReactElement {
+function Harness({
+  initial,
+  projectPath,
+}: {
+  initial: ScheduleTarget;
+  projectPath?: string;
+}): ReactElement {
   const [target, setTarget] = useState<ScheduleTarget>(initial);
   return (
     <>
@@ -131,6 +137,7 @@ function Harness({ initial }: { initial: ScheduleTarget }): ReactElement {
         onPromptChange={vi.fn()}
         target={target}
         onTargetChange={setTarget}
+        projectPath={projectPath}
       />
       <output data-testid="target">{JSON.stringify(target)}</output>
     </>
@@ -346,8 +353,85 @@ describe("ScheduleComposer", () => {
     expect(mockAgentCatalog).not.toHaveBeenCalledWith(
       expect.objectContaining({ profile: "studio-account", enabled: true }),
     );
-    expect(screen.getByText("Sonnet")).toBeInTheDocument();
+    expect(screen.getByText("Machine default model")).toBeInTheDocument();
+    expect(screen.queryByText("Sonnet")).not.toBeInTheDocument();
+    expect(screen.queryByText("GPT-5")).not.toBeInTheDocument();
+  });
+
+  it("shows the Auto placement provider from the project's workspace without pinning a model", () => {
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "codex", modelId: "gpt-5" }}>
+        <Harness initial={{ kind: "new_conversation", project_id: 1, node: "auto" }} />
+      </WorkspaceForProject>,
+    );
+
+    expect(screen.getByRole("button", { name: /Codex · Model at run time/ })).toBeEnabled();
+    expect(screen.queryByText("GPT-5")).not.toBeInTheDocument();
+    expect(currentTarget()).toEqual({ kind: "new_conversation", project_id: 1, node: "auto" });
+  });
+
+  it("falls back to the global provider for Auto when the workspace model is unavailable", () => {
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "codex", modelId: "missing" }}>
+        <Harness initial={{ kind: "new_conversation", project_id: 1, node: "auto" }} />
+      </WorkspaceForProject>,
+    );
+
+    expect(screen.getByText("Claude Code · Model at run time")).toBeInTheDocument();
     expect(screen.getByText("That machine's profile")).toBeInTheDocument();
+  });
+
+  it("uses the profile-scoped workspace model alias to resolve the Auto command catalog", () => {
+    mockNewSessionSelection.mockReturnValue({ providerId: "codex", modelId: "gpt-5" });
+    mockAgentCatalog.mockImplementation((options?: { profile?: string }) => ({
+      data: {
+        ...CATALOG,
+        providers:
+          options?.profile === "studio-account"
+            ? [
+                {
+                  ...CATALOG.providers[0],
+                  models: [{ id: "claude-sonnet-latest", label: "Sonnet", supports_effort: false }],
+                },
+              ]
+            : CATALOG.providers,
+      },
+    }));
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "claude_code", modelId: "sonnet" }}>
+        <Harness
+          initial={{ kind: "new_conversation", project_id: 1, node: "auto" }}
+          projectPath="/studio"
+        />
+      </WorkspaceForProject>,
+    );
+
+    expect(screen.getByText("Claude Code · Model at run time")).toBeInTheDocument();
+    expect(mockUseGetPromptCommands).toHaveBeenCalledWith(
+      { cwd: "/studio", provider: "claude_code" },
+      expect.objectContaining({ query: expect.objectContaining({ enabled: true }) }),
+    );
+    expect(currentTarget().provider).toBeUndefined();
+  });
+
+  it.each(["auto", "peer"])("honors explicit provider and model pins on %s", (node) => {
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "codex", modelId: "gpt-5" }}>
+        <Harness
+          initial={{
+            kind: "new_conversation",
+            project_id: 1,
+            node,
+            provider: "claude_code",
+            model: "haiku",
+          }}
+        />
+      </WorkspaceForProject>,
+    );
+
+    expect(screen.getByText("Haiku")).toBeInTheDocument();
+    expect(screen.getByText("That machine's profile")).toBeInTheDocument();
+    expect(currentTarget()).toMatchObject({ provider: "claude_code", model: "haiku" });
   });
 
   it("shows the agent's default when its catalog lacks the new-session model", () => {

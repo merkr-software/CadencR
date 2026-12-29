@@ -4974,6 +4974,7 @@
         "submit": "Clone",
         "progress": "Clone progress",
         "alreadyPresent": "{{name}} is already a project here",
+        "finalizeFailed": "The project was cloned, but setup could not finish.",
         "trackingLost": "Cadencr cannot reach this clone right now and keeps trying. The clone goes on; you can close this window.",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s",
@@ -5294,7 +5295,7 @@
         "sendTo": "Send to",
         "when": "When",
         "machine": "Machine",
-        "machineAutoHint": "Each run goes to the machine Auto picks then. With none eligible, the run fails rather than running here.",
+        "machineAutoHint": "Auto picks a machine that supports the schedule’s agent. The chosen machine supplies its model and profile defaults. With none eligible, the run fails rather than running here.",
         "machineElsewhereHint": "Each run starts a conversation there. Runs on another machine can't wait on a command.",
         "machineOffline": "{{machine}} (offline)",
         "machineOfflineHint": "Offline now: a run waits for it here, and a newer run replaces one still waiting.",
@@ -5302,6 +5303,8 @@
         "machineProfile": "A profile is one of this machine's. Choose This machine to run with it."
       },
       "instruments": {
+        "autoModel": "{{provider}} · Model at run time",
+        "machineModel": "Machine default model",
         "accessDescription": "Every run of this schedule uses the mode you pick here. It applies to this schedule only — conversations you start yourself keep their own.",
         "currentSchedule": "This schedule",
         "loading": "Loading schedule settings",

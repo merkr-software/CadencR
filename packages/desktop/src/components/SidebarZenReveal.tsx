@@ -1,4 +1,5 @@
 import {
+  createContext,
   useCallback,
   useEffect,
   useMemo,
@@ -14,6 +15,7 @@ import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { isRecordingShortcut } from "@/lib/shortcuts/recording";
 
 const CLOSE_DELAY_MS = 200;
+export const SidebarZenHiddenContext = createContext(false);
 
 /** Keeps the desktop sidebar mounted as it moves between dock and overlay. */
 export function SidebarZenReveal({
@@ -58,7 +60,9 @@ export function SidebarZenReveal({
         className={enabled ? "h-full shadow-2xl shadow-black/40" : "h-full"}
       >
         <SidebarContext.Provider value={enabled ? floatingContext : docked}>
-          {children}
+          <SidebarZenHiddenContext.Provider value={hidden}>
+            {children}
+          </SidebarZenHiddenContext.Provider>
         </SidebarContext.Provider>
       </div>
     </div>
@@ -83,7 +87,15 @@ function useEdgeReveal(enabled: boolean) {
     (event: PointerEvent<HTMLDivElement>): void => {
       if (event.pointerType !== "mouse") return;
       cancelClose();
-      if (event.buttons === 0) setShown(true);
+      // A portal on its way out can still receive pointer events. Only the
+      // actual edge or panel can reveal Zen, but entering a portal holds it.
+      if (
+        event.buttons === 0 &&
+        event.target instanceof Node &&
+        event.currentTarget.contains(event.target)
+      ) {
+        setShown(true);
+      }
     },
     [cancelClose],
   );

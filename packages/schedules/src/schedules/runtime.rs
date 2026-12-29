@@ -21,6 +21,7 @@ use cadencr_agents::runtime::runtime_setting_key;
 use cadencr_agents::selection::{resolve_session_selection, sidebar_workspace::SidebarWorkspace};
 use cadencr_agents::{ResolvedSelection, SelectionOrigin};
 use cadencr_base::settings;
+use cadencr_projects::projects::service::resolve_project_root;
 
 #[derive(Debug, Clone)]
 pub struct ScheduleRuntime {
@@ -33,22 +34,29 @@ pub struct ScheduleRuntime {
     pub overrides: cadencr_agents::adapter::RuntimeConfigOverrides,
 }
 
-pub async fn resolve(
+/// The inputs to runtime resolution that must stay paired with the provider
+/// used for Auto placement, even if the project changes workspace meanwhile.
+pub(super) struct RuntimeSelection {
+    pub(super) provider: String,
+    workspace: Option<SidebarWorkspace>,
+    inherited: Option<ResolvedSelection>,
+}
+
+pub(super) async fn resolve(
     read_pool: &SqlitePool,
     project_id: i64,
     project_path: &str,
     target: &ScheduleTarget,
+    selected: Option<RuntimeSelection>,
 ) -> Result<ScheduleRuntime, AppError> {
-    let workspace = SidebarWorkspace::for_project(project_id)?;
-    let inherited = new_session_selection(read_pool, target, workspace.as_ref()).await?;
-    let provider = resolve_provider(
-        read_pool,
-        project_id,
-        project_path,
-        target,
-        inherited.as_ref(),
-    )
-    .await?;
+    let RuntimeSelection {
+        provider,
+        workspace,
+        inherited,
+    } = match selected {
+        Some(selected) => selected,
+        None => select(read_pool, project_id, project_path, target).await?,
+    };
     // A pin wins over a sidebar workspace default and the globally active profile.
     let pinned_profile = trimmed(target.profile.as_deref());
     let selected_profile = pinned_profile.as_deref().or_else(|| {
@@ -172,24 +180,37 @@ async fn resolve_model(
     Ok((model.clone(), model.filter(|_| chosen)))
 }
 
-/// The provider a run of `target` starts on, as [`resolve`] picks it: for
-/// placing the run on a machine before anything else is resolved.
-pub(super) async fn run_provider(
+/// Choose the provider and capture its inherited workspace values before placement.
+pub(super) async fn select_for_project(
+    read_pool: &SqlitePool,
+    project_id: i64,
+    target: &ScheduleTarget,
+) -> Result<RuntimeSelection, AppError> {
+    let path = resolve_project_root(read_pool, project_id).await?;
+    select(read_pool, project_id, &path.to_string_lossy(), target).await
+}
+
+async fn select(
     read_pool: &SqlitePool,
     project_id: i64,
     project_path: &str,
     target: &ScheduleTarget,
-) -> Result<String, AppError> {
+) -> Result<RuntimeSelection, AppError> {
     let workspace = SidebarWorkspace::for_project(project_id)?;
     let inherited = new_session_selection(read_pool, target, workspace.as_ref()).await?;
-    resolve_provider(
+    let provider = resolve_provider(
         read_pool,
         project_id,
         project_path,
         target,
         inherited.as_ref(),
     )
-    .await
+    .await?;
+    Ok(RuntimeSelection {
+        provider,
+        workspace,
+        inherited,
+    })
 }
 
 async fn resolve_provider(
@@ -278,7 +299,7 @@ mod tests {
         let (pool, project_id, _) = fixture().await;
         let mut target = target.clone();
         target.project_id = Some(project_id);
-        let runtime = resolve(&pool, project_id, PROJECT_PATH, &target)
+        let runtime = resolve(&pool, project_id, PROJECT_PATH, &target, None)
             .await
             .unwrap();
         (pool, runtime)
@@ -313,6 +334,59 @@ mod tests {
         target.profile = Some("default".into());
         let (_, runtime) = run_for(&target).await;
         assert_eq!(runtime.profile.as_deref(), Some("default"));
+    }
+
+    #[tokio::test]
+    async fn auto_keeps_the_selection_it_placed_when_the_project_moves() {
+        use cadencr_agents::claude_code::profiles::upsert_profile;
+        use cadencr_base::settings_store::global_set;
+
+        let (pool, project_id, _) = fixture().await;
+        upsert_profile("scheduled-work", &Default::default())
+            .await
+            .unwrap();
+        last_prompt_on("codex_cli", "gpt-5").await;
+        let config = |assignments| {
+            serde_json::json!({
+                "workspaces": [
+                    {"id": "default"},
+                    {"id": "studio",
+                     "defaultModel": {"providerId": "claude_code", "modelId": "haiku"},
+                     "defaultProfile": {"providerId": "claude_code", "profileId": "scheduled-work"}}
+                ],
+                "projectWorkspaceIds": assignments
+            })
+            .to_string()
+        };
+        global_set(
+            "sidebar_workspaces",
+            &config(serde_json::json!({(project_id.to_string()): "studio"})),
+        )
+        .await
+        .unwrap();
+        let mut target = unpinned();
+        target.project_id = Some(project_id);
+        target.node = Some("auto".into());
+        let selection = select(&pool, project_id, PROJECT_PATH, &target)
+            .await
+            .unwrap();
+        assert_eq!(selection.provider, "claude_code");
+
+        global_set("sidebar_workspaces", &config(serde_json::json!({})))
+            .await
+            .unwrap();
+        let fresh = select(&pool, project_id, PROJECT_PATH, &target)
+            .await
+            .unwrap();
+        assert_eq!(fresh.provider, "codex_cli");
+        let runtime = resolve(&pool, project_id, PROJECT_PATH, &target, Some(selection))
+            .await
+            .unwrap();
+        assert_eq!(runtime.provider, "claude_code");
+        assert_eq!(runtime.model.as_deref(), Some("haiku"));
+        assert_eq!(runtime.profile.as_deref(), Some("scheduled-work"));
+        assert_eq!(runtime.overrides.model.as_deref(), Some("haiku"));
+        assert!(target.provider.is_none() && target.model.is_none() && target.profile.is_none());
     }
 
     /// Found in QA: the chip showed the "New session" model (Haiku) for a

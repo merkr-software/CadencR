@@ -124,8 +124,6 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // Agents grid filter language), and the id of the one shown ("" for none).
     "sidebar_views",
     "sidebar_active_view",
-    // Sidebar workspace preferences and project assignments, written together
-    // so a client can compare and swap the complete configuration.
     "sidebar_workspaces",
     // The "Manual" conversation order: a JSON array of conversation ids, the
     // order every sidebar group sorts by (each group keeps its members' order).
@@ -410,5 +408,12 @@ mod tests {
             WORKSPACE_ALLOWED_KEYS.contains(&"editor_vim_mode_level"),
             "editor_vim_mode_level must be in WORKSPACE_ALLOWED_KEYS"
         );
+    }
+
+    #[test]
+    fn sidebar_workspaces_are_workspace_scoped() {
+        assert!(WORKSPACE_ALLOWED_KEYS.contains(&"sidebar_workspaces"));
+        assert!(!PROJECT_ALLOWED_KEYS.contains(&"sidebar_workspaces"));
+        assert!(!FEATURE_ALLOWED_KEYS.contains(&"sidebar_workspaces"));
     }
 }

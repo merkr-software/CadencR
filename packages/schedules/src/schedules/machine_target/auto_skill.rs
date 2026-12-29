@@ -5,9 +5,10 @@
 
 use std::borrow::Cow;
 
-use super::fire::{effective_provider, place_auto, LivePlacer, Placed};
+use super::fire::{place_auto, LivePlacer, Placed};
 use crate::error::AppError;
 use crate::schedules::models::Schedule;
+use crate::schedules::runtime;
 use crate::state::SchedulesContext;
 use cadencr_agents::orchestration_skills::auto_machine::{
     asks_auto_machine, requested_provider, with_machine,
@@ -55,7 +56,11 @@ async fn choose(state: &SchedulesContext, schedule: &Schedule) -> Result<Option<
     };
     let provider = match requested_provider(&schedule.prompt) {
         Some(provider) => provider,
-        None => effective_provider(&state.read_pool, project_id, &schedule.target).await?,
+        None => {
+            runtime::select_for_project(&state.read_pool, project_id, &schedule.target)
+                .await?
+                .provider
+        }
     };
     match place_auto(
         &state.mesh,

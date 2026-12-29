@@ -4996,6 +4996,7 @@
         "submit": "Clonar",
         "progress": "Progreso del clonado",
         "alreadyPresent": "{{name}} ya es un proyecto aquí",
+        "finalizeFailed": "El proyecto se ha clonado, pero no se pudo completar su configuración.",
         "trackingLost": "Cadencr no puede consultar este clonado ahora mismo y sigue intentándolo. El clonado continúa; puedes cerrar esta ventana.",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s",
@@ -5321,7 +5322,7 @@
         "sendTo": "Enviar a",
         "when": "Cuándo",
         "machine": "Máquina",
-        "machineAutoHint": "Cada ejecución va a la máquina que Auto elija en ese momento. Si ninguna es apta, la ejecución falla en lugar de ejecutarse aquí.",
+        "machineAutoHint": "Auto elige una máquina compatible con el agente de la programación. Esa máquina aporta el modelo y el perfil predeterminados. Si ninguna es apta, la ejecución falla en lugar de ejecutarse aquí.",
         "machineElsewhereHint": "Cada ejecución inicia allí una conversación. Las ejecuciones en otra máquina no pueden depender de un comando.",
         "machineOffline": "{{machine}} (sin conexión)",
         "machineOfflineHint": "Sin conexión ahora: una ejecución la espera aquí, y una más reciente reemplaza a la que aún espera.",
@@ -5329,6 +5330,8 @@
         "machineProfile": "Un perfil pertenece a esta máquina. Elige Esta máquina para usarlo."
       },
       "instruments": {
+        "autoModel": "{{provider}} · Modelo al ejecutar",
+        "machineModel": "Modelo predeterminado de la máquina",
         "accessDescription": "Todas las ejecuciones de esta programación usan el modo que elijas aquí. Solo se aplica a esta programación. Las conversaciones que inicies tú conservan su propio modo.",
         "currentSchedule": "Esta programación",
         "loading": "Cargando los ajustes de la programación",

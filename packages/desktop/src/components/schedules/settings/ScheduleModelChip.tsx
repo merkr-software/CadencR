@@ -1,6 +1,9 @@
 import { useState, type ReactElement } from "react";
 import type { ScheduleTarget } from "@/api/generated";
 import { ModelMetaChip } from "@/components/agent-session/ModelMetaChip";
+import { useUiTranslation } from "@/lib/i18n/ui";
+import { getProviderMetadata } from "@/lib/providers";
+import { runsOnAnotherMachine } from "@/lib/schedules/machine";
 import { supportedThinkingEffortLevels } from "@/shared/thinking-effort";
 import type { ScheduleRuntime } from "./useScheduleRuntime";
 
@@ -19,6 +22,20 @@ export interface ScheduleChipProps {
  */
 export function ScheduleModelChip({ target, onChange, runtime }: ScheduleChipProps): ReactElement {
   const [open, setOpen] = useState(false);
+  const { t } = useUiTranslation();
+  const providerLabel = getProviderMetadata(runtime.providerId, runtime.provider?.label)?.label;
+  const unpinned = runsOnAnotherMachine(target)
+    ? {
+        providerId: runtime.providerId,
+        label:
+          runtime.modelId ??
+          (providerLabel
+            ? t("schedules.instruments.autoModel", "{{provider}} · Model at run time", {
+                provider: providerLabel,
+              })
+            : t("schedules.instruments.machineModel", "Machine default model")),
+      }
+    : undefined;
 
   return (
     <ModelMetaChip
@@ -35,6 +52,7 @@ export function ScheduleModelChip({ target, onChange, runtime }: ScheduleChipPro
           ? { providerId: runtime.providerId, modelId: runtime.modelId }
           : null
       }
+      unpinned={unpinned}
       pickerProviders={runtime.pickerProviders}
       // Provider and model are written together from the one selection the
       // picker reports — a separate provider callback would race it.

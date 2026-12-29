@@ -101,7 +101,7 @@ function machineHint(
   if (node === AUTO_NODE) {
     return t(
       "schedules.editor.machineAutoHint",
-      "Each run goes to the machine Auto picks then. With none eligible, the run fails rather than running here.",
+      "Auto picks a machine that supports the schedule’s agent. The chosen machine supplies its model and profile defaults. With none eligible, the run fails rather than running here.",
     );
   }
   if (offline) {

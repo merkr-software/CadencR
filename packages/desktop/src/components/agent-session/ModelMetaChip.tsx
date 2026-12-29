@@ -47,6 +47,8 @@ interface ModelMetaChipProps {
    * source rather than from two independently-updated props.
    */
   selection: RuntimeSelection | null;
+  /** A selectable control when the runtime chooses the model only at launch. */
+  unpinned?: { providerId?: string; label: string };
   pickerProviders: RuntimeModelPickerProvider[];
   canChangeProvider: boolean;
   onProviderChange?: (providerId: string) => void;
@@ -71,6 +73,7 @@ export function ModelMetaChip({
   open,
   onOpenChange,
   selection,
+  unpinned,
   pickerProviders,
   canChangeProvider,
   onProviderChange,
@@ -94,8 +97,11 @@ export function ModelMetaChip({
       : undefined;
   const displayedThinkingEffort = selectedThinkingEffort ?? supportedThinkingEfforts[0];
   const modelPickerKeys = useShortcutKeys("agent-model-picker");
-  const isLoading = selection === null;
-  const modelLabel = selection ? modelLabelFor(selection, pickerProviders) : "";
+  const isLoading = selection === null && unpinned === undefined;
+  const providerId = selection?.providerId ?? unpinned?.providerId;
+  const modelLabel = selection
+    ? modelLabelFor(selection, pickerProviders)
+    : (unpinned?.label ?? "");
 
   const handleThinkingEffortCycle = (): void => {
     if (!supportedThinkingEfforts.length || !onThinkingEffortChange) return;
@@ -114,19 +120,19 @@ export function ModelMetaChip({
             open={open}
             onOpenChange={onOpenChange}
             providers={pickerProviders}
-            selectedProviderId={selection?.providerId}
+            selectedProviderId={providerId}
             selectedModelId={selection?.modelId}
             resolveSelectedModelId={resolveProviderModelAlias}
             onAfterSelectClose={onModelSelected}
-            onSelect={(providerId, modelId) => {
-              if (canChangeProvider && onProviderChange && providerId !== selection?.providerId) {
-                onProviderChange(providerId);
+            onSelect={(pickedProviderId, modelId) => {
+              if (canChangeProvider && onProviderChange && pickedProviderId !== providerId) {
+                onProviderChange(pickedProviderId);
               }
-              onModelChange(providerId, modelId);
+              onModelChange(pickedProviderId, modelId);
             }}
             trigger={
               <ModelButton
-                providerId={selection?.providerId}
+                providerId={providerId}
                 modelLabel={modelLabel}
                 isLoading={isLoading}
                 instrument={variant === "instrument"}
@@ -135,11 +141,7 @@ export function ModelMetaChip({
           />
         </ShortcutTooltip>
       ) : (
-        <ReadOnlyModelChip
-          providerId={selection?.providerId}
-          label={modelLabel}
-          isLoading={isLoading}
-        />
+        <ReadOnlyModelChip providerId={providerId} label={modelLabel} isLoading={isLoading} />
       )}
 
       {supportedThinkingEfforts.length > 0 && onThinkingEffortChange && displayedThinkingEffort && (
