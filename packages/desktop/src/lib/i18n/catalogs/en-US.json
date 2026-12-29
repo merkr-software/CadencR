@@ -1412,6 +1412,7 @@
         "moreSkipped_one": "…and {{count}} more",
         "moreSkipped_other": "…and {{count}} more",
         "notFound": "Session not found",
+        "worktreeMissing": "Worktree no longer exists",
         "parseError": "Could not read the session",
         "skipped": "Skipped",
         "skippedSessions": "Skipped sessions"

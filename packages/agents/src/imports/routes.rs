@@ -7,10 +7,22 @@ use crate::error::AppError;
 use crate::state::AgentsState;
 
 use super::models::{
-    ImportJobState, ImportJobStatus, ImportProvider, ListImportConversationsResponse, SkipReason,
-    SkippedRecord, StartImportRequest, StartImportResponse,
+    ImportJobState, ImportJobStatus, ImportProvider, ListImportConversationsResponse,
+    ListImportProvidersResponse, SkipReason, SkippedRecord, StartImportRequest,
+    StartImportResponse,
 };
 use super::service::{self, ImportOutcome};
+
+#[utoipa::path(
+    get,
+    path = "/api/imports/providers",
+    responses((status = 200, body = ListImportProvidersResponse))
+)]
+pub async fn list_import_providers_handler() -> Json<ListImportProvidersResponse> {
+    Json(ListImportProvidersResponse {
+        providers: service::list_import_providers().await,
+    })
+}
 
 #[utoipa::path(
     get,
@@ -124,6 +136,7 @@ pub async fn get_import_job_handler(
 
 pub fn imports_router() -> Router<AgentsState> {
     Router::new()
+        .route("/api/imports/providers", get(list_import_providers_handler))
         .route(
             "/api/projects/{id}/imports/{provider}/conversations",
             get(list_provider_conversations_handler),

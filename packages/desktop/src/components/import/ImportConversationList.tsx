@@ -290,7 +290,7 @@ function ConversationRowInner({ conversation, checked, disabled, onToggle }: Con
           <div className="truncate text-sm font-medium">{conversation.title}</div>
           <div className="text-[11px] text-muted-foreground">
             {t("conversation.importConversationList.messageCount", {
-              count: conversation.message_count,
+              count: conversation.message_count ?? 0,
               defaultValue_zero: "{{count}} messages",
               defaultValue_one: "{{count}} message",
               defaultValue_other: "{{count}} messages",

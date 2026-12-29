@@ -1340,6 +1340,7 @@
         "moreSkipped_one": "… und {{count}} weitere",
         "moreSkipped_other": "… und {{count}} weitere",
         "notFound": "Sitzung nicht gefunden",
+        "worktreeMissing": "Worktree existiert nicht mehr",
         "parseError": "Die Sitzung konnte nicht gelesen werden",
         "skipped": "Übersprungen",
         "skippedSessions": "Übersprungene Sitzungen"

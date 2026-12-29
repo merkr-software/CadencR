@@ -146,6 +146,8 @@ function skipReasonLabel(reason: SkipReason, t: UiTranslator): string {
       return t("conversation.importProgressStep.empty", "Empty session");
     case "not_found":
       return t("conversation.importProgressStep.notFound", "Session not found");
+    case "worktree_missing":
+      return t("conversation.importProgressStep.worktreeMissing", "Worktree no longer exists");
     case "parse_error":
       return t("conversation.importProgressStep.parseError", "Could not read the session");
     case "db_error":

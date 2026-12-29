@@ -7,6 +7,7 @@ pub mod catalog;
 /// Time allowed to close runtimes and again to drain their streams.
 pub const RUNTIME_SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 mod config;
+mod conversation_history;
 mod error;
 mod event;
 mod event_background;
@@ -40,6 +41,7 @@ pub use config::{
     RuntimePermissionMode, RuntimePurpose, RuntimeSpawnConfig, RuntimeTokenUsage,
     RuntimeTokenUsageEntry, RuntimeUsage,
 };
+pub use conversation_history::{ConversationHistorySource, SavedConversation, SavedTranscript};
 pub use error::{cli_not_found_message, RuntimeError, RuntimeProfileError};
 pub use event::RuntimeStreamScope;
 pub use event_types::{

@@ -1299,6 +1299,7 @@
         "importingConversations": "会話をインポート中…",
         "moreSkipped_other": "…ほか {{count}} 件",
         "notFound": "セッションが見つかりません",
+        "worktreeMissing": "ワークツリーはもう存在しません",
         "parseError": "セッションを読み取れませんでした",
         "skipped": "スキップ済み",
         "skippedSessions": "スキップしたセッション"

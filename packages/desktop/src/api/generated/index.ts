@@ -4147,6 +4147,26 @@ export interface ImagePayload {
   mimeType: string;
 }
 
+export type ImportLocationKind = (typeof ImportLocationKind)[keyof typeof ImportLocationKind];
+
+export const ImportLocationKind = {
+  project: "project",
+  worktree: "worktree",
+} as const;
+
+/**
+ * Where a conversation ran. One whose worktree is gone is never listed.
+ */
+export interface ImportLocation {
+  /**
+   * The worktree's branch; `None` for the project folder or a detached one.
+   * @nullable
+   */
+  branch?: string | null;
+  kind: ImportLocationKind;
+  path: string;
+}
+
 /**
  * One row in the "select conversations to import" picker.
  */
@@ -4157,8 +4177,13 @@ export interface ImportConversationSummary {
    * and the backend re-checks at import time.
    */
   already_imported: boolean;
-  /** @minimum 0 */
-  message_count: number;
+  location: ImportLocation;
+  /**
+   * `None` when counting would mean reading the whole transcript.
+   * @minimum 0
+   * @nullable
+   */
+  message_count?: number | null;
   /** @nullable */
   modified_at?: string | null;
   source_session_id: string;
@@ -4180,6 +4205,7 @@ export const SkipReason = {
   already_imported: "already_imported",
   empty: "empty",
   not_found: "not_found",
+  worktree_missing: "worktree_missing",
   parse_error: "parse_error",
   db_error: "db_error",
 } as const;
@@ -4210,6 +4236,24 @@ export interface ImportJobState {
   status: ImportJobStatus;
   /** @minimum 0 */
   total: number;
+}
+
+/**
+ * Whether a provider's conversations can be imported.
+ */
+export type ImportSupport = (typeof ImportSupport)[keyof typeof ImportSupport];
+
+export const ImportSupport = {
+  supported: "supported",
+  unsupported: "unsupported",
+  error: "error",
+} as const;
+
+export interface ImportProviderStatus {
+  /** @nullable */
+  message?: string | null;
+  provider: string;
+  support: ImportSupport;
 }
 
 export interface InstallLspRequest {
@@ -4403,6 +4447,10 @@ export const LaunchState = {
 
 export interface ListImportConversationsResponse {
   conversations: ImportConversationSummary[];
+}
+
+export interface ListImportProvidersResponse {
+  providers: ImportProviderStatus[];
 }
 
 export interface LspLanguage {
@@ -28976,6 +29024,112 @@ export function useGetImportJob<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getGetImportJobQueryOptions(jobId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const listImportProviders = (signal?: AbortSignal) => {
+  return customInstance<ListImportProvidersResponse>({
+    url: `/api/imports/providers`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getListImportProvidersQueryKey = () => {
+  return [`/api/imports/providers`] as const;
+};
+
+export const getListImportProvidersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listImportProviders>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listImportProviders>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListImportProvidersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listImportProviders>>> = ({ signal }) =>
+    listImportProviders(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listImportProviders>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListImportProvidersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listImportProviders>>
+>;
+export type ListImportProvidersQueryError = ErrorType<unknown>;
+
+export function useListImportProviders<
+  TData = Awaited<ReturnType<typeof listImportProviders>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listImportProviders>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listImportProviders>>,
+          TError,
+          Awaited<ReturnType<typeof listImportProviders>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListImportProviders<
+  TData = Awaited<ReturnType<typeof listImportProviders>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listImportProviders>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listImportProviders>>,
+          TError,
+          Awaited<ReturnType<typeof listImportProviders>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListImportProviders<
+  TData = Awaited<ReturnType<typeof listImportProviders>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listImportProviders>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListImportProviders<
+  TData = Awaited<ReturnType<typeof listImportProviders>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listImportProviders>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListImportProvidersQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

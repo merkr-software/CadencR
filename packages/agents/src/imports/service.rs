@@ -12,7 +12,10 @@ use crate::error::AppError;
 
 use super::claude_code_jsonl::{list_session_files, parse_session_file, ImportedConversation};
 use super::codex_rollout;
-use super::models::{ImportConversationSummary, ImportProvider, SkipReason, SkippedRecord};
+use super::models::{
+    ImportConversationSummary, ImportLocation, ImportLocationKind, ImportProvider,
+    ImportProviderStatus, ImportSupport, SkipReason, SkippedRecord,
+};
 use super::opencode_sqlite;
 use super::persistence::persist_imported_conversation;
 pub use super::persistence::ImportOutcome;
@@ -67,12 +70,41 @@ pub async fn list_provider_conversations(
             already_imported: imported.contains(&conv.source_session_id),
             source_session_id: conv.source_session_id,
             title: conv.title,
-            message_count: conv.messages.len() as u32,
+            message_count: Some(conv.messages.len() as u32),
             modified_at: conv.modified_at,
+            location: ImportLocation {
+                kind: ImportLocationKind::Project,
+                path: project_path_str.clone(),
+                branch: None,
+            },
         })
         .collect();
     out.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
     Ok(out)
+}
+
+/// Every registered provider, those without import included.
+pub async fn list_import_providers() -> Vec<ImportProviderStatus> {
+    let registry = crate::providers::provider_registry();
+    let checks = registry.provider_ids().into_iter().map(|provider| async {
+        let adapter = registry.adapter(&provider);
+        let source = adapter.as_ref().and_then(|it| it.conversation_history());
+        let (support, message) = match source {
+            _ if ImportProvider::from_id(&provider).is_some() => (ImportSupport::Supported, None),
+            None => (ImportSupport::Unsupported, None),
+            Some(source) => match source.is_supported().await {
+                Ok(true) => (ImportSupport::Supported, None),
+                Ok(false) => (ImportSupport::Unsupported, None),
+                Err(error) => (ImportSupport::Error, Some(error.to_string())),
+            },
+        };
+        ImportProviderStatus {
+            provider,
+            support,
+            message,
+        }
+    });
+    futures::future::join_all(checks).await
 }
 
 pub fn parse_import_provider(provider: &str) -> Result<ImportProvider, AppError> {
