@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type AnimationEvent,
   type CSSProperties,
   type ReactElement,
 } from "react";
@@ -72,8 +73,13 @@ function ConversationLaunchRow({
   const row = useRef<HTMLDivElement>(null);
   useFirstRowEntrance(row, live);
   // Folding here, not opened from the history: the record leaves the graph.
-  const [seenLive, setSeenLive] = useState(live);
-  if (live && !seenLive) setSeenLive(true);
+  const [entering, setEntering] = useState(live);
+  if (live && !entering) setEntering(true);
+  // Over once its longest animation is: a part of the line that comes later,
+  // like the setup's final time, must not play the entrance again.
+  const endEntrance = useCallback((event: AnimationEvent) => {
+    if (event.animationName === "launch-record-label") setEntering(false);
+  }, []);
   const recorded = !live && leavesLaunchRecord(place);
   const origin = recordOrigin(isForked(place, trunk));
   // The graph folds over the record, which is at its own place from the start.
@@ -100,7 +106,8 @@ function ConversationLaunchRow({
       {recorded && (
         <div
           className="launch-record-place min-w-0 px-3"
-          data-entering={seenLive || undefined}
+          data-entering={entering || undefined}
+          onAnimationEnd={endEntrance}
           style={
             {
               paddingBottom: spaceBelow,
