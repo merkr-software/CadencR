@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { AgentImageScope } from "@/components/AgentMarkdownImage";
 import { AgentStreamItem } from "@/components/agent-session/AgentStreamItem";
 import { CompactFlowRow } from "@/components/agent-session/CompactFlowRow";
+import { useStreamingBlockId } from "@/hooks/useStreamingBlockId";
 import { flowStreamingBlockId, liveDisplayItemKey } from "@/lib/agent-stream-display";
 import { useAgentStreamRows } from "@/components/useAgentStreamData";
 import { VisualCarrierIndexProvider } from "@/components/visuals/visual-carrier-index";
@@ -170,7 +171,7 @@ function SideAnswer({
     verbosityMode: "compact",
     historyGaps: NO_HISTORY_GAPS,
   });
-  const streamingBlockId = working ? (displayBlocks.at(-1)?.id ?? null) : null;
+  const streamingBlockId = useStreamingBlockId(displayBlocks, working);
   // A question or permission pause still holds the turn: its run stays live.
   const liveKey = liveDisplayItemKey(displayItems, status !== "idle");
   // Always on: a reply's markdown can still grow once the turn has ended.

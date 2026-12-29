@@ -25,6 +25,7 @@ import type { TurnClock } from "@/lib/turn-clock";
 import { TurnProgressCursor } from "./agent-session/TurnProgressCursor";
 import { TranscriptList } from "./transcript-list/TranscriptList";
 import type { TranscriptScroll } from "./transcript-list/transcript-scroll";
+import { useStreamingBlockId } from "@/hooks/useStreamingBlockId";
 import type { AgentVerbosityMode } from "@/lib/agent-verbosity";
 import { VisualCarrierIndexProvider } from "./visuals/visual-carrier-index";
 import type { VisualCarrierIndex } from "@/lib/visual-artifact";
@@ -324,8 +325,7 @@ export const AgentStream = memo(function AgentStream({
   );
 
   const [searchBlockId, setSearchBlockId] = useState<string | null>(null);
-  // Only the last displayed block can receive stream chunks.
-  const streamingBlockId = isStreaming ? (displayBlocks.at(-1)?.id ?? null) : null;
+  const streamingBlockId = useStreamingBlockId(displayBlocks, !!isStreaming);
   const context = useStreamContext({
     showStreamingIndicator,
     streamingBlockId,
