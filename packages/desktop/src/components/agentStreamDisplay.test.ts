@@ -607,6 +607,9 @@ describe("replyOpenerBlockId", () => {
     expect(replyOpenerBlockId([prompt, block("answer", "LEDGER")], "answer")).toBe("answer");
     // A transcript whose first row is the reply (history before it not loaded).
     expect(replyOpenerBlockId([block("answer", "LEDGER")], "answer")).toBe("answer");
+    expect(replyOpenerBlockId([prompt, block("answer", "LEDGER"), prompt], "answer")).toBe(
+      "answer",
+    );
   });
 
   it("names nothing once the reply already shows something", () => {
