@@ -232,7 +232,7 @@ Both also take `--format cadencr-conversations-v1`. The database is opened
 read-only and can be read while `agy` runs.
 
 - The list follows `session/list` of `agy acp`: conversations whose first
-  workspace is exactly that folder, without subagents, empty conversations and
+  workspace is that folder, not one inside it, without subagents, empty conversations and
   `agy -p` runs.
 - A conversation whose transcript is missing or unreadable is skipped, and
   the reason is written to the connector's diagnostics.

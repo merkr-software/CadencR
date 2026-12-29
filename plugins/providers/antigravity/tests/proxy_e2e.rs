@@ -649,6 +649,10 @@ async fn save_conversations(fixture: &Fixture) {
     use sqlx::ConnectOptions;
 
     let data = fixture.home().join(".gemini/antigravity-cli");
+    let tree = fixture.directory.path().join("work tree");
+    std::fs::create_dir(&tree).unwrap();
+    std::os::unix::fs::symlink(&tree, fixture.directory.path().join("link")).unwrap();
+    let tree = tree.to_str().unwrap().replace(' ', "%20");
     let transcript = |id: &str, records: &[Value]| {
         let logs = data.join("brain").join(id).join(".system_generated/logs");
         std::fs::create_dir_all(&logs).unwrap();
@@ -771,7 +775,7 @@ async fn save_conversations(fixture: &Fixture) {
         (id("d"), "Empty", "/work", 0, ""),
         (id("f"), "Unknown format", "/work", 1, ""),
         (id("9"), "Deleted", "/work", 1, ""),
-        (id("e"), "", "/work%20tree", 1, ""),
+        (id("e"), "", &tree, 1, ""),
     ] {
         sqlx::query("INSERT INTO conversation_summaries VALUES (?, ?, 'A preview', ?, '2026-01-03 00:00:00+00:00', ?, ?, 0, ?, ?)")
             .bind(id)
@@ -818,12 +822,12 @@ fn json_lines(output: &Output) -> Vec<Value> {
 #[tokio::test]
 async fn saved_conversations_are_listed_by_folder_without_the_cli() {
     let fixture = Fixture::new("normal");
-    let list = |folders: &'static [&'static str]| conversations(&fixture, folders);
-    let empty = list(&["list", "--cwd", "/work"]).await;
+    let empty = conversations(&fixture, &["list", "--cwd", "/work"]).await;
     assert_eq!(json_lines(&empty), [json!([])]);
 
     save_conversations(&fixture).await;
-    let output = list(&["list", "--cwd", "/work", "--cwd", "/work tree"]).await;
+    let link = format!("{}/link", fixture.cwd());
+    let output = conversations(&fixture, &["list", "--cwd", "/work", "--cwd", &link]).await;
     let mut listed = json_lines(&output).remove(0);
     listed
         .as_array_mut()
@@ -837,7 +841,7 @@ async fn saved_conversations_are_listed_by_folder_without_the_cli() {
                 "started_at": "2026-01-02T03:04:00Z", "updated_at": "2026-01-02T03:04:07Z"
             },
             {
-                "session_id": SAVED.replace('a', "e"), "cwd": "/work tree", "title": "A preview",
+                "session_id": SAVED.replace('a', "e"), "cwd": format!("{}/work tree", fixture.cwd()), "title": "A preview",
                 "started_at": "2026-01-02T03:04:00Z", "updated_at": "2026-01-02T03:04:00Z"
             }
         ])
@@ -850,6 +854,9 @@ async fn saved_conversations_are_listed_by_folder_without_the_cli() {
         );
     }
     let data = fixture.home().join(".gemini/antigravity-cli");
+    let linked = SAVED.replace('a', "e");
+    let read = conversations(&fixture, &["read", "--cwd", &link, "--session", &linked]).await;
+    assert_eq!(json_lines(&read)[0]["content"], "Hello");
     for created in ["-wal", "-shm"] {
         assert!(!data
             .join(format!("conversation_summaries.db{created}"))

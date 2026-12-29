@@ -25,9 +25,10 @@ impl ConversationHistory for SavedConversations {
     fn list(&self, directories: &[PathBuf]) -> Result<Vec<SavedConversation>, ProviderError> {
         let brain = brain()?;
         let summaries = top_level(&brain)?;
+        let directories: Vec<_> = directories.iter().map(|path| resolved(path)).collect();
         Ok(summaries
             .into_iter()
-            .filter(|summary| directories.contains(&summary.cwd))
+            .filter(|summary| directories.contains(&resolved(&summary.cwd)))
             .filter_map(|summary| describe(&brain, summary))
             .collect())
     }
@@ -38,9 +39,10 @@ impl ConversationHistory for SavedConversations {
         session_id: &str,
     ) -> Result<Option<Vec<SavedMessage>>, ProviderError> {
         let brain = brain()?;
+        let directory = resolved(cwd);
         let known = top_level(&brain)?
             .iter()
-            .any(|summary| summary.id == session_id && summary.cwd == cwd);
+            .any(|summary| summary.id == session_id && resolved(&summary.cwd) == directory);
         let Some(path) = known
             .then(|| parent_transcript(&brain, session_id))
             .flatten()
@@ -50,6 +52,12 @@ impl ConversationHistory for SavedConversations {
         };
         transcript::read(&path, session_id, &mcp_servers(cwd)).map(Some)
     }
+}
+
+/// `agy` and CadencR can name one folder differently, such as `/tmp` and
+/// `/private/tmp` on macOS. A folder that is gone keeps its recorded path.
+fn resolved(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_owned())
 }
 
 fn brain() -> Result<PathBuf, ProviderError> {
