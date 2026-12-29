@@ -549,6 +549,8 @@
         "cleanupReportMissing": "El servicio no respondió antes de que terminara la limpieza. Los pasos pendientes aparecerán en la lista para que puedas revisarlos."
       },
       "archiveCleanupDialog": {
+        "removeAWorktreeCreatedOutsideCadencr": "¿Eliminar un árbol de trabajo creado fuera de Cadencr?",
+        "cadencrDidNotCreateThisWorktree": "Cadencr no creó este árbol de trabajo. Si lo eliminas, se borrará su carpeta y perderás de forma permanente los cambios sin commit y los archivos sin seguimiento.",
         "archiveCleanup": "Limpieza tras el archivado",
         "blocked": "Bloqueado",
         "cleaningUp": "Limpiando…",
@@ -585,6 +587,8 @@
         "review": "Revisar"
       },
       "archiveCleanupOptions": {
+        "anotherConversationUsesThisWorktree": "Otra conversación todavía usa este árbol de trabajo, por lo que se conservan el árbol y su rama.",
+        "thisWorktreeWasCreatedOutsideCadencr": "Este árbol de trabajo se creó fuera de Cadencr. Si confirmas, se eliminará aunque Cadencr no lo haya creado.",
         "cannotRemoveDefaultBranch": "No se puede eliminar la rama predeterminada <branch>{{branch}}</branch>.",
         "cannotRemoveTheTargetBranch": "No se puede quitar la rama de destino.",
         "checkingBranchMergeStatus": "Comprobando si se ha integrado la rama…",

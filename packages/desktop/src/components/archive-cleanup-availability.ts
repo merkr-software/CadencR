@@ -5,7 +5,13 @@ export interface ArchiveCleanupAvailability {
   hasResidualWorktreeDirectory: boolean;
   showBranchRemoval: boolean;
   showWorktreeRemoval: boolean;
+  /** The user made the worktree outside Cadencr. */
+  externalWorktree: boolean;
+  /** The other active conversations that work in the worktree. */
+  worktreeSharedWith: readonly number[];
 }
+
+const NOBODY: readonly number[] = [];
 
 export function getArchiveCleanupAvailability(
   worktree: FeatureWorktreeInfo | null | undefined,
@@ -20,5 +26,7 @@ export function getArchiveCleanupAvailability(
       worktree?.worktree_branch && worktree.branch_exists !== false && !worktree.is_default_branch,
     ),
     showWorktreeRemoval,
+    externalWorktree: Boolean(worktree?.external && showWorktreeRemoval),
+    worktreeSharedWith: worktree?.shared_with ?? NOBODY,
   };
 }

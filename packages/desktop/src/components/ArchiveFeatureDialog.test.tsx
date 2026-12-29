@@ -90,6 +90,8 @@ function renderDialog(
     hasResidualWorktreeDirectory?: boolean;
     showWorktreeRemoval?: boolean;
     showBranchRemoval?: boolean;
+    externalWorktree?: boolean;
+    worktreeSharedWith?: readonly number[];
   } = {},
 ) {
   const onArchive = vi.fn().mockResolvedValue({ archived_ids: [feature.id] });
@@ -103,6 +105,8 @@ function renderDialog(
       hasResidualWorktreeDirectory={overrides.hasResidualWorktreeDirectory ?? false}
       showWorktreeRemoval={overrides.showWorktreeRemoval ?? true}
       showBranchRemoval={overrides.showBranchRemoval ?? true}
+      externalWorktree={overrides.externalWorktree}
+      worktreeSharedWith={overrides.worktreeSharedWith}
       onOpenChange={onOpenChange}
       onArchive={onArchive}
     />,
@@ -418,6 +422,66 @@ describe("ArchiveFeatureDialog", () => {
       1,
       request({ remove_worktree: true, force_remove_worktree: true }),
     );
+  });
+
+  it("removes a worktree the user made only after telling them", async () => {
+    mockGitStatus.mockReturnValue({
+      data: dirtyStatus({ uncommitted_count: 0, unstaged_count: 0, untracked_count: 0 }),
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    const { onArchive } = renderDialog({ hasLiveWorktree: true, externalWorktree: true });
+    expect(screen.queryByText(/created outside Cadencr/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByText("Remove worktree"));
+    expect(screen.getByText(/created outside Cadencr/i)).toBeInTheDocument();
+    expect(screen.queryByText(/permanently lose local changes/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /archive & force delete/i }));
+
+    expect(onArchive).toHaveBeenCalledWith(
+      1,
+      request({ remove_worktree: true, force_remove_worktree: true }),
+    );
+  });
+
+  it("does not force the removal of the user's worktree while its state is unknown", async () => {
+    mockGitStatus.mockReturnValue({ isLoading: false, isError: true, error: new Error("no git") });
+    const user = userEvent.setup();
+    const { onArchive } = renderDialog({ hasLiveWorktree: true, externalWorktree: true });
+
+    await user.click(screen.getByText("Remove worktree"));
+    await user.click(screen.getByRole("button", { name: /archive/i }));
+
+    expect(onArchive).toHaveBeenCalledWith(1, request({ remove_worktree: true }));
+  });
+
+  it("keeps a worktree another conversation uses, unless it is archived along", async () => {
+    mockGitStatus.mockReturnValue({ data: undefined, isLoading: false });
+    mockArchivePreview.mockReturnValue({
+      data: { parent_ids: [], descendant_ids: [9] },
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    const user = userEvent.setup();
+    const { onArchive } = renderDialog({ hasLiveWorktree: true, worktreeSharedWith: [9] });
+    const removeWorktree = screen.getByRole("checkbox", { name: /remove worktree/i });
+
+    expect(removeWorktree).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /remove branch/i })).toBeDisabled();
+    expect(screen.getByText(/another conversation still uses this worktree/i)).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "w" });
+    expect(removeWorktree).not.toBeChecked();
+
+    await user.click(screen.getByText("Archive 1 descendant"));
+    await user.click(screen.getByText("Remove worktree"));
+    expect(removeWorktree).toBeChecked();
+
+    // Kept after all: the worktree is in use again.
+    await user.click(screen.getByText("Archive 1 descendant"));
+    expect(removeWorktree).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: /archive/i }));
+    expect(onArchive).toHaveBeenCalledWith(1, request());
   });
 
   it("force-removes residual files from an invalid worktree folder", async () => {

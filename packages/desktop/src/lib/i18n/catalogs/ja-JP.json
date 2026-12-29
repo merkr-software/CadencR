@@ -525,6 +525,8 @@
         "cleanupReportMissing": "クリーンアップが終わるまでにサービスから応答がありませんでした。未完了の手順は一覧から確認できます。"
       },
       "archiveCleanupDialog": {
+        "removeAWorktreeCreatedOutsideCadencr": "Cadencr の外部で作成されたワークツリーを削除しますか？",
+        "cadencrDidNotCreateThisWorktree": "このワークツリーは Cadencr が作成したものではありません。削除するとフォルダーが消去され、未コミットまたは未追跡の変更は完全に失われます。",
         "archiveCleanup": "アーカイブのクリーンアップ",
         "blocked": "ブロック中",
         "cleaningUp": "クリーンアップ中…",
@@ -561,6 +563,8 @@
         "review": "確認"
       },
       "archiveCleanupOptions": {
+        "anotherConversationUsesThisWorktree": "別の会話がこのワークツリーを使用しているため、ワークツリーとそのブランチは残されます。",
+        "thisWorktreeWasCreatedOutsideCadencr": "このワークツリーは Cadencr の外部で作成されました。続行すると、Cadencr が作成したものではありませんが削除されます。",
         "cannotRemoveDefaultBranch": "デフォルトブランチ <branch>{{branch}}</branch> は削除できません。",
         "cannotRemoveTheTargetBranch": "対象ブランチは削除できません。",
         "checkingBranchMergeStatus": "ブランチのマージ状況を確認中…",

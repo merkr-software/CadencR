@@ -609,6 +609,8 @@
         "cleanupReportMissing": "The service did not answer before the cleanup finished. Any step left unfinished will be listed for review."
       },
       "archiveCleanupDialog": {
+        "removeAWorktreeCreatedOutsideCadencr": "Remove a worktree created outside Cadencr?",
+        "cadencrDidNotCreateThisWorktree": "Cadencr did not create this worktree. Removing it deletes its folder and permanently loses any uncommitted or untracked changes in it.",
         "archiveCleanup": "Archive cleanup",
         "blocked": "Blocked",
         "cleaningUp": "Cleaning up…",
@@ -645,6 +647,8 @@
         "review": "Review"
       },
       "archiveCleanupOptions": {
+        "anotherConversationUsesThisWorktree": "Another conversation still uses this worktree, so the worktree and its branch are kept.",
+        "thisWorktreeWasCreatedOutsideCadencr": "This worktree was created outside Cadencr. Confirming will remove it, even though Cadencr did not make it.",
         "cannotRemoveDefaultBranch": "Cannot remove the default branch <branch>{{branch}}</branch>.",
         "cannotRemoveTheTargetBranch": "Cannot remove the target branch.",
         "checkingBranchMergeStatus": "Checking branch merge status…",

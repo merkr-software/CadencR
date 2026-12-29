@@ -3531,11 +3531,21 @@ export interface FeatureWorktreeInfo {
   branch_exists?: boolean | null;
   /** Whether anything still exists at the recorded worktree path. */
   directory_exists: boolean;
+  /**
+   * The user made this worktree outside Cadencr: removing it takes their
+   * explicit agreement.
+   */
+  external?: boolean;
   feature_id: number;
   is_default_branch: boolean;
   is_main_worktree: boolean;
   /** Whether the path is a usable Git working tree, not merely a directory. */
   live: boolean;
+  /**
+   * The other conversations, not archived, that work in it: it is not
+   * removed while there is one.
+   */
+  shared_with?: number[];
   /** @nullable */
   worktree_branch?: string | null;
   worktree_path: string;
@@ -4172,8 +4182,8 @@ export interface ImportLocation {
  */
 export interface ImportConversationSummary {
   /**
-   * True if Cadencr already has a feature for this `source_session_id`
-   * under this project. The frontend pre-checks + disables those rows
+   * True if a conversation of Cadencr, in any project, already holds this
+   * `source_session_id`. The frontend pre-checks + disables those rows
    * and the backend re-checks at import time.
    */
   already_imported: boolean;

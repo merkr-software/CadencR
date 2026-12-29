@@ -87,6 +87,11 @@ async fn resolve_removal_root(path: &Path) -> PathBuf {
     }
 }
 
+/// Whether `path` is in a worktree of the folder Cadencr keeps its own in.
+pub fn is_managed_worktree(path: &Path) -> bool {
+    managed_worktree_root(path).is_some()
+}
+
 fn managed_worktree_root(path: &Path) -> Option<PathBuf> {
     let root = default_worktrees_root().ok()?;
     managed_worktree_root_under(&root, path)

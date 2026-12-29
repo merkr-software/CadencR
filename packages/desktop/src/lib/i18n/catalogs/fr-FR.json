@@ -549,6 +549,8 @@
         "cleanupReportMissing": "Le service n’a pas répondu avant la fin du nettoyage. Toute étape inachevée vous sera présentée pour examen."
       },
       "archiveCleanupDialog": {
+        "removeAWorktreeCreatedOutsideCadencr": "Supprimer un arbre de travail créé en dehors de Cadencr ?",
+        "cadencrDidNotCreateThisWorktree": "Cadencr n’a pas créé cet arbre de travail. Le supprimer efface son dossier et entraîne la perte définitive de ses modifications hors commit et de ses fichiers non suivis.",
         "archiveCleanup": "Nettoyage après archivage",
         "blocked": "Bloqué",
         "cleaningUp": "Nettoyage en cours…",
@@ -585,6 +587,8 @@
         "review": "Examiner"
       },
       "archiveCleanupOptions": {
+        "anotherConversationUsesThisWorktree": "Une autre conversation utilise encore cet arbre de travail : il est conservé, ainsi que sa branche.",
+        "thisWorktreeWasCreatedOutsideCadencr": "Cet arbre de travail a été créé en dehors de Cadencr. Si vous confirmez, il sera supprimé, même si Cadencr n’en est pas à l’origine.",
         "cannotRemoveDefaultBranch": "Impossible de supprimer la branche par défaut <branch>{{branch}}</branch>.",
         "cannotRemoveTheTargetBranch": "Impossible de supprimer la branche cible.",
         "checkingBranchMergeStatus": "Vérification de l'état de fusion de la branche…",

@@ -537,6 +537,8 @@
         "cleanupReportMissing": "Der Dienst hat nicht geantwortet, bevor die Bereinigung abgeschlossen war. Alle unvollendeten Schritte werden zur Prüfung aufgelistet."
       },
       "archiveCleanupDialog": {
+        "removeAWorktreeCreatedOutsideCadencr": "Einen außerhalb von Cadencr erstellten Worktree entfernen?",
+        "cadencrDidNotCreateThisWorktree": "Cadencr hat diesen Worktree nicht erstellt. Wenn du ihn entfernst, wird sein Ordner gelöscht. Nicht committete Änderungen und nicht verfolgte Dateien darin gehen dauerhaft verloren.",
         "archiveCleanup": "Archivbereinigung",
         "blocked": "Blockiert",
         "cleaningUp": "Bereinigung läuft …",
@@ -573,6 +575,8 @@
         "review": "Prüfen"
       },
       "archiveCleanupOptions": {
+        "anotherConversationUsesThisWorktree": "Eine andere Unterhaltung verwendet diesen Worktree noch. Er und sein Branch bleiben deshalb erhalten.",
+        "thisWorktreeWasCreatedOutsideCadencr": "Dieser Worktree wurde außerhalb von Cadencr erstellt. Wenn du bestätigst, wird er entfernt, obwohl er nicht von Cadencr stammt.",
         "cannotRemoveDefaultBranch": "Der Standard-Branch <branch>{{branch}}</branch> kann nicht entfernt werden.",
         "cannotRemoveTheTargetBranch": "Der Ziel-Branch kann nicht entfernt werden.",
         "checkingBranchMergeStatus": "Merge-Status des Branches wird geprüft …",
