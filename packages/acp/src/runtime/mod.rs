@@ -3,6 +3,7 @@
 
 use super::{AcpClientInfo, AcpProcessTreePolicy, AcpStderrPolicy};
 use cadencr_agent_api::adapter::{AgentRuntimeSession, RuntimeError, RuntimeSpawnConfig};
+use cadencr_agent_api::history::ImportedMessage;
 use futures::future::BoxFuture;
 use provider_hooks::AcpProviderHooks;
 use serde_json::Value;
@@ -45,8 +46,22 @@ pub struct AcpRuntimeSpawnArgs {
 
 pub type SessionResult = Result<Box<dyn AgentRuntimeSession>, RuntimeError>;
 
+/// Collects the `session/update` notifications of a `session/load` replay.
+pub trait AcpReplay: Send {
+    /// Add one notification's params. Returns whether it was part of the
+    /// transcript, unlike a mode, command or usage update.
+    fn push(&mut self, params: &Value) -> bool;
+
+    /// Size of the messages collected so far.
+    fn retained_bytes(&self) -> usize;
+
+    /// The messages, oldest first and undated.
+    fn finish(self: Box<Self>) -> Vec<ImportedMessage>;
+}
+
 pub struct AcpRuntime {
     pub spawn: fn(AcpRuntimeSpawnArgs) -> BoxFuture<'static, SessionResult>,
+    pub replay: fn(Arc<dyn AcpProviderHooks>) -> Box<dyn AcpReplay>,
     pub stop_all_terminals: fn() -> BoxFuture<'static, ()>,
 }
 
@@ -62,6 +77,10 @@ fn runtime() -> &'static AcpRuntime {
 
 pub async fn spawn_acp_runtime_session(args: AcpRuntimeSpawnArgs) -> SessionResult {
     (runtime().spawn)(args).await
+}
+
+pub fn session_replay(hooks: Arc<dyn AcpProviderHooks>) -> Box<dyn AcpReplay> {
+    (runtime().replay)(hooks)
 }
 
 pub async fn stop_all_terminals() {

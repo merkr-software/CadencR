@@ -81,6 +81,7 @@ pub(super) async fn probe_acp(
         resume,
         load,
         close,
+        conversations: ManagedProbeOutcome::NotAdvertised,
         prompt: ManagedProbeOutcome::Unprobed,
         os_sandbox_applied: false,
     })
