@@ -306,7 +306,8 @@ html:not([data-animations="off"]) .launch-record-place[data-entering] {
   .launch-record-place-label {
     animation: launch-record-label 480ms var(--ease-fluid) both;
   }
-  .launch-record-rest {
+  .launch-record-rest,
+  .launch-record-setup > * {
     animation: fade-in 240ms var(--ease-fluid) 120ms both;
   }
 }
