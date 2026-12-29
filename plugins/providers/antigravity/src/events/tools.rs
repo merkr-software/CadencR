@@ -29,6 +29,20 @@ pub(crate) fn call_name(call: &Map<String, Value>) -> Option<&str> {
     text(call, "toolName").or_else(|| text(call, "name"))
 }
 
+/// Return the non-empty tool name only when every present `name`/`toolName`
+/// alias agrees and is a string. Conflicting or non-string aliases return `None`.
+pub(crate) fn consistent_call_name(call: &Map<String, Value>) -> Option<&str> {
+    let name = text(call, "name");
+    let tool_name = text(call, "toolName");
+    match (call.contains_key("name"), call.contains_key("toolName")) {
+        (true, true) => name.filter(|&n| tool_name == Some(n)),
+        (true, false) => name,
+        (false, true) => tool_name,
+        (false, false) => None,
+    }
+    .filter(|name| !name.is_empty())
+}
+
 pub(super) fn is_subagent_launch(name: &str) -> bool {
     matches!(name, "invoke_subagent" | "start_subagent")
 }

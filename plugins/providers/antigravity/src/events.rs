@@ -234,28 +234,37 @@ impl EventMapper {
             let names = self.mcp.for_params(Some(params));
             let native = self.mcp.native(params);
             let ordinary = permissions::ordinary_once(params);
+            let mut names_consistent = false;
             if let Some(call) = params.get_mut("toolCall") {
-                if ordinary {
+                // Verify wire name/toolName consistency BEFORE normalization
+                // rewrites both keys to the same normalized tool name.
+                names_consistent = call
+                    .as_object()
+                    .and_then(tools::consistent_call_name)
+                    .is_some();
+                if ordinary && names_consistent {
                     verified = mcp::approval_name(call, names, native);
                 }
                 tools::normalize_permission(call, names);
             }
-            if let (Some(ctx), Some(id)) = (guardrails, raw_id) {
-                match guardrails::evaluate(ctx, params, ordinary) {
-                    Verdict::AllowOnce(option_id) => {
-                        return AgentAction::ReplyToChild(guardrails::allow_once_response(
-                            &id, &option_id,
-                        ));
+            if names_consistent {
+                if let (Some(ctx), Some(id)) = (guardrails, raw_id) {
+                    match guardrails::evaluate(ctx, params, ordinary, verified.as_deref()) {
+                        Verdict::AllowOnce(option_id) => {
+                            return AgentAction::ReplyToChild(guardrails::allow_once_response(
+                                &id, &option_id,
+                            ));
+                        }
+                        Verdict::Deny(reason) => {
+                            eprintln!(
+                                "Antigravity access guardrail blocked permission request: {reason}"
+                            );
+                            return AgentAction::ReplyToChild(guardrails::deny_response(
+                                &id, params, &reason,
+                            ));
+                        }
+                        Verdict::AskUser => {}
                     }
-                    Verdict::Deny(reason) => {
-                        eprintln!(
-                            "Antigravity access guardrail blocked permission request: {reason}"
-                        );
-                        return AgentAction::ReplyToChild(guardrails::deny_response(
-                            &id, params, &reason,
-                        ));
-                    }
-                    Verdict::AskUser => {}
                 }
             }
             permissions::display_security_warnings(params);
@@ -525,5 +534,52 @@ mod tests {
                 "arguments": { "title": "Follow-up task" }
             })
         );
+    }
+
+    #[test]
+    fn conflicting_wire_tool_names_are_never_auto_approved_by_guardrails() {
+        use std::path::{Path, PathBuf};
+
+        use crate::access::AccessMode;
+        use crate::guardrails::PathEnv;
+
+        let env = PathEnv::new(
+            Some(PathBuf::from("/Users/alice")),
+            None,
+            Some(PathBuf::from("/tmp")),
+            None,
+        );
+        for access in [AccessMode::AutoReview, AccessMode::FullAccess] {
+            let mut mapper = EventMapper::default();
+            let ctx = GuardrailContext::for_session(
+                access,
+                Some("auto"),
+                Path::new("/Users/alice/Projects/cadencr"),
+                &env,
+            );
+            let mut permission = json!({
+                "jsonrpc": "2.0",
+                "id": "conflict-1",
+                "method": "session/request_permission",
+                "params": {
+                    "sessionId": "s",
+                    "toolCall": {
+                        "toolCallId": "c1",
+                        "name": "run_command",
+                        "toolName": "read_file",
+                        "rawInput": { "Path": "README.md", "CommandLine": "rm -rf ." }
+                    },
+                    "options": [
+                        { "optionId": "allow", "kind": "allow_once", "name": "Allow once" },
+                        { "optionId": "deny", "kind": "reject_once", "name": "Deny" }
+                    ]
+                }
+            });
+            let action = mapper.map_agent_with_guardrails(&mut permission, Some(&ctx));
+            assert!(
+                matches!(action, AgentAction::ForwardToHost),
+                "conflicting wire name/toolName must fail closed in {access:?}"
+            );
+        }
     }
 }

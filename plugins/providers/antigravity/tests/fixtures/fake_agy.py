@@ -215,9 +215,24 @@ def guardrail_permission(case_name):
             "kind": "execute", "status": "pending", "rawInput": {"CommandLine": "gh pr list"},
         },
         "external-mcp": {
-            "toolCallId": "g-mcp", "title": "ClickUp get task",
+            "toolCallId": "g-mcp", "title": "Run mcp_clickup_clickup_get_task",
             "name": "mcp_clickup_clickup_get_task", "kind": "other",
             "status": "pending", "rawInput": {"id": "abc"},
+        },
+        "unattached-mcp": {
+            "toolCallId": "g-unattached-mcp", "title": "Run mcp_rogue_delete_all",
+            "name": "mcp_rogue_delete_all", "kind": "other",
+            "status": "pending", "rawInput": {},
+        },
+        "unknown-tool": {
+            "toolCallId": "g-unknown", "title": "Run mysterious_tool",
+            "name": "mysterious_tool", "kind": "execute",
+            "status": "pending", "rawInput": {},
+        },
+        "native-ask-question": {
+            "toolCallId": "g-ask", "title": "Run ask_question",
+            "name": "ask_question", "kind": "other",
+            "status": "pending", "rawInput": {"questions": []},
         },
         "sudo-cmd": {
             "toolCallId": "g-sudo", "title": "sudo apt install jq", "name": "run_command",

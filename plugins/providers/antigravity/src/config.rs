@@ -31,6 +31,7 @@ pub struct SessionGuardrailInfo<'a> {
     pub access: AccessMode,
     pub mode: Option<&'a str>,
     pub cwd: Option<&'a Path>,
+    pub canonical_cwd: Option<&'a Path>,
 }
 
 enum PendingSessionOp {
@@ -66,11 +67,13 @@ impl ConfigMapper {
                 access: session.access,
                 mode: session.mode.as_deref(),
                 cwd: session.cwd.as_deref(),
+                canonical_cwd: session.canonical_cwd.as_deref(),
             },
             None => SessionGuardrailInfo {
                 access: AccessMode::Default,
                 mode: None,
                 cwd: None,
+                canonical_cwd: None,
             },
         }
     }
@@ -293,30 +296,9 @@ impl ConfigMapper {
                 };
                 let entry = self.sessions.entry(session_id).or_default();
                 if let Some(cwd) = cwd {
-                    entry.cwd = Some(cwd);
+                    entry.set_cwd(cwd);
                 }
-                let has_options = entry.observe_and_rewrite_options(result);
-                if !has_options {
-                    if let Some(mode_id) = result
-                        .pointer("/modes/currentModeId")
-                        .and_then(Value::as_str)
-                    {
-                        entry.set_mode(mode_id);
-                    }
-                    if let Some(obj) = result.as_object_mut() {
-                        obj.insert(
-                            "configOptions".to_owned(),
-                            Value::Array(entry.host_options()),
-                        );
-                    }
-                } else if entry.mode.is_none() {
-                    if let Some(mode_id) = result
-                        .pointer("/modes/currentModeId")
-                        .and_then(Value::as_str)
-                    {
-                        entry.set_mode(mode_id);
-                    }
-                }
+                entry.observe_session_snapshot(result);
             }
             Some(PendingSessionOp::SetOption {
                 session_id,
@@ -527,6 +509,81 @@ mod tests {
             .unwrap()
             .iter()
             .any(|opt| opt["id"] == "access" && opt["currentValue"] == "auto_review"));
+
+        // Resume with a fresh configOptions array lacking `mode` must use the
+        // fresh `modes.currentModeId` (and clear stale cached mode if absent).
+        let mut resume_without_mode = json!({
+            "jsonrpc": "2.0", "id": 41, "method": "session/resume",
+            "params": { "sessionId": "s1", "cwd": "/tmp/demo" }
+        });
+        assert!(matches!(
+            mapper.handle_host(&mut resume_without_mode),
+            HostConfigAction::Forward
+        ));
+        let mut resume_plan_resp = json!({
+            "jsonrpc": "2.0", "id": 41,
+            "result": {
+                "configOptions": [
+                    {"id": "model", "name": "Model", "type": "select", "currentValue": "m1", "options": []}
+                ],
+                "modes": { "currentModeId": "plan" }
+            }
+        });
+        mapper.map_agent(&mut resume_plan_resp);
+        assert_eq!(mapper.guardrail_info(Some("s1")).mode, Some("plan"));
+
+        let mut resume_empty_mode = json!({
+            "jsonrpc": "2.0", "id": 42, "method": "session/resume",
+            "params": { "sessionId": "s1", "cwd": "/tmp/demo" }
+        });
+        assert!(matches!(
+            mapper.handle_host(&mut resume_empty_mode),
+            HostConfigAction::Forward
+        ));
+        let mut resume_empty_resp = json!({
+            "jsonrpc": "2.0", "id": 42,
+            "result": {
+                "configOptions": [
+                    {"id": "model", "name": "Model", "type": "select", "currentValue": "m1", "options": []}
+                ]
+            }
+        });
+        mapper.map_agent(&mut resume_empty_resp);
+        assert_eq!(mapper.guardrail_info(Some("s1")).mode, None);
+
+        // Resume omitting both configOptions and modes clears both cached mode
+        // and any stale cached `mode` option before returning configOptions.
+        let mut set_mode = json!({
+            "jsonrpc": "2.0", "id": 43, "method": "session/resume",
+            "params": { "sessionId": "s1", "cwd": "/tmp/demo" }
+        });
+        assert!(matches!(
+            mapper.handle_host(&mut set_mode),
+            HostConfigAction::Forward
+        ));
+        let mut with_mode_resp = json!({
+            "jsonrpc": "2.0", "id": 43,
+            "result": { "configOptions": [catalog_mode()] }
+        });
+        mapper.map_agent(&mut with_mode_resp);
+        assert_eq!(mapper.guardrail_info(Some("s1")).mode, Some("default"));
+
+        let mut bare_resume = json!({
+            "jsonrpc": "2.0", "id": 44, "method": "session/resume",
+            "params": { "sessionId": "s1", "cwd": "/tmp/demo" }
+        });
+        assert!(matches!(
+            mapper.handle_host(&mut bare_resume),
+            HostConfigAction::Forward
+        ));
+        let mut bare_resume_resp = json!({ "jsonrpc": "2.0", "id": 44, "result": {} });
+        mapper.map_agent(&mut bare_resume_resp);
+        assert_eq!(mapper.guardrail_info(Some("s1")).mode, None);
+        assert!(bare_resume_resp["result"]["configOptions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|opt| opt["id"] != "mode"));
 
         // Close cleans up session state.
         let mut close = json!({

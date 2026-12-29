@@ -1325,10 +1325,14 @@ async fn access_mode_guardrails_enforce_hard_blocks_and_auto_approvals_end_to_en
         assert_eq!(resp["result"]["stopReason"], "end_turn", "{case}: {resp}");
     }
 
-    // Destructive git and CadencR MCP tools both forward to the host in Auto Review.
+    // Destructive git, CadencR MCP, unattached external MCP, unknown tools, and
+    // native `ask_question` all forward to the host in Auto Review.
     for (case, expected_id) in [
         ("force-push", "guardrail-force-push"),
         ("cadencr-mcp", "guardrail-cadencr-mcp"),
+        ("unattached-mcp", "guardrail-unattached-mcp"),
+        ("unknown-tool", "guardrail-unknown-tool"),
+        ("native-ask-question", "guardrail-native-ask-question"),
     ] {
         let req = host
             .start_request("session/prompt", prompt(&session, case))
@@ -1381,8 +1385,9 @@ async fn access_mode_guardrails_enforce_hard_blocks_and_auto_approvals_end_to_en
         "end_turn"
     );
 
-    // Switch to Full Access: sudo and home deletion STAY hard-blocked, while force-push
-    // auto-approves and AskUserQuestion STILL reaches the host.
+    // Switch to Full Access: sudo and home deletion STAY hard-blocked, force-push
+    // auto-approves, and unattached MCP / unknown tools / native ask_question /
+    // AskUserQuestion STILL reach the host.
     let full = host
         .request(
             "session/set_config_option",
@@ -1396,6 +1401,29 @@ async fn access_mode_guardrails_enforce_hard_blocks_and_auto_approvals_end_to_en
     for case in ["sudo-cmd", "home-delete", "force-push"] {
         let resp = host.request("session/prompt", prompt(&session, case)).await;
         assert_eq!(resp["result"]["stopReason"], "end_turn", "{case}: {resp}");
+    }
+    for (case, expected_id) in [
+        ("unattached-mcp", "guardrail-unattached-mcp"),
+        ("unknown-tool", "guardrail-unknown-tool"),
+        ("native-ask-question", "guardrail-native-ask-question"),
+    ] {
+        let req = host
+            .start_request("session/prompt", prompt(&session, case))
+            .await;
+        loop {
+            let frame = host.next().await;
+            if frame["method"] == "session/request_permission" {
+                assert_eq!(frame["id"], expected_id);
+                host.send(json!({
+                    "jsonrpc": "2.0", "id": expected_id,
+                    "result": {"outcome": {"outcome": "selected", "optionId": "deny"}}
+                }))
+                .await;
+                break;
+            }
+            assert_eq!(frame["method"], "session/update", "{frame}");
+        }
+        assert_eq!(host.response(req).await["result"]["stopReason"], "end_turn");
     }
 
     // Interactive questions must NEVER be auto-approved or blocked even in Full Access.
@@ -1432,12 +1460,12 @@ async fn access_mode_guardrails_enforce_hard_blocks_and_auto_approvals_end_to_en
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
-    assert_eq!(replies.len(), 10, "{replies:#?}");
+    assert_eq!(replies.len(), 16, "{replies:#?}");
     assert_eq!(replies[0]["id"], "guardrail-routine-bash");
     assert_eq!(replies[0]["result"]["outcome"]["optionId"], "allow");
     assert_eq!(replies[1]["id"], "guardrail-external-mcp");
     assert_eq!(replies[1]["result"]["outcome"]["optionId"], "allow");
-    for idx in [2, 3, 7, 8] {
+    for idx in [2, 3, 10, 11] {
         assert_eq!(
             replies[idx]["result"]["outcome"]["optionId"], "deny",
             "expected hard-deny at {idx}: {}",
@@ -1456,10 +1484,22 @@ async fn access_mode_guardrails_enforce_hard_blocks_and_auto_approvals_end_to_en
     assert_eq!(replies[4]["result"]["outcome"]["optionId"], "deny");
     assert_eq!(replies[5]["id"], "guardrail-cadencr-mcp");
     assert_eq!(replies[5]["result"]["outcome"]["optionId"], "deny");
-    assert_eq!(replies[6]["id"], "guardrail-plan-edit");
+    assert_eq!(replies[6]["id"], "guardrail-unattached-mcp");
     assert_eq!(replies[6]["result"]["outcome"]["optionId"], "deny");
-    assert_eq!(replies[9]["id"], "guardrail-force-push");
-    assert_eq!(replies[9]["result"]["outcome"]["optionId"], "allow");
+    assert_eq!(replies[7]["id"], "guardrail-unknown-tool");
+    assert_eq!(replies[7]["result"]["outcome"]["optionId"], "deny");
+    assert_eq!(replies[8]["id"], "guardrail-native-ask-question");
+    assert_eq!(replies[8]["result"]["outcome"]["optionId"], "deny");
+    assert_eq!(replies[9]["id"], "guardrail-plan-edit");
+    assert_eq!(replies[9]["result"]["outcome"]["optionId"], "deny");
+    assert_eq!(replies[12]["id"], "guardrail-force-push");
+    assert_eq!(replies[12]["result"]["outcome"]["optionId"], "allow");
+    assert_eq!(replies[13]["id"], "guardrail-unattached-mcp");
+    assert_eq!(replies[13]["result"]["outcome"]["optionId"], "deny");
+    assert_eq!(replies[14]["id"], "guardrail-unknown-tool");
+    assert_eq!(replies[14]["result"]["outcome"]["optionId"], "deny");
+    assert_eq!(replies[15]["id"], "guardrail-native-ask-question");
+    assert_eq!(replies[15]["result"]["outcome"]["optionId"], "deny");
 }
 
 #[tokio::test]
@@ -1469,16 +1509,15 @@ async fn linked_git_worktree_passes_git_common_dir_via_add_dir() {
     let wt_git = main_git.join("worktrees/feat-1");
     let worktree = fixture.directory.path().join("wt-1");
     std::fs::create_dir_all(main_git.join("objects")).unwrap();
+    std::fs::create_dir_all(main_git.join("refs/heads")).unwrap();
     std::fs::write(main_git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
     std::fs::create_dir_all(&wt_git).unwrap();
+    std::fs::create_dir_all(&worktree).unwrap();
+    let dot_git = worktree.join(".git");
+    std::fs::write(&dot_git, format!("gitdir: {}\n", wt_git.display())).unwrap();
     std::fs::write(wt_git.join("HEAD"), "ref: refs/heads/feat-1\n").unwrap();
     std::fs::write(wt_git.join("commondir"), "../..\n").unwrap();
-    std::fs::create_dir_all(&worktree).unwrap();
-    std::fs::write(
-        worktree.join(".git"),
-        format!("gitdir: {}\n", wt_git.display()),
-    )
-    .unwrap();
+    std::fs::write(wt_git.join("gitdir"), format!("{}\n", dot_git.display())).unwrap();
 
     let log = fixture.directory.path().join("spawns.jsonl");
     let mut cmd = fixture.command();
@@ -1499,5 +1538,38 @@ async fn linked_git_worktree_passes_git_common_dir_via_add_dir() {
     assert_eq!(
         invocations,
         vec![vec!["acp".to_owned(), "--add-dir".to_owned(), expected_git]]
+    );
+}
+
+#[tokio::test]
+async fn incompatible_permission_bypass_provider_args_fail_before_spawning_agy() {
+    let fixture = Fixture::new("normal");
+    let log = fixture.directory.path().join("spawns.jsonl");
+    let output = tokio::time::timeout(
+        TIMEOUT,
+        fixture
+            .command()
+            .env("AGY_FIXTURE_LOG", &log)
+            .args([
+                "run",
+                "--protocol",
+                "acp-v1",
+                "--",
+                "--dangerously-skip-permissions",
+            ])
+            .output(),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("--dangerously-skip-permissions"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        !log.exists(),
+        "agy must not be spawned when bypass args are supplied"
     );
 }

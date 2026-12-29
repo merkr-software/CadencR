@@ -73,10 +73,7 @@ impl SessionServers {
                 }
                 let names = server_names(message.pointer("/params/mcpServers"));
                 let native = Arc::new(OnceLock::new());
-                if names
-                    .iter()
-                    .any(|name| CADENCR_MCP_SERVERS.contains(&name.as_str()))
-                {
+                if !names.is_empty() {
                     if let (Some(home), Some(cwd)) = (
                         self.home.clone(),
                         message.pointer("/params/cwd").and_then(Value::as_str),
@@ -172,21 +169,14 @@ fn server_names(servers: Option<&Value>) -> Vec<String> {
     names
 }
 
-pub(super) const LAZY_MCP_TOOL_NAME: &str = "call_mcp_tool";
+pub(crate) const LAZY_MCP_TOOL_NAME: &str = "call_mcp_tool";
 
 pub(super) fn approval_name(
     call: &Value,
     servers: &[String],
     foreign: Option<&HashSet<String>>,
 ) -> Option<String> {
-    let name = super::tools::call_name(call.as_object()?)?;
-    if ["name", "toolName"]
-        .iter()
-        .filter_map(|key| call.get(key))
-        .any(|field| field.as_str() != Some(name))
-    {
-        return None;
-    }
+    let name = super::tools::consistent_call_name(call.as_object()?)?;
     if call["kind"] != "other"
         || call
             .get("content")

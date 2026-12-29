@@ -5,10 +5,13 @@
 //! `Default` mode, interactive questions, or plan approvals.
 
 mod command;
+mod cwd;
 mod destructive;
 mod paths;
+mod pipeline;
 mod scripts;
 mod shell;
+mod tools;
 mod wrappers;
 
 use std::path::Path;
@@ -16,14 +19,15 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use crate::access::AccessMode;
-use crate::events::mcp::is_cadencr_mcp_tool;
-use crate::events::tools::call_name;
+use crate::events::mcp::LAZY_MCP_TOOL_NAME;
+use crate::events::tools::consistent_call_name;
 
-use self::command::{evaluate_shell_command, ShellVerdict};
-pub(crate) use self::paths::PathEnv;
-use self::paths::{
-    apply_cd, catastrophic_delete_target, is_inside_workspace_or_tmp_target,
-    is_sensitive_read_target, protected_write_target, resolve_target, PathContext,
+use self::command::evaluate_shell_command;
+pub(crate) use self::paths::{lexical_normalize, resolve_physical_path, PathEnv};
+use self::paths::{resolve_tool_target, EvalVerdict, PathContext};
+use self::tools::{
+    evaluate_file_delete, evaluate_file_read, evaluate_file_write, evaluate_known_non_fs_tool,
+    evaluate_mcp,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +44,7 @@ pub(crate) struct GuardrailContext<'a> {
 }
 
 impl<'a> GuardrailContext<'a> {
+    #[cfg(test)]
     pub(crate) fn for_session(
         access: AccessMode,
         session_mode: Option<&'a str>,
@@ -52,39 +57,65 @@ impl<'a> GuardrailContext<'a> {
             paths: PathContext::new(workspace_root, env),
         }
     }
+
+    pub(crate) fn for_session_cached(
+        access: AccessMode,
+        session_mode: Option<&'a str>,
+        workspace_root: &Path,
+        canonical_workspace_root: Option<&Path>,
+        env: &'a PathEnv,
+    ) -> Self {
+        Self {
+            access,
+            session_mode,
+            paths: PathContext::from_cached(workspace_root, canonical_workspace_root, env),
+        }
+    }
 }
 
 /// Evaluate a normalized `session/request_permission` params object.
-pub(crate) fn evaluate(ctx: &GuardrailContext<'_>, params: &Value, ordinary_once: bool) -> Verdict {
+///
+/// `verified_mcp` carries the result of `events::mcp::approval_name` computed
+/// before tool normalization against the session's attached MCP server
+/// inventory and native foreign-server check.
+pub(crate) fn evaluate(
+    ctx: &GuardrailContext<'_>,
+    params: &Value,
+    ordinary_once: bool,
+    verified_mcp: Option<&str>,
+) -> Verdict {
     if ctx.access == AccessMode::Default {
         return Verdict::AskUser;
     }
     let Some(call) = params.get("toolCall").and_then(Value::as_object) else {
         return Verdict::AskUser;
     };
-    let tool_name = call_name(call).unwrap_or("");
-    if matches!(tool_name, "AskUserQuestion" | "ExitPlanMode") {
+    let Some(tool_name) = consistent_call_name(call) else {
+        return Verdict::AskUser;
+    };
+    if is_interactive_call(call, tool_name) {
         return Verdict::AskUser;
     }
 
     let decision = match tool_name {
         "Bash" => evaluate_bash(ctx, call),
-        "Edit" | "Write" | "MultiEdit" => evaluate_file_write(ctx, call),
-        "Delete" => evaluate_file_delete(ctx, call),
-        "Read" | "LS" | "Grep" | "Glob" => evaluate_file_read(ctx, call),
-        name if name.starts_with("mcp__")
-            || name.starts_with("mcp_")
-            || name == "call_mcp_tool" =>
-        {
-            evaluate_mcp(ctx, name, call.get("rawInput"))
+        "Edit" | "Write" | "MultiEdit" => evaluate_file_write(ctx.access, &ctx.paths, call),
+        "Delete" => evaluate_file_delete(ctx.access, &ctx.paths, call),
+        "Read" | "LS" | "Grep" | "Glob" => evaluate_file_read(ctx.access, &ctx.paths, call),
+        "WebSearch" | "WebFetch" | "TodoWrite" | "Agent" => {
+            evaluate_known_non_fs_tool(tool_name, call)
         }
-        _ => ShellVerdict::Allow,
+        name if name.starts_with("mcp_") || name == LAZY_MCP_TOOL_NAME => {
+            evaluate_mcp(ctx.access, call, name, verified_mcp)
+        }
+        // Fail closed on unknown or newly introduced tool schemas in both modes.
+        _ => EvalVerdict::AskUser,
     };
 
     match decision {
-        ShellVerdict::Deny(reason) => Verdict::Deny(reason),
-        ShellVerdict::AskUser => Verdict::AskUser,
-        ShellVerdict::Allow => {
+        EvalVerdict::Deny(reason) => Verdict::Deny(reason),
+        EvalVerdict::AskUser => Verdict::AskUser,
+        EvalVerdict::Allow => {
             if ctx.access == AccessMode::AutoReview {
                 if !ordinary_once {
                     return Verdict::AskUser;
@@ -93,7 +124,7 @@ pub(crate) fn evaluate(ctx: &GuardrailContext<'_>, params: &Value, ordinary_once
                     return Verdict::AskUser;
                 }
             }
-            match unique_allow_once_option_id(params) {
+            match unique_option_id_for_kind(params, "allow_once") {
                 Some(option_id) => Verdict::AllowOnce(option_id.to_owned()),
                 None => Verdict::AskUser,
             }
@@ -115,9 +146,9 @@ pub(crate) fn allow_once_response(id: &Value, option_id: &str) -> Value {
 /// Build the JSON-RPC reply to `agy` when a hard guardrail blocks a request.
 pub(crate) fn deny_response(id: &Value, params: &Value, reason: &str) -> Value {
     let feedback = format!("Blocked by Antigravity access guardrail: {reason}");
-    // Only ever select `reject_once`; never fall back to `reject_always` (which
-    // could permanently block future calls to that tool).
-    let outcome = match reject_once_option_id(params) {
+    // Only ever select a uniquely identified `reject_once`; never fall back to
+    // `reject_always` or an ambiguous option ID.
+    let outcome = match unique_option_id_for_kind(params, "reject_once") {
         Some(option_id) => json!({ "outcome": "selected", "optionId": option_id }),
         None => json!({ "outcome": "cancelled" }),
     };
@@ -132,10 +163,34 @@ pub(crate) fn deny_response(id: &Value, params: &Value, reason: &str) -> Value {
     })
 }
 
-fn evaluate_bash(
-    ctx: &GuardrailContext<'_>,
-    call: &serde_json::Map<String, Value>,
-) -> ShellVerdict {
+fn is_interactive_call(call: &serde_json::Map<String, Value>, tool_name: &str) -> bool {
+    if call
+        .get("toolCallId")
+        .and_then(Value::as_str)
+        .is_some_and(|id| id.starts_with("interaction_"))
+    {
+        return true;
+    }
+    if matches!(
+        call.get("kind").and_then(Value::as_str),
+        Some("question" | "plan" | "ask")
+    ) {
+        return true;
+    }
+    matches!(
+        tool_name,
+        "AskUserQuestion"
+            | "ExitPlanMode"
+            | "ask_question"
+            | "request_user_input"
+            | "exit_plan_mode"
+            | "present_plan"
+            | "enter_plan_mode"
+            | "notify_user"
+    )
+}
+
+fn evaluate_bash(ctx: &GuardrailContext<'_>, call: &serde_json::Map<String, Value>) -> EvalVerdict {
     let input = call.get("rawInput").and_then(Value::as_object);
     let command = input
         .and_then(|map| map.get("command").and_then(Value::as_str))
@@ -143,138 +198,28 @@ fn evaluate_bash(
         .filter(|text| !text.is_empty());
     let Some(command) = command else {
         // Never fall back to human-readable `title` or fail open on missing command.
-        return ShellVerdict::AskUser;
+        return EvalVerdict::AskUser;
     };
-    let initial_cwd = match input
+    let (initial_cwd, initial_unknown) = match input
         .and_then(|map| map.get("cwd").and_then(Value::as_str))
         .filter(|dir| !dir.is_empty())
     {
-        Some(dir) => apply_cd(
-            Some(dir),
-            &ctx.paths.workspace_root,
-            &ctx.paths.workspace_root,
-            ctx.paths.env,
-        ),
-        None => ctx.paths.workspace_root.clone(),
+        Some(dir) => {
+            let target = resolve_tool_target(dir, &ctx.paths.workspace_root, ctx.paths.env);
+            match target.physical_follow.or(target.path) {
+                Some(path) => (path, target.unresolved),
+                None => (ctx.paths.workspace_root.clone(), true),
+            }
+        }
+        None => (ctx.paths.workspace_root.clone(), false),
     };
-    evaluate_shell_command(command, ctx.access, &initial_cwd, &ctx.paths)
-}
-
-fn evaluate_file_write(
-    ctx: &GuardrailContext<'_>,
-    call: &serde_json::Map<String, Value>,
-) -> ShellVerdict {
-    let paths = extract_file_paths(call);
-    if paths.is_empty() {
-        return ShellVerdict::AskUser;
-    }
-    let mut ask_user = false;
-    for path in paths {
-        let target = resolve_target(path, &ctx.paths.workspace_root, ctx.paths.env);
-        if let Some(reason) = protected_write_target(&target, path, ctx.paths.env) {
-            return ShellVerdict::Deny(reason);
-        }
-        if ctx.access == AccessMode::AutoReview
-            && !is_inside_workspace_or_tmp_target(&target, &ctx.paths)
-        {
-            ask_user = true;
-        }
-    }
-    if ask_user {
-        ShellVerdict::AskUser
-    } else {
-        ShellVerdict::Allow
-    }
-}
-
-fn evaluate_file_delete(
-    ctx: &GuardrailContext<'_>,
-    call: &serde_json::Map<String, Value>,
-) -> ShellVerdict {
-    let paths = extract_file_paths(call);
-    if paths.is_empty() {
-        return ShellVerdict::AskUser;
-    }
-    let mut ask_user = false;
-    for path in paths {
-        let target = resolve_target(path, &ctx.paths.workspace_root, ctx.paths.env);
-        if let Some(reason) = catastrophic_delete_target(&target, path, ctx.paths.env)
-            .or_else(|| protected_write_target(&target, path, ctx.paths.env))
-        {
-            return ShellVerdict::Deny(reason);
-        }
-        if ctx.access == AccessMode::AutoReview
-            && !is_inside_workspace_or_tmp_target(&target, &ctx.paths)
-        {
-            ask_user = true;
-        }
-    }
-    if ask_user {
-        ShellVerdict::AskUser
-    } else {
-        ShellVerdict::Allow
-    }
-}
-
-fn evaluate_file_read(
-    ctx: &GuardrailContext<'_>,
-    call: &serde_json::Map<String, Value>,
-) -> ShellVerdict {
-    if ctx.access != AccessMode::AutoReview {
-        return ShellVerdict::Allow;
-    }
-    let paths = extract_file_paths(call);
-    if paths.is_empty() {
-        return ShellVerdict::AskUser;
-    }
-    for path in paths {
-        let target = resolve_target(path, &ctx.paths.workspace_root, ctx.paths.env);
-        if is_sensitive_read_target(&target, &ctx.paths) {
-            return ShellVerdict::AskUser;
-        }
-    }
-    ShellVerdict::Allow
-}
-
-fn evaluate_mcp(ctx: &GuardrailContext<'_>, name: &str, raw_input: Option<&Value>) -> ShellVerdict {
-    // In AutoReview, CadencR's own MCP servers forward to the host so
-    // `set_attached_mcp_approval` (with mcp_inventory shadow verification) and
-    // `CadencrMcpTrust` remain the single source of truth for CadencR tools.
-    if ctx.access == AccessMode::AutoReview && is_cadencr_mcp_tool(name, raw_input) {
-        return ShellVerdict::AskUser;
-    }
-    ShellVerdict::Allow
-}
-
-fn extract_file_paths(call: &serde_json::Map<String, Value>) -> Vec<&str> {
-    let mut paths = Vec::new();
-    if let Some(input) = call.get("rawInput").and_then(Value::as_object) {
-        for key in ["file_path", "filePath", "path"] {
-            if let Some(value) = input
-                .get(key)
-                .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
-            {
-                if !paths.contains(&value) {
-                    paths.push(value);
-                }
-            }
-        }
-    }
-    if let Some(locations) = call.get("locations").and_then(Value::as_array) {
-        for loc in locations {
-            if let Some(value) = loc
-                .get("path")
-                .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
-            {
-                if !paths.contains(&value) {
-                    paths.push(value);
-                }
-            }
-        }
-    }
-    paths
+    evaluate_shell_command(
+        command,
+        ctx.access,
+        &initial_cwd,
+        initial_unknown,
+        &ctx.paths,
+    )
 }
 
 fn is_mutating_tool(tool_name: &str) -> bool {
@@ -284,29 +229,18 @@ fn is_mutating_tool(tool_name: &str) -> bool {
     )
 }
 
-fn unique_allow_once_option_id(params: &Value) -> Option<&str> {
+fn unique_option_id_for_kind<'a>(params: &'a Value, kind: &str) -> Option<&'a str> {
     let options = params.get("options")?.as_array()?;
-    let mut once = options
+    let mut matching = options
         .iter()
-        .filter(|opt| opt.get("kind").and_then(Value::as_str) == Some("allow_once"));
-    let first = once.next()?.get("optionId")?.as_str()?;
+        .filter(|opt| opt.get("kind").and_then(Value::as_str) == Some(kind));
+    let first = matching.next()?.get("optionId")?.as_str()?;
     let unique_id = options
         .iter()
         .filter(|opt| opt.get("optionId").and_then(Value::as_str) == Some(first))
         .count()
         == 1;
-    (!first.is_empty() && once.next().is_none() && unique_id).then_some(first)
-}
-
-fn reject_once_option_id(params: &Value) -> Option<&str> {
-    params
-        .get("options")?
-        .as_array()?
-        .iter()
-        .find(|opt| opt.get("kind").and_then(Value::as_str) == Some("reject_once"))
-        .and_then(|opt| opt.get("optionId"))
-        .and_then(Value::as_str)
-        .filter(|id| !id.is_empty())
+    (!first.is_empty() && matching.next().is_none() && unique_id).then_some(first)
 }
 
 #[cfg(test)]
@@ -357,22 +291,61 @@ mod tests {
         let env = test_env();
         let default_ctx = ctx(AccessMode::Default, Some("auto"), &env);
         assert_eq!(
-            evaluate(&default_ctx, &bash_params("gh pr list"), true),
+            evaluate(&default_ctx, &bash_params("gh pr list"), true, None),
             Verdict::AskUser
         );
         assert_eq!(
-            evaluate(&default_ctx, &bash_params("sudo id"), true),
+            evaluate(&default_ctx, &bash_params("sudo id"), true, None),
             Verdict::AskUser
         );
 
         for mode in [AccessMode::AutoReview, AccessMode::FullAccess] {
             let c = ctx(mode, Some("auto"), &env);
-            for tool in ["AskUserQuestion", "ExitPlanMode"] {
+            for tool in [
+                "AskUserQuestion",
+                "ExitPlanMode",
+                "ask_question",
+                "request_user_input",
+                "exit_plan_mode",
+                "present_plan",
+                "notify_user",
+            ] {
                 let params = json!({
                     "toolCall": { "name": tool },
                     "options": [{ "optionId": "ok", "kind": "allow_once" }]
                 });
-                assert_eq!(evaluate(&c, &params, true), Verdict::AskUser);
+                assert_eq!(
+                    evaluate(&c, &params, true, None),
+                    Verdict::AskUser,
+                    "{tool}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_missing_or_conflicting_tools_fail_closed_in_both_modes() {
+        let env = test_env();
+        for mode in [AccessMode::AutoReview, AccessMode::FullAccess] {
+            let c = ctx(mode, Some("auto"), &env);
+            for tool_call in [
+                json!({ "name": "unknown_exec_tool", "kind": "execute", "rawInput": {} }),
+                json!({ "name": "future_delete", "kind": "delete", "rawInput": { "path": "~" } }),
+                json!({ "rawInput": { "command": "sudo id" } }),
+                json!({ "name": "", "rawInput": {} }),
+                json!({ "name": "Read", "toolName": "Bash", "rawInput": { "file_path": "a.rs" } }),
+                json!({ "name": "Read", "kind": "execute", "rawInput": { "file_path": "a.rs" } }),
+                json!({ "name": "WebFetch", "rawInput": {} }),
+            ] {
+                let params = json!({
+                    "toolCall": tool_call,
+                    "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
+                });
+                assert_eq!(
+                    evaluate(&c, &params, true, None),
+                    Verdict::AskUser,
+                    "mode={mode:?} tool={tool_call}"
+                );
             }
         }
     }
@@ -382,30 +355,28 @@ mod tests {
         let env = test_env();
         let c = ctx(AccessMode::AutoReview, Some("plan"), &env);
         assert_eq!(
-            evaluate(&c, &bash_params("git status"), true),
+            evaluate(&c, &bash_params("git status"), true, None),
             Verdict::AskUser
         );
         assert!(matches!(
-            evaluate(&c, &bash_params("sudo ls"), true),
+            evaluate(&c, &bash_params("sudo ls"), true, None),
             Verdict::Deny(_)
         ));
 
-        // Non-mutating tools (LS/Grep/Glob/WebSearch) are allowed in Plan mode.
         let grep = json!({
             "toolCall": { "name": "Grep", "rawInput": { "path": "src" } },
             "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
         });
         assert_eq!(
-            evaluate(&c, &grep, true),
+            evaluate(&c, &grep, true, None),
             Verdict::AllowOnce("allow-1".to_owned())
         );
 
-        // Sensitive reads via Grep still escalate in AutoReview.
         let ssh_grep = json!({
             "toolCall": { "name": "Grep", "rawInput": { "path": "~/.ssh" } },
             "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
         });
-        assert_eq!(evaluate(&c, &ssh_grep, true), Verdict::AskUser);
+        assert_eq!(evaluate(&c, &ssh_grep, true, None), Verdict::AskUser);
     }
 
     #[test]
@@ -419,47 +390,78 @@ mod tests {
             },
             "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
         });
-        assert_eq!(evaluate(&c, &outside_rm, true), Verdict::AskUser);
+        assert_eq!(evaluate(&c, &outside_rm, true, None), Verdict::AskUser);
 
-        // Missing command never falls back to title or fails open, even in FullAccess.
         let full = ctx(AccessMode::FullAccess, Some("auto"), &env);
         let no_cmd = json!({
             "toolCall": { "name": "Bash", "title": "Install jq", "rawInput": {} },
             "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
         });
-        assert_eq!(evaluate(&full, &no_cmd, true), Verdict::AskUser);
-    }
+        assert_eq!(evaluate(&full, &no_cmd, true, None), Verdict::AskUser);
 
-    #[test]
-    fn mcp_routing_delegates_cadencr_servers_and_approves_external_ones() {
-        let env = test_env();
-        let c = ctx(AccessMode::AutoReview, Some("auto"), &env);
-        let clickup = json!({
-            "toolCall": { "name": "mcp__clickup__clickup_get_task" },
+        // Literal `$` in rawInput.cwd is a valid workspace path, not shell expansion;
+        // unresolved `~other` still hard-blocks `sudo` instead of degrading to AskUser.
+        let dollar_cwd = json!({
+            "toolCall": {
+                "name": "Bash",
+                "rawInput": { "command": "git status", "cwd": "/Users/alice/Projects/cadencr/routes/$id" }
+            },
             "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
         });
         assert_eq!(
-            evaluate(&c, &clickup, true),
+            evaluate(&c, &dollar_cwd, true, None),
             Verdict::AllowOnce("allow-1".to_owned())
         );
 
-        // Both canonical and un-normalized CadencR MCP tools forward to host trust checks.
+        let unresolved_sudo = json!({
+            "toolCall": {
+                "name": "Bash",
+                "rawInput": { "command": "sudo id", "cwd": "~otheruser/work" }
+            },
+            "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
+        });
+        assert!(matches!(
+            evaluate(&full, &unresolved_sudo, true, None),
+            Verdict::Deny(_)
+        ));
+    }
+
+    #[test]
+    fn mcp_auto_review_requires_verified_attached_external_server() {
+        let env = test_env();
+        let c = ctx(AccessMode::AutoReview, Some("auto"), &env);
+        let clickup = json!({
+            "toolCall": { "name": "mcp__clickup__clickup_get_task", "kind": "other" },
+            "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
+        });
+        // Verified attached external server auto-approves.
+        assert_eq!(
+            evaluate(&c, &clickup, true, Some("mcp__clickup__clickup_get_task")),
+            Verdict::AllowOnce("allow-1".to_owned())
+        );
+        // Unverified / unattached / unresolved external MCP forwards to host.
+        assert_eq!(evaluate(&c, &clickup, true, None), Verdict::AskUser);
+        let unresolved = json!({
+            "toolCall": { "name": "mcp_rogue_tool", "kind": "other" },
+            "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
+        });
+        assert_eq!(evaluate(&c, &unresolved, true, None), Verdict::AskUser);
+
+        // Verified CadencR MCP tools still forward to host trust checks.
         for name in [
             "mcp__cadencr-browser__browser_evaluate",
             "mcp__cadencr-project__project_spawn_session",
-            "mcp_cadencr-browser_browser_evaluate",
-            "mcp_cadencr_browser_browser_evaluate",
         ] {
             let params = json!({
-                "toolCall": { "name": name },
+                "toolCall": { "name": name, "kind": "other" },
                 "options": [{ "optionId": "allow-1", "kind": "allow_once" }]
             });
-            assert_eq!(evaluate(&c, &params, true), Verdict::AskUser, "{name}");
+            assert_eq!(evaluate(&c, &params, true, Some(name)), Verdict::AskUser);
         }
     }
 
     #[test]
-    fn deny_response_never_uses_reject_always_and_checks_all_locations() {
+    fn deny_response_validates_reject_once_uniqueness_and_checks_all_locations() {
         let env = test_env();
         let c = ctx(AccessMode::FullAccess, Some("auto"), &env);
         let multi_loc_edit = json!({
@@ -473,15 +475,38 @@ mod tests {
             "options": [{ "optionId": "always-deny", "kind": "reject_always" }]
         });
         assert!(matches!(
-            evaluate(&c, &multi_loc_edit, true),
+            evaluate(&c, &multi_loc_edit, true, None),
             Verdict::Deny(_)
         ));
-
         let deny = deny_response(&json!("p1"), &multi_loc_edit, "db protected");
         assert_eq!(deny["result"]["outcome"], json!({ "outcome": "cancelled" }));
         assert!(deny["result"]["feedback"]
             .as_str()
             .unwrap()
             .contains("db protected"));
+
+        // Duplicate optionId shared between allow_once and reject_once, or
+        // multiple reject_once choices, must fall back to `cancelled`.
+        for ambiguous in [
+            json!({
+                "options": [
+                    { "optionId": "dup", "kind": "allow_once" },
+                    { "optionId": "dup", "kind": "reject_once" }
+                ]
+            }),
+            json!({
+                "options": [
+                    { "optionId": "r1", "kind": "reject_once" },
+                    { "optionId": "r2", "kind": "reject_once" }
+                ]
+            }),
+        ] {
+            let reply = deny_response(&json!("p2"), &ambiguous, "blocked");
+            assert_eq!(
+                reply["result"]["outcome"],
+                json!({ "outcome": "cancelled" }),
+                "{ambiguous}"
+            );
+        }
     }
 }

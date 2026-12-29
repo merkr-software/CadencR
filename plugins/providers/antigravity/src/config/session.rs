@@ -110,13 +110,20 @@ pub(super) fn decorate_agent_info(result: &mut Value) {
 pub(super) struct SessionConfigState {
     pub(super) access: AccessMode,
     pub(super) cwd: Option<PathBuf>,
+    pub(super) canonical_cwd: Option<PathBuf>,
     pub(super) mode: Option<String>,
     native_options: Vec<Value>,
 }
 
 impl SessionConfigState {
+    pub(super) fn set_cwd(&mut self, cwd: PathBuf) {
+        let normalized = crate::guardrails::lexical_normalize(&cwd);
+        self.canonical_cwd = crate::guardrails::resolve_physical_path(&normalized);
+        self.cwd = Some(normalized);
+    }
+
     /// Observe native `configOptions` when present as an array and rewrite it
-    /// to include the synthetic `access` option. Returns `true` if rewritten.
+    /// to include the synthetic `access` option.
     pub(super) fn observe_and_rewrite_options(&mut self, payload: &mut Value) -> bool {
         let Some(options) = payload
             .get_mut("configOptions")
@@ -124,7 +131,49 @@ impl SessionConfigState {
         else {
             return false;
         };
+        if let Some(mode) = self.replace_native_options(options) {
+            self.mode = Some(mode);
+        }
+        *options = self.host_options();
+        true
+    }
+
+    /// Apply a fresh `session/new`, `session/resume`, or `session/load` result
+    /// snapshot, deriving the effective mode from the fresh payload alone and
+    /// ensuring `configOptions` includes the synthetic `access` option.
+    pub(super) fn observe_session_snapshot(&mut self, result: &mut Value) {
+        let legacy_mode = result
+            .pointer("/modes/currentModeId")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        if let Some(options) = result
+            .get_mut("configOptions")
+            .and_then(Value::as_array_mut)
+        {
+            let option_mode = self.replace_native_options(options);
+            self.mode = option_mode.or(legacy_mode);
+            *options = self.host_options();
+            return;
+        }
+        match legacy_mode {
+            Some(mode_id) => self.set_mode(&mode_id),
+            None => {
+                self.mode = None;
+                self.native_options
+                    .retain(|opt| opt.get("id").and_then(Value::as_str) != Some("mode"));
+            }
+        }
+        if let Some(obj) = result.as_object_mut() {
+            obj.insert(
+                "configOptions".to_owned(),
+                Value::Array(self.host_options()),
+            );
+        }
+    }
+
+    fn replace_native_options(&mut self, options: &mut Vec<Value>) -> Option<String> {
         let mut native = Vec::with_capacity(options.len());
+        let mut observed_mode = None;
         for mut option in std::mem::take(options) {
             if option.get("id").and_then(Value::as_str) == Some(ACCESS_CONFIG_ID) {
                 continue;
@@ -132,14 +181,13 @@ impl SessionConfigState {
             decorate_mode(&mut option);
             if option.get("id").and_then(Value::as_str) == Some("mode") {
                 if let Some(current) = option.get("currentValue").and_then(Value::as_str) {
-                    self.mode = Some(current.to_owned());
+                    observed_mode = Some(current.to_owned());
                 }
             }
             native.push(option);
         }
         self.native_options = native;
-        *options = self.host_options();
-        true
+        observed_mode
     }
 
     pub(super) fn set_option_value(&mut self, config_id: &str, value: Value) {

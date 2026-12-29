@@ -7,7 +7,7 @@ impl<'a> Parser<'a> {
     pub(super) fn push_embedded_parens(&mut self) {
         let sub = self.read_balanced_parens();
         if !sub.trim().is_empty() {
-            self.embedded_scripts.push(sub);
+            self.cur_embedded.push(sub);
         }
     }
 
@@ -174,7 +174,7 @@ impl<'a> Parser<'a> {
         out.push_str(&sub);
         out.push(')');
         if !sub.trim().is_empty() {
-            self.embedded_scripts.push(sub);
+            self.cur_embedded.push(sub);
         }
     }
 
@@ -203,7 +203,7 @@ impl<'a> Parser<'a> {
         out.push_str(&sub);
         out.push('`');
         if !sub.trim().is_empty() {
-            self.embedded_scripts.push(sub);
+            self.cur_embedded.push(sub);
         }
     }
 
@@ -248,5 +248,78 @@ impl<'a> Parser<'a> {
         }
         self.complete = false;
         out
+    }
+
+    pub(super) fn consume_pending_heredocs(&mut self) {
+        let pending = std::mem::take(&mut self.pending_heredocs);
+        for doc in pending {
+            let mut body = String::new();
+            let mut closed = false;
+            while self.pos < self.bytes.len() {
+                let line_start = self.pos;
+                while self.pos < self.bytes.len() && self.bytes[self.pos] != b'\n' {
+                    self.pos += 1;
+                }
+                let raw_line = &self.input[line_start..self.pos];
+                let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+                if self.pos < self.bytes.len() && self.bytes[self.pos] == b'\n' {
+                    self.pos += 1;
+                }
+                let cmp = if doc.strip_tabs {
+                    line.trim_start_matches('\t')
+                } else {
+                    line
+                };
+                if cmp == doc.delimiter {
+                    closed = true;
+                    break;
+                }
+                body.push_str(line);
+                body.push('\n');
+            }
+            if !closed {
+                self.complete = false;
+            }
+            let subs = if doc.quoted {
+                Vec::new()
+            } else {
+                self.extract_unquoted_heredoc_subs(&body)
+            };
+            if let Some(seg) = self
+                .pipelines
+                .get_mut(doc.pipeline_idx)
+                .and_then(|p| p.segments.get_mut(doc.segment_idx))
+            {
+                seg.heredocs.push(body);
+                seg.embedded_scripts.extend(subs);
+            }
+        }
+    }
+
+    fn extract_unquoted_heredoc_subs(&mut self, body: &str) -> Vec<String> {
+        let mut sub = Parser::new(body);
+        while sub.pos < sub.bytes.len() {
+            match sub.bytes[sub.pos] {
+                b'\\' => {
+                    sub.pos += 1;
+                    let _ = sub.next_char();
+                }
+                b'$' if sub.peek(1) == Some(b'(') => {
+                    sub.pos += 2;
+                    sub.push_embedded_parens();
+                }
+                b'`' => {
+                    let mut dummy = String::new();
+                    sub.read_backtick_into(&mut dummy);
+                }
+                _ => {
+                    let _ = sub.next_char();
+                }
+            }
+        }
+        if !sub.complete {
+            self.complete = false;
+        }
+        sub.cur_embedded
     }
 }

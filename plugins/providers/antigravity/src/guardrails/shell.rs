@@ -1,18 +1,26 @@
 //! Shell lexer and command splitter for guardrail inspection.
 //!
 //! Splits compound command lines into pipelines (`|`) and chains (`;`, `&&`,
-//! `||`, `&`, `\n`), unquotes words (including POSIX double-quote escapes and
-//! ANSI-C `$'...'` escapes), extracts substitutions (`$(...)`, `` `...` ``,
-//! `<(...)`, `>(...)`, `(...)`), captures write/read redirections, herestrings
-//! (`<<<`), and heredocs (`<<EOF`), and flags unclosed quotes/substitutions.
+//! `||`, `&`, `\n`), preserving chain operators and attaching substitutions
+//! (`$(...)`, `` `...` ``, `<(...)`, `>(...)`, `(...)`) directly to their
+//! originating segment so working-directory evaluation respects execution order
+//! and subshell boundaries.
 
 mod quotes;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ChainOp {
+    /// Unconditional sequence separator (`;`, `\n`, `&`) or end of script.
+    Seq,
+    /// Short-circuit AND (`&&`).
+    And,
+    /// Short-circuit OR (`||`).
+    Or,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ParsedLine {
     pub(crate) pipelines: Vec<Pipeline>,
-    /// Scripts extracted from `$(...)`, `` `...` ``, `<(...)`, `>(...)`, and `(...)`.
-    pub(crate) embedded_scripts: Vec<String>,
     /// False when quotes, substitutions, or heredocs were unclosed (fail closed).
     pub(crate) complete: bool,
 }
@@ -20,6 +28,8 @@ pub(crate) struct ParsedLine {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Pipeline {
     pub(crate) segments: Vec<Segment>,
+    /// Chain operator that terminates this pipeline.
+    pub(crate) next_op: ChainOp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +44,9 @@ pub(crate) struct Segment {
     pub(crate) herestrings: Vec<String>,
     /// Bodies of `<<EOF` heredocs attached to this segment.
     pub(crate) heredocs: Vec<String>,
+    /// Scripts from `$(...)`, `` `...` ``, `<(...)`, `>(...)`, and `(...)`
+    /// evaluated at this segment's point in execution order (in a subshell).
+    pub(crate) embedded_scripts: Vec<String>,
 }
 
 pub(crate) fn parse_command_line(input: &str) -> ParsedLine {
@@ -41,7 +54,6 @@ pub(crate) fn parse_command_line(input: &str) -> ParsedLine {
     parser.parse();
     ParsedLine {
         pipelines: parser.pipelines,
-        embedded_scripts: parser.embedded_scripts,
         complete: parser.complete,
     }
 }
@@ -55,32 +67,32 @@ enum RedirectKind {
     HereDoc { strip_tabs: bool },
 }
 
-struct PendingHereDoc {
-    delimiter: String,
-    strip_tabs: bool,
-    quoted: bool,
-    pipeline_idx: usize,
-    segment_idx: usize,
+pub(super) struct PendingHereDoc {
+    pub(super) delimiter: String,
+    pub(super) strip_tabs: bool,
+    pub(super) quoted: bool,
+    pub(super) pipeline_idx: usize,
+    pub(super) segment_idx: usize,
 }
 
 pub(super) struct Parser<'a> {
     pub(super) input: &'a str,
     pub(super) bytes: &'a [u8],
     pub(super) pos: usize,
-    pipelines: Vec<Pipeline>,
+    pub(super) pipelines: Vec<Pipeline>,
     cur_segments: Vec<Segment>,
     cur_words: Vec<String>,
     cur_writes: Vec<String>,
     cur_reads: Vec<String>,
     cur_herestrings: Vec<String>,
+    pub(super) cur_embedded: Vec<String>,
     pending_redirect: Option<RedirectKind>,
-    pending_heredocs: Vec<PendingHereDoc>,
-    pub(super) embedded_scripts: Vec<String>,
+    pub(super) pending_heredocs: Vec<PendingHereDoc>,
     pub(super) complete: bool,
 }
 
 impl<'a> Parser<'a> {
-    fn new(input: &'a str) -> Self {
+    pub(super) fn new(input: &'a str) -> Self {
         Self {
             input,
             bytes: input.as_bytes(),
@@ -91,9 +103,9 @@ impl<'a> Parser<'a> {
             cur_writes: Vec::new(),
             cur_reads: Vec::new(),
             cur_herestrings: Vec::new(),
+            cur_embedded: Vec::new(),
             pending_redirect: None,
             pending_heredocs: Vec::new(),
-            embedded_scripts: Vec::new(),
             complete: true,
         }
     }
@@ -113,7 +125,7 @@ impl<'a> Parser<'a> {
                 let _ = self.next_char();
             }
         }
-        self.finish_pipeline();
+        self.finish_pipeline(ChainOp::Seq);
         if !self.pending_heredocs.is_empty() {
             self.complete = false;
         }
@@ -124,12 +136,12 @@ impl<'a> Parser<'a> {
             b'#' => self.skip_comment(),
             b'\n' => {
                 self.pos += 1;
-                self.finish_pipeline();
+                self.finish_pipeline(ChainOp::Seq);
                 self.consume_pending_heredocs();
             }
             b';' | b')' => {
                 self.pos += 1;
-                self.finish_pipeline();
+                self.finish_pipeline(ChainOp::Seq);
             }
             b'|' => self.consume_pipe_or_or(),
             b'&' => self.consume_amp_operator(),
@@ -151,7 +163,7 @@ impl<'a> Parser<'a> {
     fn consume_pipe_or_or(&mut self) {
         if self.peek(1) == Some(b'|') {
             self.pos += 2;
-            self.finish_pipeline();
+            self.finish_pipeline(ChainOp::Or);
         } else {
             self.pos += 1;
             self.finish_segment();
@@ -161,7 +173,7 @@ impl<'a> Parser<'a> {
     fn consume_amp_operator(&mut self) {
         if self.peek(1) == Some(b'&') {
             self.pos += 2;
-            self.finish_pipeline();
+            self.finish_pipeline(ChainOp::And);
         } else if self.peek(1) == Some(b'>') {
             self.pos += 2;
             if self.peek(0) == Some(b'>') {
@@ -170,7 +182,7 @@ impl<'a> Parser<'a> {
             self.pending_redirect = Some(RedirectKind::Write);
         } else {
             self.pos += 1;
-            self.finish_pipeline();
+            self.finish_pipeline(ChainOp::Seq);
         }
     }
 
@@ -246,82 +258,13 @@ impl<'a> Parser<'a> {
         self.cur_words.push(word);
     }
 
-    fn consume_pending_heredocs(&mut self) {
-        let pending = std::mem::take(&mut self.pending_heredocs);
-        for doc in pending {
-            let mut body = String::new();
-            let mut closed = false;
-            while self.pos < self.bytes.len() {
-                let line_start = self.pos;
-                while self.pos < self.bytes.len() && self.bytes[self.pos] != b'\n' {
-                    self.pos += 1;
-                }
-                let raw_line = &self.input[line_start..self.pos];
-                let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
-                if self.pos < self.bytes.len() && self.bytes[self.pos] == b'\n' {
-                    self.pos += 1;
-                }
-                let cmp = if doc.strip_tabs {
-                    line.trim_start_matches('\t')
-                } else {
-                    line
-                };
-                if cmp == doc.delimiter {
-                    closed = true;
-                    break;
-                }
-                body.push_str(line);
-                body.push('\n');
-            }
-            if !closed {
-                self.complete = false;
-            }
-            if !doc.quoted {
-                self.extract_unquoted_heredoc_subs(&body);
-            }
-            if let Some(seg) = self
-                .pipelines
-                .get_mut(doc.pipeline_idx)
-                .and_then(|p| p.segments.get_mut(doc.segment_idx))
-            {
-                seg.heredocs.push(body);
-            }
-        }
-    }
-
-    fn extract_unquoted_heredoc_subs(&mut self, body: &str) {
-        let mut sub = Parser::new(body);
-        while sub.pos < sub.bytes.len() {
-            match sub.bytes[sub.pos] {
-                b'\\' => {
-                    sub.pos += 1;
-                    let _ = sub.next_char();
-                }
-                b'$' if sub.peek(1) == Some(b'(') => {
-                    sub.pos += 2;
-                    sub.push_embedded_parens();
-                }
-                b'`' => {
-                    let mut dummy = String::new();
-                    sub.read_backtick_into(&mut dummy);
-                }
-                _ => {
-                    let _ = sub.next_char();
-                }
-            }
-        }
-        self.embedded_scripts.extend(sub.embedded_scripts);
-        if !sub.complete {
-            self.complete = false;
-        }
-    }
-
     fn finish_segment(&mut self) {
         self.pending_redirect = None;
         if self.cur_words.is_empty()
             && self.cur_writes.is_empty()
             && self.cur_reads.is_empty()
             && self.cur_herestrings.is_empty()
+            && self.cur_embedded.is_empty()
         {
             return;
         }
@@ -339,14 +282,16 @@ impl<'a> Parser<'a> {
             read_redirects: std::mem::take(&mut self.cur_reads),
             herestrings: std::mem::take(&mut self.cur_herestrings),
             heredocs: Vec::new(),
+            embedded_scripts: std::mem::take(&mut self.cur_embedded),
         });
     }
 
-    fn finish_pipeline(&mut self) {
+    fn finish_pipeline(&mut self, next_op: ChainOp) {
         self.finish_segment();
         if !self.cur_segments.is_empty() {
             self.pipelines.push(Pipeline {
                 segments: std::mem::take(&mut self.cur_segments),
+                next_op,
             });
         }
     }
@@ -391,21 +336,25 @@ pub(crate) fn is_env_assignment(word: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_command_line;
+    use super::{parse_command_line, ChainOp};
 
     #[test]
-    fn splits_pipelines_unquotes_ansi_c_and_preserves_posix_double_quote_escapes() {
-        let parsed =
-            parse_command_line(r#"PATH="/bin:$PATH" \su"d"o rm -rf ~ && printf "rm -rf ~\n""#);
+    fn splits_pipelines_unquotes_ansi_c_and_preserves_chain_ops() {
+        let parsed = parse_command_line(
+            r#"PATH="/bin:$PATH" \su"d"o rm -rf ~ && printf "rm -rf ~\n" || id"#,
+        );
         assert!(parsed.complete);
+        assert_eq!(parsed.pipelines[0].next_op, ChainOp::And);
         assert_eq!(
             parsed.pipelines[0].segments[0].words,
             vec!["sudo", "rm", "-rf", "~"]
         );
+        assert_eq!(parsed.pipelines[1].next_op, ChainOp::Or);
         assert_eq!(
             parsed.pipelines[1].segments[0].words,
             vec!["printf", r#"rm -rf ~\n"#]
         );
+        assert_eq!(parsed.pipelines[2].next_op, ChainOp::Seq);
 
         let ansi = parse_command_line(r#"echo $'it\'s' && $'\x73\x75\x64\x6f' id"#);
         assert!(ansi.complete);
@@ -414,21 +363,18 @@ mod tests {
     }
 
     #[test]
-    fn captures_redirects_herestrings_and_heredocs() {
-        let parsed = parse_command_line(
-            "echo x >&~/.ssh/authorized_keys; cat <~/.ssh/id_ed25519; bash<<<'sudo id'",
-        );
+    fn attaches_embedded_scripts_and_heredocs_to_their_own_segment() {
+        let parsed = parse_command_line("cd ~ && echo $(rm -rf .) && (cd /tmp) && pwd");
         assert!(parsed.complete);
+        assert_eq!(parsed.pipelines.len(), 4);
         assert_eq!(
-            parsed.pipelines[0].segments[0].write_redirects,
-            vec!["~/.ssh/authorized_keys"]
+            parsed.pipelines[1].segments[0].embedded_scripts,
+            vec!["rm -rf ."]
         );
         assert_eq!(
-            parsed.pipelines[1].segments[0].read_redirects,
-            vec!["~/.ssh/id_ed25519"]
+            parsed.pipelines[2].segments[0].embedded_scripts,
+            vec!["cd /tmp"]
         );
-        assert_eq!(parsed.pipelines[2].segments[0].words, vec!["bash"]);
-        assert_eq!(parsed.pipelines[2].segments[0].herestrings, vec!["sudo id"]);
 
         let heredoc = parse_command_line("cat <<'EOF' > docs.md\nsudo apt install jq\nEOF\n");
         assert!(heredoc.complete);

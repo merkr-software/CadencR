@@ -1,17 +1,25 @@
-//! Path resolution, lexical normalization, and platform-aware comparison helpers.
+//! Environment path cache and shell/tool target resolution (including POSIX
+//! symlink-before-`..` physical resolution and explicit variable expansion).
 
-use std::borrow::Cow;
 use std::ffi::OsStr;
-use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
+
+use super::expand::{expand_target, EnvVars};
+use super::fs_path::{
+    lexical_normalize, path_eq, path_starts_with, resolve_physical_path, resolve_physical_paths,
+    strip_path_prefix,
+};
 
 /// Process-constant environment paths cached once at connector startup.
 #[derive(Debug, Clone)]
 pub(crate) struct PathEnv {
     pub(crate) home: Option<PathBuf>,
     pub(crate) canonical_home: Option<PathBuf>,
+    pub(crate) xdg_data_home: Option<PathBuf>,
     pub(crate) tmpdir: Option<PathBuf>,
+    pub(crate) canonical_tmpdir: Option<PathBuf>,
     pub(crate) brain: Option<PathBuf>,
+    pub(crate) canonical_brain: Option<PathBuf>,
     pub(crate) username: Option<String>,
     cadencr_db_dirs: Vec<PathBuf>,
 }
@@ -37,49 +45,61 @@ impl PathEnv {
         tmpdir: Option<PathBuf>,
         brain: Option<PathBuf>,
     ) -> Self {
-        let canonical_home = home
-            .as_deref()
-            .and_then(|path| fs::canonicalize(path).ok())
-            .map(|path| lexical_normalize(&path));
-        let home = home.map(|path| lexical_normalize(&path));
+        let (home, canonical_home) = norm_and_canonical(home);
         let username = home
             .as_deref()
             .and_then(Path::file_name)
             .and_then(OsStr::to_str)
             .map(str::to_owned);
-        let xdg_data_home = xdg_data_home.map(|path| lexical_normalize(&path));
-        let tmpdir = tmpdir.map(|path| lexical_normalize(&path));
-        let brain = brain.map(|path| lexical_normalize(&path)).or_else(|| {
+        let (xdg_data_home, canonical_xdg) = norm_and_canonical(xdg_data_home);
+        let (tmpdir, canonical_tmpdir) = norm_and_canonical(tmpdir);
+        let brain_raw = brain.or_else(|| {
             home.as_deref()
                 .map(|h| h.join(".gemini/antigravity-cli/brain"))
         });
+        let (brain, canonical_brain) = norm_and_canonical(brain_raw);
         let mut env = Self {
             home,
             canonical_home,
+            xdg_data_home,
             tmpdir,
+            canonical_tmpdir,
             brain,
+            canonical_brain,
             username,
             cadencr_db_dirs: Vec::new(),
         };
         let mut db_dirs = Vec::new();
         for home in env.home_variants() {
-            db_dirs.push(home.join(".cadencr/database"));
-            db_dirs.push(home.join(".local/share/cadencr/database"));
+            push_unique_path(&mut db_dirs, home.join(".cadencr/database"));
+            push_unique_path(&mut db_dirs, home.join(".local/share/cadencr/database"));
         }
-        if let Some(xdg) = xdg_data_home.as_deref() {
-            db_dirs.push(xdg.join("cadencr/database"));
+        for xdg in distinct_path_pair(env.xdg_data_home.as_deref(), canonical_xdg.as_deref()) {
+            push_unique_path(&mut db_dirs, xdg.join("cadencr/database"));
         }
         env.cadencr_db_dirs = db_dirs;
         env
     }
 
+    fn vars(&self) -> EnvVars<'_> {
+        EnvVars {
+            home: self.home.as_deref(),
+            xdg_data_home: self.xdg_data_home.as_deref(),
+            tmpdir: self.tmpdir.as_deref(),
+            username: self.username.as_deref(),
+        }
+    }
+
     pub(super) fn home_variants(&self) -> impl Iterator<Item = &Path> {
-        let primary = self.home.as_deref();
-        let canonical = self
-            .canonical_home
-            .as_deref()
-            .filter(|canon| primary.is_none_or(|home| !path_eq(home, canon)));
-        primary.into_iter().chain(canonical)
+        distinct_path_pair(self.home.as_deref(), self.canonical_home.as_deref())
+    }
+
+    pub(super) fn tmpdir_variants(&self) -> impl Iterator<Item = &Path> {
+        distinct_path_pair(self.tmpdir.as_deref(), self.canonical_tmpdir.as_deref())
+    }
+
+    pub(super) fn brain_variants(&self) -> impl Iterator<Item = &Path> {
+        distinct_path_pair(self.brain.as_deref(), self.canonical_brain.as_deref())
     }
 
     pub(super) fn touches_cadencr_db(&self, path: &Path) -> bool {
@@ -112,44 +132,133 @@ impl PathEnv {
     }
 }
 
+fn norm_and_canonical(path: Option<PathBuf>) -> (Option<PathBuf>, Option<PathBuf>) {
+    let Some(path) = path else {
+        return (None, None);
+    };
+    let normalized = lexical_normalize(&path);
+    let canonical = resolve_physical_path(&normalized);
+    (Some(normalized), canonical)
+}
+
+fn distinct_path_pair<'a>(
+    primary: Option<&'a Path>,
+    secondary: Option<&'a Path>,
+) -> impl Iterator<Item = &'a Path> {
+    let second = secondary.filter(|sec| primary.is_none_or(|pri| !path_eq(pri, sec)));
+    primary.into_iter().chain(second)
+}
+
+fn push_unique_path(list: &mut Vec<PathBuf>, candidate: PathBuf) {
+    let canonical = resolve_physical_path(&candidate);
+    for path in distinct_path_pair(Some(candidate.as_path()), canonical.as_deref()) {
+        if !list.iter().any(|existing| path_eq(existing, path)) {
+            list.push(path.to_path_buf());
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct ResolvedTarget {
     pub(crate) path: Option<PathBuf>,
+    pub(crate) physical_follow: Option<PathBuf>,
+    pub(crate) physical_nofollow: Option<PathBuf>,
     pub(crate) symbolic_home_root: bool,
     pub(crate) symbolic_fs_root: bool,
+    /// True when raw contained unresolved shell expansions, symlink loops,
+    /// unreadable traversal errors, or wildcards outside known safe roots.
+    pub(crate) unresolved: bool,
+    /// True when shell globs (`*`, `?`, `[`) remained in the path.
+    pub(crate) has_glob: bool,
 }
 
-/// Resolve a raw shell or tool path token against `effective_cwd` and `$HOME`.
-pub(crate) fn resolve_target(raw: &str, effective_cwd: &Path, env: &PathEnv) -> ResolvedTarget {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return ResolvedTarget {
+impl ResolvedTarget {
+    fn empty(unresolved: bool) -> Self {
+        Self {
             path: None,
+            physical_follow: None,
+            physical_nofollow: None,
             symbolic_home_root: false,
             symbolic_fs_root: false,
-        };
+            unresolved,
+            has_glob: false,
+        }
     }
-    let stripped = strip_all_wildcard_suffix(trimmed);
+
+    pub(crate) fn follow_paths(&self) -> impl Iterator<Item = &Path> {
+        distinct_path_pair(self.path.as_deref(), self.physical_follow.as_deref())
+    }
+
+    pub(crate) fn delete_paths(&self) -> impl Iterator<Item = &Path> {
+        distinct_path_pair(self.path.as_deref(), self.physical_nofollow.as_deref())
+    }
+
+    pub(crate) fn physical(&self, follow_final: bool) -> Option<&Path> {
+        if follow_final {
+            self.physical_follow.as_deref()
+        } else {
+            self.physical_nofollow.as_deref()
+        }
+    }
+}
+
+/// Resolve a raw shell token against `effective_cwd` and `env` (expanding
+/// supported shell variables and marking unresolved expansions as unknown).
+pub(crate) fn resolve_target(raw: &str, effective_cwd: &Path, env: &PathEnv) -> ResolvedTarget {
+    resolve_inner(raw, effective_cwd, env, true)
+}
+
+/// Resolve a tool-call file path (only expands leading `~`, leaving literal
+/// `$`-named workspace paths such as TanStack route files untouched).
+pub(crate) fn resolve_tool_target(
+    raw: &str,
+    effective_cwd: &Path,
+    env: &PathEnv,
+) -> ResolvedTarget {
+    resolve_inner(raw, effective_cwd, env, false)
+}
+
+fn resolve_inner(
+    raw: &str,
+    effective_cwd: &Path,
+    env: &PathEnv,
+    expand_shell: bool,
+) -> ResolvedTarget {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return ResolvedTarget::empty(false);
+    }
+    let (stripped, had_trailing_or_glob) = strip_all_wildcard_suffix(trimmed);
     if is_symbolic_home_root(stripped, env.username.as_deref()) {
+        let canon = env.canonical_home.clone().or_else(|| env.home.clone());
         return ResolvedTarget {
             path: env.home.clone(),
+            physical_follow: canon.clone(),
+            physical_nofollow: canon,
             symbolic_home_root: true,
             symbolic_fs_root: false,
+            unresolved: false,
+            has_glob: false,
         };
     }
     if is_symbolic_fs_root(stripped) {
         return ResolvedTarget {
             path: Some(PathBuf::from("/")),
+            physical_follow: Some(PathBuf::from("/")),
+            physical_nofollow: Some(PathBuf::from("/")),
             symbolic_home_root: false,
             symbolic_fs_root: true,
+            unresolved: false,
+            has_glob: false,
         };
     }
-    let effective = if matches!(stripped, "*" | ".*" | "**" | "*.*" | "?*") {
-        "."
-    } else {
-        stripped
-    };
-    let expanded = expand_home_prefix(effective, env);
+    let is_wild_dot = matches!(stripped, "*" | ".*" | "**" | "*.*" | "?*");
+    let effective = if is_wild_dot { "." } else { stripped };
+    let (expanded, exp_unresolved) = expand_target(effective, env.vars(), expand_shell);
+    if exp_unresolved {
+        return ResolvedTarget::empty(true);
+    }
+    let has_glob = expand_shell && has_glob_meta(expanded.as_ref());
     let expanded_path = Path::new(expanded.as_ref());
     let joined = if expanded_path.is_absolute() {
         expanded_path.to_path_buf()
@@ -157,131 +266,91 @@ pub(crate) fn resolve_target(raw: &str, effective_cwd: &Path, env: &PathEnv) -> 
         effective_cwd.join(expanded_path)
     };
     let normalized = lexical_normalize(&joined);
+    let follow_on_delete = had_trailing_or_glob
+        || is_wild_dot
+        || effective == "."
+        || effective.ends_with("/.")
+        || effective.ends_with("/..");
+    // Walk the un-normalized `joined` path so symlinks resolve BEFORE `..`!
+    let (physical_follow, physical_nofollow) = resolve_physical_paths(&joined, follow_on_delete);
+    let unresolvable = physical_follow.is_none() || physical_nofollow.is_none();
+    let symbolic_home_root = matches_any_home(&normalized, env)
+        || (follow_on_delete
+            && physical_follow
+                .as_deref()
+                .is_some_and(|phys| matches_any_home(phys, env)));
+    let symbolic_fs_root = normalized == Path::new("/")
+        || (follow_on_delete && physical_follow.as_deref() == Some(Path::new("/")));
     ResolvedTarget {
-        symbolic_home_root: matches_any_home(&normalized, env),
-        symbolic_fs_root: normalized == Path::new("/"),
         path: Some(normalized),
+        physical_follow,
+        physical_nofollow,
+        symbolic_home_root,
+        symbolic_fs_root,
+        unresolved: unresolvable,
+        has_glob,
     }
 }
 
-/// Update `(effective_cwd, prev_cwd)` after a `cd`/`pushd` command.
+/// Update `effective_cwd` after a `cd`/`pushd` command without touching the
+/// filesystem (lexical resolution only). Returns `None` on unresolved vars.
 pub(crate) fn apply_cd(
     arg: Option<&str>,
     effective_cwd: &Path,
     prev_cwd: &Path,
     env: &PathEnv,
-) -> PathBuf {
+) -> Option<PathBuf> {
     match arg {
-        None => env
-            .home
-            .clone()
-            .unwrap_or_else(|| effective_cwd.to_path_buf()),
-        Some("-") => prev_cwd.to_path_buf(),
-        Some(raw) => resolve_target(raw, effective_cwd, env)
-            .path
-            .unwrap_or_else(|| effective_cwd.to_path_buf()),
-    }
-}
-
-pub(crate) fn lexical_normalize(path: &Path) -> PathBuf {
-    let is_abs = path.is_absolute();
-    let mut out = PathBuf::new();
-    for comp in path.components() {
-        match comp {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if matches!(out.components().next_back(), Some(Component::Normal(_))) {
-                    out.pop();
-                } else if !is_abs {
-                    out.push(Component::ParentDir);
-                }
+        None => Some(
+            env.home
+                .clone()
+                .unwrap_or_else(|| effective_cwd.to_path_buf()),
+        ),
+        Some("-") => Some(prev_cwd.to_path_buf()),
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Some(effective_cwd.to_path_buf());
             }
-            other => out.push(other.as_os_str()),
-        }
-    }
-    if out.as_os_str().is_empty() {
-        if is_abs {
-            PathBuf::from("/")
-        } else {
-            PathBuf::from(".")
-        }
-    } else {
-        out
-    }
-}
-
-/// Platform-aware path prefix check (case-insensitive on macOS APFS).
-pub(crate) fn path_starts_with(path: &Path, base: &Path) -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        let mut p_it = path.components();
-        for b_comp in base.components() {
-            let Some(p_comp) = p_it.next() else {
-                return false;
+            let (expanded, unresolved) = expand_target(trimmed, env.vars(), true);
+            if unresolved {
+                return None;
+            }
+            let path = Path::new(expanded.as_ref());
+            let joined = if path.is_absolute() {
+                path.to_path_buf()
+            } else {
+                effective_cwd.join(path)
             };
-            if !components_eq_ci(p_comp, b_comp) {
-                return false;
-            }
+            Some(lexical_normalize(&joined))
         }
-        true
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        path.starts_with(base)
     }
 }
 
-/// Platform-aware path equality (case-insensitive on macOS APFS).
-pub(crate) fn path_eq(a: &Path, b: &Path) -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        path_starts_with(a, b) && path_starts_with(b, a)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        a == b
-    }
+fn has_glob_meta(value: &str) -> bool {
+    value.bytes().any(|b| matches!(b, b'*' | b'?' | b'['))
 }
 
-/// Strip `base` from `path` (case-insensitive on macOS APFS), returning the
-/// remaining relative components when `path` is equal to or under `base`.
-pub(crate) fn strip_path_prefix(path: &Path, base: &Path) -> Option<PathBuf> {
-    if !path_starts_with(path, base) {
-        return None;
-    }
-    let skip = base.components().count();
-    let mut rel = PathBuf::new();
-    for comp in path.components().skip(skip) {
-        rel.push(comp.as_os_str());
-    }
-    Some(rel)
-}
-
-#[cfg(target_os = "macos")]
-fn components_eq_ci(a: Component<'_>, b: Component<'_>) -> bool {
-    match (a.as_os_str().to_str(), b.as_os_str().to_str()) {
-        (Some(sa), Some(sb)) => sa.eq_ignore_ascii_case(sb),
-        _ => a == b,
-    }
-}
-
-fn strip_all_wildcard_suffix(mut value: &str) -> &str {
+fn strip_all_wildcard_suffix(mut value: &str) -> (&str, bool) {
+    let mut stripped_any = false;
     loop {
         if let Some(rest) = ["/*", "/.*", "/.", "/**", "/*.*", "/?*"]
             .into_iter()
             .find_map(|suffix| value.strip_suffix(suffix))
         {
+            stripped_any = true;
             value = if rest.is_empty() { "/" } else { rest };
             continue;
         }
         if value.len() > 1 && value.ends_with('/') {
+            stripped_any = true;
             value = value.trim_end_matches('/');
             if value.is_empty() {
-                return "/";
+                return ("/", true);
             }
             continue;
         }
-        return value;
+        return (value, stripped_any);
     }
 }
 
@@ -294,28 +363,6 @@ fn is_symbolic_home_root(value: &str, username: Option<&str>) -> bool {
 
 fn is_symbolic_fs_root(value: &str) -> bool {
     !value.is_empty() && value.bytes().all(|b| b == b'/')
-}
-
-fn expand_home_prefix<'a>(value: &'a str, env: &PathEnv) -> Cow<'a, str> {
-    let Some(home) = env.home.as_deref().and_then(Path::to_str) else {
-        return Cow::Borrowed(value);
-    };
-    for prefix in ["~/", "$HOME/", "${HOME}/"] {
-        if let Some(rest) = value.strip_prefix(prefix) {
-            return Cow::Owned(format!("{home}/{rest}"));
-        }
-    }
-    if let Some(user) = env.username.as_deref() {
-        if let Some(after_tilde) = value.strip_prefix('~') {
-            if let Some(rest) = after_tilde
-                .strip_prefix(user)
-                .and_then(|s| s.strip_prefix('/'))
-            {
-                return Cow::Owned(format!("{home}/{rest}"));
-            }
-        }
-    }
-    Cow::Borrowed(value)
 }
 
 fn matches_any_home(path: &Path, env: &PathEnv) -> bool {
