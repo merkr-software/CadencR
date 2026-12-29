@@ -47,7 +47,8 @@ fn folder_resource_path(item: &Value) -> Option<PathBuf> {
     file_uri_path(fields.get("folderUri")?.as_str()?)
 }
 
-fn file_uri_path(uri: &str) -> Option<PathBuf> {
+/// The path of a local `file://` URI, percent-decoded.
+pub(crate) fn file_uri_path(uri: &str) -> Option<PathBuf> {
     let raw = uri.strip_prefix("file://")?;
     if !raw.starts_with('/') {
         return None;

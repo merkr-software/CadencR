@@ -25,6 +25,14 @@ pub(super) fn normalize_permission(tool_call: &mut Value, servers: &[String]) {
     }
 }
 
+/// The name and input a saved call has in a live session.
+pub(crate) fn saved_call(name: &str, args: Value, servers: &[String]) -> (String, Value) {
+    let mut call = json!({"sessionUpdate": "tool_call", "name": name, "rawInput": args});
+    normalize_update(&mut call, servers);
+    let name = call["name"].as_str().unwrap_or(name).to_owned();
+    (name, call["rawInput"].take())
+}
+
 pub(crate) fn call_name(call: &Map<String, Value>) -> Option<&str> {
     text(call, "toolName").or_else(|| text(call, "name"))
 }

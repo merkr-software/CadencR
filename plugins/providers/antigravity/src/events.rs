@@ -20,10 +20,14 @@ use serde_json::{json, Value};
 use tokio::time::Instant;
 
 use self::questions::Question;
-pub(crate) use self::receipts::{ObservedUserInput, ReceiptOperation, ReceiptTracker};
-pub(crate) use self::subagents::{
-    native_brain, native_data_flags, uuid_segment, SubagentOperation, SubagentTracker,
+pub(crate) use self::receipts::{
+    extract_user_request_text, ObservedUserInput, ReceiptOperation, ReceiptTracker,
 };
+pub(crate) use self::subagents::{
+    native_brain, native_data_flags, open_file, parent_transcript, uuid_segment, SubagentOperation,
+    SubagentTracker,
+};
+pub(crate) use self::tools::saved_call;
 use crate::guardrails::{self, GuardrailContext, Verdict};
 
 pub(crate) enum AgentAction {
