@@ -35,6 +35,8 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 const LIST_TIMEOUT: Duration = Duration::from_secs(60);
 const READ_TIMEOUT: Duration = Duration::from_secs(120);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
+/// The connection closes just before the exit that closed it is known.
+const EXIT_GRACE: Duration = Duration::from_millis(500);
 /// The replay precedes the `session/load` response; this covers an agent
 /// whose last updates trail it.
 const REPLAY_QUIET: Duration = Duration::from_millis(300);
@@ -162,8 +164,9 @@ impl AcpHistory<'_> {
         let agent = match client.send_request_typed(request, PROBE_TIMEOUT).await {
             Ok(agent) => agent,
             Err(error) => {
+                let reason = failure_reason(&client, &error).await;
                 client.shutdown().await;
-                return Err(failed("initialize", error));
+                return Err(failed("initialize", reason));
             }
         };
         let capabilities = agent.agent_capabilities;
@@ -186,6 +189,15 @@ fn failed(step: &str, reason: impl std::fmt::Display) -> RuntimeError {
     RuntimeError::new(format!(
         "reading the agent's saved conversations over ACP failed ({step}): {reason}"
     ))
+}
+
+/// What an agent that exited said last (credentials masked) tells the user
+/// more than the request its exit failed.
+async fn failure_reason(client: &AcpClient, error: &AcpError) -> String {
+    match client.wait_for_exit(EXIT_GRACE).await {
+        Some(exit) => client.describe_exit(exit).await,
+        None => error.to_string(),
+    }
 }
 
 async fn bounded<T>(
@@ -291,7 +303,10 @@ async fn load_session(
     match loaded {
         Ok(_) => {}
         Err(AcpError::Rpc { code, .. }) if code == RESOURCE_NOT_FOUND => return Ok(None),
-        Err(error) => return Err(failed("session/load", error)),
+        Err(error) => {
+            let reason = failure_reason(client, &error).await;
+            return Err(failed("session/load", reason));
+        }
     }
     let mut quiet_at = tokio::time::Instant::now() + REPLAY_QUIET;
     while let Ok(Some(event)) = tokio::time::timeout_at(quiet_at, events.recv()).await {
@@ -332,10 +347,10 @@ async fn collect(
             Ok(false)
         }
         AcpEvent::TransportError { message } => Err(failed("session/load", message)),
-        AcpEvent::ProcessExited { .. } => Err(failed("session/load", "the agent exited")),
-        AcpEvent::Notification(AcpNotification::Extension { .. }) | AcpEvent::EventBarrier(_) => {
-            Ok(false)
-        }
+        // An exit fails the pending request, which says why.
+        AcpEvent::ProcessExited { .. }
+        | AcpEvent::Notification(AcpNotification::Extension { .. })
+        | AcpEvent::EventBarrier(_) => Ok(false),
     }
 }
 
@@ -414,7 +429,8 @@ mod tests {
     #[tokio::test]
     async fn a_failed_probe_is_an_error_and_is_tried_again() {
         let mut agent = Agent::new(&["--exit-on-start"]);
-        assert!(agent.history().is_supported().await.is_err());
+        let error = agent.history().is_supported().await.unwrap_err();
+        assert!(error.to_string().contains("no config found"), "{error}");
         agent.executable.args.pop();
         assert!(agent.history().is_supported().await.unwrap());
         agent.ended_processes().await;
@@ -490,7 +506,7 @@ mod tests {
             ("--malformed-list", "no `sessions` array"),
             ("--endless-pages", "the pages never end"),
             ("--no-list", "cannot list and load"),
-            ("--exit-on-load", "session/load"),
+            ("--exit-on-load", "history is locked"),
         ] {
             let agent = Agent::new(&[flag]);
             let read = agent.history().read(&agent.cwd(), "session-1").await;

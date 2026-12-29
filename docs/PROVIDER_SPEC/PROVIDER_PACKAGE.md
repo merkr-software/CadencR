@@ -54,6 +54,7 @@ Descriptor arguments are appended after the reserved command arguments.
 | `host-integration --format cadencr-host-integration-v1` _(optional)_                   | Declare host conventions                | One JSON object on `stdout`; exit `0` |
 | `slash-commands --format cadencr-slash-commands-v1 --cwd <absolute-path>` _(optional)_ | List the `/` commands for a directory   | One JSON array on `stdout`; exit `0`  |
 | `quota --format cadencr-quota-v1` _(optional)_                                         | Report the account's usage limits       | One JSON object on `stdout`; exit `0` |
+| `conversations list\|read --format cadencr-conversations-v1 …` _(optional)_            | Read the conversations the agent saved  | JSON on `stdout`; exit `0`            |
 
 Diagnostics belong on `stderr`. The `models` command must not write logs,
 progress, or banners to `stdout`.
@@ -286,6 +287,7 @@ object on `stdout`; every field is optional and unknown fields are ignored:
 | `resumeCommand`        | `program`: bare executable name, 1-64 characters of `[A-Za-z0-9._-]` (no path separators). `args`: at most 16 entries of at most 256 bytes; `{session_id}` is the only placeholder.                                                                                                                                                                                                      | "Resume in terminal": the desktop quotes each element itself and substitutes the session id. Never interpreted by a shell on the host side.                                                                                                                                                                                                                                       |
 | `excludeLauncherPorts` | Boolean, defaults to `false`. Set it when the connector and its immediate children are dedicated to runtime infrastructure.                                                                                                                                                                                                                                                              | Hides listeners owned by the connector and its immediate children. Deeper descendants retain normal attribution.                                                                                                                                                                                                                                                                  |
 | `manualUpdateChecks`   | Boolean, defaults to `false`.                                                                                                                                                                                                                                                                                                                                                            | Skip periodic `updates` calls. Explicit checks and updates remain available.                                                                                                                                                                                                                                                                                                      |
+| `conversationHistory`  | Boolean, defaults to `false`. Set it when the package implements [`conversations`](#conversations-command).                                                                                                                                                                                                                                                                              | Conversation import uses that command.                                                                                                                                                                                                                                                                                                                                            |
 | `prewarm`              | Boolean, defaults to `false`. Set it only when a session opened with `session/new` and closed without any `session/prompt` leaves nothing in the native agent's history, if need be because the connector removes it before it answers `session/close`. The host waits 1 s for that answer, then stops the connector; a session open when the host process dies gets no `session/close`. | While a new, empty conversation is open, the host may spawn the connector and open its session before the first prompt; it sends no prompt until the user does, and closes the session unused after three minutes or when the spawn settings change. A first prompt with no such session also starts the connector this way while its checkpoint is taken, then sends the prompt. |
 
 The command runs with the same direct-exec, process-policy, 1 MiB output
@@ -443,6 +445,136 @@ resume the conversation after that reset. A connector only has to end the
 prompt with an error and report the window. Nothing resumes without the user's
 answer.
 
+## Conversations command
+
+`conversations` is optional. It gives CadencR the conversations the native agent
+saved on this machine, so the user can import them into a project and continue
+them. A package that implements it declares `conversationHistory: true` in
+[`host-integration`](#host-integration-command). It never sends a prompt, never
+changes what the agent saved, and needs no signed-in account.
+
+A package without the command may still support import through
+[standard ACP](#import-without-the-command). One with neither stays listed on the
+import screen, disabled, with the reason.
+
+### `conversations list`
+
+`conversations list --format cadencr-conversations-v1 --cwd <absolute-path>
+[--cwd <absolute-path>...]` prints one JSON array: the top-level conversations
+that ran in one of these folders, without sub-agents, and without reading whole
+transcripts. No conversation is `[]`, never an error.
+
+```json
+[
+  {
+    "session_id": "0b9f41",
+    "cwd": "/Users/me/app",
+    "title": "Fix the login page",
+    "model": "example-large",
+    "branch": "main",
+    "started_at": "2026-12-01T09:00:00Z",
+    "updated_at": "2026-12-01T11:00:00Z"
+  }
+]
+```
+
+| Field                      | Rule                                                                                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_id`               | Required and unique: the ACP `sessionId` that resumes the conversation. 1-512 bytes, trimmed, no control characters.                                     |
+| `cwd`                      | Required: the folder the conversation ran in. It must be one of the requested folders, itself or through a symbolic link. A subfolder is another folder. |
+| `title`                    | Optional. The host puts it on one line and keeps its first 500 characters.                                                                               |
+| `model`, `branch`          | Optional, 1-256 bytes, no control characters.                                                                                                            |
+| `started_at`, `updated_at` | Optional RFC 3339 dates; `updated_at` is the last activity.                                                                                              |
+
+### `conversations read`
+
+`conversations read --format cadencr-conversations-v1 --cwd <absolute-path>
+--session <session_id>` prints one message per line, oldest first. An unknown
+conversation, or one that ran in another folder, prints only `{"not_found":true}`
+and exits `0`. A conversation without any message prints nothing.
+
+```json
+{"role":"user","kind":"text","content":"Fix the login page","created_at":"2026-12-01T09:00:00Z"}
+{"role":"assistant","kind":"tool_use","content":"{\"path\":\"login.ts\"}","tool_name":"Read","tool_use_id":"call-1"}
+{"role":"user","kind":"tool_result","content":"export …","tool_use_id":"call-1"}
+```
+
+| Field         | Rule                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `role`        | Required: `user` or `assistant`.                                                                                        |
+| `kind`        | Required: `text`, `thinking`, `tool_use` or `tool_result`. `thinking` and `tool_use` belong to the assistant.           |
+| `content`     | Required string. For `tool_use`, the tool's input as JSON text; for `tool_result`, the output.                          |
+| `tool_use_id` | Required for `tool_use` and `tool_result`, which share it.                                                              |
+| `tool_name`   | Required for `tool_use`.                                                                                                |
+| `model`       | Optional, like in the list.                                                                                             |
+| `created_at`  | Optional RFC 3339 date. **Give it whenever the agent has it**: see [Messages without a date](#messages-without-a-date). |
+
+### Limits and failures
+
+| Limit    | `list`             | `read`                                      |
+| -------- | ------------------ | ------------------------------------------- |
+| Duration | 30 seconds         | 120 seconds                                 |
+| `stdout` | 8 MiB, 20,000 rows | 128 MiB, parsed while the command prints it |
+
+Both run by direct exec with `stdin` closed, from the user's home directory, and
+under the managed process policy for a managed package. Past a limit the process
+tree is stopped and the command fails: the host never imports part of a
+transcript. Unknown fields are ignored; one row or line that breaks a rule rejects
+the whole output.
+
+- **A failure the package reports** is a non-zero exit whose last line is
+  `{"message": "..."}`, even after some messages were printed. The user reads it.
+- **Any other non-zero exit**, a crash, a timeout and a rejected output are errors
+  too. Unlike the other optional commands, none reads as "not supported": the
+  package declared the command.
+- An invalid or timed-out `host-integration` is an error on the import screen, not
+  "not supported", and is run again when the user asks again.
+
+### Import without the command
+
+When `conversationHistory` is not declared, the host uses standard ACP if the
+connector advertises both `sessionCapabilities.list` and `loadSession`. Learning
+that takes a launch, so it happens only when the import screen asks, never at
+startup or in a passive read. The answer is kept for the life of the process and
+dropped after a connector `update`; a failed probe is an error, and the next
+request tries again.
+
+| Step  | What the host sends                                                                                                                                          | Bound                                           |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Probe | `initialize`                                                                                                                                                 | 20 seconds                                      |
+| List  | `initialize`, then `session/list` with each folder as `cwd`, page after page. Rows of other folders are dropped, whether or not the agent applies the filter | 60 seconds, 1,000 pages per folder, 20,000 rows |
+| Read  | `initialize`, `session/list` for the folder, `session/load`, then `session/close` when advertised                                                            | 120 seconds, 128 MiB of messages                |
+
+Each step runs its own connector process and stops its whole tree. It never sends
+`session/prompt` or `session/new`; the client offers no file system or terminal,
+and answers every request of the agent with "method not found". A conversation
+missing from the list, or that `session/load` refuses with `-32002`, is "not
+found".
+
+The transcript is what the agent replays in `session/update` before it answers
+`session/load`. It goes through the mappers of a live session, so an imported tool
+call looks like one that ran in CadencR. What ACP does not carry is lost:
+
+- **Dates:** see below. The list has `updatedAt` only: no start, model or branch.
+- **Message limits:** consecutive chunks of one author are one message unless their
+  `messageId` differs.
+- **Images, audio and embedded files** are dropped; a `resource_link` becomes a
+  text link.
+- **Sub-agents:** the work under a sub-agent's call is dropped, its result stays.
+
+Implement the command when the agent's ACP list is incomplete, or its replay loses
+something the user would miss. Cursor's ACP list, for example, does not include the
+conversations started in its terminal interface.
+
+### Messages without a date
+
+The order of the messages is the order received, whatever their dates. A message
+without `created_at` is never given an invented one: the host stores the time of
+the import. **Sync from CLI** adds the messages newer than the last one it has, so
+it cannot place an undated message: for such a conversation it adds nothing. A
+conversation imported over ACP is in this case; the user continues it in CadencR,
+or deletes it and imports it again to get what was added elsewhere.
+
 ## Goals
 
 Some agents work towards a goal across turns until it is met. A connector whose
@@ -579,8 +711,10 @@ fn main() -> ExitCode {
 
 Optional commands are trait methods with defaults: `updates` / `update`,
 `host_integration()` and `slash_commands(cwd)` (default `None`: exits
-non-zero, read as "not supported"; an `Err` is printed as `{"message"}`), and
-`quota()` (default `QuotaReport::NotSupported`).
+non-zero, read as "not supported"; an `Err` is printed as `{"message"}`),
+`quota()` (default `QuotaReport::NotSupported`), and `conversation_history()`
+(default `None`). Returning a `ConversationHistory` answers both `conversations`
+commands and declares `conversationHistory` by itself.
 
 Rust is the supported reference implementation, not a protocol requirement.
 A package written in another language is compatible only if it implements the
@@ -739,16 +873,17 @@ API; callers receive `USE_MANAGED_PROVIDER_API`.
 
 Conformance is compatibility evidence, not a trust or authentication decision:
 
-| Probe                | Required assertion                                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`            | Exits successfully within bounds and returns one connector version.                                                                                         |
-| `models`             | Returns a verified non-empty model selector/default within the existing 10-second and 1-MiB limits.                                                         |
-| `initialize`         | Negotiates ACP v1 and reports parseable capabilities.                                                                                                       |
-| Disposable session   | `session/new` returns an ID and the same selector ID and ordered model choices as discovery. Its initial model may differ, but must be a valid choice.      |
-| Model reconciliation | The selected model can be set and is authoritatively confirmed before prompting.                                                                            |
-| Cleanup              | The disposable session is closed when advertised and the complete process tree is drained within a bound without sending a billable prompt.                 |
-| Resume compatibility | If advertised, `session/resume` is probed; legacy `session/load` is tested only as fallback. Unsupported explicit resume must fail rather than start fresh. |
-| Close compatibility  | If advertised, `session/close` releases the disposable session within a bound.                                                                              |
+| Probe                | Required assertion                                                                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`            | Exits successfully within bounds and returns one connector version.                                                                                                                                                 |
+| `models`             | Returns a verified non-empty model selector/default within the existing 10-second and 1-MiB limits.                                                                                                                 |
+| `initialize`         | Negotiates ACP v1 and reports parseable capabilities.                                                                                                                                                               |
+| Disposable session   | `session/new` returns an ID and the same selector ID and ordered model choices as discovery. Its initial model may differ, but must be a valid choice.                                                              |
+| Model reconciliation | The selected model can be set and is authoritatively confirmed before prompting.                                                                                                                                    |
+| Cleanup              | The disposable session is closed when advertised and the complete process tree is drained within a bound without sending a billable prompt.                                                                         |
+| Resume compatibility | If advertised, `session/resume` is probed; legacy `session/load` is tested only as fallback. Unsupported explicit resume must fail rather than start fresh.                                                         |
+| Close compatibility  | If advertised, `session/close` releases the disposable session within a bound.                                                                                                                                      |
+| `conversations`      | Only if `host-integration` declares `conversationHistory`: `list` on the empty probe workspace prints a valid array, and `read` of an unknown id prints `{"not_found":true}`. A package without the command passes. |
 
 The installer records stable rejection/quarantine codes and a non-secret
 conformance receipt: exact connector version, ordered model IDs/default and

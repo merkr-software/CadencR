@@ -34,6 +34,11 @@ def update(session_id, body):
           "params": {"sessionId": session_id, "update": body}})
 
 
+def die(reason):
+    print(reason, file=sys.stderr, flush=True)
+    os._exit(3)
+
+
 def text(kind, value):
     return {"sessionUpdate": kind, "content": {"type": "text", "text": value}}
 
@@ -86,7 +91,7 @@ def initialize():
 
 def load(request_id, params):
     if flag("--exit-on-load"):
-        os._exit(3)
+        die("history is locked")
     if flag("--missing-on-load"):
         send({"id": request_id, "error": {"code": -32002, "message": "Resource not found"}})
         return
@@ -112,7 +117,7 @@ def run():
         params = request.get("params") or {}
         if method == "initialize":
             if flag("--exit-on-start"):
-                os._exit(3)
+                die("no config found")
             send({"id": request_id, "result": initialize()})
         elif method == "session/list":
             result = {"items": []} if flag("--malformed-list") else list_page(params.get("cursor"))

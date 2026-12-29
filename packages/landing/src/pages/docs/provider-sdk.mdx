@@ -75,16 +75,17 @@ The harness does not implement ACP session handling or translate a native agent'
 
 CadencR executes the binary directly, without a shell. Arguments from the provider descriptor follow the reserved arguments.
 
-| Invocation                                                                | Trait method          | Output                                             |
-| ------------------------------------------------------------------------- | --------------------- | -------------------------------------------------- |
-| `models --format acp-config-options-v1 --cwd <absolute-path> [args…]`     | `models(cwd, args)`   | One JSON array of ACP model/configuration options. |
-| `run --protocol acp-v1 [args…]`                                           | `run_acp(args)`       | ACP v1 JSON-RPC over stdin/stdout.                 |
-| `version`                                                                 | `version()`           | Connector version string.                          |
-| `updates --format cadencr-updates-v1`                                     | `updates()`           | Update report, or `{"supported": false}`.          |
-| `update [--version <v>]`                                                  | `update(target)`      | Optional JSON message and an exit status.          |
-| `host-integration --format cadencr-host-integration-v1`                   | `host_integration()`  | Host conventions object, or `{}`.                  |
-| `slash-commands --format cadencr-slash-commands-v1 --cwd <absolute-path>` | `slash_commands(cwd)` | JSON array of `/` commands, or a non-zero exit.    |
-| `quota --format cadencr-quota-v1`                                         | `quota()`             | The account's limits, or `{"supported": false}`.   |
+| Invocation                                                                | Trait method             | Output                                             |
+| ------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------- |
+| `models --format acp-config-options-v1 --cwd <absolute-path> [args…]`     | `models(cwd, args)`      | One JSON array of ACP model/configuration options. |
+| `run --protocol acp-v1 [args…]`                                           | `run_acp(args)`          | ACP v1 JSON-RPC over stdin/stdout.                 |
+| `version`                                                                 | `version()`              | Connector version string.                          |
+| `updates --format cadencr-updates-v1`                                     | `updates()`              | Update report, or `{"supported": false}`.          |
+| `update [--version <v>]`                                                  | `update(target)`         | Optional JSON message and an exit status.          |
+| `host-integration --format cadencr-host-integration-v1`                   | `host_integration()`     | Host conventions object, or `{}`.                  |
+| `slash-commands --format cadencr-slash-commands-v1 --cwd <absolute-path>` | `slash_commands(cwd)`    | JSON array of `/` commands, or a non-zero exit.    |
+| `quota --format cadencr-quota-v1`                                         | `quota()`                | The account's limits, or `{"supported": false}`.   |
+| `conversations list\|read --format cadencr-conversations-v1 …`            | `conversation_history()` | Saved conversations, or one transcript.            |
 
 Diagnostics belong on stderr; stdout is reserved for the command's result or ACP messages. In the host, model discovery has a 10-second timeout and a 1 MiB stdout limit. Return an actionable failure when native configuration is missing.
 
@@ -125,6 +126,14 @@ The default (`None`) exits non-zero, which CadencR reads as "not supported": it 
 `quota()` and its types need a version newer than **0.6.0**.
 
 Override `quota()` to report how full each usage limit of the account is and when it resets. CadencR shows it in the sidebar and in Settings, and runs the command with or without a session, so it must not send a prompt. Return `QuotaReport::Available(quota)` with one `QuotaWindow` per limit, `QuotaReport::NotApplicable` for an account without limits, or keep the default `QuotaReport::NotSupported`, shown as unavailable. Leave `used_percent` out when your agent did not report it: a missing value reads as unknown, `0` as nothing used. During a session, `meta::quota_meta(&quota)` on a `session_info_update` pushes the windows that changed.
+
+## Optional conversation import
+
+`conversation_history()` and its types need a version newer than **0.6.1**.
+
+Override `conversation_history()` to return a `ConversationHistory`, so users can import into a CadencR project the conversations your agent saved on their machine. `list(directories)` returns a `SavedConversation` for each conversation that ran in one of these exact folders, and `read(cwd, session_id)` its `SavedMessage`s, oldest first, or `None` when it does not exist. Session IDs are the ACP IDs your connector resumes. Date every message your agent dates: without dates, CadencR cannot add later messages to an imported conversation. Never send a prompt or change the saved files.
+
+The default is `None`. CadencR then uses ACP `session/list` and `session/load` when your connector advertises both, and otherwise shows import as not supported for your provider.
 
 ## Optional host integration and `_meta.cadencr`
 
