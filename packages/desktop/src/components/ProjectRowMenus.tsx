@@ -21,6 +21,7 @@ import {
 import { ContextMenuContent, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useOpenProjectGrid } from "@/components/agents-view/OpenInGridMenu";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
+import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
 import type { ProjectTreeController } from "./ProjectTree";
 
 type ProjectSummary = ProjectTreeController["ordered"]["projects"][number];
@@ -210,6 +211,8 @@ export function ProjectRowContextMenu({
   };
   return (
     <ContextMenuContent>
+      {/* The menu can open over a pane, where a native view would cover it. */}
+      <SuppressBrowserViewWhileOpen />
       <ContextMenuActionItem icon={PlusIcon} onSelect={() => controller.startSession(project.id)}>
         {t("project.rowMenus.newSession", "New Session")}
       </ContextMenuActionItem>

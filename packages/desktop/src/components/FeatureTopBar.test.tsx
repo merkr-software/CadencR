@@ -1,9 +1,13 @@
 import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { createMockGitStatus } from "@/test-fixtures";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import { toast } from "sonner";
 import { act, fireEvent, render, screen } from "@/test-utils";
 import { changeUiLanguage } from "@/shared/ui-i18n";
+import {
+  clearDesktopBridgeOverrideForTests,
+  setDesktopBridgeOverrideForTests,
+} from "@/lib/desktop-bridge";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
@@ -288,6 +292,21 @@ describe("FeatureTopBar", () => {
     await user.click(await screen.findByText("Auto-rename"));
 
     expect(mockAutoName).toHaveBeenCalledWith({ id: 1 });
+  });
+
+  it("hides native views, which would cover the title's menu, until it closes", async () => {
+    const setBrowserSuppressed = vi.fn(async () => undefined);
+    setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });
+    onTestFinished(clearDesktopBridgeOverrideForTests);
+    const { user } = render(<FeatureTopBar featureId={1} projectId={1} />);
+
+    fireEvent.contextMenu(screen.getByRole("heading", { name: "My Test Feature" }));
+    await screen.findByText("Auto-rename");
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(true);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("Auto-rename")).not.toBeInTheDocument();
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
   });
 
   it("explains a masked database error from the auto-rename request", async () => {

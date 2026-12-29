@@ -2,6 +2,7 @@ import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useRef, useState, type ReactElement } from "react";
 import { CopyIcon, PencilIcon, WandSparklesIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
 import { copyToClipboard } from "@/lib/clipboard";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
@@ -94,6 +95,8 @@ function FeatureTitleMenu({
           </PopoverAnchor>
         </ContextMenuTrigger>
         <ContextMenuContent onCloseAutoFocus={handleMenuCloseAutoFocus}>
+          {/* The menu can open over a pane, where a native view would cover it. */}
+          <SuppressBrowserViewWhileOpen />
           <ContextMenuActionItem icon={CopyIcon} onSelect={handleCopy}>
             {t("conversation.featureTopBar.copy", "Copy")}
           </ContextMenuActionItem>
