@@ -3,6 +3,9 @@
 //! Live rows are written with SQLite's `datetime('now')` (`YYYY-MM-DD HH:MM:SS`)
 //! while provider logs use ISO8601 (`…T…Z`), so the two are *not*
 //! string-comparable — we parse both to `DateTime<Utc>` and compare instants.
+//!
+//! An ACP agent replays its history without dates: its new turns are then those
+//! after the last prompt Cadencr knows.
 
 use chrono::{DateTime, NaiveDateTime, Timelike, Utc};
 use sqlx::SqlitePool;
@@ -11,6 +14,7 @@ use crate::error::AppError;
 
 use super::persistence::insert_message;
 use crate::adapter::SavedTranscript;
+use crate::imports::types::ImportedMessage;
 
 /// Newest stored-message instant for a session, or `None` when the session has
 /// no messages yet (in which case the whole conversation is appended).
@@ -44,22 +48,68 @@ pub(super) async fn append_new_messages(
     // stored message (e.g. `…48.828Z` vs the stored `…48`) reads as newer and
     // gets re-appended — duplicating the tail on every sync.
     let cutoff = cutoff.map(truncate_to_seconds);
+    // Only append events we can time-place strictly after the cutoff.
+    let is_newer = |msg: &ImportedMessage| {
+        let ts = msg.created_at.as_deref().and_then(parse_timestamp);
+        ts.is_some_and(|ts| cutoff.is_none_or(|cutoff| truncate_to_seconds(ts) > cutoff))
+    };
+    let messages = &transcript.messages;
+    let newer: Vec<&ImportedMessage> = if messages.iter().all(|msg| msg.created_at.is_none()) {
+        let known = stored_prompts(write_pool, session_id).await?;
+        let start = first_unknown_turn(messages, &known).ok_or_else(|| {
+            AppError::BadRequest(
+                "The agent's saved conversation has no dates and doesn't match this one, so its new messages can't be told apart.".into(),
+            )
+        })?;
+        messages[start..].iter().collect()
+    } else {
+        messages.iter().filter(|msg| is_newer(msg)).collect()
+    };
+
     let mut tx = write_pool.begin().await?;
-    let mut added = 0u32;
     let model = transcript.conversation.model.as_deref();
-    for msg in &transcript.messages {
-        // Only append events we can time-place strictly after the cutoff.
-        let Some(ts) = msg.created_at.as_deref().and_then(parse_timestamp) else {
-            continue;
-        };
-        if cutoff.is_some_and(|cutoff| truncate_to_seconds(ts) <= cutoff) {
-            continue;
-        }
+    for msg in &newer {
         insert_message(&mut tx, session_id, msg, model).await?;
-        added += 1;
     }
     tx.commit().await?;
-    Ok(added)
+    Ok(newer.len() as u32)
+}
+
+/// The prompts of a session, oldest first.
+async fn stored_prompts(pool: &SqlitePool, session_id: i64) -> Result<Vec<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT content FROM agent_messages \
+         WHERE session_id = ? AND role = 'user' AND message_type = 'user_message' ORDER BY id",
+    )
+    .bind(session_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Where the turns Cadencr does not know start in an undated transcript: at
+/// the prompt after the last known one. That one is looked for at its own rank
+/// first, since a short prompt ("continue") comes back. `None` when it is
+/// nowhere: appending would risk repeating what is already there.
+fn first_unknown_turn(messages: &[ImportedMessage], known: &[String]) -> Option<usize> {
+    let Some(last) = known.last().map(|text| words(text)) else {
+        return Some(0);
+    };
+    let prompts: Vec<usize> = (0..messages.len())
+        .filter(|&at| messages[at].role == "user" && messages[at].message_type == "text")
+        .collect();
+    let is_last = |rank: &usize| {
+        let prompt = prompts.get(*rank).map(|&at| words(&messages[at].content));
+        prompt.as_ref() == Some(&last)
+    };
+    let rank = Some(known.len() - 1)
+        .filter(is_last)
+        .or_else(|| (0..prompts.len()).rev().find(is_last))?;
+    Some(prompts.get(rank + 1).copied().unwrap_or(messages.len()))
+}
+
+/// A replay may lay the same prompt out with other white space.
+fn words(text: &str) -> Vec<&str> {
+    text.split_whitespace().collect()
 }
 
 /// Drop sub-second precision so SQLite-naive (second) and ISO8601 (millisecond)
@@ -84,7 +134,6 @@ fn parse_timestamp(raw: &str) -> Option<DateTime<Utc>> {
 mod tests {
     use super::*;
     use crate::adapter::SavedConversation;
-    use crate::imports::types::ImportedMessage;
     use sqlx::sqlite::SqlitePoolOptions;
 
     fn msg(ts: &str) -> ImportedMessage {
@@ -199,5 +248,54 @@ mod tests {
         });
         let added = append_new_messages(&pool, 1, &conv, cutoff).await.unwrap();
         assert_eq!(added, 1);
+    }
+
+    /// `(role, content)` of an undated transcript, as an ACP agent replays it.
+    fn undated(turns: &[(&str, &str)]) -> SavedTranscript {
+        let mut transcript = conv_with(&[]);
+        transcript.messages = turns
+            .iter()
+            .map(|(role, content)| ImportedMessage {
+                role: (*role).into(),
+                content: (*content).into(),
+                created_at: None,
+                ..msg("")
+            })
+            .collect();
+        transcript
+    }
+
+    async fn sync(pool: &SqlitePool, transcript: &SavedTranscript) -> Result<u32, AppError> {
+        let cutoff = latest_message_time(pool, 1).await?;
+        append_new_messages(pool, 1, transcript, cutoff).await
+    }
+
+    #[tokio::test]
+    async fn an_undated_transcript_adds_the_turns_after_the_last_known_prompt() {
+        let pool = pool_with_messages(&[]).await;
+        let mut turns = vec![("user", "go on"), ("assistant", "one")];
+        assert_eq!(sync(&pool, &undated(&turns)).await.unwrap(), 2);
+        assert_eq!(sync(&pool, &undated(&turns)).await.unwrap(), 0);
+
+        // The same words again are a new turn, not the known one.
+        turns.extend([("user", "go on"), ("assistant", "two")]);
+        assert_eq!(sync(&pool, &undated(&turns)).await.unwrap(), 2);
+        assert_eq!(sync(&pool, &undated(&turns)).await.unwrap(), 0);
+
+        // The agent may have dropped its oldest turns.
+        let mut compacted = vec![("user", "go  on\n"), ("assistant", "two")];
+        compacted.extend([("user", "last"), ("assistant", "three")]);
+        assert_eq!(sync(&pool, &undated(&compacted)).await.unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn an_undated_transcript_that_does_not_match_is_refused() {
+        let pool = pool_with_messages(&[]).await;
+        sync(&pool, &undated(&[("user", "mine")])).await.unwrap();
+        let other = undated(&[("user", "theirs"), ("assistant", "reply")]);
+        assert!(matches!(
+            sync(&pool, &other).await,
+            Err(AppError::BadRequest(_))
+        ));
     }
 }

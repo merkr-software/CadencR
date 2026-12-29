@@ -139,4 +139,54 @@ async fn installed_providers_offer_their_saved_conversations() {
         ["text", "thinking", "tool_call", "tool_result", "text"]
     );
     assert!(acp.messages.iter().all(|it| it.created_at.is_none()));
+
+    // The same conversations through the routes: listed, imported whole, and
+    // not doubled by a sync, dated or not.
+    sqlx::query("UPDATE projects SET path = ? WHERE id = 1")
+        .bind(workspace.to_str().unwrap())
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    for (id, session_id, messages) in [(COMMAND_ID, "command-1", 4), (ACP_ID, "session-1", 5)] {
+        let imports = format!("{}/api/projects/1/imports/{id}", server.base_url);
+        let get = |url: String| async { server.client.get(url).send().await.unwrap() };
+        let listed: Value = get(format!("{imports}/conversations"))
+            .await
+            .json()
+            .await
+            .unwrap();
+        let rows = listed["conversations"].as_array().unwrap();
+        let row = rows.iter().find(|it| it["source_session_id"] == session_id);
+        assert_eq!(row.unwrap()["location"]["kind"], "project", "{listed}");
+
+        let body = serde_json::json!({ "session_ids": [session_id] });
+        let request = server.client.post(&imports).json(&body);
+        let started: Value = request.send().await.unwrap().json().await.unwrap();
+        let job = started["job_id"].as_str().unwrap();
+        let job_url = format!("{}/api/imports/jobs/{job}", server.base_url);
+        let mut state = Value::Null;
+        for _ in 0..200 {
+            state = get(job_url.clone()).await.json().await.unwrap();
+            if state["status"] == "done" {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        let feature_id = state["imported"][0]["feature_id"].as_i64();
+        let feature_id = feature_id.unwrap_or_else(|| panic!("{id}: {state}"));
+
+        let refresh = format!("{}/api/features/{feature_id}/refresh", server.base_url);
+        let response = server.client.post(refresh).send().await.unwrap();
+        let synced: Value = response.json().await.unwrap();
+        assert_eq!(synced["added"], 0, "{id}: {synced}");
+        let saved: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM agent_messages m JOIN agent_sessions s ON s.id = m.session_id \
+             WHERE s.feature_id = ?",
+        )
+        .bind(feature_id)
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
+        assert_eq!(saved, messages, "{id}");
+    }
 }
