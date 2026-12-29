@@ -10,7 +10,7 @@ import { approvalsSummary, approvalsTone } from "@/lib/pr-merge";
 import { cn } from "@/lib/utils";
 
 /** Faces shown in the pill before the rest fold into the popover. */
-const MAX_STACKED_AVATARS = 3;
+const MAX_PILL_AVATARS = 3;
 
 function decisionLabel(value: ReviewerDecision, t: UiTranslator): string {
   switch (value) {
@@ -55,12 +55,12 @@ export function PrApprovalsFact({ approvals }: { approvals: PrApprovals }): Reac
           )}
         >
           {approvers.length > 0 ? (
-            <span className="-ml-0.5 flex -space-x-1">
-              {approvers.slice(0, MAX_STACKED_AVATARS).map((reviewer) => (
+            <span className="-ml-0.5 flex gap-0.5">
+              {approvers.slice(0, MAX_PILL_AVATARS).map((reviewer) => (
                 <ForgeAvatar
                   key={reviewer.user.username}
                   user={reviewer.user}
-                  className="size-4 text-[7px] ring-1 ring-card"
+                  className="size-4 text-[7px]"
                 />
               ))}
             </span>
