@@ -7,6 +7,7 @@ use cadencr_agents::claude_code::{
     child_session, config_dir_for_env, config_dir_for_profile, profile_env, profiles,
     transcripts_dir, user_file_for_env, ClaudeProfiles, CliProcesses,
 };
+use cadencr_agents::imports::ClaudeCodeHistory;
 use cadencr_base::settings_store;
 use cadencr_base::shared::atomic_file;
 pub use cadencr_claude_code::ClaudeCodeAdapter;
@@ -14,6 +15,7 @@ use cadencr_claude_code::ClaudeHost;
 
 pub(crate) static HOST: ClaudeHost = ClaudeHost {
     profiles: &ClaudeProfiles,
+    conversation_history: Some(&ClaudeCodeHistory),
     default_profile: profiles::DEFAULT_PROFILE_NAME,
     profile_env,
     config_dir: |profile| config_dir_for_profile(profile).map_err(|error| error.to_string()),

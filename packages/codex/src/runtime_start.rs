@@ -211,6 +211,7 @@ mod tests {
     /// A host with one server of its own: `ask` is always trusted, `spawn`
     /// under automatic approvals, `settings` never.
     static HOST: CodexHost = CodexHost {
+        conversation_history: None,
         child_session: || None,
         ssh_auth_sock_parent: || None,
         private_temp_dir: || Err("unused".to_string()),

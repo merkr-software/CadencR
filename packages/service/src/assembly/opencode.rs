@@ -1,6 +1,7 @@
 //! Compiled with the provider table, never by the agents crate itself.
 
 use cadencr_agents::builtin_mcp::AgentType;
+use cadencr_agents::imports::OpenCodeHistory;
 use cadencr_agents::opencode::{
     child_session, foreign_servers, storage, OpenCodeBindings, OPENCODE_BINDINGS,
 };
@@ -24,6 +25,7 @@ static ADAPTER: OpenCodeBindings = OpenCodeBindings {
 
 #[linkme::distributed_slice(OPENCODE_HOSTS)]
 static HOST: OpenCodeHost = OpenCodeHost {
+    conversation_history: Some(&OpenCodeHistory),
     child_session,
     database: || Some(Arc::new(Database(storage::SessionDatabase::resolve()?))),
     same_folder: cadencr_base::shared::path_rebase::same_folder,

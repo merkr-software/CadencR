@@ -75,6 +75,12 @@ impl AgentRuntimeAdapter for OpenCodeAdapter {
         Some(&branching::OPENCODE_SESSION_BRANCHING)
     }
 
+    fn conversation_history(
+        &self,
+    ) -> Option<&dyn cadencr_agent_api::adapter::ConversationHistorySource> {
+        host::host().conversation_history
+    }
+
     fn is_valid_resume_session_id(&self, session_id: &str) -> bool {
         normalize_resume_session_id(session_id).is_some()
     }

@@ -10,7 +10,7 @@ use sqlx::SqlitePool;
 use crate::error::AppError;
 
 use super::persistence::insert_message;
-use super::types::ImportedConversation;
+use crate::adapter::SavedTranscript;
 
 /// Newest stored-message instant for a session, or `None` when the session has
 /// no messages yet (in which case the whole conversation is appended).
@@ -35,7 +35,7 @@ pub(super) async fn latest_message_time(
 pub(super) async fn append_new_messages(
     write_pool: &SqlitePool,
     session_id: i64,
-    conv: &ImportedConversation,
+    transcript: &SavedTranscript,
     cutoff: Option<DateTime<Utc>>,
 ) -> Result<u32, AppError> {
     // Compare at whole-second granularity: live rows are stored with SQLite's
@@ -46,7 +46,8 @@ pub(super) async fn append_new_messages(
     let cutoff = cutoff.map(truncate_to_seconds);
     let mut tx = write_pool.begin().await?;
     let mut added = 0u32;
-    for msg in conv.messages.iter() {
+    let model = transcript.conversation.model.as_deref();
+    for msg in &transcript.messages {
         // Only append events we can time-place strictly after the cutoff.
         let Some(ts) = msg.created_at.as_deref().and_then(parse_timestamp) else {
             continue;
@@ -54,7 +55,7 @@ pub(super) async fn append_new_messages(
         if cutoff.is_some_and(|cutoff| truncate_to_seconds(ts) <= cutoff) {
             continue;
         }
-        insert_message(&mut tx, session_id, msg, conv).await?;
+        insert_message(&mut tx, session_id, msg, model).await?;
         added += 1;
     }
     tx.commit().await?;
@@ -82,6 +83,7 @@ fn parse_timestamp(raw: &str) -> Option<DateTime<Utc>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapter::SavedConversation;
     use crate::imports::types::ImportedMessage;
     use sqlx::sqlite::SqlitePoolOptions;
 
@@ -97,13 +99,11 @@ mod tests {
         }
     }
 
-    fn conv_with(timestamps: &[&str]) -> ImportedConversation {
-        ImportedConversation {
-            source_session_id: "s".into(),
-            title: "t".into(),
-            model: Some("claude".into()),
-            started_at: None,
-            modified_at: None,
+    fn conv_with(timestamps: &[&str]) -> SavedTranscript {
+        SavedTranscript {
+            conversation: SavedConversation::builder("s", "/repo")
+                .model("claude")
+                .build(),
             messages: timestamps.iter().map(|ts| msg(ts)).collect(),
         }
     }

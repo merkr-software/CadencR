@@ -3,7 +3,11 @@
 //! `claude_code_jsonl` so the parser file stays under the project's
 //! file-length cap; behavioral coverage lives next to `parse_session_file`.
 
-use super::claude_code_jsonl::ImportedMessage;
+use super::types::ImportedMessage;
+
+/// Text Claude Code writes for its own commands: never the user's title.
+const COMMAND_OPENINGS: [&str; 3] = ["<command-name>", "<command-message>", "<local-command"];
+const INTERRUPTED: &str = "[Request interrupted";
 
 pub(super) fn extract_user_messages(
     value: &serde_json::Value,
@@ -14,31 +18,47 @@ pub(super) fn extract_user_messages(
     let Some(msg) = value.get("message") else {
         return;
     };
-    match msg.get("content") {
-        Some(serde_json::Value::String(text)) => {
-            if first_user_text.is_none() && !text.trim().is_empty() {
-                *first_user_text = Some(text.clone());
-            }
-            messages.push(ImportedMessage {
-                role: "user".into(),
-                content: text.clone(),
-                message_type: "text".into(),
-                tool_name: None,
-                tool_use_id: None,
-                model: None,
-                created_at: timestamp.map(String::from),
-            });
+    // Context the CLI added in the user's name, such as a skill's content.
+    let is_meta = value.get("isMeta").and_then(|v| v.as_bool()) == Some(true);
+    let mut push_text = |text: &str, messages: &mut Vec<ImportedMessage>| {
+        if is_meta {
+            return;
         }
+        let opening = text.trim_start();
+        let typed = !opening.is_empty()
+            && !COMMAND_OPENINGS
+                .iter()
+                .any(|command| opening.starts_with(command));
+        if first_user_text.is_none() && typed {
+            *first_user_text = Some(text.to_string());
+        }
+        messages.push(ImportedMessage {
+            role: "user".into(),
+            content: text.to_string(),
+            message_type: "text".into(),
+            tool_name: None,
+            tool_use_id: None,
+            model: None,
+            created_at: timestamp.map(String::from),
+        });
+    };
+    match msg.get("content") {
+        Some(serde_json::Value::String(text)) => push_text(text, messages),
         Some(serde_json::Value::Array(blocks)) => {
             for block in blocks {
-                push_user_block(block, timestamp, messages);
+                // A prompt sent with an image is a list of blocks.
+                match block.get("text").and_then(|v| v.as_str()) {
+                    Some(text) if !text.starts_with(INTERRUPTED) => push_text(text, messages),
+                    Some(_) => {}
+                    None => push_tool_result(block, timestamp, messages),
+                }
             }
         }
         _ => {}
     }
 }
 
-fn push_user_block(
+fn push_tool_result(
     block: &serde_json::Value,
     timestamp: Option<&str>,
     messages: &mut Vec<ImportedMessage>,

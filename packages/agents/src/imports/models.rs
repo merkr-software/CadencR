@@ -1,37 +1,11 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-/// Provider identifier. Stable wire value used by runtime provider settings
-/// and by imported `agent_sessions` provenance.
+/// Built-in providers, for what reads their own files (the usage history).
+/// Imports work on any registered provider's id.
 pub const PROVIDER_CLAUDE_CODE: &str = crate::claude_code::PROVIDER_ID;
 pub const PROVIDER_CODEX_CLI: &str = crate::providers::CODEX_PROVIDER_ID;
 pub const PROVIDER_OPENCODE: &str = crate::opencode::PROVIDER_ID;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ImportProvider {
-    ClaudeCode,
-    CodexCli,
-    Opencode,
-}
-
-impl ImportProvider {
-    pub fn from_id(provider: &str) -> Option<Self> {
-        match provider {
-            PROVIDER_CLAUDE_CODE => Some(Self::ClaudeCode),
-            PROVIDER_CODEX_CLI => Some(Self::CodexCli),
-            PROVIDER_OPENCODE => Some(Self::Opencode),
-            _ => None,
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::ClaudeCode => PROVIDER_CLAUDE_CODE,
-            Self::CodexCli => PROVIDER_CODEX_CLI,
-            Self::Opencode => PROVIDER_OPENCODE,
-        }
-    }
-}
 
 /// Whether a provider's conversations can be imported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -82,8 +56,8 @@ pub struct ImportConversationSummary {
     /// `None` when counting would mean reading the whole transcript.
     pub message_count: Option<u32>,
     pub modified_at: Option<String>,
-    /// True if Cadencr already has a feature for this `source_session_id`
-    /// under this project. The frontend pre-checks + disables those rows
+    /// True if a conversation of Cadencr, in any project, already holds this
+    /// `source_session_id`. The frontend pre-checks + disables those rows
     /// and the backend re-checks at import time.
     pub already_imported: bool,
     pub location: ImportLocation,

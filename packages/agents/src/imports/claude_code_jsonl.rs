@@ -9,16 +9,21 @@
 //! types we deliberately ignore (`queue-operation`, `attachment`,
 //! `last-prompt`).
 //!
-//! This module is pure — no I/O beyond reading a file path. It surfaces a
-//! provider-neutral [`ImportedConversation`] that the orchestration layer
-//! turns into Cadencr's `features` / `agent_sessions` / `agent_messages`
-//! rows.
+//! [`parse_session_file`] reads a whole transcript, [`summary`] only what a
+//! list row needs.
 
 use std::path::{Path, PathBuf};
 
+use serde_json::Value;
+
 use super::block_extract::{extract_assistant_messages, extract_user_messages};
-use super::types::truncate_title;
-pub use super::types::{ImportedConversation, ImportedMessage};
+use super::types::{is_naming_request, ImportedMessage};
+use crate::adapter::{SavedConversation, SavedTranscript};
+
+mod history;
+mod summary;
+
+pub use history::ClaudeCodeHistory;
 
 /// Encode a filesystem path the way Claude Code does for its
 /// `~/.claude/projects/<encoded>/` directory: every character that is not an
@@ -95,95 +100,139 @@ pub fn list_session_files(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(out)
 }
 
-/// Parse a JSONL file into an [`ImportedConversation`]. Malformed lines are
-/// logged and skipped — we never fail the whole session because of a
-/// truncated tail or stray non-JSON line. Returns `Ok(None)` for sessions
-/// with zero user/assistant messages (they're useless to import).
-pub fn parse_session_file(path: &Path) -> std::io::Result<Option<ImportedConversation>> {
-    let raw = std::fs::read_to_string(path)?;
-    let source_session_id = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("unknown")
-        .to_string();
+/// What the lines of a transcript say of the conversation, whichever of them
+/// were read.
+#[derive(Default)]
+struct Facts {
+    /// The last title each kind gives: the user's own wins over Claude's.
+    custom_title: Option<String>,
+    ai_title: Option<String>,
+    first_user_text: Option<String>,
+    /// The folder it started in; later lines follow the agent's `cd`.
+    cwd: Option<String>,
+    branch: Option<String>,
+    first_timestamp: Option<String>,
+    last_timestamp: Option<String>,
+    /// The transcript of an agent this conversation's agent started.
+    is_sidechain: bool,
+}
 
-    let mut ai_title: Option<String> = None;
-    let mut first_user_text: Option<String> = None;
-    let mut messages: Vec<ImportedMessage> = Vec::new();
-    let mut last_timestamp: Option<String> = None;
-    let mut first_timestamp: Option<String> = None;
-
-    for (line_no, line) in raw.lines().enumerate() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
+impl Facts {
+    /// Note what `line` says and return its messages.
+    fn read(&mut self, line: &Value) -> Vec<ImportedMessage> {
+        let text = |key: &str| line.get(key).and_then(Value::as_str).map(String::from);
+        let timestamp = text("timestamp");
+        if let Some(timestamp) = &timestamp {
+            self.first_timestamp
+                .get_or_insert_with(|| timestamp.clone());
+            self.last_timestamp = Some(timestamp.clone());
         }
-        let value: serde_json::Value = match serde_json::from_str(trimmed) {
-            Ok(v) => v,
-            Err(err) => {
-                tracing::warn!(
-                    file = %path.display(),
-                    line = line_no + 1,
-                    error = %err,
-                    "skipping malformed JSONL line"
-                );
-                continue;
-            }
-        };
-
-        let kind = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
-        let ts = value
-            .get("timestamp")
-            .and_then(|v| v.as_str())
-            .map(String::from);
-        if let Some(ts) = &ts {
-            if first_timestamp.is_none() {
-                first_timestamp = Some(ts.clone());
-            }
-            last_timestamp = Some(ts.clone());
+        if self.cwd.is_none() {
+            self.cwd = text("cwd");
         }
-
-        match kind {
-            "ai-title" => {
-                if let Some(t) = value.get("aiTitle").and_then(|v| v.as_str()) {
-                    ai_title = Some(t.to_string());
-                }
-            }
-            "user" => {
-                extract_user_messages(&value, ts.as_deref(), &mut messages, &mut first_user_text);
-            }
-            "assistant" => {
-                extract_assistant_messages(&value, ts.as_deref(), &mut messages);
+        if self.branch.is_none() {
+            self.branch = text("gitBranch").filter(|branch| !branch.is_empty());
+        }
+        self.is_sidechain |= line.get("isSidechain").and_then(Value::as_bool) == Some(true);
+        let mut messages = Vec::new();
+        match line.get("type").and_then(Value::as_str) {
+            Some("custom-title") => self.custom_title = text("customTitle"),
+            Some("ai-title") => self.ai_title = text("aiTitle"),
+            Some("user") => extract_user_messages(
+                line,
+                timestamp.as_deref(),
+                &mut messages,
+                &mut self.first_user_text,
+            ),
+            Some("assistant") => {
+                extract_assistant_messages(line, timestamp.as_deref(), &mut messages);
             }
             _ => {}
         }
+        messages
     }
 
-    if messages.is_empty() {
+    /// `None` for a conversation the user did not start.
+    fn conversation(self, session_id: &str, cwd: &Path) -> Option<SavedConversation> {
+        let naming = self
+            .first_user_text
+            .as_deref()
+            .is_some_and(is_naming_request);
+        if self.is_sidechain || naming {
+            return None;
+        }
+        let blank = |title: &String| !title.trim().is_empty();
+        let title = self
+            .custom_title
+            .filter(blank)
+            .or(self.ai_title.filter(blank))
+            .or(self.first_user_text);
+        Some(
+            SavedConversation::builder(session_id, cwd)
+                .maybe_title(title)
+                .maybe_branch(self.branch)
+                .maybe_started_at(self.first_timestamp.clone())
+                .maybe_updated_at(self.last_timestamp.or(self.first_timestamp))
+                .build(),
+        )
+    }
+}
+
+fn session_id_of(path: &Path) -> &str {
+    path.file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("unknown")
+}
+
+/// Every conversation run in `cwd` and saved under its encoded name. A malformed
+/// line is logged and skipped: a truncated tail never fails the whole session.
+/// `None` for one without a message, or that the user did not start.
+fn parse_session_file(path: &Path, cwd: &Path) -> std::io::Result<Option<SavedTranscript>> {
+    let raw = std::fs::read(path)?;
+    let mut facts = Facts::default();
+    let mut messages = Vec::new();
+    for (line_no, line) in raw.split(|byte| *byte == b'\n').enumerate() {
+        let line = line.trim_ascii();
+        if line.is_empty() {
+            continue;
+        }
+        match serde_json::from_slice(line) {
+            Ok(value) => messages.extend(facts.read(&value)),
+            Err(error) => tracing::warn!(
+                file = %path.display(),
+                line = line_no + 1,
+                %error,
+                "skipping malformed JSONL line"
+            ),
+        }
+    }
+    if messages.is_empty() || !belongs_to(facts.cwd.as_deref(), cwd) {
         return Ok(None);
     }
-
-    let title = ai_title
-        .or_else(|| first_user_text.map(|t| truncate_title(&t)))
-        .unwrap_or_else(|| {
-            let prefix: String = source_session_id.chars().take(8).collect();
-            format!("Claude Code session {prefix}")
-        });
-
-    Ok(Some(ImportedConversation {
-        source_session_id,
-        title,
-        model: messages.iter().find_map(|msg| msg.model.clone()),
-        started_at: first_timestamp.clone(),
-        modified_at: last_timestamp.or(first_timestamp),
-        messages,
+    let conversation = facts.conversation(session_id_of(path), cwd);
+    Ok(conversation.map(|mut conversation| {
+        conversation.model = messages.iter().find_map(|message| message.model.clone());
+        SavedTranscript {
+            conversation,
+            messages,
+        }
     }))
+}
+
+/// Whether the transcript, found in the folder of `directory`, ran there. Two
+/// paths can share an encoded name (`/a/b-c` and `/a/b/c`). A folder that was
+/// renamed since keeps its old path inside its transcripts: those stay its own.
+fn belongs_to(recorded: Option<&str>, directory: &Path) -> bool {
+    let Some(recorded) = recorded.map(Path::new) else {
+        return true;
+    };
+    encode_project_path(recorded) != encode_project_path(directory)
+        || crate::shared::path_rebase::same_folder(recorded, directory)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::imports::types::DERIVED_TITLE_MAX_CHARS;
     use std::io::Write;
 
     #[test]
@@ -231,24 +280,6 @@ mod tests {
         assert_eq!(encode_project_path(Path::new("/")), "-");
     }
 
-    #[test]
-    fn truncate_title_keeps_short_text_verbatim() {
-        assert_eq!(truncate_title("hello"), "hello");
-    }
-
-    #[test]
-    fn truncate_title_uses_first_line() {
-        assert_eq!(truncate_title("first\nsecond"), "first");
-    }
-
-    #[test]
-    fn truncate_title_caps_long_text_with_ellipsis() {
-        let long: String = "a".repeat(200);
-        let out = truncate_title(&long);
-        assert_eq!(out.chars().count(), DERIVED_TITLE_MAX_CHARS);
-        assert!(out.ends_with('…'));
-    }
-
     fn write_jsonl(lines: &[&str]) -> tempfile::NamedTempFile {
         let mut file = tempfile::Builder::new()
             .suffix(".jsonl")
@@ -261,13 +292,17 @@ mod tests {
         file
     }
 
+    fn parse(file: &tempfile::NamedTempFile) -> Option<SavedTranscript> {
+        parse_session_file(file.path(), Path::new("/repo")).unwrap()
+    }
+
     #[test]
     fn parse_session_file_returns_none_for_zero_messages() {
         let file = write_jsonl(&[
             r#"{"type":"attachment","payload":{}}"#,
             r#"{"type":"ai-title","aiTitle":"x","sessionId":"s"}"#,
         ]);
-        let result = parse_session_file(file.path()).unwrap();
+        let result = parse(&file);
         assert!(result.is_none());
     }
 
@@ -278,11 +313,11 @@ mod tests {
             r#"{"type":"ai-title","aiTitle":"Real title"}"#,
             r#"{"type":"assistant","message":{"role":"assistant","model":"claude","content":[{"type":"text","text":"hi"}]}}"#,
         ]);
-        let conv = parse_session_file(file.path()).unwrap().unwrap();
-        assert_eq!(conv.title, "Real title");
-        assert_eq!(conv.model.as_deref(), Some("claude"));
+        let conv = parse(&file).unwrap();
+        assert_eq!(conv.conversation.title.as_deref(), Some("Real title"));
+        assert_eq!(conv.conversation.model.as_deref(), Some("claude"));
         assert_eq!(conv.messages.len(), 2);
-        assert!(conv.modified_at.is_some());
+        assert!(conv.conversation.updated_at.is_some());
     }
 
     #[test]
@@ -291,8 +326,11 @@ mod tests {
             r#"{"type":"user","message":{"role":"user","content":"my first question"}}"#,
             r#"{"type":"assistant","message":{"role":"assistant","model":"claude","content":[{"type":"text","text":"hi"}]}}"#,
         ]);
-        let conv = parse_session_file(file.path()).unwrap().unwrap();
-        assert_eq!(conv.title, "my first question");
+        let conv = parse(&file).unwrap();
+        assert_eq!(
+            conv.conversation.title.as_deref(),
+            Some("my first question")
+        );
     }
 
     #[test]
@@ -302,7 +340,7 @@ mod tests {
             r#"{"type":"assistant","message":{"role":"assistant","model":"claude-opus","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"cmd":"ls"}}]}}"#,
             r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","content":"file1\nfile2"}]}}"#,
         ]);
-        let conv = parse_session_file(file.path()).unwrap().unwrap();
+        let conv = parse(&file).unwrap();
         assert_eq!(conv.messages.len(), 3);
         assert_eq!(conv.messages[1].message_type, "tool_call");
         assert_eq!(conv.messages[1].tool_name.as_deref(), Some("Bash"));
@@ -320,7 +358,7 @@ mod tests {
             r#"this is not json"#,
             r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"yo"}]}}"#,
         ]);
-        let conv = parse_session_file(file.path()).unwrap().unwrap();
+        let conv = parse(&file).unwrap();
         assert_eq!(conv.messages.len(), 2);
     }
 
@@ -330,8 +368,37 @@ mod tests {
             r#"{"type":"user","message":{"role":"user","content":"go"}}"#,
             r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","is_error":true,"content":"boom"}]}}"#,
         ]);
-        let conv = parse_session_file(file.path()).unwrap().unwrap();
+        let conv = parse(&file).unwrap();
         assert_eq!(conv.messages[1].message_type, "tool_error");
+    }
+
+    #[test]
+    fn only_what_the_user_typed_is_a_message_or_a_title() {
+        let file = write_jsonl(&[
+            r#"{"type":"user","isMeta":true,"message":{"role":"user","content":"a skill"}}"#,
+            r#"{"type":"user","message":{"role":"user","content":"<command-name>/model</command-name>"}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"look at this"},{"type":"image"}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#,
+        ]);
+        let conv = parse(&file).unwrap();
+        assert_eq!(conv.conversation.title.as_deref(), Some("look at this"));
+        assert_eq!(conv.messages.len(), 2);
+    }
+
+    #[test]
+    fn a_transcript_of_another_folder_with_the_same_encoded_name_is_not_read() {
+        let line = |cwd: &str| {
+            format!(r#"{{"type":"user","cwd":"{cwd}","message":{{"role":"user","content":"hi"}}}}"#)
+        };
+        let ran_in = |recorded: &str, directory: &str| {
+            let file = write_jsonl(&[&line(recorded)]);
+            parse_session_file(file.path(), Path::new(directory))
+                .unwrap()
+                .is_some()
+        };
+        assert!(ran_in("/a/b-c", "/a/b-c"));
+        assert!(!ran_in("/a/b/c", "/a/b-c"));
+        assert!(ran_in("/a/old-name", "/a/new-name"), "renamed since");
     }
 
     #[test]
