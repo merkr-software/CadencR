@@ -19,13 +19,15 @@ impl CadencrProvider for AntigravityProvider {
         _provider_args: &[OsString],
     ) -> Result<Vec<SessionConfigOption>, ProviderError> {
         let binary = cli::resolve()?;
-        if let Some(model) = cadencr_provider_sdk::deferred_model_option() {
-            return Ok(vec![
-                model,
-                serde_json::from_value(crate::config::catalog_mode())?,
-            ]);
-        }
-        cli::runtime()?.block_on(catalog::discover(&binary, cwd))
+        let model = match cadencr_provider_sdk::deferred_model_option() {
+            Some(model) => model,
+            None => cli::runtime()?.block_on(catalog::discover(&binary, cwd))?,
+        };
+        Ok(vec![
+            model,
+            serde_json::from_value(crate::config::catalog_mode())?,
+            serde_json::from_value(crate::access::AccessMode::Default.config_option())?,
+        ])
     }
 
     fn slash_commands(&self, cwd: &Path) -> Result<Option<Vec<SlashCommand>>, ProviderError> {

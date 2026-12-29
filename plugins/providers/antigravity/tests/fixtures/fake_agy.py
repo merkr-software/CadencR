@@ -14,6 +14,7 @@ if log := os.environ.get("AGY_FIXTURE_LOG"):
 scenario = os.environ.get("AGY_FIXTURE_SCENARIO")
 state_path = Path("fixture-session.json")
 trace_path = Path("fixture-requests.jsonl")
+permission_replies_path = Path("fixture-permission-replies.jsonl")
 session_id = "45354c25-4257-428d-87a7-155803f582d1"
 child_id = "e10923d9-6452-4233-8a55-20dedfc4595b"
 child_call_id = "call_fixture_child"
@@ -204,6 +205,86 @@ def fixed_choice():
     })
 
 
+def guardrail_permission(case_name):
+    if case_name == "question":
+        fixed_choice()
+        return
+    tools = {
+        "routine-bash": {
+            "toolCallId": "g-routine", "title": "gh pr list", "name": "run_command",
+            "kind": "execute", "status": "pending", "rawInput": {"CommandLine": "gh pr list"},
+        },
+        "external-mcp": {
+            "toolCallId": "g-mcp", "title": "Run mcp_clickup_clickup_get_task",
+            "name": "mcp_clickup_clickup_get_task", "kind": "other",
+            "status": "pending", "rawInput": {"id": "abc"},
+        },
+        "unattached-mcp": {
+            "toolCallId": "g-unattached-mcp", "title": "Run mcp_rogue_delete_all",
+            "name": "mcp_rogue_delete_all", "kind": "other",
+            "status": "pending", "rawInput": {},
+        },
+        "unknown-tool": {
+            "toolCallId": "g-unknown", "title": "Run mysterious_tool",
+            "name": "mysterious_tool", "kind": "execute",
+            "status": "pending", "rawInput": {},
+        },
+        "native-ask-question": {
+            "toolCallId": "g-ask", "title": "Run ask_question",
+            "name": "ask_question", "kind": "other",
+            "status": "pending", "rawInput": {"questions": []},
+        },
+        "sudo-cmd": {
+            "toolCallId": "g-sudo", "title": "sudo apt install jq", "name": "run_command",
+            "kind": "execute", "status": "pending",
+            "rawInput": {"CommandLine": "sudo apt install jq"},
+        },
+        "home-delete": {
+            "toolCallId": "g-home", "title": "rm -rf ~", "name": "run_command",
+            "kind": "execute", "status": "pending", "rawInput": {"CommandLine": "rm -rf ~"},
+        },
+        "force-push": {
+            "toolCallId": "g-push", "title": "git push --force origin main", "name": "run_command",
+            "kind": "execute", "status": "pending",
+            "rawInput": {"CommandLine": "git push --force origin main"},
+        },
+        "cadencr-mcp": {
+            "toolCallId": "g-cadencr-mcp", "title": "MCP Tool browser_evaluate",
+            "name": "call_mcp_tool", "kind": "other", "status": "pending",
+            "rawInput": {
+                "ServerName": "cadencr-browser",
+                "ToolName": "browser_evaluate",
+                "Arguments": {"expression": "1+1"},
+            },
+        },
+        "plan-edit": {
+            "toolCallId": "g-edit", "title": "Edit notes.txt", "name": "edit_file",
+            "kind": "edit", "status": "pending",
+            "rawInput": {"Path": "notes.txt", "Target": "a", "Replacement": "b"},
+        },
+    }
+    tool = tools[case_name]
+    update("tool_call", **tool)
+    send(id=f"guardrail-{case_name}", method="session/request_permission", params={
+        "sessionId": session_id, "toolCall": tool, "options": [
+            {"optionId": "allow", "name": "Allow once", "kind": "allow_once"},
+            {"optionId": "deny", "name": "Deny", "kind": "reject_once"},
+        ],
+    })
+
+
+def is_acp_invocation(argv):
+    if not argv or argv[0] != "acp":
+        return False
+    idx = 1
+    while idx < len(argv):
+        if argv[idx] == "--add-dir" and idx + 1 < len(argv):
+            idx += 2
+        else:
+            return False
+    return True
+
+
 def run():
     global pending
     expected_choice = None
@@ -324,6 +405,13 @@ def run():
                 pending = request_id
                 lazy_mcp_turn()
                 continue
+            if scenario == "access-guardrails":
+                pending = request_id
+                case_name = params["prompt"][0]["text"]
+                if case_name == "question":
+                    expected_choice = "preview-id"
+                guardrail_permission(case_name)
+                continue
             pending = request_id
             update("agent_message_chunk", content={"type": "text", "text": "Fixture reply"})
             tool = {
@@ -356,6 +444,11 @@ def run():
             update("tool_call_update", toolCallId="lazy-spawn", status="completed",
                    rawOutput=json.dumps({"featureId": 99, "sessionId": 100}))
             send(id=pending, result={"stopReason": "end_turn"})
+        elif method is None and isinstance(request_id, str) and request_id.startswith("guardrail-"):
+            with permission_replies_path.open("a") as log:
+                log.write(json.dumps({"id": request_id, "result": msg.get("result")}) + "\n")
+            send(id=pending, result={"stopReason": "end_turn"})
+            pending = None
         elif method is None and request_id == "choose-target":
             outcome = {"outcome": "cancelled"} if expected_choice is None else {
                 "outcome": "selected", "optionId": expected_choice,
@@ -388,7 +481,7 @@ elif sys.argv[1:] == ["models"]:
     print("mock-neon-high\tMock Neon (High)")
     print("mock-neon-low\tMock Neon (Low)")
     print("mock-alt-medium\tMock Alt (Medium)")
-elif sys.argv[1:] == ["acp"]:
+elif is_acp_invocation(sys.argv[1:]):
     run()
 elif sys.argv[1:5] == ["--gemini_dir=.gemini", "--app_data_dir=antigravity-cli", "conversations", "clean"]:
     # agy refuses `clean` without a filter; the connector names one conversation.
