@@ -9,6 +9,7 @@ use crate::state::GitState;
 use crate::{commands, repository, workflow_service};
 
 use super::is_default_worktree_path;
+use super::worktree_claims::{is_external_worktree, WorktreeUsers};
 
 pub async fn list_project_worktrees(
     state: &GitState,
@@ -111,6 +112,8 @@ pub async fn list_feature_worktrees(
     }))
     .await?;
 
+    let users = WorktreeUsers::load(&state.read_pool).await?;
+
     Ok(rows
         .into_iter()
         .zip(health)
@@ -121,6 +124,20 @@ pub async fn list_feature_worktrees(
                 .as_ref()
                 .map(|branch| local_branches.contains(branch));
             FeatureWorktreeInfo {
+                external: directory_exists
+                    && !is_main_worktree
+                    && is_external_worktree(
+                        Path::new(&r.worktree_path),
+                        r.worktree_mode.as_deref(),
+                    ),
+                shared_with: if is_main_worktree {
+                    Vec::new()
+                } else {
+                    users
+                        .others(r.feature_id, Path::new(&r.worktree_path))
+                        .map(|(id, _)| *id)
+                        .collect()
+                },
                 feature_id: r.feature_id,
                 worktree_path: r.worktree_path,
                 is_default_branch: r

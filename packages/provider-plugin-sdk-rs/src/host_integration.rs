@@ -57,6 +57,11 @@ pub struct HostIntegration {
     #[builder(default)]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub manual_update_checks: bool,
+    /// The package answers `conversations`. Set by the SDK for a provider with
+    /// a [`CadencrProvider::conversation_history`].
+    #[builder(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub conversation_history: bool,
 }
 
 /// A bare executable name plus arguments; [`SESSION_ID_PLACEHOLDER`] marks the
@@ -163,7 +168,8 @@ pub(super) fn execute_host_integration(
             "host-integration requires `--format {HOST_INTEGRATION_FORMAT}`"
         )));
     }
-    let integration = provider.host_integration()?.unwrap_or_default();
+    let mut integration = provider.host_integration()?.unwrap_or_default();
+    integration.conversation_history |= provider.conversation_history().is_some();
     integration.validate()?;
     println!("{}", serde_json::to_string(&integration)?);
     Ok(ExitCode::SUCCESS)

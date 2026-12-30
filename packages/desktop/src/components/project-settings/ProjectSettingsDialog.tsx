@@ -45,6 +45,13 @@ export function ProjectSettingsDialog({
           event.preventDefault();
           if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
         }}
+        // Escape clears a search before it closes the settings.
+        onEscapeKeyDown={(event) => {
+          const { target } = event;
+          if (target instanceof HTMLInputElement && target.type === "search" && target.value) {
+            event.preventDefault();
+          }
+        }}
         className={cn(
           "gap-0 overflow-hidden p-0",
           phone
@@ -53,7 +60,13 @@ export function ProjectSettingsDialog({
         )}
       >
         {/* Keyed: another project starts from its own values, on its first page. */}
-        <ProjectSettingsBody key={project.projectId} {...project} open={open} phone={phone} />
+        <ProjectSettingsBody
+          key={project.projectId}
+          {...project}
+          open={open}
+          phone={phone}
+          onClose={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -65,7 +78,11 @@ function ProjectSettingsBody({
   authoringTarget,
   open,
   phone,
-}: Omit<ProjectSettingsDialogProps, "onOpenChange"> & { phone: boolean }): ReactElement {
+  onClose,
+}: Omit<ProjectSettingsDialogProps, "onOpenChange"> & {
+  phone: boolean;
+  onClose: () => void;
+}): ReactElement {
   const { t } = useUiTranslation();
   const git = useProjectGit(projectId, open);
   const hasGit = git.hasGit === true;
@@ -134,6 +151,7 @@ function ProjectSettingsBody({
                     projectId={projectId}
                     open={open}
                     visible={page.id === active?.id}
+                    onClose={onClose}
                     hasGit={hasGit}
                     authoringTarget={authoringTarget}
                     state={state}

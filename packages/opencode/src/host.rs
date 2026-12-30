@@ -3,7 +3,7 @@
 
 use std::{path::Path, sync::Arc};
 
-use cadencr_agent_api::adapter::RuntimeSpawnConfig;
+use cadencr_agent_api::adapter::{ConversationHistorySource, RuntimeSpawnConfig};
 
 /// Read-only view of a 2.x session. No connection is needed for an ordinary turn.
 #[async_trait::async_trait]
@@ -20,6 +20,8 @@ pub struct Activity {
 }
 
 pub struct OpenCodeHost {
+    /// The sessions OpenCode saves, for the host to import.
+    pub conversation_history: Option<&'static dyn ConversationHistorySource>,
     pub child_session: fn(&RuntimeSpawnConfig) -> Option<cli_discovery::ChildSession>,
     pub database: fn() -> Option<Arc<dyn SessionDatabase>>,
     pub same_folder: fn(&Path, &Path) -> bool,
@@ -44,6 +46,7 @@ pub(crate) fn same_folder(left: &Path, right: &Path) -> bool {
 #[cfg(test)]
 #[linkme::distributed_slice(OPENCODE_HOSTS)]
 static TEST_HOST: OpenCodeHost = OpenCodeHost {
+    conversation_history: None,
     child_session: |_| None,
     database: || None,
     same_folder: |left, right| left == right,

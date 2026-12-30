@@ -76,14 +76,27 @@ Signing in to a provider happens in that provider's own CLI. CadencR never store
 
 When you add a project, a short dialog can set its color, icon, and worktree setup commands.
 
+If your agents already have conversations in that folder, CadencR says how many it found, during the first-run setup as well as in that dialog. All of them are ticked: leave out an agent, or choose one by one, then **Import**. Nothing is imported until you click, and the import goes on while you continue.
+
 ## Add and manage projects
 
 **Add project**, in the sidebar's Projects header, opens a folder or clones a repository from its URL. From a project's menu you can:
 
-- **Import existing sessions** from Claude Code, Codex, or OpenCode, to continue them in CadencR.
 - **Rename** the project and, if you like, its folder, or **move** the folder. Conversations and worktrees follow.
 - **Locate folder** when you moved it outside CadencR.
 - Open [**Project Settings**](../settings/#project-settings) for its color and icon, worktree commands, custom actions, language servers, and preferred machine.
+
+## Import existing conversations
+
+To continue in CadencR the conversations you had with an agent elsewhere, open [**Project Settings**](../settings/#project-settings) → **Conversations**.
+
+The page lists every agent with what it has for this project. An agent added by a plugin can be imported from only if its plugin supports it; otherwise the page says so. When an agent could not be read, the reason is shown with a **Retry** button.
+
+1. Find conversations by title or branch, or pick an agent to see only its own. They are grouped by where they ran: the project folder first, then each Git worktree with its branch.
+2. Tick the ones you want. **Select all** takes only what the filters show. What you imported before is hidden; a button above the list brings it back.
+3. Choose **Import**. You can close the settings meanwhile: a notification tells you when it is done, and the page keeps the result, with the reason for each conversation left out.
+
+A conversation that ran in a worktree is imported attached to that worktree. If the worktree no longer exists, the conversation is not offered.
 
 ## A practical daily loop
 

@@ -13,6 +13,7 @@ use async_trait::async_trait;
 use serde::Deserialize;
 
 use super::command_capture::{parse_message, run_provider_subcommand};
+use super::conversations::ConversationSupport;
 use super::host_integration::HostIntegrationCache;
 use super::installation::LocalExecutable;
 use super::managed::process_policy::ManagedCommandOutput;
@@ -28,9 +29,11 @@ const MAX_AVAILABLE_VERSIONS: usize = 100;
 pub struct PluginUpdater {
     executable: LocalExecutable,
     /// Re-read after a successful update: the new build may declare different
-    /// host conventions and list slash commands differently.
+    /// host conventions, list slash commands differently, and start or stop
+    /// supporting conversation import.
     host_integration: Arc<HostIntegrationCache>,
     slash_commands: Arc<SlashCommandCatalog>,
+    conversation_support: Arc<ConversationSupport>,
 }
 
 impl PluginUpdater {
@@ -38,11 +41,13 @@ impl PluginUpdater {
         executable: LocalExecutable,
         host_integration: Arc<HostIntegrationCache>,
         slash_commands: Arc<SlashCommandCatalog>,
+        conversation_support: Arc<ConversationSupport>,
     ) -> Self {
         Self {
             executable,
             host_integration,
             slash_commands,
+            conversation_support,
         }
     }
 
@@ -95,6 +100,7 @@ impl ProviderUpdater for PluginUpdater {
         if output.status.success() {
             self.host_integration.invalidate();
             self.slash_commands.invalidate().await;
+            self.conversation_support.invalidate().await;
             return Ok(message);
         }
         Err(UpdateError::failed(message.unwrap_or_else(|| {
@@ -190,6 +196,7 @@ mod tests {
                     "provider",
                 ),
             ),
+            std::sync::Arc::default(),
             std::sync::Arc::default(),
         )
     }

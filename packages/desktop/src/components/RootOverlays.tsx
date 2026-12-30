@@ -108,6 +108,8 @@ export const RootOverlays = memo(function RootOverlays({
         hasResidualWorktreeDirectory={cleanupAvailability.hasResidualWorktreeDirectory}
         showWorktreeRemoval={cleanupAvailability.showWorktreeRemoval}
         showBranchRemoval={cleanupAvailability.showBranchRemoval}
+        externalWorktree={cleanupAvailability.externalWorktree}
+        worktreeSharedWith={cleanupAvailability.worktreeSharedWith}
         onOpenChange={(open) => {
           if (!open) setConfirmAction(null);
         }}

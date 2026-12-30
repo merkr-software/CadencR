@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
+import { scrollParentOf } from "@/lib/scroll-parent";
 import type { PluginEntry } from "./plugin-entries";
 import type { Disclosure } from "./PluginCard";
 import { PluginEntryCard, type PluginPageControls } from "./PluginEntryCard";
@@ -45,14 +46,6 @@ export function PluginList({
       )}
     </div>
   );
-}
-
-/** The nearest ancestor that scrolls vertically. Read once, when the list mounts. */
-function scrollParentOf(node: HTMLElement): HTMLElement | null {
-  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) return parent;
-  }
-  return null;
 }
 
 /** Kept by the list, so a card scrolled out of it and back stays as the user left it. */

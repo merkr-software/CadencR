@@ -4,6 +4,7 @@ mod access;
 mod catalog;
 mod cli;
 mod config;
+mod conversations;
 mod events;
 mod guardrails;
 mod mcp_inventory;

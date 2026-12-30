@@ -12,9 +12,8 @@ use sqlx::SqlitePool;
 
 use crate::error::AppError;
 
-use super::models::ImportProvider;
 use super::refresh_diff::{append_new_messages, latest_message_time};
-use super::service::{load_provider_session, LoadedSession};
+use super::service::{read_transcript, HistoryProvider};
 
 /// Result of a refresh: how many provider events were appended, which session
 /// they landed in, and the message-id cursor just before the append.
@@ -25,10 +24,9 @@ pub struct RefreshOutcome {
     pub cursor: i64,
 }
 
-#[derive(Debug)]
 struct SessionRef {
     id: i64,
-    provider: ImportProvider,
+    provider: HistoryProvider,
     runtime_session_id: String,
     /// The feature's working directory — worktree-aware. Provider CLIs name their
     /// on-disk log directory after the cwd they ran in, so for a worktree-backed
@@ -53,28 +51,25 @@ pub async fn refresh_feature_from_provider(
 ) -> Result<RefreshOutcome, AppError> {
     let session = resolve_feature_session(read_pool, feature_id).await?;
 
-    let loaded = load_provider_session(
-        session.provider,
+    let transcript = read_transcript(
+        &session.provider,
+        session.profile.as_deref(),
         &session.cwd,
         &session.runtime_session_id,
-        session.profile.as_deref(),
     )
     .await?;
     let cursor = max_message_id(read_pool, session.id).await?;
-    let conv = match loaded {
-        LoadedSession::Found(conv) => conv,
-        // No on-disk conversation yet (or it has no messages) — nothing to sync.
-        LoadedSession::NotFound | LoadedSession::Empty => {
-            return Ok(RefreshOutcome {
-                added: 0,
-                session_db_id: session.id,
-                cursor,
-            })
-        }
+    // No saved conversation yet (or it has no messages) — nothing to sync.
+    let Some(transcript) = transcript else {
+        return Ok(RefreshOutcome {
+            added: 0,
+            session_db_id: session.id,
+            cursor,
+        });
     };
 
     let cutoff = latest_message_time(read_pool, session.id).await?;
-    let added = append_new_messages(write_pool, session.id, &conv, cutoff).await?;
+    let added = append_new_messages(write_pool, session.id, &transcript, cutoff).await?;
     Ok(RefreshOutcome {
         added,
         session_db_id: session.id,
@@ -95,7 +90,7 @@ async fn max_message_id(pool: &SqlitePool, session_id: i64) -> Result<i64, AppEr
 
 /// Resolve the feature's latest CLI-backed agent session — the one whose
 /// conversation the user sees and continues in the CLI. Rejects features with
-/// no syncable session, a running session, or an unknown provider.
+/// no syncable session, a running session, or a provider without history.
 /// `(id, runtime_provider, runtime_session_id, status, profile)` of a session.
 type FeatureSessionRow = (i64, Option<String>, Option<String>, String, Option<String>);
 
@@ -128,7 +123,7 @@ async fn resolve_feature_session(
 
     let provider = provider
         .as_deref()
-        .and_then(ImportProvider::from_id)
+        .and_then(HistoryProvider::find)
         .ok_or_else(|| {
             AppError::BadRequest("This provider doesn't support syncing from the CLI.".into())
         })?;
@@ -228,7 +223,7 @@ mod tests {
         let pool = pool_with_sessions().await;
         // Session exists but never bound a provider session id.
         add_session(&pool, 100, "claude_code", "", "paused").await;
-        let err = resolve_feature_session(&pool, 1779).await.unwrap_err();
+        let err = resolve_feature_session(&pool, 1779).await.err().unwrap();
         assert!(matches!(err, AppError::BadRequest(_)));
     }
 
@@ -236,7 +231,15 @@ mod tests {
     async fn rejects_running_session() {
         let pool = pool_with_sessions().await;
         add_session(&pool, 3290, "claude_code", "uuid-new", "running").await;
-        let err = resolve_feature_session(&pool, 1779).await.unwrap_err();
+        let err = resolve_feature_session(&pool, 1779).await.err().unwrap();
+        assert!(matches!(err, AppError::BadRequest(_)));
+    }
+
+    #[tokio::test]
+    async fn rejects_a_provider_that_saves_no_readable_conversation() {
+        let pool = pool_with_sessions().await;
+        add_session(&pool, 1, "no-such-provider", "id", "paused").await;
+        let err = resolve_feature_session(&pool, 1779).await.err().unwrap();
         assert!(matches!(err, AppError::BadRequest(_)));
     }
 }

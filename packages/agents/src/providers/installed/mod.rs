@@ -25,6 +25,7 @@
 pub mod adapter;
 mod assets;
 mod command_capture;
+mod conversations;
 pub mod descriptor;
 mod hooks;
 pub mod host_integration;
@@ -171,6 +172,7 @@ pub fn installed_registrations() -> Vec<RegisteredProvider> {
                 installation.executable().clone(),
                 adapter.host_integration(),
                 adapter.slash_commands(),
+                adapter.conversation_support(),
             );
             RegisteredProvider::new(
                 installation.provider_id().to_string(),

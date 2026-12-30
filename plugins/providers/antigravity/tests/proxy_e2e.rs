@@ -624,6 +624,7 @@ async fn host_integration_defers_native_cli_startup() {
     let integration: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert!(integration.get("prewarm").is_none());
     assert_eq!(integration["manualUpdateChecks"], true);
+    assert_eq!(integration["conversationHistory"], true);
 
     let log = fixture.directory.path().join("spawns");
     let mut command = fixture.command();
@@ -639,6 +640,297 @@ async fn host_integration_defers_native_cli_startup() {
     assert_eq!(options[2]["id"], "access");
     assert_eq!(options[2]["_meta"]["cadencr"]["role"], "access_mode");
     assert_eq!(integration["compactCommand"], "compact", "{integration}");
+}
+
+const SAVED: &str = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
+
+/// `agy`'s index and transcripts, in the shape agy 1.6.5 writes them.
+async fn save_conversations(fixture: &Fixture) {
+    use sqlx::ConnectOptions;
+
+    let data = fixture.home().join(".gemini/antigravity-cli");
+    let tree = fixture.directory.path().join("work tree");
+    std::fs::create_dir(&tree).unwrap();
+    std::os::unix::fs::symlink(&tree, fixture.directory.path().join("link")).unwrap();
+    let tree = tree.to_str().unwrap().replace(' ', "%20");
+    let transcript = |id: &str, records: &[Value]| {
+        let logs = data.join("brain").join(id).join(".system_generated/logs");
+        std::fs::create_dir_all(&logs).unwrap();
+        let lines: Vec<_> = records.iter().map(Value::to_string).collect();
+        std::fs::write(logs.join("transcript_full.jsonl"), lines.join("\n") + "\n").unwrap();
+    };
+    let step = |index: u64, kind: &str, source: &str, extra: Value| {
+        let mut record = json!({
+            "step_index": index, "type": kind, "source": source, "status": "DONE",
+            "created_at": format!("2026-01-02T03:04:{index:02}Z")
+        });
+        record
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        record
+    };
+    transcript(
+        SAVED,
+        &[
+            step(
+                0,
+                "USER_INPUT",
+                "USER_EXPLICIT",
+                json!({"content":
+                "<USER_REQUEST>\nRead </USER_REQUEST> twice\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: now.\n</ADDITIONAL_METADATA>\n<USER_SETTINGS_CHANGE>\nNew model\n</USER_SETTINGS_CHANGE>"}),
+            ),
+            step(
+                1,
+                "SYSTEM_MESSAGE",
+                "SYSTEM",
+                json!({"content": "A notice"}),
+            ),
+            step(
+                2,
+                "PLANNER_RESPONSE",
+                "MODEL",
+                json!({
+                    "model": "gemini-test-low", "thinking": "Two files", "content": "Reading.",
+                    "tool_calls": [
+                        {"name": "read_file", "args": {"Path": "/work/a.txt"}},
+                        {"name": "run_command", "args": {"CommandLine": "ls"}},
+                        {"name": "mcp_cadencr-project_project_get_settings", "args": {}},
+                        {"name": "native_only", "args": {"Key": 1}}
+                    ]
+                }),
+            ),
+            // The second call failed, the last one never got its result.
+            step(
+                4,
+                "GENERIC",
+                "MODEL",
+                json!({
+                    "status": "ERROR", "error": "denied",
+                    "content": "Created At: 2026-01-02T04:04:00+01:00\nCompleted At: 2026-01-02T04:04:01+01:00\nEncountered error in step execution: denied"
+                }),
+            ),
+            step(
+                3,
+                "GENERIC",
+                "MODEL",
+                json!({
+                    "content": "Created At: 2026-01-02T04:04:00+01:00\nCompleted At: 2026-01-02T04:04:01+01:00\nCreated At: 2026-01-02T04:04:00+01:00\nCompleted At: 2026-01-02T04:04:01+01:00\nCreated At: is in the file"
+                }),
+            ),
+            step(
+                5,
+                "GENERIC",
+                "MODEL",
+                json!({"content": "Created At: 2026-01-02T04:04:00+01:00\n{}"}),
+            ),
+            step(
+                6,
+                "USER_INPUT",
+                "USER_EXPLICIT",
+                json!({"content": "Go on"}),
+            ),
+            step(
+                7,
+                "PLANNER_RESPONSE",
+                "MODEL",
+                json!({"model": "gemini-test-high", "content": "Done."}),
+            ),
+        ],
+    );
+    let id = |digit: &str| SAVED.replace('a', digit);
+    let prompt = step(
+        0,
+        "USER_INPUT",
+        "USER_EXPLICIT",
+        json!({"content": "Hello"}),
+    );
+    for digit in ["b", "c", "e"] {
+        transcript(&id(digit), std::slice::from_ref(&prompt));
+    }
+    transcript(&id("f"), &[json!("another format")]);
+
+    let mut index = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(data.join("conversation_summaries.db"))
+        .create_if_missing(true)
+        .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+        .connect()
+        .await
+        .unwrap();
+    sqlx::raw_sql(
+        "CREATE TABLE conversation_summaries (conversation_id text, title text, preview text,
+         step_count integer, last_modified_time datetime, workspace_uris text,
+         parent_conversation_id text, nesting_depth integer, non_top_level numeric,
+         spawner_conversation_id text)",
+    )
+    .execute(&mut index)
+    .await
+    .unwrap();
+    // A subagent, another folder, an empty one, one without a known
+    // transcript format, and one without a transcript.
+    for (id, title, folder, steps, parent) in [
+        (SAVED.to_owned(), "Two files", "/work", 8, ""),
+        (id("b"), "Subagent", "/work", 1, SAVED),
+        (id("c"), "Elsewhere", "/work/nested", 1, ""),
+        (id("d"), "Empty", "/work", 0, ""),
+        (id("f"), "Unknown format", "/work", 1, ""),
+        (id("9"), "Deleted", "/work", 1, ""),
+        (id("e"), "", &tree, 1, ""),
+    ] {
+        sqlx::query("INSERT INTO conversation_summaries VALUES (?, ?, 'A preview', ?, '2026-01-03 00:00:00+00:00', ?, ?, 0, ?, ?)")
+            .bind(id)
+            .bind(title)
+            .bind(steps)
+            .bind(json!([format!("file://{folder}")]).to_string())
+            .bind(parent)
+            .bind(!parent.is_empty())
+            .bind(parent)
+            .execute(&mut index)
+            .await
+            .unwrap();
+    }
+    sqlx::Connection::close(index).await.unwrap();
+}
+
+async fn conversations(fixture: &Fixture, args: &[&str]) -> Output {
+    let (action, rest) = args.split_first().unwrap();
+    fixture
+        .command()
+        // Neither command needs an installed CLI.
+        .env("CADENCR_ANTIGRAVITY_COMMAND", "/nonexistent/agy")
+        .args([
+            "conversations",
+            action,
+            "--format",
+            "cadencr-conversations-v1",
+        ])
+        .args(rest)
+        .output()
+        .await
+        .unwrap()
+}
+
+fn json_lines(output: &Output) -> Vec<Value> {
+    assert!(output.status.success(), "{:?}", output.stderr);
+    String::from_utf8(output.stdout.clone())
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn saved_conversations_are_listed_by_folder_without_the_cli() {
+    let fixture = Fixture::new("normal");
+    let empty = conversations(&fixture, &["list", "--cwd", "/work"]).await;
+    assert_eq!(json_lines(&empty), [json!([])]);
+
+    save_conversations(&fixture).await;
+    let link = format!("{}/link", fixture.cwd());
+    let output = conversations(&fixture, &["list", "--cwd", "/work", "--cwd", &link]).await;
+    let mut listed = json_lines(&output).remove(0);
+    listed
+        .as_array_mut()
+        .unwrap()
+        .sort_by_key(|conversation| conversation["session_id"].to_string());
+    assert_eq!(
+        listed,
+        json!([
+            {
+                "session_id": SAVED, "cwd": "/work", "title": "Two files", "model": "gemini-test",
+                "started_at": "2026-01-02T03:04:00Z", "updated_at": "2026-01-02T03:04:07Z"
+            },
+            {
+                "session_id": SAVED.replace('a', "e"), "cwd": format!("{}/work tree", fixture.cwd()), "title": "A preview",
+                "started_at": "2026-01-02T03:04:00Z", "updated_at": "2026-01-02T03:04:00Z"
+            }
+        ])
+    );
+    let diagnostics = String::from_utf8(output.stderr).unwrap();
+    for skipped in ["f", "9"] {
+        assert!(
+            diagnostics.contains(&SAVED.replace('a', skipped)),
+            "{diagnostics}"
+        );
+    }
+    let data = fixture.home().join(".gemini/antigravity-cli");
+    let linked = SAVED.replace('a', "e");
+    let read = conversations(&fixture, &["read", "--cwd", &link, "--session", &linked]).await;
+    assert_eq!(json_lines(&read)[0]["content"], "Hello");
+    for created in ["-wal", "-shm"] {
+        assert!(!data
+            .join(format!("conversation_summaries.db{created}"))
+            .exists());
+    }
+}
+
+#[tokio::test]
+async fn a_saved_conversation_reads_as_it_showed_live() {
+    let fixture = Fixture::new("normal");
+    save_conversations(&fixture).await;
+    let read = |cwd: &'static str, id: String| {
+        let fixture = &fixture;
+        async move { conversations(fixture, &["read", "--cwd", cwd, "--session", &id]).await }
+    };
+    let messages = json_lines(&read("/work", SAVED.into()).await);
+    let shown: Vec<_> = messages
+        .iter()
+        .map(|message| {
+            // The order of an input's keys carries no meaning.
+            let content = match message["kind"].as_str() {
+                Some("tool_use") => {
+                    serde_json::from_str(message["content"].as_str().unwrap()).unwrap()
+                }
+                _ => message["content"].clone(),
+            };
+            json!([
+                message["role"],
+                message["kind"],
+                message["tool_name"],
+                content
+            ])
+        })
+        .collect();
+    let expected = [
+        json!(["user", "text", null, "Read </USER_REQUEST> twice"]),
+        json!(["assistant", "thinking", null, "Two files"]),
+        json!(["assistant", "text", null, "Reading."]),
+        json!(["assistant", "tool_use", "Read", {"Path": "/work/a.txt", "file_path": "/work/a.txt"}]),
+        json!(["assistant", "tool_use", "Bash", {"CommandLine": "ls", "command": "ls"}]),
+        json!(["assistant", "tool_use", "mcp__cadencr-project__project_get_settings",
+            {"server": "cadencr-project", "tool": "project_get_settings", "arguments": {}}]),
+        json!(["assistant", "tool_use", "native_only", {"Key": 1}]),
+        json!(["assistant", "tool_result", null, "denied"]),
+        json!([
+            "assistant",
+            "tool_result",
+            null,
+            "Created At: is in the file"
+        ]),
+        json!(["assistant", "tool_result", null, "{}"]),
+        json!(["user", "text", null, "Go on"]),
+        json!(["assistant", "text", null, "Done."]),
+    ];
+    assert_eq!(shown, expected);
+    let id = |index: usize| messages[index]["tool_use_id"].as_str().unwrap();
+    assert_eq!((id(7), id(8), id(9)), (id(4), id(3), id(5)));
+    assert_eq!(messages[1]["model"], "gemini-test");
+    assert_eq!(messages[11]["created_at"], "2026-01-02T03:04:07Z");
+
+    for (cwd, id) in [
+        ("/elsewhere", SAVED.to_owned()),
+        ("/work", SAVED.replace('a', "b")),
+        ("/work", "../../../secret".into()),
+    ] {
+        assert_eq!(
+            json_lines(&read(cwd, id).await),
+            [json!({"not_found": true})]
+        );
+    }
+    let unknown = read("/work", SAVED.replace('a', "f")).await;
+    assert!(!unknown.status.success());
+    let failure = String::from_utf8(unknown.stdout).unwrap();
+    assert!(failure.contains("unknown format"), "{failure}");
 }
 
 #[tokio::test]

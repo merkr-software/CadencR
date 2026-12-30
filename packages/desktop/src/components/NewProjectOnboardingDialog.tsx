@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ProjectColorField } from "@/components/settings/ProjectColorField";
 import { ProjectIconField } from "@/components/settings/ProjectIconField";
+import { FoundConversations } from "@/components/import/FoundConversations";
 import { SettingsCard } from "@/components/settings/SettingsCard";
 import { WorktreeSetupFields } from "@/components/settings/WorktreeSetupFields";
 import { useProjectOnboardingDismissed } from "@/lib/project-onboarding";
@@ -31,11 +32,14 @@ export function NewProjectOnboardingDialog({
   projectName,
   open,
   onOpenChange,
+  offersImport = true,
 }: {
   projectId: number;
   projectName: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Off where the screen behind already offers the conversations found. */
+  offersImport?: boolean;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
   const git = useProjectGit(projectId, open);
@@ -63,6 +67,7 @@ export function NewProjectOnboardingDialog({
         </DialogHeader>
 
         <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-6 py-6">
+          {offersImport ? <FoundConversations projectId={projectId} /> : null}
           <ProjectColorField
             resetKeyPrefix={String(projectId)}
             color={settings.color}

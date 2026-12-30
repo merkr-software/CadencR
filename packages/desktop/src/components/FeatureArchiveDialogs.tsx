@@ -43,6 +43,8 @@ export const FeatureArchiveDialogs = memo(function FeatureArchiveDialogs({
         hasResidualWorktreeDirectory={confirmation.cleanup.hasResidualWorktreeDirectory}
         showWorktreeRemoval={confirmation.cleanup.showWorktreeRemoval}
         showBranchRemoval={confirmation.cleanup.showBranchRemoval}
+        externalWorktree={confirmation.cleanup.externalWorktree}
+        worktreeSharedWith={confirmation.cleanup.worktreeSharedWith}
         onOpenChange={onOpenChange}
         onArchive={onArchive}
       />

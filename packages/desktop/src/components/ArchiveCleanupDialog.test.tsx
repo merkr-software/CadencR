@@ -69,6 +69,36 @@ describe("ArchiveCleanupDialog", () => {
     );
   });
 
+  it("asks before removing a worktree the user made outside Cadencr", async () => {
+    mockGetCleanup.mockReturnValue({
+      data: status({
+        cleanup: {
+          worktree: {
+            status: "blocked",
+            reason: "external_worktree",
+            message: "This worktree was created outside Cadencr",
+          },
+        },
+      }),
+      isLoading: false,
+      error: null,
+    });
+    const user = userEvent.setup();
+    render(<ArchiveCleanupDialog />);
+
+    await user.click(screen.getByRole("button", { name: "Remove worktree anyway…" }));
+    expect(mockRetry).not.toHaveBeenCalled();
+    expect(screen.getByText("Remove a worktree created outside Cadencr?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove worktree anyway" }));
+
+    await waitFor(() =>
+      expect(mockRetry).toHaveBeenCalledExactlyOnceWith({
+        id: 7,
+        data: { force_remove_worktree: true },
+      }),
+    );
+  });
+
   it("lists the destroy commands before the worktree and goes past their failure in one click", async () => {
     mockGetCleanup.mockReturnValue({
       data: status({

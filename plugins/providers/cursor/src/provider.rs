@@ -1,5 +1,5 @@
 //! The SDK command contract (`models`, `run`, `version`, `updates`, `update`,
-//! `host-integration`, `slash-commands`).
+//! `host-integration`, `slash-commands`, `conversations`).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -7,12 +7,14 @@ use std::process::ExitCode;
 
 use agent_client_protocol::schema::v1::SessionConfigOption;
 use cadencr_provider_sdk::{
-    CadencrProvider, HostIntegration, ProviderError, SlashCommand, UpdateReport,
+    CadencrProvider, ConversationHistory, HostIntegration, ProviderError, SlashCommand,
+    UpdateReport,
 };
 
 use crate::access::AccessMode;
 use crate::cli::models::{catalog_entries, default_model_id, list_models, model_select_option};
 use crate::cli::{binary, block_on, updates};
+use crate::conversations::CursorHistory;
 use crate::host_integration::cursor_host_integration;
 use crate::modes;
 use crate::proxy::{self, Launch};
@@ -80,5 +82,10 @@ impl CadencrProvider for CursorProvider {
             .filter(|home| !home.is_empty())
             .map(PathBuf::from);
         Ok(Some(cursor_slash_commands(cwd, home.as_deref())))
+    }
+
+    /// Reads Cursor's files: never starts `agent` (see `conversations.rs`).
+    fn conversation_history(&self) -> Option<&dyn ConversationHistory> {
+        Some(&CursorHistory)
     }
 }

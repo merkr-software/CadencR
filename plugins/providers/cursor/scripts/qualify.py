@@ -92,6 +92,10 @@ def exercise(binary, fixture, version, scratch):
     integration = json.loads(command("host-integration", "--format", "cadencr-host-integration-v1"))
     check(".cursor/rules" in integration["worktreeConfigPaths"], "worktree integration missing")
     check(integration["excludeLauncherPorts"] is True, "launcher ports must be excluded")
+    check(integration["conversationHistory"] is True, "conversation import missing")
+    saved = json.loads(command("conversations", "list", "--format", "cadencr-conversations-v1",
+                               "--cwd", str(scratch)))
+    check(saved == [], "a machine without Cursor conversations must list none")
     host = Host(binary, env, scratch)
     try:
         initialized = host.request("initialize", {"protocolVersion": 1, "clientCapabilities": {}})

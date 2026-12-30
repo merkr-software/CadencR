@@ -13,9 +13,9 @@ use std::collections::HashMap;
 use serde_json::Value;
 use sqlx::{Row, SqlitePool};
 
-use super::{derived_title, int_timestamp_field};
+use super::{int_timestamp_field, Messages};
 use crate::error::AppError;
-use crate::imports::types::{ImportedConversation, ImportedMessage};
+use crate::imports::types::ImportedMessage;
 
 pub(super) async fn has_table(pool: &SqlitePool, table: &str) -> Result<bool, AppError> {
     let found = sqlx::query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
@@ -25,61 +25,23 @@ pub(super) async fn has_table(pool: &SqlitePool, table: &str) -> Result<bool, Ap
     Ok(found.is_some())
 }
 
-pub(super) async fn list_conversations(
-    pool: &SqlitePool,
-    project_path: &str,
-) -> Result<Vec<ImportedConversation>, AppError> {
-    let sessions = sqlx::query(
-        "SELECT id, title, model, time_created, time_updated
-         FROM session_v2
-         WHERE directory = ? AND parent_id IS NULL",
-    )
-    .bind(project_path)
-    .fetch_all(pool)
-    .await?;
-    let part_rows = has_table(pool, "session_part").await?;
-    let mut out = Vec::with_capacity(sessions.len());
-    for session in sessions {
-        let source_session_id: String = session.try_get("id")?;
-        let title: Option<String> = session.try_get("title")?;
-        let model: Option<String> = session.try_get("model")?;
-        let started_at = int_timestamp_field(&session, "time_created");
-        let modified_at = int_timestamp_field(&session, "time_updated").or(started_at.clone());
-        let messages = load_messages(pool, &source_session_id, part_rows).await?;
-        if messages.is_empty() {
-            continue;
-        }
-        let title = title
-            .filter(|title| !title.trim().is_empty())
-            .unwrap_or_else(|| derived_title(&messages, &source_session_id));
-        let model = model.and_then(|raw| session_model(&raw, &source_session_id));
-        out.push(ImportedConversation {
-            source_session_id,
-            title,
-            model,
-            started_at,
-            modified_at,
-            messages,
-        });
-    }
-    Ok(out)
-}
-
-async fn load_messages(
+pub(super) async fn load_messages(
     pool: &SqlitePool,
     session_id: &str,
-    part_rows: bool,
+    which: Messages,
 ) -> Result<Vec<ImportedMessage>, AppError> {
     let rows = sqlx::query(
         "SELECT id, type, time_created, data
          FROM session_message
-         WHERE session_id = ? AND type IN ('user', 'assistant')
-         ORDER BY seq ASC, id ASC",
+         WHERE session_id = ?1 AND (type = 'user' OR (?2 < 0 AND type = 'assistant'))
+         ORDER BY seq ASC, id ASC
+         LIMIT ?2",
     )
     .bind(session_id)
+    .bind(which.limit())
     .fetch_all(pool)
     .await?;
-    let mut parts = if part_rows {
+    let mut parts = if which == Messages::All && has_table(pool, "session_part").await? {
         load_parts(pool, session_id).await?
     } else {
         HashMap::new()
@@ -137,7 +99,7 @@ fn parse_json(raw: &str, session_id: &str) -> Option<Value> {
     }
 }
 
-fn session_model(raw: &str, session_id: &str) -> Option<String> {
+pub(super) fn session_model(raw: &str, session_id: &str) -> Option<String> {
     model_ref(&parse_json(raw, session_id)?)
 }
 

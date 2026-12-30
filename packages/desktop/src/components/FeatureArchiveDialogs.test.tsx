@@ -34,6 +34,8 @@ describe("FeatureArchiveDialogs", () => {
             hasResidualWorktreeDirectory: false,
             showWorktreeRemoval: false,
             showBranchRemoval: false,
+            externalWorktree: false,
+            worktreeSharedWith: [],
           },
         }}
         onClose={onClose}

@@ -239,6 +239,7 @@ async fn removing_the_worktree_keeps_the_branch_known_for_its_own_deletion() {
     )
     .await;
     set_feature_setting(&server, "worktree_branch", "feature/archive-cleanup").await;
+    set_feature_setting(&server, "worktree_mode", "new").await;
 
     let response = server
         .client

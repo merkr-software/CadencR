@@ -37,7 +37,7 @@ impl TodoBoard {
                     .find(|kept| kept.get("id").and_then(Value::as_str) == Some(id))
             });
             match known {
-                Some(kept) => *kept = todo.clone(),
+                Some(kept) => merge_todo(kept, todo),
                 None => self.0.push(todo.clone()),
             }
         }
@@ -59,6 +59,14 @@ impl TodoBoard {
                 input["todos"] = Value::Array(normalized_todos(&merged));
             }
         }
+    }
+}
+
+/// A model's own call may name only what changes, such as the status.
+fn merge_todo(kept: &mut Value, todo: &Value) {
+    match (kept.as_object_mut(), todo.as_object()) {
+        (Some(kept), Some(changes)) => kept.extend(changes.clone()),
+        _ => *kept = todo.clone(),
     }
 }
 

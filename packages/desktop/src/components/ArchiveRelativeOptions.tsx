@@ -18,6 +18,8 @@ interface ArchiveRelativeOptionsProps {
 
 export interface ArchiveRelativeOptionsState {
   selection: ArchiveRelativeSelection;
+  /** The conversations archived along with this one. */
+  selectedIds: readonly number[];
   isPending: boolean;
   content: ReactElement;
   toggleParent: () => void;
@@ -42,6 +44,13 @@ export function useArchiveRelativeOptions({
 
   const parentCount = query.data?.parent_ids.length ?? 0;
   const descendantCount = query.data?.descendant_ids.length ?? 0;
+  const selectedIds = useMemo(
+    () => [
+      ...(includeParent ? (query.data?.parent_ids ?? []) : []),
+      ...(includeDescendants ? (query.data?.descendant_ids ?? []) : []),
+    ],
+    [includeDescendants, includeParent, query.data],
+  );
   const canToggle = !disabled && !query.isFetching && query.error == null;
   const toggleParent = useCallback((): void => {
     if (canToggle && parentCount > 0) setIncludeParent((selected) => !selected);
@@ -86,6 +95,7 @@ export function useArchiveRelativeOptions({
         include_parent: includeParent && parentCount > 0,
         include_descendants: includeDescendants && descendantCount > 0,
       },
+      selectedIds,
       isPending: query.isFetching || query.error != null,
       content,
       toggleParent,
@@ -99,6 +109,7 @@ export function useArchiveRelativeOptions({
       parentCount,
       query.error,
       query.isFetching,
+      selectedIds,
       toggleDescendants,
       toggleParent,
     ],

@@ -78,6 +78,17 @@ async fn steering_supported(binary: &Path, cwd: &Path) -> bool {
     }
 }
 
+/// The value of the ACP model selector for a model `agy` recorded with its
+/// thinking level: `gemini-helium-low` is the `low` level of `gemini-helium`.
+/// Only a family published with one level keeps its full ID in the selector,
+/// which `agy models` alone could tell.
+pub fn selector_id(recorded: &str) -> &str {
+    match recorded.rsplit_once('-') {
+        Some((base, level)) if !base.is_empty() && EFFORT_LEVELS.contains(&level) => base,
+        _ => recorded,
+    }
+}
+
 fn parse(stdout: &str) -> Vec<SessionConfigSelectOption> {
     let mut seen = HashSet::new();
     let rows: Vec<_> = stdout

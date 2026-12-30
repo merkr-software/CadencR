@@ -13,11 +13,11 @@ use cadencr_agent_api::adapter::catalog::{
     ProviderStatus,
 };
 use cadencr_agent_api::adapter::{
-    static_config_paths, AgentRuntimeAdapter, AgentRuntimeSession, QuotaSource,
-    ResolvedRuntimeProfile, RuntimeCapabilities, RuntimeError, RuntimeEvent, RuntimePermissionMode,
-    RuntimePermissionResponseRoute, RuntimePromptCommandPlacement, RuntimePromptCommandPolicy,
-    RuntimeSkillReferenceTrigger, RuntimeSlashCommand, RuntimeSpawnConfig,
-    RuntimeUserShellStrategy, SessionBranching,
+    static_config_paths, AgentRuntimeAdapter, AgentRuntimeSession, ConversationHistorySource,
+    QuotaSource, ResolvedRuntimeProfile, RuntimeCapabilities, RuntimeError, RuntimeEvent,
+    RuntimePermissionMode, RuntimePermissionResponseRoute, RuntimePromptCommandPlacement,
+    RuntimePromptCommandPolicy, RuntimeSkillReferenceTrigger, RuntimeSlashCommand,
+    RuntimeSpawnConfig, RuntimeUserShellStrategy, SessionBranching,
 };
 
 #[async_trait]
@@ -72,6 +72,10 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
 
     fn session_branching(&self) -> Option<&dyn SessionBranching> {
         Some(self)
+    }
+
+    fn conversation_history(&self) -> Option<&dyn ConversationHistorySource> {
+        self.host.conversation_history
     }
 
     fn quota(&self) -> Option<&dyn QuotaSource> {

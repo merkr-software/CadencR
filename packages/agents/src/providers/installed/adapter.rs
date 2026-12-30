@@ -6,6 +6,7 @@
 
 mod capabilities;
 mod catalog;
+mod history;
 mod spawn;
 
 use catalog::{default_cwd, discover_cached, with_installation_icon};
@@ -19,13 +20,14 @@ use serde_json::Value;
 
 use crate::acp::runtime::permission_events::parse_acp_permission_request;
 use crate::adapter::{
-    AgentRuntimeAdapter, AgentRuntimeSession, CatalogSnapshot, QuotaSource, RuntimeCapabilities,
-    RuntimeCompactionStrategy, RuntimeError, RuntimePermissionRequest, RuntimePromptAttachment,
-    RuntimeSlashCommand, RuntimeSpawnConfig,
+    AgentRuntimeAdapter, AgentRuntimeSession, CatalogSnapshot, ConversationHistorySource,
+    QuotaSource, RuntimeCapabilities, RuntimeCompactionStrategy, RuntimeError,
+    RuntimePermissionRequest, RuntimePromptAttachment, RuntimeSlashCommand, RuntimeSpawnConfig,
 };
 use crate::catalog_cache::{CatalogProvider, LiveCatalogCache};
 use crate::runtime::{ProviderCatalogEntry, ProviderResumeCommand};
 
+use super::conversations::ConversationSupport;
 use super::host_integration::HostIntegrationCache;
 use super::installation::{HostInstallation, LocalExecutable};
 use super::model_discovery::DiscoveredModels;
@@ -40,6 +42,7 @@ pub struct GenericAcpAdapter {
     requested_catalog: InstalledCatalogCache,
     host_integration: Arc<HostIntegrationCache>,
     slash_commands: Arc<SlashCommandCatalog>,
+    conversation_support: Arc<ConversationSupport>,
 }
 
 impl GenericAcpAdapter {
@@ -97,6 +100,7 @@ impl GenericAcpAdapter {
             requested_catalog,
             host_integration,
             slash_commands: Arc::default(),
+            conversation_support: Arc::default(),
         }
     }
 
@@ -109,6 +113,11 @@ impl GenericAcpAdapter {
     /// session's hooks (`available_commands_update` snapshots).
     pub fn slash_commands(&self) -> Arc<SlashCommandCatalog> {
         Arc::clone(&self.slash_commands)
+    }
+
+    /// Shared with the connector updater, which invalidates it after an update.
+    pub fn conversation_support(&self) -> Arc<ConversationSupport> {
+        Arc::clone(&self.conversation_support)
     }
 }
 
@@ -231,6 +240,10 @@ impl AgentRuntimeAdapter for GenericAcpAdapter {
     }
 
     fn quota(&self) -> Option<&dyn QuotaSource> {
+        Some(self)
+    }
+
+    fn conversation_history(&self) -> Option<&dyn ConversationHistorySource> {
         Some(self)
     }
 

@@ -40,6 +40,8 @@ can run account and version checks automatically.
   `agy conversations clean --yes <id>`. Cleanup only concerns saved history.
   Continuing an existing session can also start the CLI. After **Send**,
   **Stop** during startup can interrupt the turn after prompt delivery.
+- **Importing conversations** does not start `agy`. The connector reads its
+  saved history, see [Conversation import](#conversation-import).
 - **Check for updates** and **Update** are explicit actions. The connector
   opts out of periodic version checks.
 
@@ -214,6 +216,33 @@ passes `--add-dir <dir>` for the enclosing common Git directory to `agy acp` so
 Git operations work inside Antigravity's sandbox without needing sandbox bypass
 approvals. Incomplete or unrelated Git-shaped directories, `/`, top-level OS
 roots, `$HOME`, and ancestors of `$HOME` are never added.
+
+## Conversation import
+
+A CadencR version that imports conversations from provider plugins can offer
+those `agy` saved for a project. The connector reads them from
+`~/.gemini/antigravity-cli`, without starting `agy` or sending a prompt:
+
+| Command                                          | Reads                                                                                               |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `conversations list --cwd <path>...`             | `conversation_summaries.db`, plus the first and last records of each transcript for dates and model |
+| `conversations read --cwd <path> --session <id>` | `brain/<id>/.system_generated/logs/transcript_full.jsonl`                                           |
+
+Both also take `--format cadencr-conversations-v1`. The database is opened
+read-only and can be read while `agy` runs.
+
+- The list follows `session/list` of `agy acp`: conversations whose first
+  workspace is that folder, not one inside it, without subagents, empty conversations and
+  `agy -p` runs.
+- A conversation whose transcript is missing or unreadable is skipped, and
+  the reason is written to the connector's diagnostics.
+- Prompts are shown without the context `agy` adds to them, and tools have the
+  names and inputs of a live session. A call without a saved result stays a
+  call. Images and system notices are not imported.
+- The listed ID reopens the conversation in CadencR and with
+  `agy --conversation <session-id>`.
+
+The format was checked with `agy` `1.6.5`.
 
 ## Build and test
 

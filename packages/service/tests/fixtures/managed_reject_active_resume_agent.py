@@ -116,6 +116,16 @@ def main():
     if command == "models":
         print(json.dumps(MODEL_OPTIONS))
         return
+    if command == "host-integration" and "--conversations" in sys.argv:
+        print(json.dumps({"conversationHistory": True}))
+        return
+    if command == "conversations" and "--conversations-missing" not in sys.argv:
+        if sys.argv[2] == "list":
+            print("[]")
+        else:
+            missing = "--conversations-invalid" not in sys.argv
+            print(json.dumps({"not_found": missing}))
+        return
     if command == "run":
         state_index = sys.argv.index("--state")
         forbidden_index = sys.argv.index("--forbidden")
