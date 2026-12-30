@@ -11,6 +11,7 @@ import {
   formatTokens,
   statusReasonLabel,
   subagentElapsedMs,
+  subagentStatusLabel,
   subagentStatusSentence,
   type SubagentView,
 } from "@/lib/subagents/subagent-presentation";
@@ -273,7 +274,7 @@ function metaItems(view: SubagentView, actionCount: number | null, t: UiTranslat
     });
   }
   const reason = view.status === "running" ? null : statusReasonLabel(view.statusReason, t);
-  if (view.status === "failed" || (view.status === "stopped" && reason)) {
+  if (view.status === "failed" || view.status === "stopped") {
     items.push({
       key: "reason",
       node: (
@@ -289,7 +290,7 @@ function metaItems(view: SubagentView, actionCount: number | null, t: UiTranslat
                   reason,
                 })
               : t("conversation.subagentCardParts.failed", "Failed")
-            : reason}
+            : (reason ?? subagentStatusLabel(view.status, t))}
         </span>
       ),
     });

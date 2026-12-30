@@ -26,7 +26,7 @@ use super::task_events::TaskEvent;
 use super::ClaudeSubagentState;
 use crate::goal::SYNTHETIC_MODEL;
 use crate::prompt_receipts::ClaudePromptReceipts;
-use cadencr_agent_api::adapter::RuntimeEvent;
+use cadencr_agent_api::adapter::{RuntimeEvent, RuntimeTurnStartedSource};
 
 const CHILD_PARENT_PREFIX: &str = "forked-command-";
 
@@ -43,7 +43,7 @@ pub(super) struct TypedFork {
 impl ClaudeSubagentState {
     /// Tie `msg` to the typed fork it belongs to, and return what the CLI left
     /// out before it: the call that starts the fork, after the receipt of the
-    /// prompt that typed it, or the fork's result.
+    /// prompt that typed it and the start of its turn, or the fork's result.
     pub(in super::super) async fn typed_fork_events_before(
         &mut self,
         msg: &mut SdkMessage,
@@ -56,8 +56,15 @@ impl ClaudeSubagentState {
             .typed_fork
             .as_ref()
             .and_then(|fork| prompt_receipts.acknowledge_command(&fork.skill));
+        let turn_start = self.typed_fork.as_ref().map(|_| {
+            let session_id = msg.session_id().map(ToOwned::to_owned);
+            let source = RuntimeTurnStartedSource::ProviderActivity;
+            RuntimeEvent::turn_started_signal(session_id, source, None)
+        });
         let missing = self.normalize(SdkMessage::from_raw(missing)).await;
-        receipt.into_iter().chain([missing]).collect()
+        (receipt.into_iter().chain(turn_start))
+            .chain([missing])
+            .collect()
     }
 
     fn missing_message_before(&mut self, msg: &mut SdkMessage) -> Option<Value> {
@@ -183,7 +190,8 @@ mod tests {
     use super::super::test_support::{capture, patches, replay, statuses};
     use super::super::ClaudeSubagentState;
     use cadencr_agent_api::adapter::{
-        RuntimeContentBlock, RuntimeEvent, RuntimeSubagentStatus, RuntimeUserContentBlock,
+        RuntimeContentBlock, RuntimeEvent, RuntimeSubagentStatus, RuntimeTurnStartedSource,
+        RuntimeUserContentBlock,
     };
 
     fn skill_calls(events: &[RuntimeEvent]) -> Vec<(String, Value)> {
@@ -239,10 +247,14 @@ mod tests {
         let events = replay(capture!("typed_skill_fork")).await;
 
         assert_eq!(
-            skill_calls(&events[..1]),
+            events[0].turn_started_source(),
+            Some(RuntimeTurnStartedSource::ProviderActivity)
+        );
+        assert_eq!(
+            skill_calls(&events[1..2]),
             [(carrier.to_string(), json!({ "skill": "fork-report" }))]
         );
-        let started = &events[1].subagent_updates()[0].patch;
+        let started = &events[2].subagent_updates()[0].patch;
         assert_eq!(started.status, Some(RuntimeSubagentStatus::Running));
         assert_eq!(started.agent_name.as_deref(), Some("fork-report"));
         assert_eq!(
@@ -273,10 +285,12 @@ mod tests {
     async fn a_typed_fork_that_fails_is_failed() {
         let carrier = "typed-skill-a14e8a68eeaa83aeb";
         let events = replay(capture!("typed_skill_fork_failed")).await;
-        assert_eq!(
-            statuses(&patches(&events, carrier)).last(),
-            Some(&RuntimeSubagentStatus::Failed)
-        );
+        let end = patches(&events, carrier)
+            .into_iter()
+            .rfind(|patch| patch.status.is_some())
+            .unwrap();
+        assert_eq!(end.status, Some(RuntimeSubagentStatus::Failed));
+        assert_eq!(end.status_reason, None, "the CLI gave none");
         assert_eq!(results(&events, carrier).len(), 1);
     }
 
@@ -327,7 +341,7 @@ mod tests {
         let mut state = ClaudeSubagentState::default();
         let mut start = SdkMessage::from_raw(capture!("typed_skill_fork").remove(0));
         let events = state.typed_fork_events_before(&mut start, &receipts).await;
-        assert_eq!(events.len(), 2);
+        assert_eq!(events.len(), 3);
         assert_eq!(events[0].prompt_received_client_message_id(), Some("typed"));
         assert!(receipts.waiting_wire_uuid("other").is_some());
         assert!(receipts.waiting_wire_uuid("queued").is_some());
@@ -365,7 +379,7 @@ mod tests {
             let events = replay([task(other.clone())]).await;
             assert_eq!(events.len(), 1, "{other}");
         }
-        assert_eq!(replay([task(json!({}))]).await.len(), 2);
+        assert_eq!(replay([task(json!({}))]).await.len(), 3);
     }
 
     #[tokio::test]

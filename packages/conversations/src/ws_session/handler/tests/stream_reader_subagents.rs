@@ -2,6 +2,7 @@
 //! a reader's own sub-agents stop when its runtime goes away, however it went,
 //! and a previous runtime's leftovers never complete with a newer turn.
 
+use super::stream_reader::persisted_stream_outcome;
 use super::support::*;
 
 use cadencr_agents::adapter::{RuntimeSubagentPatch, RuntimeSubagentStatus, RuntimeSubagentUpdate};
@@ -187,6 +188,47 @@ async fn sub_agents_settle_before_the_stream_end_is_announced() {
         .unwrap()
         .unwrap();
     assert_eq!(run.status, SubagentRunStatus::Stopped);
+}
+
+/// A skill the user typed runs in a sub-agent before the agent writes a word.
+#[tokio::test]
+async fn a_runtime_that_ends_under_a_turn_of_sub_agents_only_is_reported() {
+    let app_state = make_test_app_state().await;
+    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+    let (ws_tx, mut ws_rx) = mpsc::unbounded_channel();
+    let session_id = 707;
+    insert_running_session(&app_state, session_id, 1).await;
+
+    let started = RuntimeEvent::turn_started_signal(
+        None,
+        cadencr_agents::adapter::RuntimeTurnStartedSource::ProviderActivity,
+        None,
+    );
+    let agent = launch("toolu_1", false).with_background_agent(Some(
+        cadencr_agents::adapter::BackgroundAgentSignal::Started {
+            agent_id: "a1".into(),
+        },
+    ));
+    let (msg_tx, msg_rx) = mpsc::channel(2);
+    msg_tx.send(Ok(started)).await.unwrap();
+    msg_tx.send(Ok(agent)).await.unwrap();
+    drop(msg_tx);
+    spawn_test_stream_reader(
+        &app_state,
+        session_id,
+        1,
+        msg_rx,
+        ws_tx,
+        sdk_sessions,
+        DEFAULT_PROVIDER,
+    );
+    let seen = drain(&mut ws_rx).await;
+    assert!(
+        seen.iter().any(|entry| entry.starts_with("error")),
+        "{seen:?}"
+    );
+    let (status, errors) = persisted_stream_outcome(&app_state, session_id).await;
+    assert_eq!((status.as_str(), errors), ("paused", 1));
 }
 
 /// A foreground sub-agent launched and then the turn ended with `result`.

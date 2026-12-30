@@ -48,8 +48,8 @@ pub(super) fn notification_patch(
     // the notification's generic `stopped`.
     let derived = match status {
         RuntimeSubagentStatus::Completed | RuntimeSubagentStatus::Running => None,
-        RuntimeSubagentStatus::Failed => summary.clone().or_else(|| Some(label.to_string())),
-        RuntimeSubagentStatus::Stopped => Some(label.to_string()),
+        RuntimeSubagentStatus::Failed => summary.clone().or_else(|| label_reason(status, label)),
+        RuntimeSubagentStatus::Stopped => label_reason(status, label),
     };
     patch.status = Some(status);
     patch.status_reason = reason
@@ -85,13 +85,19 @@ pub(super) fn updated_patch(
                 patch.status = Some(terminal);
                 patch.status_reason = match terminal {
                     RuntimeSubagentStatus::Completed => None,
-                    _ => error.or_else(|| Some(label.to_string())),
+                    _ => error.or_else(|| label_reason(terminal, label)),
                 };
             }
         }
         None => {}
     }
     patch
+}
+
+/// The queue's own word for an end, when it says more than the status does
+/// (`killed`, not `failed` or `stopped`).
+fn label_reason(status: RuntimeSubagentStatus, label: &str) -> Option<String> {
+    (RuntimeSubagentStatus::parse(label) != Some(status)).then(|| label.to_string())
 }
 
 fn same_words(a: &str, b: &str) -> bool {

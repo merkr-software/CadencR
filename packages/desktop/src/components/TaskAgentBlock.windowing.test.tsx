@@ -221,4 +221,9 @@ describe("TaskAgentBlock with the sub-agent registry", () => {
     );
     expect(screen.getByText("Failed · Rate limited")).toBeInTheDocument();
   });
+
+  it("says a run stopped even without a reason", () => {
+    renderWithRun(run({ status: "stopped", endedAt: "2026-10-30T10:01:00Z" }));
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+  });
 });
