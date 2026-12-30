@@ -14,6 +14,7 @@ pub(super) struct MutableBlock {
     pub(super) id: String,
     pub(super) message_uuid: Option<String>,
     pub(super) prompt_delivery_state: Option<UserMessageDeliveryState>,
+    pub(super) received_through: Option<i64>,
     pub(super) type_: String,
     pub(super) content: String,
     pub(super) tool_name: Option<String>,
@@ -29,7 +30,7 @@ pub(super) struct MutableBlock {
     pub(super) has_child_slots: bool, // sub-agent carriers get child slots
     pub(super) child_indices: Vec<usize>,
     pub(super) truncated_content: Option<bool>,
-    /// The last row joined into this one (`AgentBlock::last_message_id`).
+    /// The last row of a text or thinking block (`AgentBlock::last_message_id`).
     pub(super) last_message_id: Option<i64>,
 }
 
@@ -55,7 +56,9 @@ fn push_block(
 /// `text`/`text_delta` and `thinking`/`thinking_delta` share the same
 /// "merge into preceding sibling of the same type, else push" behavior.
 /// `include_model` is true only for text (the streaming text path tracks the
-/// model used for each turn; thinking deltas don't).
+/// model used for each turn; thinking deltas don't). What the agent wrote on
+/// each side of a message it took in (`receipts`) stays apart: the message
+/// reads between the two.
 #[bon::builder]
 fn push_or_merge_streaming(
     block_type: &str,
@@ -64,6 +67,7 @@ fn push_or_merge_streaming(
     parent_id: Option<&str>,
     parent_idx: Option<usize>,
     include_model: bool,
+    receipts: &[i64],
     all: &mut Vec<MutableBlock>,
     root_indices: &mut Vec<usize>,
 ) {
@@ -76,6 +80,9 @@ fn push_or_merge_streaming(
         all[li].type_ == block_type
             && all[li].parent_tool_use_id.as_deref() == parent_id
             && all[li].content.len().saturating_add(msg.content.len()) <= CONTENT_PREVIEW_MAX_BYTES
+            && !receipts
+                .iter()
+                .any(|through| all[li].last_message_id <= Some(*through) && *through < msg.id)
     });
 
     if should_merge {
@@ -92,6 +99,7 @@ fn push_or_merge_streaming(
                 .delivery_state
                 .as_deref()
                 .and_then(UserMessageDeliveryState::from_db),
+            received_through: None,
             type_: block_type.to_string(),
             content: msg.content.clone(),
             tool_name: None,
@@ -110,7 +118,7 @@ fn push_or_merge_streaming(
             has_child_slots: false,
             child_indices: Vec::new(),
             truncated_content: None,
-            last_message_id: None,
+            last_message_id: Some(msg.id),
         },
         parent_idx,
         all,
@@ -135,6 +143,7 @@ fn make_simple_block(
             .delivery_state
             .as_deref()
             .and_then(UserMessageDeliveryState::from_db),
+        received_through: msg.received_through,
         type_: type_.to_string(),
         content,
         tool_name: None,
@@ -161,6 +170,10 @@ pub(super) fn build_blocks(messages: &[AgentMessageRow]) -> Vec<AgentBlock> {
     let mut all: Vec<MutableBlock> = Vec::new();
     let mut tool_use_id_map: HashMap<String, usize> = HashMap::new();
     let mut root_indices: Vec<usize> = Vec::new();
+    let receipts: Vec<i64> = messages
+        .iter()
+        .filter_map(|msg| msg.received_through.filter(|through| *through > msg.id))
+        .collect();
 
     for msg in messages {
         let id = format!("msg-{}", msg.id);
@@ -175,6 +188,7 @@ pub(super) fn build_blocks(messages: &[AgentMessageRow]) -> Vec<AgentBlock> {
                 .maybe_parent_id(parent_id)
                 .maybe_parent_idx(parent_idx)
                 .include_model(true)
+                .receipts(&receipts)
                 .all(&mut all)
                 .root_indices(&mut root_indices)
                 .call(),
@@ -185,6 +199,7 @@ pub(super) fn build_blocks(messages: &[AgentMessageRow]) -> Vec<AgentBlock> {
                 .maybe_parent_id(parent_id)
                 .maybe_parent_idx(parent_idx)
                 .include_model(false)
+                .receipts(&receipts)
                 .all(&mut all)
                 .root_indices(&mut root_indices)
                 .call(),
@@ -290,6 +305,23 @@ mod tests {
         assert_eq!(types, ["model_switch", "text", "turn_summary"]);
         assert_eq!(blocks[2].id, "msg-3");
         assert_eq!(blocks[2].content, r#"{"totalMs":1000}"#);
+    }
+
+    #[test]
+    fn text_written_around_the_receipt_of_a_message_stays_in_two_blocks() {
+        let mut prompt = make_message(2, 1, "user_message", "stop there");
+        prompt.received_through = Some(4);
+        let blocks = build_blocks(&[
+            make_message(1, 1, "text", "a"),
+            prompt,
+            make_message(3, 1, "text", "b"),
+            make_message(4, 1, "text", "c"),
+            make_message(5, 1, "text", "d"),
+            make_message(6, 1, "text", "e"),
+        ]);
+        let contents: Vec<&str> = blocks.iter().map(|block| block.content.as_str()).collect();
+        assert_eq!(contents, ["a", "stop there", "bc", "de"]);
+        assert_eq!(blocks[1].received_through, Some(4));
     }
 
     #[test]

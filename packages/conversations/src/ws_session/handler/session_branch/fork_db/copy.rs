@@ -1,3 +1,7 @@
+use sqlx::AssertSqlSafe;
+
+use crate::sessions::reading_order::{Cut, BEFORE_CUT, IN_READING_ORDER, MOVED};
+
 /// Share the source worktree. Provisioning then short-circuits on the existing
 /// path instead of attempting a second `git worktree add`.
 ///
@@ -74,33 +78,36 @@ pub async fn record_fork_lineage(
 /// a message another session's agent sent or a restart continuation reads as
 /// it did in the source instead of as the person's own prompt.
 ///
-/// The prefix was copied in `id` order into a session that held nothing, so
+/// The prefix was copied in reading order into a session that held nothing, so
 /// the n-th source message before the cut is the n-th message of the fork.
 /// Runs after [`record_fork_lineage`]: its marker keeps the first message.
 pub async fn copy_message_origins(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     new_session_id: i64,
     source_session_id: i64,
-    cut_message_id: i64,
+    cut: &Cut,
 ) -> Result<(), sqlx::Error> {
     // `WHERE true` keeps SQLite from reading `ON CONFLICT` as a join clause.
-    sqlx::query(
+    sqlx::query(AssertSqlSafe(format!(
         "INSERT INTO agent_message_origins \
             (message_id, origin_kind, source_session_id, source_feature_id, source_project_id, \
              source_message_id, note, created_at) \
          SELECT copied.id, o.origin_kind, o.source_session_id, o.source_feature_id, \
              o.source_project_id, o.source_message_id, o.note, o.created_at \
-         FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS position \
-               FROM agent_messages WHERE session_id = ? AND id < ?) AS source \
+         FROM (SELECT m.id, ROW_NUMBER() OVER (ORDER BY {IN_READING_ORDER}) AS position \
+               FROM agent_messages AS m LEFT JOIN {MOVED} AS moved ON moved.id = m.id \
+               WHERE m.session_id = ? AND {BEFORE_CUT}) AS source \
          JOIN (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS position \
                FROM agent_messages WHERE session_id = ?) AS copied \
            ON copied.position = source.position \
          JOIN agent_message_origins o ON o.message_id = source.id \
          WHERE true \
-         ON CONFLICT(message_id) DO NOTHING",
-    )
+         ON CONFLICT(message_id) DO NOTHING"
+    )))
+    .bind(&cut.moved)
     .bind(source_session_id)
-    .bind(cut_message_id)
+    .bind(cut.through)
+    .bind(&cut.later)
     .bind(new_session_id)
     .execute(&mut **tx)
     .await?;

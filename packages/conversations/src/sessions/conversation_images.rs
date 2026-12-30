@@ -38,7 +38,9 @@ pub enum ConversationImage {
 /// The messages that may show an image: the agent's own replies and the
 /// prompts. A sub-agent's messages sit in its card, thinking is folded.
 ///
-/// `+id`: see `PROMPTS_SQL` in `prompt_index.rs`.
+/// A prompt reads where the agent took it in (`reading_order.rs`), one it never
+/// took in where it was sent. Sorting by an expression also leaves the choice
+/// of the index to the filters, as `+id` does in `prompt_index.rs`.
 const MESSAGES_SQL: &str = r#"
 SELECT id, message_type, content FROM agent_messages
 WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?1)
@@ -46,7 +48,7 @@ WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?1)
   AND parent_tool_use_id IS NULL
   AND (instr(content, '![') > 0 OR instr(content, '<img') > 0
        OR (message_type = 'user_message' AND instr(content, '"image"') > 0))
-ORDER BY +id"#;
+ORDER BY max(id, coalesce(received_through, 0)), message_type = 'user_message', id"#;
 
 /// The parts of a structured prompt read here, mirrored from
 /// `parseUserMessageContent` on the frontend.
@@ -172,7 +174,10 @@ mod tests {
                (4, 1, 'assistant', 'text', 'task', '![nested](/tmp/no.png)'),
                (5, 2, 'assistant', 'text', NULL, '![other](/tmp/no.png)'),
                (6, 1, 'assistant', 'text', NULL, 'no image'),
-               (7, 1, 'assistant', 'text', NULL, '![three](/tmp/3.png)');",
+               (7, 1, 'assistant', 'text', NULL, '![three](/tmp/3.png)'),
+               (8, 1, 'user', 'user_message', NULL, 'sent early ![five](/tmp/5.png)'),
+               (9, 1, 'assistant', 'text', NULL, '![four](/tmp/4.png)');
+             UPDATE agent_messages SET received_through = 9 WHERE id = 8;",
         )
         .execute(&pool)
         .await
@@ -183,6 +188,8 @@ mod tests {
                 posted(1, "/tmp/1.png", "one"),
                 posted(2, "/tmp/2.png", "two"),
                 posted(7, "/tmp/3.png", "three"),
+                posted(9, "/tmp/4.png", "four"),
+                posted(8, "/tmp/5.png", "five"),
             ]
         );
     }

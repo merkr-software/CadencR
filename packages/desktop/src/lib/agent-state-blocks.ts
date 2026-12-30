@@ -37,6 +37,7 @@ export function serverBlocksToAgentBlocks(serverBlocks: AgentBlock[]): AgentBloc
         id: sb.id,
         messageUuid: nullToUndefined(sb.messageUuid),
         promptDeliveryState: nullToUndefined(sb.promptDeliveryState),
+        receivedThrough: nullToUndefined(sb.receivedThrough),
         messageDbId: messageDbIdFromBlockId(sb.id) ?? undefined,
         type: sb.type as AgentBlockData["type"],
         content: sb.content,

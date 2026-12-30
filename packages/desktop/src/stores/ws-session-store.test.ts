@@ -8,6 +8,7 @@ import { applyMutations, createStreamingState } from "./ws-message-processing";
 import { BLOCK_CONTENT_MAX_CHARS, TRUNCATION_NOTICE } from "@/lib/block-content-budget";
 import { updateSession } from "./ws-session-types";
 import { savedTodosOf } from "./ws-task-todos";
+import type { AgentBlockData } from "@/types/agent-block";
 import { resetRowSummaryRefreshForTest } from "@/lib/row-summary-refresh";
 import { invalidateWorktreeQueries } from "@/lib/worktreeQueries";
 import { forceReconnectAll } from "@/lib/ws-reconnect";
@@ -3145,6 +3146,30 @@ describe("ws-session-store", () => {
         ],
       },
     };
+
+    it("shows a saved prompt where the agent took it in, whatever page it comes with", () => {
+      const row = (id: number, type: AgentBlockData["type"] = "text"): AgentBlockData => ({
+        id: `msg-${id}`,
+        messageDbId: id,
+        type,
+        content: `${id}`,
+      });
+      const sentWhileWorking = { ...row(2, "user_message"), receivedThrough: 4 };
+      const load = (blocks: AgentBlockData[]): string[] => {
+        const store = useWsSessionStore.getState();
+        store.setPersistedState("s1", { blocks, lifecycle: { phase: "idle" } });
+        return useWsSessionStore.getState().sessions["s1"].blocks.map((block) => block.content);
+      };
+      useWsSessionStore.getState().connect("s1");
+      expect(load([sentWhileWorking, row(5)])).toEqual(["2", "5"]);
+      expect(load([row(1), row(3), row(4)])).toEqual(["1", "3", "4", "2", "5"]);
+      const pending = { ...row(6, "user_message"), promptDeliveryState: "pending_agent" as const };
+      const withPending = ["1", "3", "4", "2", "5", "7", "6"];
+      expect(load([pending, row(7)])).toEqual(withPending);
+      const settled = useWsSessionStore.getState().sessions["s1"].blocks;
+      expect(load([sentWhileWorking, pending, row(7)])).toEqual(withPending);
+      expect(useWsSessionStore.getState().sessions["s1"].blocks).toBe(settled);
+    });
 
     it("hydrates pendingPermission and lifecycle from agent-state snapshot", () => {
       useWsSessionStore.getState().connect("s1");

@@ -8,6 +8,12 @@ Both operations cut context **before** a selected persisted user prompt and retu
 that prompt's text as an unsent draft. They interrupt/close any live turn before
 branching. They do not submit a replacement prompt automatically.
 
+"Before" means before the agent took the prompt in. A prompt sent while the agent
+works is saved at once, and `agent_messages.received_through` records how far the
+transcript had got when the agent received it: what it wrote in between stays. The
+desktop shows the prompt at that same place
+([`reading_order.rs`](../packages/conversations/src/sessions/reading_order.rs)).
+
 | Operation | Conversation | Code | Destination |
 | --- | --- | --- | --- |
 | Rewind | Replace the current history with the prefix before the selected prompt | Restore the pre-turn checkpoint when present | Same feature/session |

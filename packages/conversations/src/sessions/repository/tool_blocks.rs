@@ -100,6 +100,7 @@ pub(super) fn handle_tool_call(
             .delivery_state
             .as_deref()
             .and_then(UserMessageDeliveryState::from_db),
+        received_through: None,
         type_: "tool_call".to_string(),
         content: call_content,
         tool_name: final_tool_name,
@@ -180,6 +181,7 @@ pub(super) fn handle_tool_result(
             .delivery_state
             .as_deref()
             .and_then(UserMessageDeliveryState::from_db),
+        received_through: None,
         type_: "tool_result".to_string(),
         content: result_content,
         tool_name: None,
