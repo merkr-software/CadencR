@@ -11296,16 +11296,19 @@
         "hideSetup": "Ocultar preparación",
         "setupDetails": "Detalles de la preparación",
         "actions": "Acciones de la conversación",
-        "actionsDescription": "Rama, árbol de trabajo, Git y acciones personalizadas de esta conversación.",
         "customActionsLoadFailed": "No se han podido cargar las acciones personalizadas.",
         "actionsFailed": "Acciones de la conversación, algo ha fallado",
-        "actionsRunning": "Acciones de la conversación, algo está en ejecución"
+        "actionsRunning": "Acciones de la conversación, algo está en ejecución",
+        "conversation": "Conversación",
+        "archive": "Archivar…",
+        "delete": "Eliminar…",
+        "allActionsDescription": "Fijar, archivar, rama, árbol de trabajo, Git y acciones personalizadas de esta conversación.",
+        "noGitActionsDescription": "Fijar, archivar y acciones personalizadas de esta conversación."
       },
-      "inbox": {
-        "noConversationsDetail": "Empieza una: aquí verás lo que tus agentes preguntan, hacen y terminan.",
-        "recentEmpty": "Nada más últimamente",
-        "newConversationIn": "Nueva conversación en",
-        "projectsLoadFailed": "No se han podido cargar los proyectos"
+      "newConversationIn": "Nueva conversación en",
+      "swipeHint": {
+        "text": "Desliza una conversación a la izquierda para fijarla o archivarla. Mantenla pulsada para ver más.",
+        "close": "Cerrar este consejo"
       }
     },
     "markdown": {

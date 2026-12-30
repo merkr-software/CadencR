@@ -174,7 +174,7 @@ describe("WorkspacePool", () => {
     expect(rendersOf(1)).toBe(rendersBefore);
   });
 
-  it("hides every workspace without a target and shows the same one again (the phone inbox)", () => {
+  it("hides every workspace without a target and shows the same one again (the phone list)", () => {
     const view = showConversations(2);
     const rendersBefore = rendersOf(2);
     mocks.markRead.mockClear();

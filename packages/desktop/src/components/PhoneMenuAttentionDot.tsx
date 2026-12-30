@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /**
  * The phone menu button's count of For me entries (the sidebar's action list),
  * the conversation on screen left out: what waits elsewhere, so the user knows
- * the drawer and the inbox hold more. Amber when one is a pending request or a
+ * the list holds more. Amber when one is a pending request or a
  * failure, muted otherwise; nothing when there is none. A leaf: it re-renders
  * when the action list changes, never on a stream delta or a conversation switch.
  */

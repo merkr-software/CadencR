@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -13,10 +14,17 @@ import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { PendingGateHost } from "@/components/sidebar-gate-popover/PendingGateHost";
 import { SidebarAttentionShortcuts } from "@/components/SidebarShortcuts";
+import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { SidebarSections } from "@/components/SidebarSections";
+import { useDockedSidebar } from "@/hooks/useDockedSidebar";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { useIsHomeRoute, useRouteFeatureId, useRouteProjectId } from "@/hooks/useRouteFeatureIds";
 import { useSidebarKeyboardNavigation } from "@/hooks/useSidebarKeyboardNavigation";
-import { useIsRemoteConversationRoute } from "@/lib/mesh/remote-conversation-route";
+import { navigateToConversation } from "@/lib/conversation-route";
+import {
+  useIsRemoteConversationRoute,
+  useRemoteConversationRouteUuid,
+} from "@/lib/mesh/remote-conversation-route";
 
 interface SidebarSelection {
   /**
@@ -126,6 +134,52 @@ export function ActiveSidebarSections({ showsSamples }: { showsSamples: boolean 
       onSelectFeature={select}
     />
   );
+}
+
+/**
+ * A tap on the active row, which the row itself ignores (its conversation is
+ * already open). On a phone the list covers that conversation, so the tap goes
+ * back to it: it closes the drawer, or leaves the page (Settings) opened since.
+ */
+export function ActiveRowTap({ children }: { children: ReactNode }): ReactElement {
+  const isMobile = useIsMobile();
+  const docked = useDockedSidebar();
+  const navigate = useNavigate();
+  const { setCollapsed } = useSidebarCollapsed();
+  const { routeFeatureId, effectiveFeatureId } = useSidebarActiveIds();
+  const routeRemoteUuid = useRemoteConversationRouteUuid();
+  const onClick = (event: MouseEvent<HTMLDivElement>): void => {
+    const row = tappedRow(event.target);
+    if (!row) return;
+    const isLocal = row.dataset.navType === "feature";
+    const isActive = isLocal
+      ? Number(row.dataset.navId) === effectiveFeatureId
+      : row.dataset.remoteConversation === routeRemoteUuid;
+    if (!isActive) return;
+    if (!isLocal || routeFeatureId !== null) {
+      if (!docked) setCollapsed(true);
+      return;
+    }
+    const { navProjectId, navId } = row.dataset;
+    navigateToConversation(navigate, Number(navProjectId), Number(navId), {
+      featureKnown: true,
+    });
+  };
+  return (
+    <div className="contents" onClick={isMobile ? onClick : undefined}>
+      {children}
+    </div>
+  );
+}
+
+/** The conversation row under a tap; null when the tap was on a control inside it. */
+function tappedRow(target: EventTarget): HTMLElement | null {
+  if (!(target instanceof Element)) return null;
+  const control = target.closest<HTMLElement>("button, a, input, [role='button']");
+  if (!control) return null;
+  const isRow =
+    control.dataset.navType === "feature" || control.dataset.remoteConversation !== undefined;
+  return isRow ? control : null;
 }
 
 /** The attention shortcuts with the active row; `children` keeps its identity when this re-renders. */

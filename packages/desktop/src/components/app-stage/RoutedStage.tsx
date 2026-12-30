@@ -38,7 +38,7 @@ function useFadeIn(contentKey: string, phone: boolean): { fadeIn: boolean; land:
  * where it was, its dialogs open.
  *
  * On a conversation the routed page renders nothing and the layer shows the
- * conversation; on the phone inbox the layer stays mounted, every workspace
+ * conversation; on the phone list the layer stays mounted, every workspace
  * hidden, so going back is a flip.
  *
  * A leaf that selects its own key, so a conversation switch (same key)

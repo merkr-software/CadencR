@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
-import { PhoneInboxSidebarLink, UnifiedAgentsSidebarLink } from "./UnifiedAgentsSidebarLink";
+import { UnifiedAgentsSidebarLink } from "./UnifiedAgentsSidebarLink";
 import { useSessionStatusStore, type SessionStatusEntry } from "@/stores/session-status-store";
 
 const router = vi.hoisted(() => ({ location: { pathname: "/", searchStr: "" } }));
@@ -66,25 +66,5 @@ describe("UnifiedAgentsSidebarLink", () => {
 
     act(() => seedSession(1, { status: "idle", kind: null, featureId: 10, seq: 2 }));
     expect(screen.getByTitle("No agents working")).toBeInTheDocument();
-  });
-});
-
-describe("PhoneInboxSidebarLink", () => {
-  afterEach(() => {
-    router.location = { pathname: "/", searchStr: "" };
-  });
-
-  it("opens the inbox on the home page and shows as current there", () => {
-    render(<PhoneInboxSidebarLink />);
-    const link = screen.getByRole("link", { name: /Agents/ });
-    expect(link).toHaveAttribute("href", "/");
-    expect(link.className.split(" ")).toContain("bg-accent/50");
-  });
-
-  it("is not current on a project asked for by link, which is no inbox", () => {
-    router.location = { pathname: "/", searchStr: "?projectId=3" };
-    render(<PhoneInboxSidebarLink />);
-    const link = screen.getByRole("link", { name: /Agents/ });
-    expect(link.className.split(" ")).not.toContain("bg-accent/50");
   });
 });

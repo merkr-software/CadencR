@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { Loader2Icon, PlusIcon, SquarePenIcon } from "lucide-react";
-import type { Project } from "@/api/generated";
+import { useListProjects, type Project } from "@/api/generated";
 import {
   AdaptiveMenu,
   AdaptiveMenuContent,
@@ -12,18 +12,21 @@ import { Button } from "@/components/ui/button";
 import { useStartConversation } from "@/hooks/useStartConversation";
 import { useUiTranslation } from "@/lib/i18n/ui";
 
-interface NewConversationProps {
+interface NewConversationButtonProps {
   projects: readonly Project[];
-  /** The header's icon button, or the empty inbox's labelled button. */
+  /** The drawer header's icon button, or an empty page's labelled button. */
   variant: "icon" | "button";
 }
 
 /**
- * The inbox's "New conversation" (`useStartConversation`, the sidebar "+"):
+ * The phone's "New conversation" (`useStartConversation`, a project's "+"):
  * straight into the only project, or a sheet of projects to pick from when
  * there are several. Nothing to start without a project.
  */
-export function NewConversation({ projects, variant }: NewConversationProps): ReactElement | null {
+export function NewConversationButton({
+  projects,
+  variant,
+}: NewConversationButtonProps): ReactElement | null {
   const { t } = useUiTranslation();
   const label = t("palette.steps.newConversation", "New conversation");
   const { start, isPending } = useStartConversation();
@@ -60,6 +63,12 @@ export function NewConversation({ projects, variant }: NewConversationProps): Re
   );
 }
 
+/** The phone list's own, in its header, once the projects are known. */
+export function SidebarNewConversationButton(): ReactElement | null {
+  const { data: projects } = useListProjects();
+  return projects ? <NewConversationButton projects={projects} variant="icon" /> : null;
+}
+
 function ProjectPicker({
   projects,
   onPick,
@@ -75,7 +84,7 @@ function ProjectPicker({
       <AdaptiveMenuTrigger asChild>{children}</AdaptiveMenuTrigger>
       <AdaptiveMenuContent
         align="end"
-        sheetTitle={t("phone.inbox.newConversationIn", "New conversation in")}
+        sheetTitle={t("phone.newConversationIn", "New conversation in")}
         sheetTitleVisible
       >
         {projects.map((project) => (

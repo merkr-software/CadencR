@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@/test-utils";
-import { ActiveSidebarSections, SidebarActiveFeatureProvider } from "./SidebarActiveFeature";
+import { act, fireEvent, render, screen } from "@/test-utils";
+import { SidebarContext } from "@/components/SidebarContext";
+import {
+  ActiveRowTap,
+  ActiveSidebarSections,
+  SidebarActiveFeatureProvider,
+} from "./SidebarActiveFeature";
 
 const mocks = vi.hoisted(() => ({
+  layout: { phone: true, docked: false },
+  navigateToConversation: vi.fn(),
   location: { pathname: "/", search: {} as Record<string, unknown> },
   sectionRenders: 0,
   lastProps: {
@@ -22,6 +29,12 @@ vi.mock("@tanstack/react-router", () => ({
     const state = { location: mocks.location };
     return options?.select ? options.select(state) : state;
   },
+}));
+
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => mocks.layout.phone }));
+vi.mock("@/hooks/useDockedSidebar", () => ({ useDockedSidebar: () => mocks.layout.docked }));
+vi.mock("@/lib/conversation-route", () => ({
+  navigateToConversation: mocks.navigateToConversation,
 }));
 
 vi.mock("@/components/SidebarSections", () => ({
@@ -114,5 +127,92 @@ describe("SidebarActiveFeature", () => {
       </SidebarActiveFeatureProvider>,
     );
     expect(screen.getByTestId("active-ids")).toHaveTextContent("none:none");
+  });
+});
+
+describe("ActiveRowTap", () => {
+  const setCollapsed = vi.fn();
+  const tree = () => (
+    <SidebarContext.Provider value={{ collapsed: false, setCollapsed }}>
+      <SidebarActiveFeatureProvider>
+        <ActiveRowTap>
+          {[1, 2].map((id) => (
+            <div
+              key={id}
+              role="button"
+              tabIndex={0}
+              data-nav-type="feature"
+              data-nav-id={id}
+              data-nav-project-id={7}
+            >
+              <span>{`Conversation ${id}`}</span>
+              <button type="button">{`Pin ${id}`}</button>
+            </div>
+          ))}
+          <div role="button" tabIndex={0} data-remote-conversation="far">
+            Conversation elsewhere
+          </div>
+        </ActiveRowTap>
+      </SidebarActiveFeatureProvider>
+    </SidebarContext.Provider>
+  );
+  const tap = (text: string): void => void fireEvent.click(screen.getByText(text));
+
+  beforeEach(() => {
+    mocks.layout = { phone: true, docked: false };
+    mocks.location = {
+      pathname: "/ws-session/ws-feature-1",
+      search: { projectId: 7, featureId: 1 },
+    };
+    setCollapsed.mockClear();
+    mocks.navigateToConversation.mockClear();
+  });
+
+  it("closes the list over the open conversation, not from another row or a row's button", () => {
+    render(tree());
+    tap("Conversation 2");
+    tap("Pin 1");
+    expect(setCollapsed).not.toHaveBeenCalled();
+    tap("Conversation 1");
+    expect(setCollapsed).toHaveBeenCalledWith(true);
+    expect(mocks.navigateToConversation).not.toHaveBeenCalled();
+  });
+
+  it("closes the list over the open conversation of another machine", () => {
+    const { rerender } = render(tree());
+    tap("Conversation elsewhere");
+    expect(setCollapsed).not.toHaveBeenCalled();
+    mocks.location = { pathname: "/machines/node/conversations/far", search: {} };
+    rerender(tree());
+    tap("Conversation elsewhere");
+    expect(setCollapsed).toHaveBeenCalledWith(true);
+  });
+
+  it("goes back to the conversation from Settings", () => {
+    const { rerender } = render(tree());
+    mocks.location = { pathname: "/settings", search: {} };
+    rerender(tree());
+    tap("Conversation 1");
+    expect(mocks.navigateToConversation).toHaveBeenCalledWith(expect.anything(), 7, 1, {
+      featureKnown: true,
+    });
+  });
+
+  it("never closes a docked sidebar, but goes back from Settings there too", () => {
+    mocks.layout.docked = true;
+    const { rerender } = render(tree());
+    tap("Conversation 1");
+    expect(setCollapsed).not.toHaveBeenCalled();
+    mocks.location = { pathname: "/settings", search: {} };
+    rerender(tree());
+    tap("Conversation 1");
+    expect(mocks.navigateToConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the desktop sidebar alone", () => {
+    mocks.layout = { phone: false, docked: false };
+    render(tree());
+    tap("Conversation 1");
+    expect(setCollapsed).not.toHaveBeenCalled();
   });
 });

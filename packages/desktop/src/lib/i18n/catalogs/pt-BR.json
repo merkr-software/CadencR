@@ -11296,16 +11296,19 @@
         "hideSetup": "Ocultar configuração",
         "setupDetails": "Detalhes da configuração",
         "actions": "Ações da conversa",
-        "actionsDescription": "Branch, worktree, Git e ações personalizadas desta conversa.",
         "customActionsLoadFailed": "Não foi possível carregar as ações personalizadas.",
         "actionsFailed": "Ações da conversa, algo falhou",
-        "actionsRunning": "Ações da conversa, algo está em execução"
+        "actionsRunning": "Ações da conversa, algo está em execução",
+        "conversation": "Conversa",
+        "archive": "Arquivar…",
+        "delete": "Excluir…",
+        "allActionsDescription": "Fixar, arquivar, branch, worktree, Git e ações personalizadas desta conversa.",
+        "noGitActionsDescription": "Fixar, arquivar e ações personalizadas desta conversa."
       },
-      "inbox": {
-        "noConversationsDetail": "Comece uma: o que seus agentes perguntam, fazem e concluem aparece aqui.",
-        "recentEmpty": "Nada mais recentemente",
-        "newConversationIn": "Nova conversa em",
-        "projectsLoadFailed": "Não foi possível carregar os projetos"
+      "newConversationIn": "Nova conversa em",
+      "swipeHint": {
+        "text": "Deslize uma conversa para a esquerda para fixá-la ou arquivá-la. Mantenha-a pressionada para ver mais.",
+        "close": "Fechar esta dica"
       }
     },
     "markdown": {

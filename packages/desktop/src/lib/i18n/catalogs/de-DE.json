@@ -11049,16 +11049,19 @@
         "hideSetup": "Einrichtung ausblenden",
         "setupDetails": "Details zur Einrichtung",
         "actions": "Aktionen der Unterhaltung",
-        "actionsDescription": "Branch, Worktree, Git und eigene Aktionen für diese Unterhaltung.",
         "customActionsLoadFailed": "Die eigenen Aktionen konnten nicht geladen werden.",
         "actionsFailed": "Aktionen der Unterhaltung, etwas ist fehlgeschlagen",
-        "actionsRunning": "Aktionen der Unterhaltung, etwas läuft gerade"
+        "actionsRunning": "Aktionen der Unterhaltung, etwas läuft gerade",
+        "conversation": "Unterhaltung",
+        "archive": "Archivieren …",
+        "delete": "Löschen …",
+        "allActionsDescription": "Anheften, Archivieren, Branch, Worktree, Git und eigene Aktionen für diese Unterhaltung.",
+        "noGitActionsDescription": "Anheften, Archivieren und eigene Aktionen für diese Unterhaltung."
       },
-      "inbox": {
-        "noConversationsDetail": "Starte eine: Was deine Agenten fragen, bearbeiten und abschließen, erscheint hier.",
-        "recentEmpty": "Sonst nichts in letzter Zeit",
-        "newConversationIn": "Neue Unterhaltung in",
-        "projectsLoadFailed": "Die Projekte konnten nicht geladen werden"
+      "newConversationIn": "Neue Unterhaltung in",
+      "swipeHint": {
+        "text": "Wische eine Unterhaltung nach links, um sie anzuheften oder zu archivieren. Halte sie gedrückt für mehr.",
+        "close": "Tipp schließen"
       }
     },
     "markdown": {

@@ -40,7 +40,7 @@ vi.mock("@tanstack/react-router", () => ({
     }) => unknown;
   }) => {
     const state = {
-      location: { pathname: "/" },
+      location: { pathname: "/", search: {} },
       matches: [{ pathname: "/" }],
     };
     return options?.select ? options.select(state) : state;

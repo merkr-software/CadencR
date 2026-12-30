@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { announceConversationOpened } from "@/lib/conversation-opened";
 import type { RemoteConversation } from "@/lib/mesh/sidebar-merge";
 
 const REMOTE_PATH = /^\/machines\/([^/]+)\/conversations\/([^/]+)$/;
@@ -21,11 +22,16 @@ export function useIsRemoteConversationOpen(uuid: string): boolean {
   });
 }
 
+/** The conversation of another machine on screen, or null on any other page. */
+export function useRemoteConversationRouteUuid(): string | null {
+  return useRouterState({
+    select: (state) => parseRemoteConversationPath(state.location.pathname)?.uuid ?? null,
+  });
+}
+
 /** Whether the page on screen is another machine's conversation. */
 export function useIsRemoteConversationRoute(): boolean {
-  return useRouterState({
-    select: (state) => parseRemoteConversationPath(state.location.pathname) !== null,
-  });
+  return useRemoteConversationRouteUuid() !== null;
 }
 
 /** Open another machine's conversation: its machine's client and socket serve the view. */
@@ -34,11 +40,13 @@ export function useOpenRemoteConversation(): (
 ) => void {
   const navigate = useNavigate();
   return useCallback(
-    (conversation: Pick<RemoteConversation, "nodeId" | "uuid">) =>
+    (conversation: Pick<RemoteConversation, "nodeId" | "uuid">) => {
       void navigate({
         to: "/machines/$machineId/conversations/$conversationUuid",
         params: { machineId: conversation.nodeId, conversationUuid: conversation.uuid },
-      }),
+      });
+      announceConversationOpened(conversation.uuid);
+    },
     [navigate],
   );
 }

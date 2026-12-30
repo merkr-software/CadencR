@@ -58,7 +58,7 @@ vi.mock("@tanstack/react-router", () => ({
       matches: { pathname: string }[];
     }) => unknown;
   }) => {
-    const state = { location: { pathname: "/" }, matches: [{ pathname: "/" }] };
+    const state = { location: { pathname: "/", search: {} }, matches: [{ pathname: "/" }] };
     return options?.select ? options.select(state) : state;
   },
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,

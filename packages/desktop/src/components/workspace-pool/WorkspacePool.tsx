@@ -57,7 +57,7 @@ interface SlotSize {
  * applied here on every activation (`useApplyFocusRequest`).
  *
  * `target` is null while the page on screen is not a conversation but the pool
- * outlives it (the phone inbox, `ConversationLayer`): every workspace is then
+ * outlives it (the phone list, `ConversationLayer`): every workspace is then
  * hidden, and showing one again is the same flip as a switch.
  */
 export function WorkspacePool({ target }: { target: WorkspaceTarget | null }): ReactElement {

@@ -11296,16 +11296,19 @@
         "hideSetup": "Masquer la configuration",
         "setupDetails": "Détails de la configuration",
         "actions": "Actions de la conversation",
-        "actionsDescription": "Branche, arbre de travail, Git et actions personnalisées de cette conversation.",
         "customActionsLoadFailed": "Impossible de charger les actions personnalisées.",
         "actionsFailed": "Actions de la conversation, une action a échoué",
-        "actionsRunning": "Actions de la conversation, une action est en cours"
+        "actionsRunning": "Actions de la conversation, une action est en cours",
+        "conversation": "Conversation",
+        "archive": "Archiver…",
+        "delete": "Supprimer…",
+        "allActionsDescription": "Épingler, archiver, branche, arbre de travail, Git et actions personnalisées de cette conversation.",
+        "noGitActionsDescription": "Épingler, archiver et actions personnalisées de cette conversation."
       },
-      "inbox": {
-        "noConversationsDetail": "Lancez-en une : ce que vos agents demandent, font et terminent s’affiche ici.",
-        "recentEmpty": "Rien d’autre récemment",
-        "newConversationIn": "Nouvelle conversation dans",
-        "projectsLoadFailed": "Impossible de charger les projets"
+      "newConversationIn": "Nouvelle conversation dans",
+      "swipeHint": {
+        "text": "Balayez une conversation vers la gauche pour l’épingler ou l’archiver. Maintenez-la appuyée pour plus d’actions.",
+        "close": "Fermer cette astuce"
       }
     },
     "markdown": {

@@ -12,7 +12,7 @@ import { formatBytes, utf8ByteLength } from "@/lib/diff-thresholds";
 import type { ThemeAppearance, ThemeId } from "@/lib/themes";
 
 // Loaded on first rendered inline diff so `@pierre/diffs` + Shiki stay out of
-// `AgentSession` (and out of desktop boot / phone inbox prefetch).
+// `AgentSession` (and out of desktop boot / phone list prefetch).
 const patchDiffChunk = preloadableChunk(() =>
   import("@/components/diff/PatchDiffView").then((module) => module.PatchDiffView),
 );

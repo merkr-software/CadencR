@@ -11049,16 +11049,19 @@
         "hideSetup": "Hide setup",
         "setupDetails": "Setup details",
         "actions": "Conversation actions",
-        "actionsDescription": "Branch, worktree, Git and custom actions for this conversation.",
         "customActionsLoadFailed": "Couldn't load custom actions.",
         "actionsFailed": "Conversation actions, something failed",
-        "actionsRunning": "Conversation actions, something is running"
+        "actionsRunning": "Conversation actions, something is running",
+        "conversation": "Conversation",
+        "archive": "Archive…",
+        "delete": "Delete…",
+        "allActionsDescription": "Pin, archive, branch, worktree, Git and custom actions for this conversation.",
+        "noGitActionsDescription": "Pin, archive and custom actions for this conversation."
       },
-      "inbox": {
-        "noConversationsDetail": "Start one: what your agents ask, work on and finish shows up here.",
-        "recentEmpty": "Nothing else lately",
-        "newConversationIn": "New conversation in",
-        "projectsLoadFailed": "Could not load projects"
+      "newConversationIn": "New conversation in",
+      "swipeHint": {
+        "text": "Swipe a conversation left to pin or archive it. Hold it for more.",
+        "close": "Close this tip"
       }
     },
     "markdown": {

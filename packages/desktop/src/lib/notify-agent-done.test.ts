@@ -34,6 +34,7 @@ function setRoute(pathname: string): void {
 }
 
 import { queryClient } from "@/lib/queryClient";
+import { onConversationOpened } from "@/lib/conversation-opened";
 import {
   clearDesktopBridgeOverrideForTests,
   setDesktopBridgeOverrideForTests,
@@ -436,8 +437,13 @@ describe("listenForNotificationFallbacks", () => {
       }),
     );
 
+    const opened = vi.fn();
+    const stopHearing = onConversationOpened(opened);
     const action = mockToastMessage.mock.calls[0][1].action as { onClick: () => void };
     action.onClick();
+    stopHearing();
+    // A phone's list closes on it, even over the conversation it already covers.
+    expect(opened).toHaveBeenCalledWith(9);
     expect(navigate).toHaveBeenCalledWith({
       to: "/ws-session/$sessionId",
       params: { sessionId: "ws-feature-9" },

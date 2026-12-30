@@ -6,8 +6,8 @@ import { STAGE_FADE_IN } from "./stage-route";
 
 /**
  * The conversation workspaces (`WorkspacePool`), mounted by the root rather
- * than by the `ws-session` route, so they outlive the phone inbox: going to
- * the inbox hides every workspace, coming back shows the same one again,
+ * than by the `ws-session` route, so they outlive the phone list: going to
+ * the list hides every workspace, coming back shows the same one again,
  * scrolled where it was, with no history to fetch. It sits over the routed
  * page, which renders nothing for a conversation; while no conversation is on
  * screen (another page, or a conversation link whose match did not resolve)
