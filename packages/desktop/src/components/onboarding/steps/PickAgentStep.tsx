@@ -5,7 +5,7 @@ import type { OnboardingStepProps } from "../OnboardingOverlay";
 
 /**
  * Step 4 — choose the runtime model the first conversation starts on, plus the
- * model that auto-names sessions. The `session` pick seeds the workspace's
+ * model that names conversations and writes pull requests. The `session` pick seeds the workspace's
  * last-used selection: from then on every new conversation starts on whatever
  * model the user last prompted with, so there is no default to revisit later.
  *
@@ -34,8 +34,8 @@ export function PickAgentStep({
         </h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "onboarding.agent.description",
-            "Pick the model your first conversation starts on, and the model that auto-names your sessions. After that, new conversations reuse the model you last used.",
+            "onboarding.agent.modelsDescription",
+            "Pick the model your first conversation starts on, and the one that names your conversations and writes your pull requests. After that, new conversations reuse the model you last used.",
           )}
         </p>
       </header>

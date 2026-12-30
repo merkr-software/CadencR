@@ -93,7 +93,7 @@ pub(super) async fn merge(
     })
 }
 
-fn repo_url(ctx: &ForgeContext) -> String {
+pub(super) fn repo_url(ctx: &ForgeContext) -> String {
     format!(
         "{}/repositories/{}/{}",
         ctx.api_base_url, ctx.remote.owner, ctx.remote.repo

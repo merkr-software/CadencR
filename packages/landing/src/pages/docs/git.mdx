@@ -85,6 +85,14 @@ Paste an access token, or, for GitHub and GitLab, let CadencR reuse the login of
 
 Disconnecting a host revokes its stored or CLI-derived access in CadencR. Credentials belong to the exact connected host; a custom GitLab host needs matching authentication.
 
+## Create a pull request or merge request
+
+**Create pull request** (**Create merge request** on GitLab) opens a form in CadencR. It is filled from your commits at once, then AI writes the title and description from the branch's changes and the repository's template. You can type at any time: your text is never replaced.
+
+Pick the target branch, choose whether to open it as a draft, read the text, and confirm. Nothing is created before that. A branch that is missing from the remote has to be pushed first, and the form says so. When the branch already has an open pull request, CadencR shows that one instead.
+
+The model that writes is set in **Settings → Agents → Conversation names and pull requests**. It receives the commit messages, the list of changed files, and a shortened diff in which detected secrets are masked.
+
 ## Review a pull request or merge request
 
 The sidebar and Git view show proposal and check health. Open the review view to inspect the description, checks, unresolved threads, and inline annotations.
@@ -95,7 +103,7 @@ The sidebar and Git view show proposal and check health. Open the review view to
 4. Review the resulting code changes before committing and pushing again.
 5. Reply on the host from the same thread when it is settled.
 
-The **Open compare / PR** action can still open the forge's comparison page. It complements the integrated review workflow.
+The form's **Open in browser** button opens the host's own creation page instead.
 
 ### Merge it on the host
 

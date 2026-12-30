@@ -193,6 +193,7 @@ mod tests {
             at!("rev-parse", head_commit_exists(d)),
             at!("for-each-ref", ref_exists_exactly("refs/heads/main", d)),
             at!("cat-file", run_git_background_with_stdin(&batch, d, b"HEAD\n")),
+            at!("ls-files", run_git_probe_background_with_stdin(&["ls-files"], d, b"")),
             at!("show", run_git_background_bounded(&["show"], d, 9)),
             at!("diff", run_git_safe_background_bounded(&["diff"], NO, &["a"], d, 9)),
             at!("log", run_git_safe_refs_background_bounded(&["log"], NO, &["main"], d, 9)),

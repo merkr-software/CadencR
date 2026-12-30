@@ -397,6 +397,7 @@ describe("FeaturePrView proposal tabs", () => {
     render(<FeaturePrView featureId={42} reviews={REVIEWS} />);
 
     expect(screen.getByText("No open pull request")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create pull request" })).toBeDisabled();
     fireEvent.click(screen.getByRole("tab", { name: /#7/ }));
     expect(screen.getByRole("heading", { name: "Bump setup-node" })).toBeInTheDocument();
   });

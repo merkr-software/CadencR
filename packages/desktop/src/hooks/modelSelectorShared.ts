@@ -15,7 +15,7 @@ export function modelSelectorAgentLabel(type: AgentTypeSetting, t: UiTranslator)
     case "session":
       return t("settings.agents.modelSelector.session", "Session");
     case "auto_name":
-      return t("settings.agents.modelSelector.autoName", "Auto-naming");
+      return t("settings.agents.modelSelector.namesAndRequests", "Names, PRs and MRs");
   }
 }
 

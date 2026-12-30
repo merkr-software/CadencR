@@ -20,6 +20,7 @@ import {
   neovimOperationTimeout,
   projectUpdateOperationTimeout,
   publicationOperationTimeout,
+  pullRequestOperationTimeout,
   worktreeRemovalOperationTimeout,
 } from "./operation-timeouts";
 import {
@@ -190,6 +191,7 @@ export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> 
       agentExtensionOperationTimeout(config) ??
       archiveOperationTimeout(config) ??
       autoNameOperationTimeout(config) ??
+      pullRequestOperationTimeout(config) ??
       projectUpdateOperationTimeout(config) ??
       worktreeRemovalOperationTimeout(config) ??
       meshOperationTimeout(config);

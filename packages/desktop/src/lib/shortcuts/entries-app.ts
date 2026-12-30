@@ -316,7 +316,7 @@ export const APP_SHORTCUTS = [
     id: "git-pr",
     keys: ["mod", "shift", "o"],
     describe(t) {
-      return t("shortcuts.descriptions.git-pr", "Open compare / pull request dialog");
+      return t("shortcuts.descriptions.git-pr-create", "Create or open the pull request");
     },
     scope: "feature",
   },

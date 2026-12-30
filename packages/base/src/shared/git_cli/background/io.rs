@@ -36,6 +36,17 @@ pub fn run_git_background_with_stdin<'a>(
     }
 }
 
+/// [`run_git_probe_background`](super::run_git_probe_background), feeding
+/// `stdin_bytes`: `check-ignore --stdin` answers "none of them" with status 1.
+#[track_caller]
+pub fn run_git_probe_background_with_stdin<'a>(
+    args: &'a [&'a str],
+    cwd: &'a Path,
+    stdin_bytes: &'a [u8],
+) -> impl Future<Output = Result<Option<String>, AppError>> + 'a {
+    super::probe(Origin::here(), args, cwd, Some(stdin_bytes))
+}
+
 /// Run a read-only Git command with `--no-optional-locks`, capturing at most
 /// `max_bytes` of output under [`GitReadDeadline::Scan`].
 #[track_caller]

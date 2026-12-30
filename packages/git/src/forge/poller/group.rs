@@ -34,6 +34,14 @@ pub(super) struct Publication {
 }
 
 impl Publication {
+    /// A snapshot of `branch`, the feature's current one.
+    pub(super) fn of_branch(snapshot: PrStatusSnapshot, branch: String) -> Self {
+        Self {
+            snapshot,
+            current_branch: Some(Some(branch)),
+        }
+    }
+
     /// A snapshot that did not come from polling the forge (no remote, a
     /// setup or transient error): the noted current branch stays as it is.
     pub(super) fn unpolled(snapshot: PrStatusSnapshot) -> Self {

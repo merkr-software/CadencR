@@ -60,6 +60,17 @@ impl ForgeHttp {
         Ok(MutationResponse { status, body })
     }
 
+    /// [`request_mutation`](Self::request_mutation) for a write that answers
+    /// with what it created.
+    pub async fn request_created<T: DeserializeOwned>(
+        &self,
+        builder: RequestBuilder,
+    ) -> Result<T, ForgeError> {
+        let answer = self.request_mutation(builder).await?;
+        serde_json::from_value(answer.body)
+            .map_err(|error| ForgeError::Response(format!("invalid forge response: {error}")))
+    }
+
     /// A read where "not found" is an answer rather than a failure — whether a
     /// merge request is on a merge train, say. Uncached: these are rare, and a
     /// cached body for a resource that later 404s would be wrong either way.
@@ -101,7 +112,7 @@ impl ForgeHttp {
 /// The human sentence inside a forge's error body. GitHub and GitLab answer
 /// `{"message": …}` (GitLab sometimes with an array or object of messages);
 /// Bitbucket nests it as `{"error": {"message": …}}`.
-fn forge_message(body: &str) -> Option<String> {
+pub(super) fn forge_message(body: &str) -> Option<String> {
     let value: Value = serde_json::from_str(body).ok()?;
     let message = value
         .get("error")
@@ -125,10 +136,10 @@ fn forge_message(body: &str) -> Option<String> {
     // GitHub keeps the reason beside a general message: "Unprocessable Entity",
     // then "Line could not be resolved".
     let reasons = value.get("errors").and_then(Value::as_array);
-    let reasons: Vec<&str> = reasons
+    let reasons: Vec<String> = reasons
         .into_iter()
         .flatten()
-        .filter_map(|reason| reason.as_str().or_else(|| reason["message"].as_str()))
+        .filter_map(validation_reason)
         .collect();
     let text = if reasons.is_empty() {
         text
@@ -137,6 +148,16 @@ fn forge_message(body: &str) -> Option<String> {
     };
     let text = truncated_detail(text.trim());
     (!text.is_empty()).then_some(text)
+}
+
+/// One of GitHub's `errors`: a sentence, or only the field it refuses and a
+/// word on why (`{"field":"head","code":"invalid"}`).
+fn validation_reason(reason: &Value) -> Option<String> {
+    if let Some(text) = reason.as_str().or_else(|| reason["message"].as_str()) {
+        return Some(text.to_string());
+    }
+    let (field, code) = (reason["field"].as_str()?, reason["code"].as_str()?);
+    Some(format!("{field} {}", code.replace('_', " ")))
 }
 
 fn flatten(value: &Value) -> String {
@@ -171,6 +192,13 @@ mod tests {
             )
             .as_deref(),
             Some("Unprocessable Entity: Line could not be resolved; side")
+        );
+        assert_eq!(
+            forge_message(
+                r#"{"message":"Validation Failed","errors":[{"resource":"PullRequest","field":"head","code":"invalid"}]}"#
+            )
+            .as_deref(),
+            Some("Validation Failed: head invalid")
         );
         assert_eq!(forge_message("<html>nope</html>"), None);
     }

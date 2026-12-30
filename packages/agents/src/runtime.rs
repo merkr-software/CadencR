@@ -17,6 +17,10 @@ pub const AGENT_TYPES: &[&str] = &["session", "auto_name"];
 /// cannot serve as that marker.
 pub const AUTO_NAME_USER_PROMPT_PREFIX: &str = "Now name this session. User's first message:";
 
+/// Opening of every request for a pull request's text, recognised the same way.
+pub const PR_TEXT_USER_PROMPT_PREFIX: &str =
+    "Now write the title and description of this pull request.";
+
 /// How a provider became available to this Cadencr process.
 ///
 /// This is host-owned metadata rather than an ACP capability: installed agents

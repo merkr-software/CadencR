@@ -1,5 +1,4 @@
-//! `GET /api/git/status` and `GET /api/git/compare-url`, plus the
-//! `enrich_snapshot` helper shared with the file-watcher.
+//! `GET /api/git/status`, plus the `enrich_snapshot` helper shared with the file-watcher.
 //! Target-branch persistence lives in [`super::target_branch`].
 
 use std::collections::HashMap;
@@ -8,7 +7,7 @@ use std::path::Path;
 use crate::error::AppError;
 use crate::feature_dir::resolve_feature_dir;
 use crate::git_status::{self, GitStatusSnapshot, SharedFeatureRef};
-use crate::models::{CompareUrlResponse, GetCompareUrlParams, GetGitStatusParams};
+use crate::models::GetGitStatusParams;
 use crate::repository;
 use crate::state::GitState;
 
@@ -150,44 +149,6 @@ fn canonicalize_str(p: &str) -> String {
     }
 }
 
-// ---------------------------------------------------------------------------
-// /api/git/compare-url
-// ---------------------------------------------------------------------------
-
-pub async fn get_compare_url(
-    state: &GitState,
-    params: GetCompareUrlParams,
-) -> Result<CompareUrlResponse, AppError> {
-    let snapshot = get_git_status(
-        state,
-        GetGitStatusParams {
-            feature_id: params.feature_id,
-        },
-    )
-    .await?;
-
-    // `compare_url` is `None` when the host can't be classified (`Other`) or
-    // there is no remote at all. Either way, the action is unavailable. The
-    // `Other` sentinel itself never crosses this boundary — it's confined to
-    // `host.rs`.
-    let label = snapshot
-        .action_label
-        .clone()
-        .unwrap_or_else(|| "Open compare".to_string());
-    match snapshot.compare_url.clone() {
-        Some(url) => Ok(CompareUrlResponse {
-            url,
-            label,
-            available: true,
-        }),
-        None => Ok(CompareUrlResponse {
-            url: String::new(),
-            label,
-            available: false,
-        }),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,6 +213,7 @@ mod tests {
         GitStatusSnapshot {
             feature_id,
             current_branch: "feat".into(),
+            head_sha: None,
             target_branch: "main".into(),
             uncommitted_count: 0,
             staged_count: 0,

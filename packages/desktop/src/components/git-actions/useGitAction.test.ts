@@ -275,7 +275,12 @@ describe("deriveGitAction", () => {
     expect(state.label).toBe("Push");
     expect(state.disabled.push).toBeNull();
     expect(state.disabled.commit).toBe("No uncommitted changes");
-    expect(state.disabled.pr).toBe("Push your commits first");
+    // Offered all the same: the form says what is missing and offers the push.
+    expect(state.disabled.pr).toBe("No commits to propose");
+    expect(deriveGitAction(snapshot({ ahead_of_remote: 2, ahead_of_target: 2 }))).toMatchObject({
+      primary: "push",
+      disabled: { pr: null },
+    });
   });
 
   it("primary=pr when clean, pushed, and ahead of target with provider compare URL", () => {
@@ -283,7 +288,7 @@ describe("deriveGitAction", () => {
       snapshot({ ahead_of_target: 4, action_label: "Open merge request" }),
     );
     expect(state.primary).toBe("pr");
-    expect(state.label).toBe("Open merge request");
+    expect(state.label).toBe("Create merge request");
     expect(state.disabled.pr).toBeNull();
     expect(state.disabled.merge).toBeNull();
   });
@@ -293,21 +298,20 @@ describe("deriveGitAction", () => {
 
     expect(state.primary).toBe("pr");
     expect(state.label).toBe("View pull request #42");
-    expect(state.compareLabel).toBe("View pull request #42");
+    expect(state.proposalLabel).toBe("View pull request #42");
     expect(state.disabled.pr).toBeNull();
   });
 
   it.each([
-    ["Open pull request", "Ouvrir la pull request"],
-    ["Open merge request", "Ouvrir la requête de fusion"],
-    ["Open compare", "Ouvrir la comparaison"],
-    ["Open a Custom Review", "Open a Custom Review"],
-  ])("localizes the compare action %s and preserves custom labels", async (label, expected) => {
+    ["Open pull request", "Créer la pull request"],
+    ["Open merge request", "Créer la requête de fusion"],
+    ["Open compare", "Créer la pull request"],
+  ])("names the creation after the host's %s", async (label, expected) => {
     await uiI18n.loadLanguages("fr-FR");
     const t = uiI18n.getFixedT("fr-FR", "ui");
     const state = deriveGitAction(snapshot({ action_label: label, ahead_of_target: 1 }), {}, t);
     expect(state.label).toBe(expected);
-    expect(state.compareLabel).toBe(expected);
+    expect(state.proposalLabel).toBe(expected);
   });
 
   it.each([
@@ -321,7 +325,7 @@ describe("deriveGitAction", () => {
       const t = uiI18n.getFixedT("fr-FR", "ui");
       const state = deriveGitAction(snapshot(), { existingPr: { ...pullRequest(), pr_label } }, t);
       expect(state.label).toBe(expected);
-      expect(state.compareLabel).toBe(expected);
+      expect(state.proposalLabel).toBe(expected);
     },
   );
 
@@ -391,7 +395,7 @@ describe("deriveGitAction", () => {
     expect(state.primary).toBeNull();
     expect(state.disabled.commit).toBe("No uncommitted changes");
     expect(state.disabled.push).toBe("Nothing to push");
-    expect(state.disabled.pr).toBe("Nothing to compare");
+    expect(state.disabled.pr).toBe("No commits to propose");
     expect(state.disabled.merge).toBe("Nothing to merge");
   });
 
@@ -403,7 +407,7 @@ describe("deriveGitAction", () => {
     expect(state.disabled.pr).toBe("No remote configured");
   });
 
-  it("PR disabled with provider-unavailable reason for Other host without compare URL", () => {
+  it("offers the form on a host it does not know, without putting it first", () => {
     const state = deriveGitAction(
       snapshot({
         ahead_of_target: 1,
@@ -413,8 +417,8 @@ describe("deriveGitAction", () => {
       }),
     );
     expect(state.primary).toBe("merge");
-    expect(state.disabled.pr).toBe("Compare URL not available for this remote");
-    expect(state.compareLabel).toBe("Open compare");
+    expect(state.disabled.pr).toBeNull();
+    expect(state.proposalLabel).toBe("Create pull request");
   });
 
   it("PR enabled for Other host when backend supplied a compare URL", () => {
@@ -427,7 +431,7 @@ describe("deriveGitAction", () => {
       }),
     );
     expect(state.primary).toBe("pr");
-    expect(state.label).toBe("Open compare");
+    expect(state.label).toBe("Create pull request");
   });
 
   it("commit wins over push when both are technically actionable (commit has higher priority)", () => {
@@ -436,7 +440,7 @@ describe("deriveGitAction", () => {
     expect(state.disabled.push).toBeNull();
   });
 
-  it("falls back to 'Open pull request' for compareLabel when action_label is missing", () => {
+  it("falls back to 'Create pull request' for proposalLabel when action_label is missing", () => {
     const state = deriveGitAction(
       snapshot({
         ahead_of_target: 1,
@@ -445,21 +449,16 @@ describe("deriveGitAction", () => {
         compare_url: "https://example.com/compare",
       }),
     );
-    // compareLabel is the per-action label rendered in the popover, even when
+    // proposalLabel is the per-action label rendered in the popover, even when
     // backend didn't ship action_label — the frontend is provider-neutral and
     // uses a generic fallback.
-    expect(state.compareLabel).toBe("Open pull request");
+    expect(state.proposalLabel).toBe("Create pull request");
     expect(state.primary).toBe("pr");
-    expect(state.label).toBe("Open pull request");
+    expect(state.label).toBe("Create pull request");
   });
 
-  it("PR disabled whenever compare_url is missing, regardless of host", () => {
-    // Provider-neutral check: the frontend never reads `host` to decide
-    // availability — `compare_url == null` is the single source of truth.
-    const state = deriveGitAction(
-      snapshot({ ahead_of_target: 1, host: null, compare_url: null, action_label: null }),
-    );
-    expect(state.primary).toBe("merge");
-    expect(state.disabled.pr).toBe("Compare URL not available for this remote");
+  it("offers the form when the target does not resolve, to choose another", () => {
+    const state = deriveGitAction(snapshot({ ahead_of_target: 0, target_resolved: false }));
+    expect(state.disabled.pr).toBeNull();
   });
 });

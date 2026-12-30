@@ -172,7 +172,7 @@ describe("ModelSelector", () => {
   it("renders only session and auto-naming at the global level", () => {
     render(<ModelSelector level="global" />);
     expect(screen.getByText("Session")).toBeInTheDocument();
-    expect(screen.getByText("Auto-naming")).toBeInTheDocument();
+    expect(screen.getByText("Names, PRs and MRs")).toBeInTheDocument();
     expect(screen.queryByText("QA")).not.toBeInTheDocument();
   });
 
@@ -194,7 +194,7 @@ describe("ModelSelector", () => {
 
   it("only renders the requested agent types", () => {
     render(<ModelSelector level="global" agentTypes={["auto_name"]} />);
-    expect(screen.getByText("Auto-naming")).toBeInTheDocument();
+    expect(screen.getByText("Names, PRs and MRs")).toBeInTheDocument();
     expect(screen.queryByText("Session")).not.toBeInTheDocument();
   });
 

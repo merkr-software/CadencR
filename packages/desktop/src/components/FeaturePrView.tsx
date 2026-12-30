@@ -11,13 +11,18 @@ import {
 } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useGetPr, type CommentThread } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_PR_COMMENT_FILTER, type PrCommentFilter } from "@/components/PrCommentsFilter";
 import type { PrReviewThreads } from "@/hooks/usePrReviewThreads";
 import { useViewedPr, type ViewedPr } from "@/hooks/useViewedPr";
+import { useGitActionDisabledReason } from "@/components/git-actions/useGitActionDisabledReason";
+import { createProposalLabel } from "@/components/git-actions/pull-request/pullRequestLabels";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { runShortcutAction } from "@/lib/command-palette/shortcut-actions";
 import { FORGE_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
+import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { hydratePrStatuses } from "@/stores/pr-status-hydration";
 import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
 import { PrCommentThread } from "@/components/FeaturePrComments";
@@ -84,7 +89,11 @@ export const FeaturePrView = memo(function FeaturePrView({
   if (!status || !viewed) {
     return (
       <WithSwitcher viewedPr={viewedPr}>
-        {status?.error ? <PrViewError message={status.error} /> : <NoPrEmptyState />}
+        {status?.error ? (
+          <PrViewError message={status.error} />
+        ) : (
+          <NoPrEmptyState featureId={featureId} />
+        )}
       </WithSwitcher>
     );
   }
@@ -331,16 +340,39 @@ function ForgeConnectEmptyState({ reason }: { reason?: string | null }): ReactEl
   );
 }
 
-function NoPrEmptyState(): ReactElement {
+/** Its button runs the header's action, so both open one same form. */
+function NoPrEmptyState({ featureId }: { featureId: number }): ReactElement {
   const { t } = useUiTranslation();
+  const hostLabel = useGitStatusStore((state) => state.byFeature[featureId]?.action_label);
+  const disabledReason = useGitActionDisabledReason(featureId, "pr");
   return (
     <EmptyState
       title={t("workspace.git.featurePrView.noOpenPullRequest", "No open pull request")}
       description={t(
-        "workspace.git.featurePrView.pushThisBranchAndOpenAPull",
-        "Push this branch and open a pull request or merge request to see its summary here.",
+        "workspace.git.featurePrView.createToFollowHere",
+        "Create one to follow its checks, reviews and merge here.",
       )}
+      detail={disabledReason}
       icon={<PrEmptyIcon />}
+      action={
+        <Button
+          variant="outline"
+          size="sm"
+          className="phone:h-11"
+          disabled={disabledReason !== null}
+          onClick={() => {
+            if (!runShortcutAction("git-pr"))
+              toast.error(
+                t(
+                  "workspace.git.featurePrView.createUnavailable",
+                  "Creating one isn't available here",
+                ),
+              );
+          }}
+        >
+          {createProposalLabel(hostLabel, t)}
+        </Button>
+      }
     />
   );
 }

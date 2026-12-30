@@ -5,7 +5,7 @@ use std::path::Path;
 pub use cadencr_agent_api::history::ImportedMessage;
 
 use crate::adapter::{RuntimeError, SavedConversation};
-use crate::runtime::AUTO_NAME_USER_PROMPT_PREFIX;
+use crate::runtime::{AUTO_NAME_USER_PROMPT_PREFIX, PR_TEXT_USER_PROMPT_PREFIX};
 
 /// Maximum number of characters we keep in a derived provider-import title.
 pub const DERIVED_TITLE_MAX_CHARS: usize = 80;
@@ -35,10 +35,11 @@ pub fn display_title(conversation: &SavedConversation) -> String {
         })
 }
 
-/// Whether `text` opens one of Cadencr's own auto-naming runs. Their system
-/// prompt is user-editable, so only the fixed request identifies them.
+/// Whether `text` opens one of the runs Cadencr asks of the naming model. The
+/// system prompt is user-editable, so only the fixed request identifies them.
 pub fn is_naming_request(text: &str) -> bool {
-    text.trim_start().starts_with(AUTO_NAME_USER_PROMPT_PREFIX)
+    let text = text.trim_start();
+    text.starts_with(AUTO_NAME_USER_PROMPT_PREFIX) || text.starts_with(PR_TEXT_USER_PROMPT_PREFIX)
 }
 
 pub(super) fn read_error(path: &Path, error: &std::io::Error) -> RuntimeError {
@@ -57,6 +58,14 @@ pub(super) async fn read_blocking<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cadencr_s_own_runs_are_recognised() {
+        for prefix in [AUTO_NAME_USER_PROMPT_PREFIX, PR_TEXT_USER_PROMPT_PREFIX] {
+            assert!(is_naming_request(&format!("\n{prefix} And so on.")));
+        }
+        assert!(!is_naming_request("Now write this pull request"));
+    }
 
     #[test]
     fn a_title_is_one_short_line() {

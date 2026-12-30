@@ -2,12 +2,14 @@ use async_trait::async_trait;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde::Deserialize;
 
+use super::creation::{CreationBase, NewPr};
 use super::merging::{MergeCommand, PrMergeResponse, PrMergeStatus};
 use super::provider::{
     proposal_noun, CiCheck, CiRollup, CiState, CommentThread, ForgeAuthContext, ForgeContext,
     ForgeError, ForgeProvider, ForgeUser, PrComment, PrState, PrSummary, ReviewState, ThreadSide,
 };
 
+mod create;
 mod merge;
 
 pub struct GitLabProvider;
@@ -129,6 +131,22 @@ impl ForgeProvider for GitLabProvider {
 
     async fn cancel_merge(&self, ctx: &ForgeContext, pr: &PrSummary) -> Result<(), ForgeError> {
         merge::cancel(ctx, pr).await
+    }
+
+    async fn creation_base(&self, ctx: &ForgeContext) -> Result<CreationBase, ForgeError> {
+        create::base(ctx).await
+    }
+
+    async fn find_open_pr(
+        &self,
+        ctx: &ForgeContext,
+        source_branch: &str,
+    ) -> Result<Option<PrSummary>, ForgeError> {
+        create::find_open(ctx, source_branch).await
+    }
+
+    async fn create_pr(&self, ctx: &ForgeContext, new_pr: &NewPr) -> Result<PrSummary, ForgeError> {
+        create::create(ctx, new_pr).await
     }
 }
 

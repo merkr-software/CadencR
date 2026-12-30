@@ -3,8 +3,7 @@ import type { GitStatusSnapshot } from "@/api/generated";
 /** Whether two snapshots say the same thing (their `computed_at` aside). */
 export function gitStatusSnapshotsEqual(a: GitStatusSnapshot, b: GitStatusSnapshot): boolean {
   return (
-    a.feature_id === b.feature_id &&
-    a.current_branch === b.current_branch &&
+    sameCheckout(a, b) &&
     a.target_branch === b.target_branch &&
     a.uncommitted_count === b.uncommitted_count &&
     a.staged_count === b.staged_count &&
@@ -26,6 +25,14 @@ export function gitStatusSnapshotsEqual(a: GitStatusSnapshot, b: GitStatusSnapsh
     a.compare_url === b.compare_url &&
     a.action_label === b.action_label &&
     sharedFeaturesEqual(a.shared_with, b.shared_with)
+  );
+}
+
+function sameCheckout(a: GitStatusSnapshot, b: GitStatusSnapshot): boolean {
+  return (
+    a.feature_id === b.feature_id &&
+    a.current_branch === b.current_branch &&
+    a.head_sha === b.head_sha
   );
 }
 

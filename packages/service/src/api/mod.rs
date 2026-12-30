@@ -315,6 +315,7 @@ fn projects_loopback_routes() -> Router<ProjectsContext> {
 fn conversations_routes() -> Router<ConversationsContext> {
     Router::new()
         .merge(crate::domain::ws_session::auto_name::routes::auto_name_router())
+        .merge(crate::domain::pull_request_text::pull_request_text_router())
         .merge(prompt_queue_router())
         .merge(crate::domain::ui_asks::routes::ui_asks_router())
         .merge(crate::domain::visual_artifacts::routes::visuals_router())

@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use serde::Deserialize;
 
+use super::creation::{CreationBase, NewPr};
 use super::merging::{MergeCommand, PrMergeResponse, PrMergeStatus};
 use super::provider::{
     proposal_noun, CiCheck, CiRollup, CiState, CommentThread, ForgeAuthContext, ForgeContext,
@@ -8,6 +9,7 @@ use super::provider::{
 };
 
 mod comments;
+mod create;
 mod merge;
 
 pub struct BitbucketProvider;
@@ -109,6 +111,22 @@ impl ForgeProvider for BitbucketProvider {
         Err(ForgeError::Refused(
             "Bitbucket has no auto-merge or merge queue to cancel".into(),
         ))
+    }
+
+    async fn creation_base(&self, ctx: &ForgeContext) -> Result<CreationBase, ForgeError> {
+        create::base(ctx).await
+    }
+
+    async fn find_open_pr(
+        &self,
+        ctx: &ForgeContext,
+        source_branch: &str,
+    ) -> Result<Option<PrSummary>, ForgeError> {
+        create::find_open(ctx, source_branch).await
+    }
+
+    async fn create_pr(&self, ctx: &ForgeContext, new_pr: &NewPr) -> Result<PrSummary, ForgeError> {
+        create::create(ctx, new_pr).await
     }
 }
 

@@ -13,9 +13,8 @@ use cadencr_agents::adapter::{
 };
 use cadencr_agents::providers::runtime_session_finished_text;
 
-use super::{prompt::title_from_response, runtime_failure, with_naming_reason};
+use super::{runtime_failure, with_naming_reason};
 
-const AUTO_NAME_DEADLINE: Duration = Duration::from_secs(30);
 const AUTO_NAME_CLOSE_DEADLINE: Duration = Duration::from_secs(15);
 
 enum DrainExit {
@@ -70,27 +69,29 @@ impl Drop for RuntimeToClose {
     }
 }
 
-pub(super) async fn drain_title(
+pub(super) async fn drain_reply<T>(
     feature_id: i64,
     provider_id: &str,
     session: Box<dyn AgentRuntimeSession>,
-) -> Result<String, AppError> {
+    allowed: Duration,
+    read: impl FnOnce(&str) -> Result<T, AppError>,
+) -> Result<T, AppError> {
     let mut runtime = RuntimeToClose {
         feature_id,
         session: Some(session),
     };
     let session = runtime.session.as_deref_mut().expect("runtime is open");
-    let result = drain_text(feature_id, provider_id, session)
+    let result = drain_text(feature_id, provider_id, session, allowed)
         .await
-        .and_then(|text| title_from_response(&text));
+        .and_then(|text| read(&text));
 
     // Let the close task finish independently if its reply budget elapses.
     // The error that already prevented naming takes priority over cleanup.
     let close = runtime.start_close().expect("runtime is open");
     let close = wait_for_close(feature_id, close).await;
-    let title = result?;
+    let reply = result?;
     close?;
-    Ok(title)
+    Ok(reply)
 }
 
 async fn wait_for_close(
@@ -121,13 +122,14 @@ async fn drain_text(
     feature_id: i64,
     provider_id: &str,
     session: &mut dyn AgentRuntimeSession,
+    allowed: Duration,
 ) -> Result<String, AppError> {
     let mut rx = session.take_message_rx();
     let mut text = String::new();
     let mut provider_failed = false;
     let mut tokens = NamingTokens::default();
     let started = Instant::now();
-    let deadline = started + AUTO_NAME_DEADLINE;
+    let deadline = started + allowed;
 
     let exit = loop {
         if Instant::now() >= deadline {
@@ -276,6 +278,12 @@ mod tests {
     };
     use tokio::sync::mpsc;
 
+    async fn drain_title(session: impl AgentRuntimeSession + 'static) -> Result<String, AppError> {
+        let deadline = crate::ws_session::auto_name::AUTO_NAME_DEADLINE;
+        let read = crate::ws_session::auto_name::prompt::title_from_response;
+        drain_reply(1, "naming-test", Box::new(session), deadline, read).await
+    }
+
     fn entry(input: u64, output: u64) -> cadencr_agents::adapter::RuntimeTokenUsageEntry {
         cadencr_agents::adapter::RuntimeTokenUsageEntry {
             model_id: None,
@@ -372,7 +380,7 @@ mod tests {
             closed: closed.clone(),
             fail_close,
         };
-        let result = drain_title(1, "naming-test", Box::new(session)).await;
+        let result = drain_title(session).await;
         assert!(
             closed.load(Ordering::Relaxed),
             "drain must always close the runtime"
@@ -524,7 +532,7 @@ mod tests {
             closed: closed.clone(),
             fail_close: false,
         };
-        let mut drain = Box::pin(drain_title(1, "naming-test", Box::new(session)));
+        let mut drain = Box::pin(drain_title(session));
         assert!(futures::poll!(drain.as_mut()).is_pending());
         drop(drain);
 

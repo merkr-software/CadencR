@@ -16,6 +16,8 @@ import { mergeOutput, updateOutput } from "@/stores/gitRunOutputStores";
 import { toast } from "sonner";
 import { PhoneCommitBar } from "../diff/PhoneCommitBar";
 import { GitActionButton } from "./GitActionButton";
+import type { PushSubmissionController } from "./usePushSubmission";
+import type { CreatePullRequestDialogProps } from "./pull-request/CreatePullRequestDialog";
 import {
   resetStashMutationCoordinatorForTest,
   useStashMutationCoordinator,
@@ -54,8 +56,27 @@ vi.mock("./StashChangesDialog", () => ({
 }));
 
 vi.mock("./PushDialog", () => ({
-  default: ({ open }: { open: boolean }) =>
-    open ? <div role="dialog" aria-label="Push progress" /> : null,
+  default: ({ open, submission }: { open: boolean; submission: PushSubmissionController }) =>
+    open ? (
+      <div role="dialog" aria-label="Push progress">
+        <button type="button" onClick={() => submission.onDialogOpenChange(false)}>
+          Close push
+        </button>
+      </div>
+    ) : null,
+}));
+
+vi.mock("./pull-request/CreatePullRequestDialog", () => ({
+  default: ({ onPush, onOpenChange }: CreatePullRequestDialogProps) => (
+    <div role="dialog" aria-label="Create pull request">
+      <button type="button" onClick={onPush}>
+        Push first
+      </button>
+      <button type="button" onClick={() => onOpenChange(false)}>
+        Close form
+      </button>
+    </div>
+  ),
 }));
 
 function makeMergeableSnapshot(featureId: number): GitStatusSnapshot {
@@ -313,6 +334,38 @@ describe("GitActionButton in a conversation shown again", () => {
       git.setStatusError({ feature_id: 42, error: "Cannot read Git status" });
     });
     expect(screen.getByRole("button", { name: "Git status unavailable" })).toBeEnabled();
+  });
+});
+
+describe("GitActionButton pull request", () => {
+  const pushed = { ...makeMergeableSnapshot(42), compare_url: "https://example.test/compare" };
+
+  it("opens the form, and comes back to it from the push it asked for", async () => {
+    useGitStatusStore.getState().setStatus(pushed);
+    const { user } = render(<GitActionButton featureId={42} projectId={7} />);
+
+    await user.click(screen.getByRole("button", { name: "Create pull request" }));
+    await user.click(await screen.findByRole("button", { name: "Push first" }));
+    await user.click(await screen.findByRole("button", { name: "Close push" }));
+    await user.click(await screen.findByRole("button", { name: "Close form" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("closes a push the form did not ask for", async () => {
+    useGitStatusStore.getState().setStatus({ ...pushed, ahead_of_remote: 1 });
+    const { user } = render(<GitActionButton featureId={42} projectId={7} />);
+
+    await user.click(screen.getByRole("button", { name: "Push" }));
+    await user.click(await screen.findByRole("button", { name: "Close push" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens the form with its shortcut", async () => {
+    useGitStatusStore.getState().setStatus(pushed);
+    const { user } = render(<GitActionButton featureId={42} projectId={7} />);
+
+    await user.keyboard("{Meta>}{Shift>}o{/Shift}{/Meta}");
+    expect(await screen.findByRole("dialog", { name: "Create pull request" })).toBeInTheDocument();
   });
 });
 

@@ -4163,7 +4163,7 @@
         "skipAll": "Skip onboarding"
       },
       "agent": {
-        "description": "Pick the model your first conversation starts on, and the model that auto-names your sessions. After that, new conversations reuse the model you last used.",
+        "modelsDescription": "Pick the model your first conversation starts on, and the one that names your conversations and writes your pull requests. After that, new conversations reuse the model you last used.",
         "title": "Choose your agent"
       },
       "discovery": {
@@ -5470,22 +5470,22 @@
       },
       "agents": {
         "modelSelector": {
-          "autoName": "Auto-naming",
+          "namesAndRequests": "Names, PRs and MRs",
           "session": "Session"
         },
         "naming": {
-          "description": "The model and prompt that title each new conversation.",
-          "model": "Naming model",
+          "namesAndRequests": "Conversation names and pull requests",
+          "namesAndRequestsDescription": "One model titles each new conversation and writes the title and description of your pull requests (PR) and merge requests (MR).",
           "prompt": {
-            "custom": "Custom system prompt used to title new conversations.",
-            "default": "System prompt used to title new conversations (default).",
+            "customTitlesOnly": "Custom system prompt used to title new conversations. Pull requests do not use it.",
             "error": "Failed to load the default naming prompt.",
             "inputLabel": "Auto-naming system prompt",
             "loading": "Loading naming prompt…",
             "resetLabel": "Reset naming prompt",
-            "title": "Naming prompt"
+            "title": "Naming prompt",
+            "titlesOnly": "System prompt used to title new conversations (default). Pull requests do not use it."
           },
-          "title": "Conversation names"
+          "writingModel": "Naming and PR / MR writing model"
         },
         "suggestions": {
           "description": "When an agent finishes a turn, show the message it suggests you send next in the empty composer. Each suggestion is an extra request that counts toward your plan's limits. A running agent takes the change from your next message.",
@@ -5653,9 +5653,9 @@
         "agents": {
           "description": "What applies to every agent, whichever provider runs it. New conversations start on the model you last used; switch it from the composer.",
           "entries": {
-            "conversation-names": {
-              "keywords": "auto-naming, title, naming model, naming prompt",
-              "label": "Conversation names"
+            "names-and-pull-requests": {
+              "keywords": "auto-naming, title, naming model, naming prompt, pull request, merge request, PR, MR, description, writing model",
+              "label": "Conversation names and pull requests"
             },
             "suggested-message": {
               "keywords": "prompt suggestion, follow-up, autocomplete, tab, claude",
@@ -6714,7 +6714,6 @@
         "git-next-review-thread": "Jump to next open review thread",
         "git-open-in-editor": "Open selected Git file in Editor",
         "git-open-item": "Open or expand Git item",
-        "git-pr": "Open compare / pull request dialog",
         "git-previous-item": "Previous Git item",
         "git-previous-review-thread": "Jump to previous open review thread",
         "git-push": "Open push dialog",
@@ -6804,7 +6803,8 @@
         "agents-refresh": "Refresh the grid and tidy up the finished agents",
         "agents-compose": "Choose who is in the grid",
         "agents-new-grid": "Start a new grid",
-        "agents-grid-1-9": "Go to grid 1–9"
+        "agents-grid-1-9": "Go to grid 1–9",
+        "git-pr-create": "Create or open the pull request"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9569,7 +9569,8 @@
           "connectThisRemote": "Connect this remote",
           "couldNotLoadPullRequestStatus": "Could not load pull request status",
           "noOpenPullRequest": "No open pull request",
-          "pushThisBranchAndOpenAPull": "Push this branch and open a pull request or merge request to see its summary here."
+          "createToFollowHere": "Create one to follow its checks, reviews and merge here.",
+          "createUnavailable": "Creating one isn't available here"
         },
         "featurePrViewParts": {
           "description": "Description",
@@ -9598,10 +9599,7 @@
           "useGitSDefaultMergeBehavior": "Use Git's default merge behavior."
         },
         "gitActionButton": {
-          "cannotStashChanges": "Cannot stash changes",
-          "compareUrlNotAvailableForThisRemote": "Compare URL not available for this remote.",
-          "couldnTOpenCompareUrl": "Couldn't open compare URL.",
-          "failedToResolveCompareUrl": "Failed to resolve compare URL."
+          "cannotStashChanges": "Cannot stash changes"
         },
         "gitActionControls": {
           "git": "Git",
@@ -9612,7 +9610,6 @@
           "commit": "Commit",
           "merge": "Merge",
           "noMatchingGitAction": "No matching git action.",
-          "openCompare": "Open compare",
           "push": "Push",
           "searchGitActions": "Search git actions…",
           "stashChanges": "Stash changes",
@@ -10262,25 +10259,21 @@
           "commitOrStashYourChangesFirst": "Commit or stash your changes first",
           "commitProgress": "View commit progress",
           "committing": "Committing",
-          "compareUrlNotAvailableForThisRemote": "Compare URL not available for this remote",
           "currentBranchIsAlreadyTheUpdateTarget": "Current branch is already the update target",
           "loading": "Loading…",
           "merge": "Merge",
           "noAction": "No action",
           "noChangesToStash": "No changes to stash",
           "noRemoteConfigured": "No remote configured",
-          "nothingToCompare": "Nothing to compare",
           "nothingToMerge": "Nothing to merge",
           "nothingToPush": "Nothing to push",
           "noUncommittedChanges": "No uncommitted changes",
           "noWorktreeAvailableYet": "No worktree available yet",
-          "openPullRequest": "Open pull request",
           "push": "Push",
           "pushError": "View push error",
           "pushFailed": "Push failed",
           "pushing": "Pushing",
           "pushProgress": "View push progress",
-          "pushYourCommitsFirst": "Push your commits first",
           "resolveConflictingFilesFirst": "Resolve conflicting files first",
           "targetUnresolved": "Target '{{branch}}' does not resolve",
           "update": "Update",
@@ -10288,9 +10281,9 @@
           "updateSourceUnresolved": "Update source '{{branch}}' does not resolve",
           "updating": "Updating…",
           "viewProposal": "View {{proposal}} #{{number}}",
-          "openMergeRequest": "Open merge request",
           "viewPullRequest": "View pull request #{{number}}",
-          "viewMergeRequest": "View merge request #{{number}}"
+          "viewMergeRequest": "View merge request #{{number}}",
+          "nothingToPropose": "No commits to propose"
         },
         "useGitDiffFileTreeModel": {
           "addedByThem": "added by them",
@@ -10475,6 +10468,66 @@
         "uncommittedFileRow": {
           "folderFiles_one": "{{count, number}} file",
           "folderFiles_other": "{{count, number}} files"
+        },
+        "createPullRequest": {
+          "aiKept": "Your changes to the text are kept.",
+          "aiWriting": "AI is writing the title and description…",
+          "aiWritingHint": "You can already type over it.",
+          "aiWritingKept": "What you typed stays.",
+          "aiWritten": "Written by AI. Read it before you create it.",
+          "asDraft": "Create as a draft",
+          "browserFailed": "Couldn't open the page in your browser.",
+          "changeTarget": "Target branch: {{branch}}",
+          "commit": "Commit…",
+          "commitCount_one": "{{count, number}} commit",
+          "commitCount_other": "{{count, number}} commits",
+          "createDraft": "Create draft",
+          "createMergeRequest": "Create merge request",
+          "createPullRequest": "Create pull request",
+          "creating": "Creating…",
+          "describeChanges": "Describe the changes, in Markdown",
+          "description": "Description",
+          "diverged": "This branch and its copy on the remote have diverged. Push it before creating the request.",
+          "draftAgain": "Draft again",
+          "draftIgnored": "The host opened it ready for review: it does not accept drafts here.",
+          "draftModelSilent": "The model that names conversations and writes pull requests did not answer.",
+          "draftTimeout": "The model took too long.",
+          "draftUnavailable": "The model did not answer.",
+          "draftUnusable": "The model's answer could not be used.",
+          "failed": "It could not be created.",
+          "failedInBackground": "The pull request was not created",
+          "filledFromCommits": "Filled from your commits. {{reason}}",
+          "fromTemplate": "Follows the repository's template, {{path}}.",
+          "into": "into",
+          "mergeRequestCreated": "Merge request #{{number}} created",
+          "mergeRequestExists": "This branch already has merge request #{{number}}",
+          "missingTarget": "{{branch}} is not on the remote. Choose another target branch.",
+          "noAnswer": "The host did not answer.",
+          "notChecked": "Could not check for an existing request on this branch.",
+          "notConnected": "CadencR is not connected to this remote's host.",
+          "notPushed": "This branch is not on the remote yet. Push it first.",
+          "nothingToPropose": "This branch has no commit that {{branch}} does not already have.",
+          "openInBrowser": "Open in browser",
+          "opensInParentFromFork": "This repository is a fork: the request opens in {{repository}}. The text is written against {{branch}} in your fork, so keep that branch up to date.",
+          "planFailed": "The branch could not be read.",
+          "pullRequestCreated": "Pull request #{{number}} created",
+          "pullRequestExists": "This branch already has pull request #{{number}}",
+          "push": "Push…",
+          "pushFailed": "The last push failed.",
+          "pushing": "Pushing the branch…",
+          "readingBranch": "Reading the branch…",
+          "sameBranch": "This conversation is on {{branch}} itself. Choose another target branch.",
+          "staysInFork": "This repository is a fork: the request stays inside it. To propose to {{repository}}, use the browser.",
+          "targetBranch": "Target branch",
+          "title": "Title",
+          "unanswered": "No answer came back, so it may have been created all the same. Trying again looks for it first.",
+          "uncommittedChanges_one": "{{count, number}} uncommitted change will not be included.",
+          "uncommittedChanges_other": "{{count, number}} uncommitted changes will not be included.",
+          "unpushed_one": "{{count, number}} commit is not on the remote yet. Push it first.",
+          "unpushed_other": "{{count, number}} commits are not on the remote yet. Push them first.",
+          "useAiText": "Use the AI's text",
+          "view": "View",
+          "viewPush": "View output"
         }
       },
       "links": {

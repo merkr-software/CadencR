@@ -10,8 +10,8 @@ use super::{bytes_to_string_lossy, safe_path_args, safe_ref_args, validate_posit
 mod child;
 mod io;
 pub use io::{
-    run_git_background_bounded, run_git_background_with_stdin, run_git_safe_background_bounded,
-    run_git_safe_refs_background_bounded, BoundedGitOutput,
+    run_git_background_bounded, run_git_background_with_stdin, run_git_probe_background_with_stdin,
+    run_git_safe_background_bounded, run_git_safe_refs_background_bounded, BoundedGitOutput,
 };
 
 /// How long a background Git read may run before it counts as stuck and is
@@ -117,7 +117,7 @@ pub fn git_ref_resolves_background<'a>(
 async fn ref_resolves(origin: Origin, reference: &str, cwd: &Path) -> Result<bool, AppError> {
     validate_positionals(&[reference])?;
     let args = ["rev-parse", "--verify", "--quiet", reference];
-    Ok(probe(origin, &args, cwd).await?.is_some())
+    Ok(probe(origin, &args, cwd, None).await?.is_some())
 }
 
 /// Run a background Git query whose "nothing there" answer is exit status 1
@@ -131,13 +131,19 @@ pub fn run_git_probe_background<'a>(
     args: &'a [&'a str],
     cwd: &'a Path,
 ) -> impl Future<Output = Result<Option<String>, AppError>> + 'a {
-    probe(Origin::here(), args, cwd)
+    probe(Origin::here(), args, cwd, None)
 }
 
-async fn probe(origin: Origin, args: &[&str], cwd: &Path) -> Result<Option<String>, AppError> {
+async fn probe(
+    origin: Origin,
+    args: &[&str],
+    cwd: &Path,
+    stdin_bytes: Option<&[u8]>,
+) -> Result<Option<String>, AppError> {
     let args = prepend_no_optional_locks(args);
     let call = GitCall::new(origin, &args);
-    let output = output_background(call, cwd, GitReadDeadline::Probe.limit()).await?;
+    let deadline = GitReadDeadline::Probe.limit();
+    let output = child::capture_all(call, cwd, stdin_bytes, deadline).await?;
     if output.status.success() {
         return Ok(Some(bytes_to_string_lossy(output.stdout)));
     }
@@ -221,7 +227,7 @@ pub fn head_is_unborn(cwd: &Path) -> impl Future<Output = Result<bool, AppError>
 }
 
 async fn unborn(origin: Origin, cwd: &Path) -> Result<bool, AppError> {
-    let Some(target) = probe(origin, &["symbolic-ref", "--quiet", "HEAD"], cwd).await? else {
+    let Some(target) = probe(origin, &["symbolic-ref", "--quiet", "HEAD"], cwd, None).await? else {
         // A detached `HEAD` always names an object, broken or not.
         return Ok(false);
     };

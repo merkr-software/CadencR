@@ -4184,7 +4184,7 @@
         "skipAll": "Omitir la configuración inicial"
       },
       "agent": {
-        "description": "Elige el modelo para tu primera conversación y el que asignará un nombre a tus sesiones. Las siguientes conversaciones usarán el último modelo que hayas utilizado.",
+        "modelsDescription": "Elige el modelo para tu primera conversación y el que pondrá nombre a tus conversaciones y redactará tus solicitudes de integración. Las siguientes conversaciones usarán el último modelo que hayas utilizado.",
         "title": "Elige tu agente"
       },
       "discovery": {
@@ -5508,22 +5508,22 @@
       },
       "agents": {
         "modelSelector": {
-          "autoName": "Nombres automáticos",
+          "namesAndRequests": "Nombres, PR y MR",
           "session": "Sesión"
         },
         "naming": {
-          "description": "Modelo y prompt usados para poner título a cada conversación nueva.",
-          "model": "Modelo para los nombres",
+          "namesAndRequests": "Nombres de las conversaciones y solicitudes de integración",
+          "namesAndRequestsDescription": "Un mismo modelo pone título a cada conversación nueva y redacta el título y la descripción de tus pull requests (PR) y merge requests (MR).",
           "prompt": {
-            "custom": "Prompt del sistema personalizado para poner título a las conversaciones nuevas.",
-            "default": "Prompt del sistema para poner título a las conversaciones nuevas (predeterminado).",
+            "customTitlesOnly": "Prompt del sistema personalizado para poner título a las conversaciones nuevas. No se usa en las solicitudes de integración.",
             "error": "No se ha podido cargar el prompt predeterminado para los nombres.",
             "inputLabel": "Prompt del sistema para los nombres automáticos",
             "loading": "Cargando el prompt para los nombres…",
             "resetLabel": "Restablecer el prompt para los nombres",
-            "title": "Prompt para los nombres"
+            "title": "Prompt para los nombres",
+            "titlesOnly": "Prompt del sistema usado para poner título a las conversaciones nuevas (predeterminado). No se usa en las solicitudes de integración."
           },
-          "title": "Nombres de las conversaciones"
+          "writingModel": "Modelo para los nombres y la redacción de PR / MR"
         },
         "suggestions": {
           "description": "Cuando un agente termina un turno, muestra en el campo de texto vacío el mensaje que te sugiere enviar. Cada sugerencia es una petición adicional que cuenta para los límites de tu plan. Un agente en marcha aplica el cambio a partir de tu próximo mensaje.",
@@ -5698,9 +5698,9 @@
         "agents": {
           "description": "Ajustes para todos los agentes, sea cual sea su proveedor. Las conversaciones nuevas usan el último modelo que utilizaste. Puedes cambiarlo al escribir un mensaje.",
           "entries": {
-            "conversation-names": {
-              "keywords": "nombre automático, título, modelo para nombres, prompt para nombres",
-              "label": "Nombres de las conversaciones"
+            "names-and-pull-requests": {
+              "keywords": "nombre automático, título, modelo para nombres, prompt para nombres, pull request, merge request, solicitud de integración, PR, MR, descripción, modelo de redacción",
+              "label": "Nombres de las conversaciones y solicitudes de integración"
             },
             "suggested-message": {
               "keywords": "sugerencia de mensaje, seguimiento, autocompletar, tab, claude",
@@ -6840,7 +6840,6 @@
         "git-next-review-thread": "Ir al siguiente hilo de revisión abierto",
         "git-open-in-editor": "Abrir el archivo de Git seleccionado en el editor",
         "git-open-item": "Abrir o desplegar el elemento de Git",
-        "git-pr": "Abrir el diálogo de comparación o de solicitud de integración",
         "git-previous-item": "Elemento de Git anterior",
         "git-previous-review-thread": "Ir al hilo de revisión abierto anterior",
         "git-push": "Abrir el diálogo de envío al remoto",
@@ -6930,7 +6929,8 @@
         "agents-refresh": "Actualizar la cuadrícula y ordenar los agentes terminados",
         "agents-compose": "Elegir quién está en la cuadrícula",
         "agents-new-grid": "Empezar una nueva cuadrícula",
-        "agents-grid-1-9": "Ir a la cuadrícula 1–9"
+        "agents-grid-1-9": "Ir a la cuadrícula 1–9",
+        "git-pr-create": "Crear o abrir la solicitud de integración"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9772,7 +9772,8 @@
           "connectThisRemote": "Conectar este remoto",
           "couldNotLoadPullRequestStatus": "No se ha podido cargar el estado de la solicitud de integración",
           "noOpenPullRequest": "No hay ninguna solicitud de integración abierta",
-          "pushThisBranchAndOpenAPull": "Envía esta rama y abre una solicitud de integración para ver su resumen aquí."
+          "createToFollowHere": "Crea una para seguir aquí sus comprobaciones, revisiones y fusión.",
+          "createUnavailable": "No se puede crear desde aquí"
         },
         "featurePrViewParts": {
           "description": "Descripción",
@@ -9801,10 +9802,7 @@
           "useGitSDefaultMergeBehavior": "Usar el comportamiento de integración predeterminado de Git."
         },
         "gitActionButton": {
-          "cannotStashChanges": "No se pueden guardar los cambios temporalmente",
-          "compareUrlNotAvailableForThisRemote": "La URL de comparación no está disponible para este remoto.",
-          "couldnTOpenCompareUrl": "No se ha podido abrir la URL de comparación.",
-          "failedToResolveCompareUrl": "No se ha podido obtener la URL de comparación."
+          "cannotStashChanges": "No se pueden guardar los cambios temporalmente"
         },
         "gitActionControls": {
           "git": "Git",
@@ -9815,7 +9813,6 @@
           "commit": "Crear commit",
           "merge": "Integrar",
           "noMatchingGitAction": "No hay acciones de Git que coincidan.",
-          "openCompare": "Abrir la comparación",
           "push": "Enviar",
           "searchGitActions": "Buscar acciones de Git…",
           "stashChanges": "Guardar cambios temporalmente",
@@ -10491,7 +10488,6 @@
           "commitOrStashYourChangesFirst": "Crea primero un commit con los cambios o guárdalos temporalmente",
           "commitProgress": "Ver el progreso del commit",
           "committing": "Creando commit",
-          "compareUrlNotAvailableForThisRemote": "La URL de comparación no está disponible para este remoto",
           "currentBranchIsAlreadyTheUpdateTarget": "La rama actual ya es el destino de la actualización",
           "loading": "Cargando…",
           "merge": "Integrar",
@@ -10500,15 +10496,12 @@
           "noRemoteConfigured": "No hay ningún remoto configurado",
           "noUncommittedChanges": "No hay cambios sin commit",
           "noWorktreeAvailableYet": "Aún no hay ningún árbol de trabajo disponible",
-          "nothingToCompare": "Nada que comparar",
           "nothingToMerge": "No hay cambios que integrar",
           "nothingToPush": "No hay cambios que enviar",
-          "openPullRequest": "Abrir solicitud de integración",
           "push": "Enviar",
           "pushError": "Ver el error del envío",
           "pushFailed": "No se ha podido enviar al remoto",
           "pushProgress": "Ver el progreso del envío",
-          "pushYourCommitsFirst": "Envía primero tus commits",
           "pushing": "Enviando",
           "resolveConflictingFilesFirst": "Resuelve primero los conflictos de los archivos",
           "targetUnresolved": "No se encuentra la referencia de destino «{{branch}}»",
@@ -10517,9 +10510,9 @@
           "updateSourceUnresolved": "No se encuentra la referencia de origen «{{branch}}»",
           "updating": "Actualizando…",
           "viewProposal": "Ver {{proposal}} #{{number}}",
-          "openMergeRequest": "Abrir solicitud de integración",
           "viewPullRequest": "Ver solicitud de integración n.º {{number}}",
-          "viewMergeRequest": "Ver solicitud de integración n.º {{number}}"
+          "viewMergeRequest": "Ver solicitud de integración n.º {{number}}",
+          "nothingToPropose": "No hay commits que proponer"
         },
         "useGitDiffFileTreeModel": {
           "addedByThem": "añadido en la rama entrante",
@@ -10713,6 +10706,69 @@
           "folderFiles_one": "{{count, number}} archivo",
           "folderFiles_many": "{{count, number}} archivos",
           "folderFiles_other": "{{count, number}} archivos"
+        },
+        "createPullRequest": {
+          "aiKept": "Tus cambios en el texto se conservan.",
+          "aiWriting": "La IA está redactando el título y la descripción…",
+          "aiWritingHint": "Ya puedes escribir encima.",
+          "aiWritingKept": "Lo que has escrito se conserva.",
+          "aiWritten": "Redactado por la IA. Revísalo antes de crear.",
+          "asDraft": "Crear como borrador",
+          "browserFailed": "No se ha podido abrir la página en tu navegador.",
+          "changeTarget": "Rama de destino: {{branch}}",
+          "commit": "Commit…",
+          "commitCount_many": "{{count, number}} de commits",
+          "commitCount_one": "{{count, number}} commit",
+          "commitCount_other": "{{count, number}} commits",
+          "createDraft": "Crear borrador",
+          "createMergeRequest": "Crear solicitud de integración",
+          "createPullRequest": "Crear solicitud de integración",
+          "creating": "Creando…",
+          "describeChanges": "Describe los cambios, en Markdown",
+          "description": "Descripción",
+          "diverged": "Esta rama y su copia en el remoto han divergido. Envíala antes de crear la solicitud.",
+          "draftAgain": "Redactar de nuevo",
+          "draftIgnored": "El servicio la ha abierto lista para revisar: aquí no admite borradores.",
+          "draftModelSilent": "El modelo que nombra las conversaciones y redacta las solicitudes de integración no ha respondido.",
+          "draftTimeout": "El modelo ha tardado demasiado.",
+          "draftUnavailable": "El modelo no ha respondido.",
+          "draftUnusable": "No se pudo usar la respuesta del modelo.",
+          "failed": "No se ha podido crear.",
+          "failedInBackground": "La solicitud de integración no se ha creado",
+          "filledFromCommits": "Rellenado a partir de tus commits. {{reason}}",
+          "fromTemplate": "Sigue la plantilla del repositorio, {{path}}.",
+          "into": "hacia",
+          "mergeRequestCreated": "Solicitud de integración n.º {{number}} creada",
+          "mergeRequestExists": "Esta rama ya tiene la solicitud de integración n.º {{number}}",
+          "missingTarget": "{{branch}} no está en el remoto. Elige otra rama de destino.",
+          "noAnswer": "El servicio no ha respondido.",
+          "notChecked": "No se ha podido comprobar si esta rama ya tiene una solicitud.",
+          "notConnected": "CadencR no está conectado al servicio que aloja este remoto.",
+          "notPushed": "Esta rama aún no está en el remoto. Envíala primero.",
+          "nothingToPropose": "Esta rama no tiene ningún commit que {{branch}} no tenga ya.",
+          "openInBrowser": "Abrir en el navegador",
+          "opensInParentFromFork": "Este repositorio es un fork: la solicitud se abre en {{repository}}. El texto se redacta con respecto a {{branch}} en tu fork, así que mantén esa rama al día.",
+          "planFailed": "No se ha podido leer la rama.",
+          "pullRequestCreated": "Solicitud de integración n.º {{number}} creada",
+          "pullRequestExists": "Esta rama ya tiene la solicitud de integración n.º {{number}}",
+          "push": "Enviar…",
+          "pushFailed": "El último envío ha fallado.",
+          "pushing": "Enviando la rama…",
+          "readingBranch": "Leyendo la rama…",
+          "sameBranch": "Esta conversación está en la propia rama {{branch}}. Elige otra rama de destino.",
+          "staysInFork": "Este repositorio es un fork: la solicitud se queda en él. Para proponer a {{repository}}, usa el navegador.",
+          "targetBranch": "Rama de destino",
+          "title": "Título",
+          "unanswered": "No ha llegado ninguna respuesta, así que puede que se haya creado de todos modos. Al reintentar se busca primero.",
+          "uncommittedChanges_many": "{{count, number}} de cambios sin commit no se incluirán.",
+          "uncommittedChanges_one": "{{count, number}} cambio sin commit no se incluirá.",
+          "uncommittedChanges_other": "{{count, number}} cambios sin commit no se incluirán.",
+          "unpushed_many": "{{count, number}} de commits aún no están en el remoto. Envíalos primero.",
+          "unpushed_one": "{{count, number}} commit aún no está en el remoto. Envíalo primero.",
+          "unpushed_other": "{{count, number}} commits aún no están en el remoto. Envíalos primero.",
+          "useAiText": "Usar el texto de la IA",
+          "view": "Ver",
+          "viewPush": "Ver salida"
         }
       },
       "links": {

@@ -70,6 +70,8 @@ interface PromptEditorProps {
   onChange?: (text: string) => void;
   placeholder?: string;
   className?: string;
+  /** What the field holds, when it is not a message to the agent. */
+  label?: string;
   /** `@` file mentions and `@@` conversation references (default true). */
   localReferences?: boolean;
   /** Project/feature scope for the `@` file-mention backend search. */
@@ -79,6 +81,8 @@ interface PromptEditorProps {
   slashCommandsLoading?: boolean;
   /** Why the provider's own commands could not be listed, shown in the `/` menu. */
   slashCommandsError?: string | null;
+  /** The `/` and `$` menus (default true). */
+  commandMenus?: boolean;
   promptCommandPolicy?: PromptCommandPolicy;
   /** Called when Enter pressed (no shift, no popover). Return true to consume. */
   onEnterSend?: () => boolean;
@@ -238,18 +242,45 @@ function LocalReferencePlugins({
   );
 }
 
+/** The `/` and `$` menus the provider's policy opens. */
+function CommandMenuPlugins({
+  commands,
+  isLoading,
+  error,
+  policy,
+}: {
+  commands: SlashCommand[] | undefined;
+  isLoading: boolean | undefined;
+  error: string | null | undefined;
+  policy: PromptCommandPolicy;
+}) {
+  return promptCommandTriggers(policy).map((trigger) => (
+    <SlashCommandPlugin
+      key={`${trigger.triggerChar}:${trigger.commandKindsAtPromptStart.join(",")}:${trigger.commandKindsMidPrompt.join(",")}`}
+      commands={commands}
+      isLoading={isLoading}
+      error={error}
+      commandKindsAtPromptStart={trigger.commandKindsAtPromptStart}
+      commandKindsMidPrompt={trigger.commandKindsMidPrompt}
+      triggerChar={trigger.triggerChar}
+    />
+  ));
+}
+
 const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
   function PromptEditorInner(
     {
       onChange,
       placeholder,
       className,
+      label,
       localReferences = true,
       mentionProjectId,
       mentionFeatureId,
       slashCommands,
       slashCommandsLoading,
       slashCommandsError,
+      commandMenus = true,
       promptCommandPolicy = DEFAULT_PROMPT_COMMAND_POLICY,
       onEnterSend,
       onModEnterSend,
@@ -288,10 +319,10 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
               spellCheck={!shellCommandState.active}
               aria-disabled={disabled}
               aria-describedby={describedBy}
-              aria-label={t(
-                "conversation.composer.promptEditor.messageToTheAgent",
-                "Message to the agent",
-              )}
+              aria-label={
+                label ??
+                t("conversation.composer.promptEditor.messageToTheAgent", "Message to the agent")
+              }
               aria-multiline
             />
           }
@@ -314,17 +345,14 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
             {localReferences ? (
               <LocalReferencePlugins projectId={mentionProjectId} featureId={mentionFeatureId} />
             ) : null}
-            {promptCommandTriggers(promptCommandPolicy).map((trigger) => (
-              <SlashCommandPlugin
-                key={`${trigger.triggerChar}:${trigger.commandKindsAtPromptStart.join(",")}:${trigger.commandKindsMidPrompt.join(",")}`}
+            {commandMenus ? (
+              <CommandMenuPlugins
                 commands={slashCommands}
                 isLoading={slashCommandsLoading}
                 error={slashCommandsError}
-                commandKindsAtPromptStart={trigger.commandKindsAtPromptStart}
-                commandKindsMidPrompt={trigger.commandKindsMidPrompt}
-                triggerChar={trigger.triggerChar}
+                policy={promptCommandPolicy}
               />
-            ))}
+            ) : null}
             <ImagePastePlugin onPasteImages={onPasteImages} />
             <LongPastePlugin onPasteLongText={onPasteLongText} />
           </>

@@ -25,6 +25,7 @@ pub mod goals;
 pub mod host;
 pub mod permission_bridge;
 pub mod prompt_queue;
+pub mod pull_request_text;
 pub mod restart_continuations;
 pub mod runtime_stream;
 pub mod session_status;

@@ -146,7 +146,7 @@ pub async fn get_blame_handler(
 }
 
 // ---------------------------------------------------------------------------
-// Git workflow overhaul: branches / status / compare-url / target-branch
+// Git workflow overhaul: branches / status / target-branch
 // ---------------------------------------------------------------------------
 
 #[utoipa::path(
@@ -174,21 +174,6 @@ pub async fn get_git_status_handler(
 ) -> Result<Json<GitStatusSnapshot>, AppError> {
     Ok(Json(
         workflow_service::get_git_status(&state, params).await?,
-    ))
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/git/compare-url",
-    params(("feature_id" = i64, Query,)),
-    responses((status = 200, body = CompareUrlResponse))
-)]
-pub async fn get_compare_url_handler(
-    State(state): State<GitState>,
-    Query(params): Query<GetCompareUrlParams>,
-) -> Result<Json<CompareUrlResponse>, AppError> {
-    Ok(Json(
-        workflow_service::get_compare_url(&state, params).await?,
     ))
 }
 
@@ -263,7 +248,6 @@ pub fn git_router() -> Router<GitState> {
         // Git workflow overhaul
         .route("/api/git/branches", get(list_branches_handler))
         .route("/api/git/status", get(get_git_status_handler))
-        .route("/api/git/compare-url", get(get_compare_url_handler))
         .route(
             "/api/features/{id}/target-branch",
             patch(update_target_branch_handler),

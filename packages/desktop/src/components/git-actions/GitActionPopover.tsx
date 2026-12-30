@@ -31,6 +31,7 @@ import {
   NO_GIT_ACTIVITIES,
   type GitActivities,
 } from "./gitActivity";
+import { createProposalLabel } from "./pull-request/pullRequestLabels";
 import type { GitAction, GitActionState } from "./useGitAction";
 
 interface GitActionRegistration {
@@ -52,7 +53,7 @@ const GIT_ACTION_REGISTRATIONS: Readonly<Record<GitAction, GitActionRegistration
   update: { label: (t) => t("workspace.git.gitActionPopover.update", "Update"), icon: RefreshCw },
   push: { label: (t) => t("workspace.git.gitActionPopover.push", "Push"), icon: Upload },
   pr: {
-    label: (t) => t("workspace.git.gitActionPopover.openCompare", "Open compare"),
+    label: (t) => createProposalLabel(null, t),
     icon: GitPullRequest,
   },
   merge: { label: (t) => t("workspace.git.gitActionPopover.merge", "Merge"), icon: GitMerge },
@@ -94,7 +95,7 @@ export function gitActionRows(
       activityAction && activity
         ? gitActivityHint(activityAction, activity, t)
         : action === "pr"
-          ? state.compareLabel
+          ? state.proposalLabel
           : registeredLabel(t);
     return { action, label, Icon, searchTerms, reason };
   });

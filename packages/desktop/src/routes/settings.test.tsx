@@ -252,7 +252,9 @@ describe("SettingsPage route", () => {
   it("renders conversation naming on the Agents page with the model selector and prompt", () => {
     mocks.mockUseSearch.mockReturnValue({ section: "auto-naming" });
     render(<SettingsPage />);
-    expect(screen.getByRole("heading", { name: "Conversation names" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Conversation names and pull requests" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Naming prompt" })).toBeInTheDocument();
     expect(screen.getByTestId("model-selector")).toBeInTheDocument();
   });

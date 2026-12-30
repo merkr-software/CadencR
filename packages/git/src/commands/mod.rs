@@ -56,7 +56,7 @@ pub use pty_input::SensitiveInput;
 pub(crate) use stash::commit_diff::untracked_parent as stash_untracked_parent;
 pub use stash::{apply_stash, drop_stash, list_stashes, pop_stash, push_stash};
 pub(crate) use untracked_folders::ensure_untracked_folders;
-pub(crate) use util::content_read_error;
+pub(crate) use util::{content_read_error, missing_target_branch};
 pub use worktree_health::{
     canonical_dir, get_worktree_info, is_live_worktree, live_worktree_root,
     registered_worktree_for_feature_path, WorktreeRoots,

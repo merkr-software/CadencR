@@ -1,0 +1,111 @@
+/* -------------------------------------------------------------------------
+ * The pull request form while the AI writes. The text in place is the commits',
+ * and about to be replaced: it is dimmed, and a light passes over it. Every
+ * loop here only moves or fades a layer, so the compositor runs it alone. With
+ * animations off the dimmed text, the ring and the words stay as they are.
+ * ------------------------------------------------------------------------- */
+
+.drafting-field {
+  position: relative;
+}
+.drafting-field > * {
+  transition: opacity 180ms var(--ease-fluid);
+}
+.drafting-field[data-drafting="writing"] {
+  overflow: clip;
+}
+.drafting-field[data-drafting="writing"] > * {
+  opacity: 0.45;
+}
+.drafting-field[data-drafting="writing"]::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in oklab, var(--primary) 10%, transparent) 50%,
+    transparent 80%
+  );
+  content: "";
+  pointer-events: none;
+  /* At rest it is out of the field. */
+  transform: translateX(-100%);
+  animation: drafting-light 2.2s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+}
+/* The text is here: it is uncovered from its first line down. */
+.drafting-field[data-drafting="written"] > * {
+  animation: drafting-arrive 520ms var(--ease-fluid);
+}
+
+.drafting-words {
+  animation: drafting-words 2.2s ease-in-out infinite;
+}
+
+.drafting-orb {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  color: var(--foreground);
+}
+.drafting-orb svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.drafting-orb circle {
+  fill: currentColor;
+  opacity: 0.5;
+  animation: drafting-comet 1.2s linear infinite;
+  animation-delay: calc(var(--i) * 100ms - 1.2s);
+}
+.drafting-orb-core {
+  position: absolute;
+  inset: 36%;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: drafting-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes drafting-light {
+  from {
+    transform: translateX(-100%);
+  }
+  80%,
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes drafting-arrive {
+  from {
+    opacity: 0.2;
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+@keyframes drafting-words {
+  50% {
+    opacity: 0.6;
+  }
+}
+@keyframes drafting-comet {
+  0% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0.18;
+  }
+}
+@keyframes drafting-breathe {
+  0%,
+  100% {
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}

@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use reqwest::header::ACCEPT;
 use serde::Deserialize;
 
+use super::creation::{CreationBase, NewPr};
 use super::github_repository::resolve_pull_repo;
 use super::merging::{MergeCommand, PrMergeResponse, PrMergeStatus};
 use super::provider::{
@@ -10,6 +11,7 @@ use super::provider::{
 };
 
 mod comments;
+mod create;
 pub(super) mod merge;
 mod review_threads;
 pub(super) use review_threads::{graphql_url, split_full_name};
@@ -118,6 +120,22 @@ impl ForgeProvider for GitHubProvider {
 
     async fn cancel_merge(&self, ctx: &ForgeContext, pr: &PrSummary) -> Result<(), ForgeError> {
         merge::cancel(ctx, pr.number).await
+    }
+
+    async fn creation_base(&self, ctx: &ForgeContext) -> Result<CreationBase, ForgeError> {
+        create::base(ctx).await
+    }
+
+    async fn find_open_pr(
+        &self,
+        ctx: &ForgeContext,
+        source_branch: &str,
+    ) -> Result<Option<PrSummary>, ForgeError> {
+        create::find_open(ctx, source_branch).await
+    }
+
+    async fn create_pr(&self, ctx: &ForgeContext, new_pr: &NewPr) -> Result<PrSummary, ForgeError> {
+        create::create(ctx, new_pr).await
     }
 }
 

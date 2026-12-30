@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -11,9 +11,9 @@ import {
   useGitStatusStore,
 } from "@/stores/useGitStatusStore";
 import { useSessionStatusStore } from "@/stores/session-status-store";
-import { getCompareUrl, getGetGitStatusQueryKey, type GitStatusSnapshot } from "@/api/generated";
-import { toastError, WORKTREE_UNAVAILABLE, worktreeUnavailableMessage } from "@/lib/api-errors";
-import { openExternalUrl } from "@/lib/open-external";
+import { getGetGitStatusQueryKey, type GitStatusSnapshot, type PrSummary } from "@/api/generated";
+import { WORKTREE_UNAVAILABLE, worktreeUnavailableMessage } from "@/lib/api-errors";
+import { openPullRequestExternally } from "@/lib/pr-merge";
 import { useIsQueryFetching } from "@/hooks/query-activity";
 import { isActivityAction, type GitActivities } from "./gitActivity";
 import {
@@ -22,67 +22,25 @@ import {
   type GitAction,
   type GitActionState,
 } from "./useGitAction";
+import { useFollowedProposal } from "./useFollowedProposal";
 import { useGitSubmissions } from "./useGitSubmissions";
 import { useGitUpdatePending } from "./useGitUpdatePending";
-import type { GitActionDialog, GitActionDialogsProps } from "./GitActionDialogs";
+import type { GitActionDialog, GitActionDialogsProps, PullRequestStep } from "./GitActionDialogs";
 import type { GitStatusRetry } from "./GitActionPopoverContent";
 import { useGitActionShortcuts } from "./useGitActionShortcuts";
 import { useStashMutationCoordinator } from "../diff/useStashMutationCoordinator";
-import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
-import { trackFeature } from "@/lib/feature-usage";
-
-function useOpenCompare(
-  featureId: number,
-  compareUrl: string | null | undefined,
-): () => Promise<void> {
-  return useCallback(async (): Promise<void> => {
-    let url = compareUrl ?? null;
-    if (!url) {
-      try {
-        const response = await getCompareUrl({ feature_id: featureId });
-        if (response.available) url = response.url;
-      } catch (error) {
-        toastError(
-          error,
-          translateUi(
-            "workspace.git.gitActionButton.failedToResolveCompareUrl",
-            "Failed to resolve compare URL.",
-          ),
-        );
-        return;
-      }
-    }
-    if (!url) {
-      toast.error(
-        translateUi(
-          "workspace.git.gitActionButton.compareUrlNotAvailableForThisRemote",
-          "Compare URL not available for this remote.",
-        ),
-      );
-      return;
-    }
-    trackFeature("git_pr_create");
-    await openExternalUrl(
-      url,
-      translateUi(
-        "workspace.git.gitActionButton.couldnTOpenCompareUrl",
-        "Couldn't open compare URL.",
-      ),
-    );
-  }, [compareUrl, featureId]);
-}
 
 function useGitActionButtonState(featureId: number): {
   snapshot: GitStatusSnapshot | undefined;
   state: GitActionState;
-  prUrl: string | undefined;
+  pr: PrSummary | undefined;
   getStashMutationBlockedReason: () => string | null;
 } {
   const snapshot = useGitStatusStore(selectGitStatus(featureId));
   // A conversation shown again draws the status it showed until the new one arrives.
   const shown = useGitStatusStore(selectGitDisplayStatus(featureId));
   const statusError = useGitStatusStore((state) => state.healthByFeature[featureId]?.statusError);
-  const pr = usePrStatusStore(selectPrStatus(featureId))?.pr ?? undefined;
+  const pr = useFollowedProposal(featureId, shown);
   const updatePending = useGitUpdatePending(featureId);
   const { blockedReason: stashBlockedReason, getBlockedReason: getStashMutationBlockedReason } =
     useStashMutationCoordinator(featureId);
@@ -99,8 +57,8 @@ function useGitActionButtonState(featureId: number): {
     [derived, shown, snapshot, t],
   );
   return useMemo(
-    () => ({ snapshot, state, prUrl: pr?.url, getStashMutationBlockedReason }),
-    [getStashMutationBlockedReason, pr?.url, snapshot, state],
+    () => ({ snapshot, state, pr, getStashMutationBlockedReason }),
+    [getStashMutationBlockedReason, pr, snapshot, state],
   );
 }
 
@@ -159,11 +117,37 @@ export interface GitActionController {
   setPickerOpen: (open: boolean) => void;
   /**
    * Runs an action from the picker: closes it, then opens the action's dialog.
-   * True when a dialog opened (not for a blocked action, nor the PR link), so a
+   * True when a dialog opened (not for a blocked action, nor an open PR), so a
    * picker knows whether focus is handed to that dialog.
    */
   runAction: (action: GitAction) => boolean;
   dialogs: GitActionDialogsProps;
+}
+
+/**
+ * Which dialog is open. The pull request form sends the user to the push or
+ * commit dialog and gets them back when it closes, whatever they did there.
+ */
+function useActiveGitDialog(): {
+  activeDialog: GitActionDialog;
+  setActiveDialog: (dialog: GitActionDialog) => void;
+  openPullRequestStep: (step: PullRequestStep) => void;
+} {
+  const [activeDialog, setDialog] = useState<GitActionDialog>(null);
+  const returnsToPullRequest = useRef(false);
+  const setActiveDialog = useCallback((dialog: GitActionDialog): void => {
+    const next = dialog === null && returnsToPullRequest.current ? "pr" : dialog;
+    returnsToPullRequest.current = false;
+    setDialog(next);
+  }, []);
+  const openPullRequestStep = useCallback((step: PullRequestStep): void => {
+    returnsToPullRequest.current = true;
+    setDialog(step);
+  }, []);
+  return useMemo(
+    () => ({ activeDialog, setActiveDialog, openPullRequestStep }),
+    [activeDialog, openPullRequestStep, setActiveDialog],
+  );
 }
 
 /**
@@ -173,22 +157,29 @@ export interface GitActionController {
  * picker (or a dialog) backgrounds a run instead of cancelling it.
  */
 export function useGitActionController(featureId: number): GitActionController {
-  const { snapshot, state, prUrl, getStashMutationBlockedReason } =
-    useGitActionButtonState(featureId);
+  const { snapshot, state, pr, getStashMutationBlockedReason } = useGitActionButtonState(featureId);
   const worktreeError = useGitStatusStore(selectGitWorktreeError(featureId));
   const statusRetry = useGitStatusRetry(featureId);
-  const [activeDialog, setActiveDialog] = useState<GitActionDialog>(null);
-  const handleDialogOpenChange = useCallback((open: boolean) => {
-    if (!open) setActiveDialog(null);
-  }, []);
+  const { activeDialog, setActiveDialog, openPullRequestStep } = useActiveGitDialog();
+  const handleDialogOpenChange = useCallback(
+    (open: boolean) => {
+      if (!open) setActiveDialog(null);
+    },
+    [setActiveDialog],
+  );
 
   const submissions = useGitSubmissions(featureId, activeDialog, setActiveDialog, worktreeError);
 
   const [pickerOpen, setPickerOpen] = useState(false);
-  const openCommit = useCallback(() => setActiveDialog("commit"), []);
-  const openPush = useCallback(() => setActiveDialog("push"), []);
+  const openCommit = useCallback(() => setActiveDialog("commit"), [setActiveDialog]);
+  const openPush = useCallback(() => setActiveDialog("push"), [setActiveDialog]);
   const openPicker = useCallback(() => setPickerOpen(true), []);
-  const runOpenCompare = useOpenCompare(featureId, prUrl ?? snapshot?.compare_url);
+  /** The branch's pull request, or the form that creates it. True for the form. */
+  const openPullRequest = useCallback((): boolean => {
+    if (!pr) setActiveDialog("pr");
+    else void openPullRequestExternally(pr);
+    return !pr;
+  }, [pr, setActiveDialog]);
 
   const { activities } = submissions;
   const runAction = useCallback(
@@ -211,14 +202,11 @@ export function useGitActionController(featureId: number): GitActionController {
           return false;
         }
       }
-      if (action === "pr") {
-        void runOpenCompare();
-        return false;
-      }
+      if (action === "pr") return openPullRequest();
       setActiveDialog(action);
       return true;
     },
-    [activities, getStashMutationBlockedReason, state.disabled, runOpenCompare],
+    [activities, getStashMutationBlockedReason, openPullRequest, setActiveDialog, state.disabled],
   );
 
   useGitActionShortcuts({
@@ -226,7 +214,7 @@ export function useGitActionController(featureId: number): GitActionController {
     activities,
     openCommit,
     openPush,
-    openCompare: runOpenCompare,
+    openPullRequest,
     openPopover: openPicker,
   });
 
@@ -240,12 +228,16 @@ export function useGitActionController(featureId: number): GitActionController {
       pushSubmission: submissions.push,
       mergeSubmission: submissions.merge,
       updateSubmission: submissions.update,
+      pushActivity: activities.push,
+      onPullRequestStep: openPullRequestStep,
       onOpenChange: handleDialogOpenChange,
     }),
     [
       activeDialog,
+      activities.push,
       featureId,
       handleDialogOpenChange,
+      openPullRequestStep,
       snapshot,
       state.disabled.update,
       submissions,
