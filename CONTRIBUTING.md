@@ -154,10 +154,24 @@ signing and notarization checks.
 
 GitHub caches are scoped by ref: one version tag cannot read another tag's
 cache, so warming on `main` is necessary. Wait for the warm job before tagging
-to benefit from it. After eviction (for example, a long idle period), manually
-run **Warm release Rust dependencies** on `main`. A missing cache is safe and
+to benefit from it. After eviction (GitHub drops a cache unused for seven days),
+manually run **Warm release Rust dependencies** on `main`. A missing cache is safe and
 falls back to a full build. Warming adds CI work when dependency inputs change
 but moves that compilation off the release's critical path.
+
+### CI caches
+
+All caches share the repository's 10 GB quota; past it, GitHub evicts the least
+recently used. `prune-ci-caches.yml` therefore deletes, after each push, the
+caches a newer one of the same kind has replaced. `node scripts/prune-ci-caches.mjs
+--dry-run` lists them. When a workflow starts saving another kind of cache, add
+its key to `FAMILIES` in that script.
+
+The Rust caches hold dependencies only, never the workspace's own crates. Their
+test binaries alone take 7 to 8 GB, and Cargo would recompile the crates anyway: a
+checkout gives every file a new date. Clippy's output is small, but most changes
+to Rust touch a crate the others build on, so keeping it would save about 30
+seconds of a 12-minute job.
 
 ## Rust Build Storage
 
