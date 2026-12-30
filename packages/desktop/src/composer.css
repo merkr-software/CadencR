@@ -17,6 +17,8 @@
   /* Every instrument — text or icon, read-out or Send — shares one height,
    * and every icon-only one is that size square. */
   --composer-instrument-size: 1.75rem;
+  /* One line of the draft. */
+  --composer-line: 22px;
   /* The room each row of instruments takes besides them: a pane of the Agents
    * page counts on it (`--composer-gain`, agents-view.css). */
   --composer-top-inset: 0.5rem;
@@ -27,6 +29,46 @@
 @media (pointer: coarse) {
   :root {
     --composer-instrument-size: 2.25rem;
+  }
+}
+
+/* Typing on a phone: the keyboard leaves about half the screen, so a share of
+ * what is left is no longer a draft's worth. The card may take all of it under
+ * the 44px header, but for a sliver of the page, and the draft itself stops at
+ * six lines: a follow-up keeps some transcript in sight, and a first prompt
+ * with attachments still shows its six lines. */
+html[data-shell="phone"][data-keyboard-open] {
+  /* The floor is the one above: a phone on its side has less than that, and the
+   * frame shrinks the card to it. */
+  --composer-max-height: max(calc(var(--app-vh) - env(safe-area-inset-top, 0px) - 64px), 16rem);
+}
+html[data-shell="phone"][data-keyboard-open] [data-composer-draft] {
+  max-height: calc(6 * var(--composer-line) + 1.375rem);
+}
+/* The branch's name is a promise, not a choice: its line goes to the draft. */
+html[data-shell="phone"][data-keyboard-open] [data-launch-manifest-branch] {
+  display: none;
+}
+/* On its side a phone keeps about 190px over its keyboard: with attachments,
+ * the whole line has to go for the draft to show at all. It is back with the
+ * keyboard down. */
+@media (min-width: 600px) and (max-height: 499px) {
+  html[data-shell="phone"][data-keyboard-open] [data-launch-manifest] {
+    display: none;
+  }
+}
+/* What is left above the card would only show the tip cut in half. */
+html[data-shell="phone"][data-keyboard-open] [data-empty-conversation] {
+  container: empty-conversation / size;
+}
+@container empty-conversation (max-height: 420px) {
+  [data-session-hint-more] {
+    display: none;
+  }
+}
+@container empty-conversation (max-height: 150px) {
+  [data-session-hint] {
+    display: none;
   }
 }
 
