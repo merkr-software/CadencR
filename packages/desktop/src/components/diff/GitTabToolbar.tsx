@@ -1,11 +1,10 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { PanelLeft, PanelLeftClose } from "lucide-react";
 import type { ReactElement } from "react";
 import { NumStat } from "@/components/NumStat";
-import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import type { PrIndicatorTone } from "@/components/PrStatusIndicators";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SidePanelToggle } from "@/components/view-tabs/SidePanelToggle";
+import { VIEW_ROW_CLASS } from "@/components/view-tabs/view-tab-classes";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { GitTabToggle, type GitViewMode } from "./GitTabToggle";
@@ -40,11 +39,9 @@ export interface GitTabToolbarProps {
     /** No diff to measure (its target branch does not exist): show nothing. */
     hidden?: boolean;
   };
+  /** Where the diff below puts its own controls (`DiffToolbarSlotProvider`). */
+  diffControls?: ReactElement;
 }
-
-/** The file-list toggle's box — fixed, so the tab strip beside it never shifts
- *  sideways when a view switch changes what the toggle can do. */
-const TOGGLE_SLOT = "size-7 shrink-0";
 
 /**
  * File-list toggle first, navigation next, diff size last — the toggle leads
@@ -68,6 +65,7 @@ export function GitTabToolbar({
   isFileListCollapseLoading,
   onToggleFileList,
   stats,
+  diffControls,
 }: GitTabToolbarProps): ReactElement {
   const phone = useIsMobile();
   if (phone) {
@@ -87,18 +85,17 @@ export function GitTabToolbar({
           pendingViewMode={pendingViewMode}
         />
         {!isListView && (
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
             <GitToolbarNumStat {...stats} />
+            {diffControls}
           </div>
         )}
       </div>
     );
   }
-  // `@container`: the tab strip drops its inactive labels by the width of this
-  // bar, not the window — the Git tab is routinely a narrow floating column
-  // beside the agent stream, and the two have nothing to do with each other.
+  // `@container`: the tabs adapt to the width of this row, not of the window.
   return (
-    <div className="@container flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
+    <div className={cn("@container gap-1", VIEW_ROW_CLASS)}>
       <FileListToggle
         collapsed={fileListCollapsed}
         loading={isFileListCollapseLoading}
@@ -120,8 +117,9 @@ export function GitTabToolbar({
         pendingValue={pendingViewMode}
       />
       {!isListView && (
-        <div className="ml-auto">
+        <div className="ml-auto flex shrink-0 items-center gap-2 pl-1">
           <GitToolbarNumStat {...stats} />
+          {diffControls}
         </div>
       )}
     </div>
@@ -153,30 +151,15 @@ function FileListToggle({
     : collapsed
       ? t("workspace.git.gitTabToolbar.showFileList", "Show file list")
       : t("workspace.git.gitTabToolbar.hideFileList", "Hide file list");
-  // With no list on screen, the "hide" glyph would name a panel that isn't
-  // there — so the unavailable state shows the same icon as a collapsed one.
-  const Icon = unavailable || collapsed ? PanelLeft : PanelLeftClose;
   return (
-    <ShortcutTooltip
+    <SidePanelToggle
+      open={!collapsed}
       label={label}
-      // The binding is gated with the button, so advertising it here would be
-      // offering a key that does nothing.
-      keys={unavailable ? undefined : keys}
-      alignLeft
-      className="shrink-0"
-    >
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={onToggle}
-        disabled={loading || unavailable}
-        aria-pressed={unavailable ? undefined : !collapsed}
-        aria-label={label}
-        className={cn(TOGGLE_SLOT, "text-muted-foreground")}
-      >
-        <Icon className="size-4" />
-      </Button>
-    </ShortcutTooltip>
+      keys={keys}
+      disabled={loading}
+      unavailable={unavailable}
+      onToggle={onToggle}
+    />
   );
 }
 
@@ -217,7 +200,7 @@ function GitToolbarNumStat({
       deletions={deletions}
       hideZero={false}
       notice={partial ? t("workspace.git.gitTabToolbar.partialStats", "Partial stats") : undefined}
-      className="shrink-0 text-[11.5px]"
+      className="shrink-0 text-[11.5px] @max-[24rem]:hidden"
     />
   );
 }

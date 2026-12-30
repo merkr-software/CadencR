@@ -1,10 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { createRef, useEffect, type ReactNode } from "react";
+import { createRef, useEffect, type ComponentProps, type ReactNode } from "react";
 import { render, screen } from "@/test-utils";
 import { waitFor } from "@testing-library/react";
 import FeatureEditorTab from "../FeatureEditorTab";
 
 let mockEditorKind = "codemirror";
+const LEAF = { type: "leaf", id: "pane-1" };
+let mockSplitTree: object = LEAF;
 const mockUseFileWatcher = vi.fn();
 const mockUseScopedShortcut = vi.fn();
 const mockUseScopedGlobalShortcutById = vi.fn();
@@ -60,7 +62,7 @@ vi.mock("@/hooks/useSetting", () => ({
 vi.mock("@/hooks/useEditorState", () => ({
   useEditorState: vi.fn(() => ({
     initFeature: mockInitFeature,
-    splitTree: { id: "root" },
+    splitTree: mockSplitTree,
     activePaneId: "pane-1",
     sidebarVisible: mockSidebarVisible,
     toggleSidebar: mockToggleSidebar,
@@ -94,10 +96,16 @@ vi.mock("../FileTree", () => ({
   default: () => <div data-testid="file-tree" />,
 }));
 
+vi.mock("../EditorSubTabs", () => ({
+  default: ({ leading }: { leading?: ReactNode }) => <div data-testid="open-files">{leading}</div>,
+}));
+
 vi.mock("../EditorSplitTree", () => ({
   default: ({
+    leading,
     onEditorViewChange,
   }: {
+    leading?: ReactNode;
     onEditorViewChange?: (paneId: string, view: { focus: () => void } | null) => void;
   }) => {
     useEffect(() => {
@@ -108,7 +116,7 @@ vi.mock("../EditorSplitTree", () => ({
         onEditorViewChange?.("pane-1", null);
       };
     }, [onEditorViewChange]);
-    return <div data-testid="editor-split-tree" />;
+    return <div data-testid="editor-split-tree">{leading}</div>;
   },
 }));
 
@@ -135,14 +143,17 @@ vi.mock("@/components/ui/dialog", () => ({
 }));
 
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
-    <button onClick={onClick}>{children}</button>
-  ),
+  Button: ({
+    variant: _variant,
+    size: _size,
+    ...props
+  }: ComponentProps<"button"> & { variant?: string; size?: string }) => <button {...props} />,
 }));
 
 describe("FeatureEditorTab", () => {
   beforeEach(() => {
     mockEditorKind = "codemirror";
+    mockSplitTree = LEAF;
     mockUseFileWatcher.mockReset();
     mockUseScopedShortcut.mockReset();
     mockUseScopedGlobalShortcutById.mockReset();
@@ -179,7 +190,24 @@ describe("FeatureEditorTab", () => {
     expect(mockUseSetting).toHaveBeenCalledWith("editor_sidebar_collapsed");
   });
 
-  it("reserves a rail for the expand button when the sidebar is collapsed", () => {
+  it("opens the row of files with the tree's toggle, above the tree and the code", () => {
+    render(<FeatureEditorTab featureId={1} projectId={1} projectPath="/project" />);
+    const toggle = screen.getByRole("button", { name: "Show file tree sidebar" });
+    expect(screen.getByTestId("open-files")).toContainElement(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("leaves the toggle to the first pane's own row once the editor is split", () => {
+    mockSplitTree = { type: "split", orientation: "horizontal", children: [LEAF, LEAF] };
+    render(<FeatureEditorTab featureId={1} projectId={1} projectPath="/project" />);
+    expect(screen.queryByTestId("open-files")).toBeNull();
+    expect(screen.getByTestId("editor-split-tree")).toContainElement(
+      screen.getByRole("button", { name: "Show file tree sidebar" }),
+    );
+  });
+
+  it("reserves a rail for the expand button beside an editor with no row of files", () => {
+    mockEditorKind = "neovim";
     render(<FeatureEditorTab featureId={1} projectId={1} projectPath="/project" />);
 
     const expandButton = screen.getByRole("button", { name: "Show file tree sidebar" });
@@ -189,7 +217,7 @@ describe("FeatureEditorTab", () => {
     expect(screen.getByTestId("editor-split-tree")).toBeInTheDocument();
   });
 
-  it("shows a shortcut tooltip on hover over the collapsed-rail expand button", async () => {
+  it("shows a shortcut tooltip on hover over the expand button", async () => {
     const { user } = render(
       <FeatureEditorTab featureId={1} projectId={1} projectPath="/project" />,
     );
@@ -200,7 +228,7 @@ describe("FeatureEditorTab", () => {
     expect(await screen.findByText("Show sidebar")).toBeInTheDocument();
   });
 
-  it("persists the collapsed state when expanding from the rail", async () => {
+  it("persists the collapsed state when showing the tree", async () => {
     const { user } = render(
       <FeatureEditorTab featureId={1} projectId={1} projectPath="/project" />,
     );

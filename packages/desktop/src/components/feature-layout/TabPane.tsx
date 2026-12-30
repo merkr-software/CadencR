@@ -17,6 +17,8 @@ interface TabPaneProps extends FeatureTabActivationHandlers {
   /** Draw the root pane of a split as a card (see `PaneChrome`). */
   rootPaneCard?: boolean;
   rootStripActions?: ReactNode;
+  /** Control right after the root pane's tabs (see `FeatureLayoutShell`). */
+  rootStripTabsEnd?: ReactNode;
   rootStripTitle?: ReactNode;
   /** Where the pane sits in its parent split; absent for a lone root pane. */
   slot?: PaneSlot;
@@ -41,6 +43,7 @@ export function TabPane({
   splitsEnabled = true,
   rootPaneCard,
   rootStripActions,
+  rootStripTabsEnd,
   rootStripTitle,
   slot,
   tabPlacement,
@@ -118,6 +121,7 @@ export function TabPane({
       splitsEnabled={splitsEnabled}
       rootPaneCard={rootPaneCard}
       stripActions={isRoot ? rootStripActions : undefined}
+      stripTabsEnd={isRoot ? rootStripTabsEnd : undefined}
       stripTitle={isRoot ? rootStripTitle : undefined}
       slot={slot}
       tabPlacement={tabPlacement}

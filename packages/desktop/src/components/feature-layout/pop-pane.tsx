@@ -10,6 +10,7 @@ import {
 
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import { cn } from "@/lib/utils";
 import type { LayoutLeaf, TabKind } from "@/stores/feature-layout-schema";
 import type { SplitEdge } from "@/stores/feature-layout-tree";
@@ -194,12 +195,9 @@ export function PopPaneToggle({ slot, pop, onToggle }: PopPaneToggleProps): Reac
         aria-label={t("workspace.tools.popPane.popPane", "Pop pane")}
         aria-pressed={pop}
         onClick={() => onToggle(!pop)}
-        className={cn(
-          "size-7",
-          pop && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
-        )}
+        className={TOOL_BUTTON_CLASS}
       >
-        <Icon className="size-4" />
+        <Icon className="size-3.5" />
       </Button>
     </ShortcutTooltip>
   );

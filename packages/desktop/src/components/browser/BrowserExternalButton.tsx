@@ -2,6 +2,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import type { ReactElement } from "react";
 import { ExternalLinkIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 
 export function BrowserExternalButton({
   disabled,
@@ -15,7 +16,8 @@ export function BrowserExternalButton({
     <Button
       type="button"
       variant="ghost"
-      size="icon-sm"
+      size="icon"
+      className={TOOL_BUTTON_CLASS}
       disabled={disabled}
       onClick={onClick}
       aria-label={t(
@@ -27,7 +29,7 @@ export function BrowserExternalButton({
         "Open in default browser (cookies and sign-in state are not transferred)",
       )}
     >
-      <ExternalLinkIcon className="size-4" />
+      <ExternalLinkIcon className="size-3.5" />
     </Button>
   );
 }

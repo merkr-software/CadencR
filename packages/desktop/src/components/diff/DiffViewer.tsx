@@ -9,8 +9,12 @@ import { GIT_DIFF_VIEW_MODE_KEY, parseGitDiffViewMode } from "@/lib/git-diff-vie
 import { GuideMoment } from "@/components/guides/GuideMoment";
 import { DiffLayout } from "./DiffLayout";
 import { FoldedFoldersNotice } from "./FoldedFoldersNotice";
-import { GitDiffToolbar } from "./GitDiffToolbar";
-import { GitDiffFileTree } from "./GitDiffFileTree";
+import { DiffToolbarSlotContent, GitDiffToolbar } from "./GitDiffToolbar";
+import {
+  useDiffFileTree,
+  useViewedProgress,
+  type LoadedDiffViewerWithProgress,
+} from "./useDiffFileTree";
 import { useDiffData, type DiffMode } from "./useDiffData";
 import { useOpenDiffInEditor, type OpenDiffInEditor } from "./OpenDiffInEditorContext";
 import { useGitPathEditorOpener } from "./useGitPathEditorOpener";
@@ -23,11 +27,7 @@ import { useReviewThreadJump } from "./useReviewThreadJump";
 import { PhoneCommitBar } from "./PhoneCommitBar";
 import { PhoneDiffViewer } from "./PhoneDiffViewer";
 import { gitTargetLabel } from "./gitViews";
-import {
-  useDiffContentRenderer,
-  type DiffData,
-  type LoadedDiffViewerProps,
-} from "./useDiffContentRenderer";
+import { useDiffContentRenderer, type DiffData } from "./useDiffContentRenderer";
 
 interface DiffViewerProps {
   featureId: number;
@@ -103,7 +103,7 @@ const DiffViewerLayout = memo(function DiffViewerLayout({
   );
 });
 
-function LoadedDiffViewer(props: LoadedDiffViewerProps) {
+function LoadedDiffViewer(props: LoadedDiffViewerWithProgress) {
   const {
     featureId,
     mode,
@@ -148,25 +148,7 @@ function LoadedDiffViewer(props: LoadedDiffViewerProps) {
     (files: ChangedFile[]) => renderContent(files, NONE_COLLAPSED),
     [renderContent],
   );
-  const tree = useMemo(
-    () => (
-      <GitDiffFileTree
-        model={navigation.tree.model}
-        files={data.changedFiles}
-        expandedFiles={navigation.expandedFiles}
-        indexActions={indexActions}
-        displayMode={navigation.tree.displayMode}
-        isDisplayModePending={navigation.tree.isDisplayModePending}
-        onDisplayModeChange={navigation.tree.setDisplayMode}
-        resolveFilePath={navigation.tree.resolveFilePath}
-        onToggleExpand={navigation.toggleFile}
-        onOpenFileInEditor={openFileInEditor}
-        onCollapse={fileList.isControlled ? undefined : fileList.collapse}
-        stageCheckboxesEnabled={indexMutable}
-      />
-    ),
-    [data.changedFiles, fileList, indexActions, indexMutable, navigation, openFileInEditor],
-  );
+  const tree = useDiffFileTree(props, navigation, indexActions, indexMutable);
   if (props.phone) {
     return (
       <div className="flex h-full flex-col overflow-hidden bg-background">
@@ -291,6 +273,7 @@ function DiffViewerImpl({
   });
   const { theme } = useTheme();
   const data = useDiffData(featureId, mode, targetBranch, commitSha);
+  const progress = useViewedProgress(data);
 
   let content: ReactNode;
   if (data.isLoading) {
@@ -312,6 +295,7 @@ function DiffViewerImpl({
         mode={mode}
         targetBranch={targetBranch}
         data={data}
+        progress={progress}
         fileList={fileList}
         key={phone ? `phone:${mode}:${targetBranch ?? ""}:${commitSha ?? ""}` : "desktop"}
         phone={phoneLayout}
@@ -332,14 +316,14 @@ function DiffViewerImpl({
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background">
       {!phone && (
-        <GitDiffToolbar
-          diffMode={diffMode}
-          onDiffModeChange={setDiffMode}
-          isPreferenceLoading={isDiffModeLoading || isDiffModeSaving}
-          viewedCount={supportsViewed ? data.viewedFilesSet.size : undefined}
-          fileCount={supportsViewed ? data.changedFiles.length : undefined}
-          isViewedPending={data.markViewed.isPending || data.unmarkViewed.isPending}
-        />
+        <DiffToolbarSlotContent>
+          <GitDiffToolbar
+            diffMode={diffMode}
+            onDiffModeChange={setDiffMode}
+            isPreferenceLoading={isDiffModeLoading || isDiffModeSaving}
+            progress={fileList.collapsed ? progress : undefined}
+          />
+        </DiffToolbarSlotContent>
       )}
       {afterToolbar}
       {mode !== "branch" && supportsViewed && data.commentChecksNotice && (

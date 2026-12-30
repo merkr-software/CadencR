@@ -153,6 +153,7 @@ interface DraggableTabTriggerProps {
   paneId: string;
   tab: TabKind;
   def: FeatureTabDef;
+  active: boolean;
   closeAction: TabCloseAction;
   isFocusedPane: boolean;
   onActivate: () => void;
@@ -164,12 +165,15 @@ export function DraggableTabTrigger({
   paneId,
   tab,
   def,
+  active,
   closeAction,
   isFocusedPane,
   onActivate,
   onClose,
 }: DraggableTabTriggerProps): ReactNode {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  // Not dnd-kit's `attributes`: they are those of a button on its own, and would
+  // take the tab's role and its place in the strip's arrow-key order away.
+  const { listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `tab:${paneId}:${tab}`,
     data: { kind: "pane", paneId, tab } as const,
   });
@@ -177,6 +181,7 @@ export function DraggableTabTrigger({
   return (
     <div
       data-pane-tab
+      data-active={active || undefined}
       ref={setNodeRef}
       style={{
         transform: CSS.Translate.toString(transform),
@@ -190,7 +195,6 @@ export function DraggableTabTrigger({
           data-feature-tab-kind={tab}
           data-feature-id={featureId}
           data-tab-closable={closeAction ? "" : undefined}
-          {...attributes}
           {...listeners}
           onClick={onActivate}
           className={cn(
@@ -211,6 +215,7 @@ interface StaticTabTriggerProps {
   featureId: number;
   tab: TabKind;
   def: FeatureTabDef;
+  active: boolean;
   /** `tabCloseAction` for the root pane: only closable tabs get an X. */
   closeAction: TabCloseAction;
   isFocusedPane: boolean;
@@ -222,6 +227,7 @@ export function StaticTabTrigger({
   featureId,
   tab,
   def,
+  active,
   closeAction,
   isFocusedPane,
   onActivate,
@@ -247,7 +253,7 @@ export function StaticTabTrigger({
   );
   if (!closeAction) return trigger;
   return (
-    <div data-pane-tab className="relative inline-flex shrink-0">
+    <div data-pane-tab data-active={active || undefined} className="relative inline-flex shrink-0">
       {trigger}
       <TabCloseButton def={def} action={closeAction} onClose={onClose} />
     </div>

@@ -229,8 +229,8 @@ interface AddressBarViewProps extends BrowserAddressBarProps {
 function renderAddressBar(t: UiTranslator, view: AddressBarViewProps): ReactElement {
   return (
     <>
-      <div className="@container relative">
-        <form className="relative flex items-center gap-1.5" onSubmit={view.submit}>
+      <div className="@container relative border-b border-border px-1.5">
+        <form className="relative flex h-[33px] items-center gap-1.5" onSubmit={view.submit}>
           <BrowserNavControls
             activeTab={view.activeTab}
             onBack={view.onBack}
@@ -283,7 +283,7 @@ function renderAddressBar(t: UiTranslator, view: AddressBarViewProps): ReactElem
         {view.error && !view.panelOpen ? (
           <div
             role="alert"
-            className="mt-1 rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive"
+            className="mb-1 rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive"
           >
             {view.error}
           </div>

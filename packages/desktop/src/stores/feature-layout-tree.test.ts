@@ -11,6 +11,8 @@ import {
 import {
   getPluginTabs,
   getRowLeafIds,
+  ALL_GRID_EDGES,
+  childGridEdges,
   getTopEdgeLeafIds,
   restrictLayoutToTabs,
   storedSplitPath,
@@ -144,5 +146,20 @@ describe("grid edges and rows", () => {
     const under = split("vertical", leaf("b"), leaf("root"));
     expect(getRowLeafIds(under, "root")).toEqual(["root"]);
     expect(getRowLeafIds(split("horizontal", leaf("a"), under), "root")).toEqual(["root"]);
+  });
+});
+
+describe("childGridEdges", () => {
+  it("takes from each side of a split the edge that faces the other", () => {
+    expect(childGridEdges(ALL_GRID_EDGES, "horizontal", 0)).toEqual({
+      ...ALL_GRID_EDGES,
+      right: false,
+    });
+    const lowerRight = childGridEdges(
+      childGridEdges(ALL_GRID_EDGES, "horizontal", 1),
+      "vertical",
+      1,
+    );
+    expect(lowerRight).toEqual({ top: false, right: true, bottom: true, left: false });
   });
 });

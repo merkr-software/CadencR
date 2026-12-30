@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import type { BrowserTabMetadata } from "@/lib/desktop-bridge";
 import type { BrowserOmniboxSuggestion } from "@/lib/browser-omnibox";
 import { BrowserOmniboxPanel } from "./BrowserOmniboxPanel";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import { cn } from "@/lib/utils";
 import { guideAnchor } from "@/lib/guides/guide-anchor";
 import { GuideMoment } from "@/components/guides/GuideMoment";
@@ -40,31 +41,34 @@ export function BrowserNavControls(props: BrowserNavControlsProps): ReactElement
   const { activeTab, onBack, onForward, onReload, onStop } = props;
   const loading = activeTab?.loading === true;
   return (
-    <div className="flex shrink-0 items-center rounded-md bg-muted/50 p-0.5">
+    <div className="flex shrink-0 items-center">
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
+        className={TOOL_BUTTON_CLASS}
         disabled={!activeTab?.canGoBack}
         onClick={onBack}
         aria-label={t("workspace.tools.browserAddressBarParts.back", "Back")}
       >
-        <ArrowLeftIcon className="size-4" />
+        <ArrowLeftIcon className="size-3.5" />
       </Button>
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
+        className={TOOL_BUTTON_CLASS}
         disabled={!activeTab?.canGoForward}
         onClick={onForward}
         aria-label={t("workspace.tools.browserAddressBarParts.forward", "Forward")}
       >
-        <ArrowRightIcon className="size-4" />
+        <ArrowRightIcon className="size-3.5" />
       </Button>
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon"
+        className={TOOL_BUTTON_CLASS}
         disabled={!activeTab}
         onClick={loading ? onStop : onReload}
         aria-label={
@@ -73,7 +77,7 @@ export function BrowserNavControls(props: BrowserNavControlsProps): ReactElement
             : t("workspace.tools.browserAddressBarParts.reload", "Reload")
         }
       >
-        {loading ? <SquareIcon className="size-4" /> : <RefreshCwIcon className="size-4" />}
+        {loading ? <SquareIcon className="size-3.5" /> : <RefreshCwIcon className="size-3.5" />}
       </Button>
     </div>
   );
@@ -143,7 +147,7 @@ export function BrowserUrlField(props: BrowserUrlFieldProps): ReactElement {
       onBlurCapture={handleFocusOut}
     >
       <GuideMoment id="browser" />
-      <div className="flex h-9 min-w-0 items-center gap-2 rounded-lg border border-transparent bg-muted px-2.5 transition-colors focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/20">
+      <div className="flex h-[26px] min-w-0 items-center gap-1.5 rounded-[6px] border border-transparent bg-foreground/[0.06] px-1.5 transition-colors focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/20">
         {props.siteControl ?? (
           <GlobeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         )}
@@ -166,7 +170,7 @@ export function BrowserUrlField(props: BrowserUrlFieldProps): ReactElement {
             "workspace.tools.browserAddressBarParts.searchOrEnterAddress",
             "Search or enter address",
           )}
-          className="h-7 flex-1 font-mono text-xs"
+          className="h-6 flex-1 font-mono text-xs"
         />
         <BookmarkButton
           bookmarked={props.isBookmarked}
@@ -204,7 +208,10 @@ function BookmarkButton({
       aria-label={label}
       title={disabledReason ?? label}
       onClick={onToggle}
-      className={cn("text-muted-foreground hover:text-foreground", bookmarked && "text-primary")}
+      className={cn(
+        "size-5 text-muted-foreground hover:text-foreground",
+        bookmarked && "text-primary",
+      )}
     >
       {pending ? (
         <Loader2Icon className="size-3 animate-spin" />

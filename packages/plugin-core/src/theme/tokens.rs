@@ -144,11 +144,11 @@ pub const REQUIRED_TOKENS: &[&str] = &[
 /// already published. Requiring it would have invalidated every one of them, so
 /// it is optional and its readers fall back to a mix of the five required slots.
 ///
-/// `--tab-active-shadow` and `--page-shadow` are deliberately absent: they hold
-/// `box-shadow` values, not colors, and the gate here parses colors. They stay
-/// the stylesheet's business.
+/// `--page-shadow` is deliberately absent: it holds a `box-shadow` value, not a
+/// color, and the gate here parses colors. It stays the stylesheet's business.
 pub const OPTIONAL_TOKENS: &[&str] = &[
-    // Segmented and block tabs.
+    // The strip of block tabs. The next two colored segmented tabs, which now
+    // use the required palette: valid still, since published themes set them.
     "--tab-track-bg",
     "--tab-track-border",
     "--tab-active-bg",

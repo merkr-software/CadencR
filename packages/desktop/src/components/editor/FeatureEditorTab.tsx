@@ -1,10 +1,9 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
-import { memo, useState, useCallback, useMemo, forwardRef } from "react";
+import { memo, useState, useCallback, useMemo, forwardRef, type ReactElement } from "react";
 import { useAddSelectionToPrompt } from "./useAddSelectionToPrompt";
 import { useScopedGlobalShortcutById, useScopedShortcut } from "@/hooks/useShortcut";
 import { isInCodeMirrorEditor } from "@/lib/shortcuts/dom-targets";
 import { useEditorState } from "@/hooks/useEditorState";
-import { useEditorStore } from "@/stores/editor-store";
+import { useEditorStore, type EditorSplitNode } from "@/stores/editor-store";
 import { useFeatureLayoutContext } from "@/components/feature-layout/FeatureLayoutContext";
 import {
   getFocusedTab,
@@ -12,14 +11,13 @@ import {
   selectFeatureLayout,
   useFeatureLayoutStore,
 } from "@/stores/feature-layout-store";
-import { GitBranch, PanelLeft, Search } from "lucide-react";
 import { useFeatureWorktreePath } from "@/hooks/useFeatureWorktreePath";
 import { useSetting } from "@/hooks/useSetting";
-import { ShortcutTooltip } from "@/components/ShortcutTooltip";
-import { KbdShortcut } from "@/components/KbdShortcut";
-import { useShortcutKeys } from "@/hooks/useShortcutLabel";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { EditorSidebarLayout } from "./EditorSidebarLayout";
 import EditorSplitTree from "./EditorSplitTree";
+import EditorSubTabs from "./EditorSubTabs";
+import { EditorTreeHeader, EditorTreeToggle } from "./EditorTreeHeader";
 import FileTree from "./FileTree";
 import FileSearchDialog from "./FileSearchDialog";
 import { useEditorLeaveGuard } from "./useEditorLeaveGuard";
@@ -186,6 +184,65 @@ const FeatureEditorTab = memo(
   }),
 );
 
+/**
+ * Where the open files are listed. The editor's only pane has them above the
+ * tree and the code, full width; split, each pane lists its own. The tree's
+ * toggle opens that row, except on a phone, which has a rail and a drawer, and
+ * with an editor that lists its files itself (Neovim, a plugin).
+ */
+function useOpenFilesPlacement(
+  splitTree: EditorSplitNode,
+  target: EditorTarget,
+): { aloneInPane: string | null; toggleInTabs: boolean } {
+  const phone = useIsMobile();
+  const lists = target.kind === "codemirror" || target.kind === "loading";
+  const aloneInPane = !phone && lists && splitTree.type === "leaf" ? splitTree.id : null;
+  return {
+    aloneInPane,
+    toggleInTabs: aloneInPane !== null || (!phone && target.kind === "codemirror"),
+  };
+}
+
+/** The file tree, and its toggle when the row of open files holds it. */
+function useEditorTree({
+  featureId,
+  projectId,
+  isWorktree,
+  toggleInTabs,
+  visible,
+  onToggle,
+  setFileSearchOpen,
+}: {
+  featureId: number;
+  projectId: number;
+  isWorktree: boolean;
+  toggleInTabs: boolean;
+  visible: boolean;
+  onToggle: () => void;
+  setFileSearchOpen: (open: boolean) => void;
+}): { sidebar: ReactElement; treeToggle: ReactElement | undefined } {
+  const treeToggle = useMemo(
+    () => (toggleInTabs ? <EditorTreeToggle visible={visible} onToggle={onToggle} /> : undefined),
+    [onToggle, toggleInTabs, visible],
+  );
+  const sidebar = useMemo(
+    () => (
+      <div className="glass-surface flex h-full flex-col bg-sidebar">
+        <EditorTreeHeader
+          isWorktree={isWorktree}
+          onToggle={toggleInTabs ? undefined : onToggle}
+          onOpenFileSearch={() => setFileSearchOpen(true)}
+        />
+        <div className="flex-1 overflow-hidden">
+          <FileTree projectId={projectId} featureId={featureId} />
+        </div>
+      </div>
+    ),
+    [featureId, isWorktree, onToggle, projectId, setFileSearchOpen, toggleInTabs],
+  );
+  return { sidebar, treeToggle };
+}
+
 function FeatureEditorView({
   props,
   editor,
@@ -211,22 +268,16 @@ function FeatureEditorView({
   target: EditorTarget;
   visible: boolean;
 }) {
-  const openFileSearch = useCallback(() => setFileSearchOpen(true), [setFileSearchOpen]);
-  const sidebar = useMemo(
-    () => (
-      <div className="glass-surface flex h-full flex-col border-r border-border/60 bg-sidebar">
-        <SidebarHeader
-          isWorktree={isWorktree}
-          onToggle={handleToggleSidebar}
-          onOpenFileSearch={openFileSearch}
-        />
-        <div className="flex-1 overflow-hidden">
-          <FileTree projectId={props.projectId} featureId={props.featureId} />
-        </div>
-      </div>
-    ),
-    [handleToggleSidebar, isWorktree, openFileSearch, props.featureId, props.projectId],
-  );
+  const { aloneInPane, toggleInTabs } = useOpenFilesPlacement(editor.splitTree, target);
+  const { sidebar, treeToggle } = useEditorTree({
+    featureId: props.featureId,
+    projectId: props.projectId,
+    isWorktree,
+    toggleInTabs,
+    visible: editor.sidebarVisible,
+    onToggle: handleToggleSidebar,
+    setFileSearchOpen,
+  });
   const editorPane = useMemo(
     () => (
       <SelectedEditorSurface
@@ -240,6 +291,8 @@ function FeatureEditorView({
           node={editor.splitTree}
           featureId={props.featureId}
           projectId={props.projectId}
+          leading={aloneInPane ? undefined : treeToggle}
+          hidesTabs={aloneInPane !== null}
           onEditorViewChange={focus.handleEditorViewChange}
         />
       </SelectedEditorSurface>
@@ -250,13 +303,15 @@ function FeatureEditorView({
       props.featureId,
       props.projectId,
       props.projectPath,
+      aloneInPane,
       target,
+      treeToggle,
       visible,
     ],
   );
   return (
     <ConfirmedConflictPathsProvider conflicts={confirmedConflicts}>
-      <div ref={focus.rootRef} className="flex h-full">
+      <div ref={focus.rootRef} className="flex h-full flex-col">
         <EditorLeaveDialog leave={leave} />
         {fileSearchOpen && (
           <FileSearchDialog
@@ -266,72 +321,27 @@ function FeatureEditorView({
             onOpenChange={setFileSearchOpen}
           />
         )}
-        <EditorSidebarLayout
-          sidebarVisible={editor.sidebarVisible}
-          sidebar={sidebar}
-          editor={editorPane}
-          onToggleSidebar={handleToggleSidebar}
-          activeFilePath={editor.panes[editor.activePaneId]?.activeFilePath ?? null}
-        />
+        {aloneInPane && (
+          <EditorSubTabs
+            featureId={props.featureId}
+            projectId={props.projectId}
+            paneId={aloneInPane}
+            leading={treeToggle}
+          />
+        )}
+        <div className="min-h-0 flex-1">
+          <EditorSidebarLayout
+            toggleInTabs={toggleInTabs}
+            sidebarVisible={editor.sidebarVisible}
+            sidebar={sidebar}
+            editor={editorPane}
+            onToggleSidebar={handleToggleSidebar}
+            activeFilePath={editor.panes[editor.activePaneId]?.activeFilePath ?? null}
+          />
+        </div>
       </div>
     </ConfirmedConflictPathsProvider>
   );
 }
 
 export default FeatureEditorTab;
-
-function SidebarHeader({
-  isWorktree,
-  onToggle,
-  onOpenFileSearch,
-}: {
-  isWorktree: boolean;
-  onToggle: () => void;
-  onOpenFileSearch: () => void;
-}) {
-  const { t } = useUiTranslation();
-  const fuzzyKeys = useShortcutKeys("editor-fuzzy");
-  const toggleSidebarKeys = useShortcutKeys("editor-toggle-sidebar");
-  return (
-    <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border shrink-0">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        {isWorktree && (
-          <ShortcutTooltip
-            label={t("workspace.editor.sidebar.worktree", "On a worktree branch")}
-            alignLeft
-          >
-            <GitBranch
-              aria-label={t("workspace.editor.sidebar.worktree", "On a worktree branch")}
-              className="h-3.5 w-3.5 shrink-0 text-primary"
-            />
-          </ShortcutTooltip>
-        )}
-        <button
-          type="button"
-          onClick={onOpenFileSearch}
-          className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-sm border border-border/60 bg-background/40 px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:border-border hover:bg-accent hover:text-foreground"
-        >
-          <Search className="h-3.5 w-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">
-            {t("workspace.editor.sidebar.searchFiles", "Search files…")}
-          </span>
-          <KbdShortcut keys={fuzzyKeys} size="sm" />
-        </button>
-      </div>
-      <ShortcutTooltip
-        label={t("workspace.editor.sidebar.collapseSidebar", "Collapse sidebar")}
-        keys={toggleSidebarKeys}
-        alignRight
-      >
-        <button
-          type="button"
-          aria-label={t("workspace.editor.sidebar.closeTree", "Collapse file tree sidebar")}
-          className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onToggle}
-        >
-          <PanelLeft className="h-3.5 w-3.5" />
-        </button>
-      </ShortcutTooltip>
-    </div>
-  );
-}

@@ -10,6 +10,7 @@ import { ContextMenuActionButton } from "@/components/ContextMenuActionItem";
 import type { GitDiffTreeDisplayMode } from "./useGitDiffTreeDisplaySetting";
 import type { GitFileIndexActions } from "./useGitFileIndexActions";
 import { resolvedStageState } from "./useGitDiffFileTreeModel";
+import type { ViewedProgressProps } from "./GitDiffToolbar";
 import { gitFileActions } from "./gitFileActions";
 import { openGitFileInEditor } from "./gitFileEditorHandoff";
 import { parseGitTreePath } from "@/lib/git-display-path";
@@ -27,6 +28,8 @@ interface GitDiffFileTreeProps {
   onToggleExpand: (filePath: string) => void;
   onOpenFileInEditor?: (filePath: string) => void;
   onCollapse?: () => void;
+  /** Shown in place of the file count, where files can be marked viewed. */
+  progress?: ViewedProgressProps;
   /** When false, stage checkboxes are hidden (e.g. branch comparison mode). */
   stageCheckboxesEnabled?: boolean;
 }
@@ -163,6 +166,7 @@ function GitDiffFileTreeImpl({
   onToggleExpand,
   onOpenFileInEditor,
   onCollapse,
+  progress,
   stageCheckboxesEnabled = true,
 }: GitDiffFileTreeProps): React.JSX.Element {
   const { t } = useUiTranslation();
@@ -228,6 +232,7 @@ function GitDiffFileTreeImpl({
             isDisplayModePending={isDisplayModePending}
             onDisplayModeChange={onDisplayModeChange}
             onCollapse={onCollapse}
+            progress={progress}
           />
         }
         emptyState={

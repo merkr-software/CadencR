@@ -38,11 +38,10 @@ interface FeatureLayoutShellProps extends FeatureTabActivationHandlers {
   splitsEnabled?: boolean;
   hotkeysEnabled?: boolean;
   mountInactiveTabs?: boolean;
-  /**
-   * Extra controls for the root pane's trailing strip area, before the auto
-   * layout toggle (the custom-tab "+" menu).
-   */
+  /** Extra controls for the root pane's trailing strip area, before the auto layout toggle. */
   rootStripActions?: ReactNode;
+  /** A control right after the root pane's tabs (the custom-tab "+" menu). */
+  rootStripTabsEnd?: ReactNode;
   /** A title for the root pane's strip, before its tabs (an agents page pane). */
   rootStripTitle?: ReactNode;
   /** Where the root pane's tabs sit: the phone layout puts them in a bottom bar. */
@@ -75,6 +74,7 @@ export function FeatureLayoutShell({
   hotkeysEnabled = true,
   mountInactiveTabs = true,
   rootStripActions,
+  rootStripTabsEnd,
   rootStripTitle,
   tabPlacement,
 }: FeatureLayoutShellProps): ReactNode {
@@ -172,6 +172,7 @@ export function FeatureLayoutShell({
           rootStripActions={
             splitsEnabled ? withFullscreenToggle(rootStripActions, fullscreen) : rootStripActions
           }
+          rootStripTabsEnd={rootStripTabsEnd}
           rootStripTitle={rootStripTitle}
           tabPlacement={tabPlacement}
         />

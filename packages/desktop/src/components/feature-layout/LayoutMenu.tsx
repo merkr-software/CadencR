@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import {
   Dialog,
   DialogContent,
@@ -333,11 +334,11 @@ function LayoutMenuTrigger({ disabled }: { disabled: boolean }): ReactNode {
       <Button
         variant="ghost"
         size="icon"
-        className="size-7"
+        className={TOOL_BUTTON_CLASS}
         aria-label={t("workspace.tools.layoutMenu.layoutOptions", "Layout options")}
         disabled={disabled}
       >
-        <LayoutTemplateIcon className="size-4" />
+        <LayoutTemplateIcon className="size-3.5" />
       </Button>
     </DropdownMenuTrigger>
   );

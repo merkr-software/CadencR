@@ -11,6 +11,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ViewedProgress, type ViewedProgressProps } from "./GitDiffToolbar";
 import type { GitDiffTreeDisplayMode } from "./useGitDiffTreeDisplaySetting";
 
 function TreeHeaderIconButton({
@@ -64,6 +65,7 @@ export function GitDiffTreeHeader({
   isDisplayModePending,
   onDisplayModeChange,
   onCollapse,
+  progress,
 }: {
   model: FileTree;
   fileCount: number;
@@ -72,17 +74,23 @@ export function GitDiffTreeHeader({
   isDisplayModePending: boolean;
   onDisplayModeChange: (displayMode: GitDiffTreeDisplayMode) => void;
   onCollapse?: () => void;
+  /** Replaces the file count, which it contains. */
+  progress?: ViewedProgressProps;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
   const filenamesOnly = displayMode === "filenames";
   return (
-    <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
+    <div className="flex h-8 items-center gap-1 pr-1.5 pl-2.5">
       <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-        {t("workspace.git.gitDiffFileTree.changedFiles", "{{count, number}} changed files", {
-          count: fileCount,
-          defaultValue_zero: "{{count, number}} changed files",
-          defaultValue_one: "{{count, number}} changed file",
-        })}
+        {progress ? (
+          <ViewedProgress {...progress} />
+        ) : (
+          t("workspace.git.gitDiffFileTree.changedFiles", "{{count, number}} changed files", {
+            count: fileCount,
+            defaultValue_zero: "{{count, number}} changed files",
+            defaultValue_one: "{{count, number}} changed file",
+          })
+        )}
       </span>
       {conflictCount > 0 ? (
         <span

@@ -1,6 +1,6 @@
 import { browserTabLabel } from "./browser-tab-label";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { memo, useCallback, useState, type DragEvent, type ReactElement } from "react";
+import { memo, useCallback, useState, type ReactElement } from "react";
 import {
   ChevronDownIcon,
   EyeOffIcon,
@@ -8,7 +8,6 @@ import {
   Loader2Icon,
   PinIcon,
   PlusIcon,
-  XIcon,
 } from "lucide-react";
 
 import { AgentIcon } from "@/components/AgentIcon";
@@ -22,11 +21,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { PROFILE_ID, type CookieMode } from "@/lib/browser-settings";
 import type { BrowserTabMetadata } from "@/lib/desktop-bridge";
-import { scrollStripWithWheel } from "@/lib/scroll-strip-with-wheel";
+import { DocTab } from "@/components/view-tabs/DocTab";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
+import { ViewTabList } from "@/components/view-tabs/ViewTabList";
+import { VIEW_ROW_CLASS } from "@/components/view-tabs/view-tab-classes";
+import { cn } from "@/lib/utils";
 import { BrowserTabContextMenu, isAgentSharedTab } from "./BrowserTabContextMenu";
-import { BrowserTabDragSurface, BROWSER_TAB_DRAG_TYPE } from "./BrowserTabDragSurface";
+import { browserTabDragProps, type BrowserTabDragState } from "./browser-tab-drag";
 import { BrowserTabOverflow } from "./BrowserTabOverflow";
-import { useRevealActiveBrowserTab } from "./browser-tab-strip-rail";
 import { BrowserPageIcon, BrowserTemporaryTabIcon } from "./BrowserTabIcons";
 import { browserTabActionLabel } from "./useBrowserTabOrganization";
 import type { BrowserWorkspaceModel } from "./useBrowserWorkspaceModel";
@@ -48,7 +50,6 @@ export function BrowserTabStrip({
   const pinnedEnd = pinnedCount < 0 ? model.state.tabs.length : pinnedCount;
   const unpinnedCount = model.state.tabs.length - pinnedEnd;
   const visibleTabs = boundedVisibleTabs(model.state.tabs, model.state.activeTabId);
-  const tabScrollerRef = useRevealActiveBrowserTab(model.state.activeTabId);
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const draggedTab = model.state.tabs.find((tab) => tab.id === draggedTabId);
@@ -60,51 +61,50 @@ export function BrowserTabStrip({
     setDropTargetId((current) => (current === tabId ? null : current));
   }, []);
   return (
-    <div className="flex min-w-0 items-center gap-1">
-      <div className="flex min-w-0 flex-1 items-center gap-1">
-        <div
-          ref={tabScrollerRef}
-          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          onWheel={scrollStripWithWheel}
-        >
-          {visibleTabs.map(({ tab, index }) => (
-            <BrowserTabPill
-              key={tab.id}
-              tab={tab}
-              index={index}
-              groupStart={tab.pinned ? 0 : pinnedEnd}
-              groupEnd={tab.pinned ? pinnedEnd - 1 : model.state.tabs.length - 1}
-              closableOthers={unpinnedCount > (tab.pinned ? 0 : 1)}
-              busy={busy}
-              onActivate={model.activateTab}
-              onClose={model.closeTab}
-              onSetPinned={model.setTabPinned}
-              onDuplicate={model.duplicateTab}
-              onReorder={model.reorderTab}
-              onCloseOthers={model.closeOtherTabs}
-              onRevokeAgentAccess={model.revokeAgentAccess}
-              onMenuOpenChange={onChromeOverlayOpenChange}
-              dragging={draggedTabId === tab.id}
-              dropTarget={dropTargetId === tab.id && draggedTabId !== tab.id}
-              acceptsDrop={Boolean(draggedTabId && draggedTab?.pinned === tab.pinned)}
-              onDragStart={setDraggedTabId}
-              onDragOver={setDropTargetId}
-              onDragLeave={leaveDropTarget}
-              onDragEnd={finishDrag}
-            />
-          ))}
-        </div>
-        <NewBrowserTabButton
-          defaultMode={model.defaultMode}
-          creatingMode={model.creatingMode}
-          onNewTab={model.newTab}
-          onOpenChange={onChromeOverlayOpenChange}
-        />
-      </div>
+    <div className={cn("gap-1", VIEW_ROW_CLASS)}>
+      <ViewTabList
+        label={t("workspace.tools.browserTabOverflow.browserTabs", "Browser tabs")}
+        activeKey={model.state.activeTabId}
+        count={model.state.tabs.length}
+      >
+        {visibleTabs.map(({ tab, index }) => (
+          <BrowserTabPill
+            key={tab.id}
+            tab={tab}
+            index={index}
+            groupStart={tab.pinned ? 0 : pinnedEnd}
+            groupEnd={tab.pinned ? pinnedEnd - 1 : model.state.tabs.length - 1}
+            closableOthers={unpinnedCount > (tab.pinned ? 0 : 1)}
+            busy={busy}
+            onActivate={model.activateTab}
+            onClose={model.closeTab}
+            onSetPinned={model.setTabPinned}
+            onDuplicate={model.duplicateTab}
+            onReorder={model.reorderTab}
+            onCloseOthers={model.closeOtherTabs}
+            onRevokeAgentAccess={model.revokeAgentAccess}
+            onMenuOpenChange={onChromeOverlayOpenChange}
+            dragging={draggedTabId === tab.id}
+            dropTarget={dropTargetId === tab.id && draggedTabId !== tab.id}
+            acceptsDrop={Boolean(draggedTabId && draggedTab?.pinned === tab.pinned)}
+            onDragStart={setDraggedTabId}
+            onDragOver={setDropTargetId}
+            onDragLeave={leaveDropTarget}
+            onDragEnd={finishDrag}
+          />
+        ))}
+      </ViewTabList>
+      <NewBrowserTabButton
+        defaultMode={model.defaultMode}
+        creatingMode={model.creatingMode}
+        onNewTab={model.newTab}
+        onOpenChange={onChromeOverlayOpenChange}
+      />
+      <span className="flex-1" />
       {busy ? (
         <span
           role="status"
-          className="shrink-0"
+          className="shrink-0 self-center"
           aria-label={
             model.pendingAction ? browserTabActionLabel(model.pendingAction, t) : undefined
           }
@@ -125,7 +125,7 @@ export function BrowserTabStrip({
   );
 }
 
-interface BrowserTabPillProps {
+interface BrowserTabPillProps extends BrowserTabDragState {
   tab: BrowserTabMetadata;
   index: number;
   groupStart: number;
@@ -140,13 +140,6 @@ interface BrowserTabPillProps {
   onCloseOthers: (tabId: string) => void;
   onRevokeAgentAccess: (tab: BrowserTabMetadata) => void;
   onMenuOpenChange?: (open: boolean) => void;
-  dragging: boolean;
-  dropTarget: boolean;
-  acceptsDrop: boolean;
-  onDragStart: (tabId: string) => void;
-  onDragOver: (tabId: string) => void;
-  onDragLeave: (tabId: string) => void;
-  onDragEnd: () => void;
 }
 
 const BrowserTabPill = memo(function BrowserTabPill({
@@ -164,70 +157,35 @@ const BrowserTabPill = memo(function BrowserTabPill({
   onCloseOthers,
   onRevokeAgentAccess,
   onMenuOpenChange,
-  dragging,
-  dropTarget,
-  acceptsDrop,
-  onDragStart,
-  onDragOver,
-  onDragLeave,
-  onDragEnd,
+  ...drag
 }: BrowserTabPillProps): ReactElement {
   const { t } = useUiTranslation();
   const label = browserTabLabel(tab, t);
-  const drop = (event: DragEvent<HTMLDivElement>): void => {
-    if (!acceptsDrop) return;
-    event.preventDefault();
-    const draggedId = event.dataTransfer.getData(BROWSER_TAB_DRAG_TYPE);
-    if (draggedId && draggedId !== tab.id) onReorder(draggedId, index);
-    onDragEnd();
-  };
   return (
     <ContextMenu onOpenChange={onMenuOpenChange}>
       <ContextMenuTrigger asChild>
-        <BrowserTabDragSurface
-          tabId={tab.id}
-          busy={busy}
+        <DocTab
+          {...browserTabDragProps(tab.id, busy, drag, (draggedId) => onReorder(draggedId, index))}
+          className="rounded-[6px] data-dragging:opacity-40 data-drop-target:bg-foreground/[0.09]"
+          label={label}
+          title={
+            tab.suspended
+              ? t("workspace.tools.browserTabStrip.suspended", "{{label}} — opens when selected", {
+                  label,
+                })
+              : tab.title
+                ? label
+                : tab.url
+          }
+          icon={<BrowserTabIndicators tab={tab} />}
           active={tab.isActive}
-          dragging={dragging}
-          dropTarget={dropTarget}
-          acceptsDrop={acceptsDrop}
-          onDragStart={onDragStart}
-          onDragOver={onDragOver}
-          onDragLeave={onDragLeave}
-          onDragEnd={onDragEnd}
-          onDrop={drop}
-        >
-          <button
-            type="button"
-            className="flex min-w-0 items-center gap-1.5"
-            onClick={() => onActivate(tab.id)}
-            title={
-              tab.suspended
-                ? t(
-                    "workspace.tools.browserTabStrip.suspended",
-                    "{{label}} — opens when selected",
-                    { label },
-                  )
-                : tab.title
-                  ? label
-                  : tab.url
-            }
-          >
-            <BrowserTabIndicators tab={tab} />
-            <span className="truncate">{label}</span>
-          </button>
-          <button
-            type="button"
-            aria-label={t("workspace.tools.browserTabStrip.closeNamedTab", "Close {{label}}", {
-              label,
-            })}
-            className="flex size-4 shrink-0 items-center justify-center rounded opacity-0 transition-opacity hover:bg-muted-foreground/20 focus-visible:opacity-100 group-hover/tab:opacity-100"
-            disabled={busy}
-            onClick={() => onClose(tab.id)}
-          >
-            <XIcon className="size-3" />
-          </button>
-        </BrowserTabDragSurface>
+          closeLabel={t("workspace.tools.browserTabStrip.closeNamedTab", "Close {{label}}", {
+            label,
+          })}
+          closeDisabled={busy}
+          onSelect={() => onActivate(tab.id)}
+          onClose={() => onClose(tab.id)}
+        />
       </ContextMenuTrigger>
       <BrowserTabContextMenu
         tab={tab}
@@ -276,8 +234,8 @@ const NewBrowserTabButton = memo(function NewBrowserTabButton({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
-        className="h-7 rounded-r-none px-1.5"
+        size="icon"
+        className={cn(TOOL_BUTTON_CLASS, "rounded-r-none")}
         disabled={creating}
         aria-busy={creating}
         aria-label={primaryLabel}
@@ -287,7 +245,7 @@ const NewBrowserTabButton = memo(function NewBrowserTabButton({
         {creating ? (
           <Loader2Icon className="size-3.5 animate-spin" />
         ) : (
-          <PlusIcon className="size-4" />
+          <PlusIcon className="size-3.5" />
         )}
       </Button>
       <DropdownMenu onOpenChange={onOpenChange}>
@@ -295,8 +253,8 @@ const NewBrowserTabButton = memo(function NewBrowserTabButton({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
-            className="h-7 w-5 rounded-l-none border-l px-0"
+            size="icon"
+            className={cn(TOOL_BUTTON_CLASS, "w-4 rounded-l-none")}
             disabled={creating}
             aria-label={t(
               "workspace.tools.browserTabStrip.chooseBrowserTabType",
@@ -342,7 +300,8 @@ function BrowserTabIndicators({ tab }: { tab: BrowserTabMetadata }): ReactElemen
   const isPrivate = tab.sessionProfileId === PROFILE_ID.private;
   const isAgentShared = isAgentSharedTab(tab);
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    // Over the tab's click area, for their own tooltips.
+    <span className="relative flex shrink-0 items-center gap-1">
       {tab.pinned ? (
         <PinIcon
           aria-label={t("workspace.tools.browserTabStrip.pinnedTab", "Pinned tab")}

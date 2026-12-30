@@ -172,10 +172,10 @@ export function readThemeCssVars(themeId: string, cssVars?: ThemeCssVars): Theme
 
 /**
  * The optional chrome tokens are read the same way and kept only when the source
- * theme actually declares them. That is what carries CadencR Dark's tab colors
- * into a duplicate: they live in `theme-cadencr.css`, so without this the copy
- * arrives with `tabs: "segmented"` and falls back to the neutral derived track —
- * the shape, again, without its colors. A theme that declares none of them
+ * theme actually declares them. That is what carries CadencR Dark's pane edges
+ * and tab strip into a duplicate: they live in `theme-cadencr.css`, so without
+ * this the copy falls back to the derived ones — the shape, again, without its
+ * colors. A theme that declares none of them
  * yields none, and the fallback is the right answer.
  */
 function readTokensWithThemeApplied(root: HTMLElement, themeId: string): ThemeCssVars {

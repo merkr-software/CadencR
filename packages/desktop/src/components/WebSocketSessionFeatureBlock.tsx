@@ -208,13 +208,12 @@ function SessionFeatureView({
               // the phone's conversation tabs sit in a bottom bar.
               tabPlacement={!embedded && !splitsEnabled ? "bottom" : "top"}
               rootStripTitle={stripTitle}
-              rootStripActions={
+              rootStripTabsEnd={
                 splitsEnabled && pluginTabsAvailable() ? (
                   <PluginTabAddMenu featureId={layoutFeatureId} projectId={projectId} />
-                ) : (
-                  stripActions
-                )
+                ) : undefined
               }
+              rootStripActions={stripActions}
               onTerminalActivate={activateTerminal}
               onEditorActivate={activateEditor}
             />

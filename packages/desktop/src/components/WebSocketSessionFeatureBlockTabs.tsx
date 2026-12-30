@@ -8,7 +8,7 @@ import {
   TerminalIcon,
 } from "lucide-react";
 import { AgentBrowserActivityDot } from "@/components/feature-layout/AgentBrowserActivityDot";
-import { GitBadge, GitBarBadge } from "@/components/feature-layout/GitBadge";
+import { GitBadge, GitBadgeDetails, GitBarBadge } from "@/components/feature-layout/GitBadge";
 import {
   OpenDiffInEditorProvider,
   type OpenDiffInEditor,
@@ -198,9 +198,8 @@ function useGitTab(args: UseSessionTabsArgs): FeatureTabDef {
       label,
       Icon: GitCompareArrowsIcon,
       shortcutId: "pane-git",
-      badge: data.git.hasGit ? (
-        <GitBadge featureId={featureId} gitBranch={data.gitBranch} />
-      ) : undefined,
+      badge: data.git.hasGit ? <GitBadge featureId={featureId} /> : undefined,
+      details: data.git.hasGit ? <GitBadgeDetails featureId={featureId} /> : undefined,
       barBadge: data.git.hasGit ? <GitBarBadge featureId={featureId} /> : undefined,
       content: !gitReady ? (
         <DeferredTabContent label={label} />
@@ -219,7 +218,7 @@ function useGitTab(args: UseSessionTabsArgs): FeatureTabDef {
         </LazyBoundary>
       ),
     }),
-    [label, data.git, data.gitBranch, featureId, gitReady, handleSendComments, projectId],
+    [label, data.git, featureId, gitReady, handleSendComments, projectId],
   );
 }
 

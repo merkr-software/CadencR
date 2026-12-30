@@ -146,11 +146,12 @@ export const RemoteWorkspaceTabStrip = memo(function RemoteWorkspaceTabStrip({
           ))}
         </TabsList>
       </Tabs>
-      <div className="ml-auto flex shrink-0 items-center gap-0.5 pr-2">
+      <div data-pane-strip-tools className="ml-auto flex shrink-0 items-center gap-0.5 pr-2">
         <RemoteUnavailableButton
           entry={AUTO_LAYOUT}
           machineName={machineName}
           icon={PanelRightDashedIcon}
+          inStrip
           alignRight
         />
         {/* Saved layouts arrange this machine's panes. */}
@@ -158,6 +159,7 @@ export const RemoteWorkspaceTabStrip = memo(function RemoteWorkspaceTabStrip({
           entry={layouts}
           machineName={machineName}
           icon={LayoutTemplateIcon}
+          inStrip
           alignRight
         />
       </div>

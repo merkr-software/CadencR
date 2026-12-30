@@ -17,6 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { formatBytes } from "@/lib/diff-thresholds";
 import type { BrowserDownload } from "@/lib/desktop-bridge";
 import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import { cn } from "@/lib/utils";
 import { useBrowserDownloads, type BrowserDownloadsController } from "./useBrowserDownloads";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
@@ -69,11 +70,12 @@ export const BrowserDownloadsPanel = memo(function BrowserDownloadsPanel({
           ref={triggerRef}
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           // While idle it folds into the toolbar's overflow menu on narrow
           // widths, but stays laid out (invisible, out of the flow) as the
           // popover's anchor. A running download keeps it, and its count, shown.
           className={cn(
+            TOOL_BUTTON_CLASS,
             "relative shrink-0",
             activeCount === 0 &&
               "@max-[50rem]:invisible @max-[50rem]:absolute @max-[50rem]:right-0",
@@ -87,7 +89,7 @@ export const BrowserDownloadsPanel = memo(function BrowserDownloadsPanel({
             { summary, shortcut },
           )}
         >
-          <DownloadIcon className="size-4" />
+          <DownloadIcon className="size-3.5" />
           {activeCount > 0 ? (
             <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] font-semibold leading-4 text-primary-foreground">
               {activeCount > 9 ? "9+" : activeCount}

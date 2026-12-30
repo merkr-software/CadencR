@@ -27,6 +27,7 @@ import {
 } from "@/stores/feature-layout-store";
 import { makeTabHostKey, useTabHostRegistry } from "@/stores/tab-host-registry";
 
+import { ALL_GRID_EDGES } from "@/stores/feature-layout-tree";
 import { TabPane } from "./TabPane";
 import type { FeatureTabs, PaneSlot } from "./types";
 
@@ -175,10 +176,10 @@ describe("TabPane", () => {
       </DndContext>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /terminal/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /terminal/i }));
     expect(onTerminalActivate).toHaveBeenCalledOnce();
 
-    fireEvent.click(screen.getByRole("button", { name: /editor/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /editor/i }));
     expect(onEditorActivate).toHaveBeenCalledOnce();
   });
 
@@ -195,7 +196,7 @@ describe("TabPane", () => {
       </DndContext>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /terminal/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /terminal/i }));
 
     expect(onTerminalActivate).toHaveBeenCalledOnce();
   });
@@ -256,10 +257,10 @@ describe("TabPane", () => {
       </DndContext>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /agent/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /agent/i }));
     expect(noteUserLayoutChange).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: /terminal/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /terminal/i }));
     expect(noteUserLayoutChange).toHaveBeenCalledWith(FEATURE_ID);
   });
 
@@ -283,7 +284,7 @@ describe("TabPane", () => {
       </DndContext>,
     );
 
-    fireEvent.pointerDown(screen.getByRole("button", { name: /terminal/i }));
+    fireEvent.pointerDown(screen.getByRole("tab", { name: /terminal/i }));
 
     expect(useFeatureLayoutStore.getState().features[FEATURE_ID]?.focusedPaneId).toBe(ROOT_LEAF_ID);
   });
@@ -308,7 +309,7 @@ describe("TabPane", () => {
       </DndContext>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /terminal/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /terminal/i }));
 
     expect(useFeatureLayoutStore.getState().features[FEATURE_ID]?.focusedPaneId).toBe(ROOT_LEAF_ID);
   });
@@ -474,7 +475,7 @@ describe("TabPane", () => {
       popCollapsed: false,
       slidingPx: null,
       onFoldedSize: vi.fn(),
-      gridTop: true,
+      gridEdges: ALL_GRID_EDGES,
     };
 
     for (const ground of [rootPane(undefined, slot), rootPane(false, slot), rootPane(true)]) {
@@ -506,7 +507,7 @@ describe("TabPane", () => {
               popCollapsed: false,
               slidingPx: null,
               onFoldedSize: vi.fn(),
-              gridTop,
+              gridEdges: { ...ALL_GRID_EDGES, top: gridTop },
             }}
           />
         </DndContext>,
@@ -528,7 +529,11 @@ describe("TabPane", () => {
       activeTabId: "terminal",
       pop: true,
     };
-    const slot = { orientation: "vertical", index: 1, gridTop: false } as const;
+    const slot = {
+      orientation: "vertical",
+      index: 1,
+      gridEdges: { ...ALL_GRID_EDGES, top: false },
+    } as const;
 
     it("folds to its own tab strip, whose tab opens the pane", () => {
       const onTerminalActivate = vi.fn();
@@ -550,7 +555,7 @@ describe("TabPane", () => {
       expect(host?.parentElement).toHaveClass("hidden");
       expect(onFoldedSize).toHaveBeenCalled();
 
-      fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Terminal" }));
       expect(useFeatureLayoutStore.getState().features[FEATURE_ID]?.focusedPaneId).toBe("term");
       expect(onTerminalActivate).toHaveBeenCalledOnce();
     });
@@ -586,7 +591,7 @@ describe("TabPane", () => {
               popCollapsed: !focused,
               slidingPx: null,
               onFoldedSize: vi.fn(),
-              gridTop: true,
+              gridEdges: ALL_GRID_EDGES,
             }}
           />
         );

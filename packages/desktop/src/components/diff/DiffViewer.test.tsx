@@ -711,11 +711,10 @@ describe("DiffViewer", () => {
     expect(mocks.resetMutate).not.toHaveBeenCalled();
   });
 
-  it("renders split/unified toggle buttons", () => {
+  it("renders the split view toggle", () => {
     withFooFile();
     render(<DiffViewer featureId={1} mode="worktree" />);
-    expect(screen.getByRole("button", { name: "Split" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Unified" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Split" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("reads the workspace-level git diff view mode setting", () => {

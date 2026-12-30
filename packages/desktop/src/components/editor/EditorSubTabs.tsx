@@ -1,10 +1,14 @@
 import { useUiTranslation, UiTrans, type UiTranslator } from "@/lib/i18n/ui";
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
 import { requestCodeMirrorFocus } from "@/lib/editors/code-mirror-focus";
 import { ClipboardCopyIcon, EyeIcon, PanelRightCloseIcon, X } from "lucide-react";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
 import { cn } from "@/lib/utils";
+import { DocTab } from "@/components/view-tabs/DocTab";
+import { ViewTabList } from "@/components/view-tabs/ViewTabList";
+import { VIEW_ROW_CLASS } from "@/components/view-tabs/view-tab-classes";
+import { OpenFilesMenu } from "./OpenFilesMenu";
 import { copyFilePath } from "./copyFilePath";
 import { FileSymbolIcon } from "./file-icons";
 import { isUntitledPath, useEditorStore } from "@/stores/editor-store";
@@ -33,6 +37,8 @@ interface EditorSubTabsProps {
   featureId: number;
   paneId: string;
   projectId: number;
+  /** First in the row: the file tree's toggle. */
+  leading?: ReactNode;
 }
 
 function useEditorSubTabShortcuts({
@@ -93,7 +99,6 @@ function useEditorSubTabsController({ featureId, paneId, projectId }: EditorSubT
   const setActiveFile = useEditorStore((state) => state.setActiveFile);
   const close = useEditorClose(featureId, paneId);
   const { reveal } = useFileTreeMutations(projectId, featureId);
-  const [hoveredClose, setHoveredClose] = useState<string | null>(null);
   const tabs = pane?.tabs ?? [];
   const activeFilePath = pane?.activeFilePath ?? null;
   useEditorSubTabShortcuts({
@@ -104,20 +109,42 @@ function useEditorSubTabsController({ featureId, paneId, projectId }: EditorSubT
     setActiveFile,
     tabs,
   });
-  return { ...close, activeFilePath, hoveredClose, reveal, setActiveFile, setHoveredClose, tabs };
+  return { ...close, activeFilePath, reveal, setActiveFile, tabs };
 }
 
 type EditorSubTabsController = ReturnType<typeof useEditorSubTabsController>;
 
-export default function EditorSubTabs(props: EditorSubTabsProps) {
+/**
+ * The files open in a pane of the editor, on the row its view opens with. A
+ * pane with nothing open shows no row, unless the row holds the tree's toggle.
+ */
+export default function EditorSubTabs({ leading, ...props }: EditorSubTabsProps) {
+  const { t } = useUiTranslation();
   const controller = useEditorSubTabsController(props);
-  if (!controller.tabs.length) return null;
+  const { activeFilePath, tabs } = controller;
+  if (!tabs.length && !leading) return null;
   return (
     <>
-      <div className="flex items-center border-b border-border bg-card overflow-x-auto shrink-0 flex-nowrap">
-        {controller.tabs.map((tab) => (
-          <EditorSubTab key={tab.filePath} tab={tab} controller={controller} {...props} />
-        ))}
+      <div className={cn("gap-1", VIEW_ROW_CLASS)}>
+        {leading}
+        <ViewTabList
+          label={t("workspace.editor.editorSubTabs.openFiles", "Open files")}
+          activeKey={activeFilePath}
+          count={tabs.length}
+          className="flex-1"
+        >
+          {tabs.map((tab) => (
+            <EditorSubTab key={tab.filePath} tab={tab} controller={controller} {...props} />
+          ))}
+        </ViewTabList>
+        {tabs.length > 1 && (
+          <OpenFilesMenu
+            tabs={tabs}
+            activeFilePath={activeFilePath}
+            nameOf={(tab) => shownTabName(tab, t)}
+            onSelect={(path) => controller.setActiveFile(props.featureId, props.paneId, path)}
+          />
+        )}
       </div>
       <UnsavedChangesDialog featureId={props.featureId} controller={controller} />
     </>
@@ -134,54 +161,21 @@ function EditorSubTab({
   tab: EditorTab;
 }) {
   const { t } = useUiTranslation();
-  const isActive = controller.activeFilePath === tab.filePath;
-  const showClose = !tab.isDirty || controller.hoveredClose === tab.filePath;
-  // HTML folds a newline in a name into a space: show it the way git prints it.
-  const shownName = displayGitTreePath(tabDisplayName(tab, t));
+  const name = shownTabName(tab, t);
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <button
-          type="button"
-          title={isUntitledPath(tab.filePath) ? shownName : tab.filePath}
-          className={cn(
-            "flex items-center gap-1.5 px-3 py-1.5 text-sm border-r border-border border-b-2 border-b-transparent whitespace-nowrap shrink-0 hover:bg-accent transition-colors",
-            isActive ? "bg-background text-foreground border-b-primary" : "text-muted-foreground",
-          )}
+        <DocTab
           data-editor-file-tab
-          onClick={() => controller.setActiveFile(featureId, paneId, tab.filePath)}
-        >
-          <FileSymbolIcon fileName={tab.fileName} className="shrink-0 flex items-center" />
-          <span>{shownName}</span>
-          <span
-            role="button"
-            aria-label={t("workspace.editor.editorSubTabs.closeNamedTab", "Close {{name}}", {
-              name: shownName,
-            })}
-            tabIndex={0}
-            className="ml-0.5 rounded hover:bg-muted p-0.5 flex items-center justify-center w-4 h-4"
-            onMouseEnter={() => controller.setHoveredClose(tab.filePath)}
-            onMouseLeave={() => controller.setHoveredClose(null)}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              controller.requestClose(tab.filePath);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
-              event.preventDefault();
-              event.stopPropagation();
-              controller.requestClose(tab.filePath);
-            }}
-          >
-            {/* Hover swaps these icons. A pressed node that leaves the DOM loses its click. */}
-            {showClose ? (
-              <X className="w-3 h-3 pointer-events-none" />
-            ) : (
-              <span className="w-1.5 h-1.5 rounded-full bg-primary block pointer-events-none" />
-            )}
-          </span>
-        </button>
+          label={name}
+          title={isUntitledPath(tab.filePath) ? name : tab.filePath}
+          icon={<FileSymbolIcon fileName={tab.fileName} className="flex shrink-0 items-center" />}
+          active={controller.activeFilePath === tab.filePath}
+          dirty={tab.isDirty}
+          closeLabel={t("workspace.editor.editorSubTabs.closeNamedTab", "Close {{name}}", { name })}
+          onSelect={() => controller.setActiveFile(featureId, paneId, tab.filePath)}
+          onClose={() => controller.requestClose(tab.filePath)}
+        />
       </ContextMenuTrigger>
       <EditorSubTabMenu controller={controller} tab={tab} />
     </ContextMenu>
@@ -309,6 +303,11 @@ function UnsavedChangesDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** HTML folds a newline in a name into a space: show it the way git prints it. */
+function shownTabName(tab: EditorTab, t: UiTranslator): string {
+  return displayGitTreePath(tabDisplayName(tab, t));
 }
 
 function tabDisplayName(tab: EditorTab, t: UiTranslator): string {

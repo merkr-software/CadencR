@@ -4,15 +4,15 @@ import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { trackFeature } from "@/lib/feature-usage";
-import { cn } from "@/lib/utils";
 import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 
 /**
  * Enters or leaves fullscreen mode (see `feature-layout-store`), beside the
  * auto layout toggle. While the mode is on it is the strip's way back, so it
- * wears the pressed look of an active mode.
+ * wears the pressed look.
  */
 export const FullscreenToggle = memo(function FullscreenToggle({
   active,
@@ -40,12 +40,9 @@ export const FullscreenToggle = memo(function FullscreenToggle({
           trackFeature("pane_fullscreen");
           toggle();
         }}
-        className={cn(
-          "size-7",
-          active && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
-        )}
+        className={TOOL_BUTTON_CLASS}
       >
-        {active ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
+        {active ? <Minimize2Icon className="size-3.5" /> : <Maximize2Icon className="size-3.5" />}
       </Button>
     </ShortcutTooltip>
   );

@@ -4,6 +4,7 @@ import { LoaderCircleIcon, PanelRightDashedIcon, TriangleAlertIcon } from "lucid
 
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import { useShortcut } from "@/hooks/useShortcut";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useAutoLayoutMode } from "@/lib/auto-layout/auto-layout-mode";
@@ -77,26 +78,23 @@ export function AutoLayoutToggle({ featureId }: { featureId: number }): ReactNod
         data-state={active ? "on" : "off"}
         disabled={busy}
         onClick={toggle}
-        className={cn(
-          "relative size-7",
-          active && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
-        )}
+        className={cn("relative", TOOL_BUTTON_CLASS)}
       >
         {/* Keyed by the pulse time: a new key remounts the ring, replaying
             its one-shot animation; it rests invisible afterwards. */}
         {pulsing && <span key={pulsedAt} aria-hidden className="auto-layout-pulse" />}
         {failed ? (
-          <TriangleAlertIcon className="size-4 text-destructive" />
+          <TriangleAlertIcon className="size-3.5 text-destructive" />
         ) : isSaving ? (
           <LoaderCircleIcon
-            className="size-4 animate-spin"
+            className="size-3.5 animate-spin"
             aria-label={t(
               "workspace.tools.autoLayoutToggle.savingAutoLayout",
               "Saving auto layout",
             )}
           />
         ) : (
-          <PanelRightDashedIcon className="size-4" />
+          <PanelRightDashedIcon className="size-3.5" />
         )}
       </Button>
     </ShortcutTooltip>
