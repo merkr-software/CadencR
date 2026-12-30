@@ -135,7 +135,7 @@
   font-size: 13px;
   font-weight: 600;
 }
-.panel-empty span {
+.panel-empty > div span {
   display: block;
   margin-top: 3px;
   font-size: 12px;

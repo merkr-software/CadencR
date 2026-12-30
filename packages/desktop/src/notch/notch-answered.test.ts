@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { NotchAgent, NotchNotification, NotchSnapshot } from "@/shared/notch";
-import { answeredFeatureIds, isAnsweredPeek, withoutAnsweredPeeks } from "./notch-answered";
+import {
+  answeredFeatureIds,
+  isAnsweredPeek,
+  withoutAnsweredPeeks,
+  withoutOvertakenPeeks,
+} from "./notch-answered";
 import { notchAgent } from "./notch-fixtures";
 
 function snapshot(...agents: [number, NotchAgent["status"]][]): NotchSnapshot {
@@ -72,5 +77,26 @@ describe("withoutAnsweredPeeks", () => {
 
     expect(withoutAnsweredPeeks(queue, new Set([1]))).toBe(queue);
     expect(withoutAnsweredPeeks(queue, new Set())).toBe(queue);
+  });
+});
+
+describe("withoutOvertakenPeeks", () => {
+  it("drops what an agent finished before it went back to work, and nothing else", () => {
+    const queue = [
+      peek("done-1", 1, "completed"),
+      peek("failed-2", 2, "error"),
+      peek("ask-3", 3),
+      peek("done-4", 4, "completed"),
+      peek("done-gone", 5, "completed"),
+      peek("preview", null, "completed"),
+    ];
+    const now = snapshot([1, "running"], [2, "running"], [3, "running"], [4, "done"]);
+
+    expect(withoutOvertakenPeeks(queue, now).map((n) => n.id)).toEqual([
+      "ask-3",
+      "done-4",
+      "done-gone",
+      "preview",
+    ]);
   });
 });

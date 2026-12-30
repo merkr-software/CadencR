@@ -61,6 +61,7 @@ describe("CompactToolLine", () => {
     const { rerender } = render(<CompactToolLine block={block} streaming />);
     expect(screen.getByText("Now weighing cost")).toBeInTheDocument();
     expect(screen.getByText("Thinking")).toHaveClass("thinking-glow");
+    expect(screen.getByText("Thinking").querySelectorAll(".thinking-halo")).toHaveLength(2);
 
     rerender(<CompactToolLine block={{ ...block, content: `${block.content}\n\n` }} streaming />);
     expect(screen.getByText("Now weighing cost")).toBeInTheDocument();

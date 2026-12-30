@@ -7,7 +7,7 @@ import {
   type NotchNotification,
   type NotchSnapshot,
 } from "@/shared/notch";
-import { answeredFeatureIds, withoutAnsweredPeeks } from "./notch-answered";
+import { answeredFeatureIds, withoutAnsweredPeeks, withoutOvertakenPeeks } from "./notch-answered";
 import { notchBridge } from "./notch-bridge";
 import { changeUiLanguage } from "@/shared/ui-i18n";
 
@@ -23,6 +23,8 @@ export interface NotchFeed {
   snapshot: NotchSnapshot;
   geometry: NotchGeometry | null;
   prefs: NotchPrefs;
+  /** False while nobody can see the island: loops and peek countdowns wait. */
+  visible: boolean;
   /** Pointer over the island, debounced: intent on the way in, grace on the way out. */
   engaged: boolean;
   peek: NotchNotification | null;
@@ -58,19 +60,28 @@ const NONE_ANSWERED: ReadonlySet<number> = new Set();
 /**
  * Applies each snapshot and, in the same render, retracts the permission and
  * question peeks whose agent stopped waiting: the user answered them in the app.
+ *
+ * `catchUp`, for a user who is back, drops the news overtaken meanwhile. Only
+ * then: someone looking sees "done" even when a queued prompt follows at once.
  */
 function snapshotApplier(
   setSnapshot: Dispatch<SetStateAction<NotchSnapshot>>,
   setQueue: Dispatch<SetStateAction<NotchNotification[]>>,
   setAnswered: Dispatch<SetStateAction<ReadonlySet<number>>>,
-): (next: NotchSnapshot) => void {
-  let previous: NotchSnapshot = { agents: [] };
-  return (next) => {
-    const answered = answeredFeatureIds(previous, next);
-    previous = next;
-    setSnapshot(next);
-    setAnswered(answered.size > 0 ? answered : NONE_ANSWERED);
-    if (answered.size > 0) setQueue((queue) => withoutAnsweredPeeks(queue, answered));
+): { applySnapshot: (next: NotchSnapshot) => void; catchUp: () => void } {
+  let latest: NotchSnapshot = { agents: [] };
+  return {
+    applySnapshot: (next) => {
+      const answered = answeredFeatureIds(latest, next);
+      latest = next;
+      setSnapshot(next);
+      setAnswered(answered.size > 0 ? answered : NONE_ANSWERED);
+      if (answered.size > 0) setQueue((queue) => withoutAnsweredPeeks(queue, answered));
+    },
+    catchUp: () => {
+      const now = latest;
+      setQueue((queue) => withoutOvertakenPeeks(queue, now));
+    },
   };
 }
 
@@ -102,6 +113,7 @@ export function useNotchFeed(): NotchFeed {
   const [snapshot, setSnapshot] = useState<NotchSnapshot>({ agents: [] });
   const [geometry, setGeometry] = useState<NotchGeometry | null>(null);
   const [prefs, setPrefs] = useState<NotchPrefs>(DEFAULT_NOTCH_PREFS);
+  const [visible, setVisible] = useState(true);
   const [hovering, setHovering] = useState(false);
   const [engaged, setEngaged] = useState(false);
   const [queue, setQueue] = useState<NotchNotification[]>([]);
@@ -123,7 +135,7 @@ export function useNotchFeed(): NotchFeed {
         if (active) reportError(error);
       });
     };
-    const applySnapshot = snapshotApplier(setSnapshot, setQueue, setAnswered);
+    const { applySnapshot, catchUp } = snapshotApplier(setSnapshot, setQueue, setAnswered);
     const offs = [
       bridge.onSnapshot(applySnapshot),
       bridge.onGeometry(setGeometry),
@@ -133,6 +145,10 @@ export function useNotchFeed(): NotchFeed {
         applyLocale(locale);
       }),
       bridge.onHover(setHovering),
+      bridge.onVisible((next) => {
+        setVisible(next);
+        if (next) catchUp();
+      }),
       bridge.onSnooze((until) => {
         setSnoozedUntil(until);
         // Muted news is dropped, not deferred.
@@ -160,6 +176,7 @@ export function useNotchFeed(): NotchFeed {
         setGeometry(initial.geometry);
         applySnapshot(initial.snapshot);
         setPrefs(initial.prefs);
+        setVisible(initial.visible);
         setSnoozedUntil(initial.snoozedUntil);
       })
       .catch((error: unknown) => {
@@ -188,6 +205,7 @@ export function useNotchFeed(): NotchFeed {
     snapshot,
     geometry,
     prefs,
+    visible,
     engaged,
     peek: queue[0] ?? null,
     dropPeek,

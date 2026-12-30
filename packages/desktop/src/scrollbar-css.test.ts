@@ -101,7 +101,10 @@ describe("scrollbar CSS", () => {
     )?.[0];
     expect(rule).toBeDefined();
     expect(rule).toMatch(
-      /background-image:\s*radial-gradient\(\s*90%\s+55%\s+at\s+50%\s+0%,\s*light-dark\(\s*color-mix\(in srgb,\s*var\(--primary\)\s+7%,\s*transparent\),\s*color-mix\(in srgb,\s*var\(--primary\)\s+4%,\s*transparent\)\s*\),\s*transparent\s+70%\s*\);/s,
+      /background-image:\s*radial-gradient\(\s*90%\s+55%\s+at\s+50%\s+0%,\s*var\(--pane-lamplight\),\s*transparent\s+70%\s*\);/s,
+    );
+    expect(chromeRules).toMatch(
+      /:root\[data-chassis="rail"\]:where\(:not\(\[data-shell="phone"\]\)\)\s*{\s*--pane-lamplight:\s*light-dark\(\s*color-mix\(in srgb,\s*var\(--primary\)\s+7%,\s*transparent\),\s*color-mix\(in srgb,\s*var\(--primary\)\s+4%,\s*transparent\)\s*\);\s*}/s,
     );
     expect(rule).toMatch(/background-repeat:\s*no-repeat;/);
     expect(cadencrMaterialCss).not.toContain("--lamplight");

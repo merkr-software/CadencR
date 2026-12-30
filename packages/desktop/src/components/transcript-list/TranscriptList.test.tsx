@@ -200,13 +200,13 @@ describe("TranscriptList at the end", () => {
     const { scroll } = setup(rows(50), renderItem, () => true);
     layout.rowHeights.set("r49", 200);
     layout.frame();
-    const gliding = layout.row("r48")?.style.transform ?? "";
-    const offset = Number(/translateY\(([\d.]+)px\)/.exec(gliding)?.[1]);
-    expect(offset).toBeGreaterThan(50);
+    act(() => vi.advanceTimersByTime(40));
+    expect(layout.glide()).toBeGreaterThan(50);
+    expect(layout.glide()).toBeLessThan(100);
     const shown = layout.topOf(layout.row("r48"));
     layout.scroll(-10);
     expect(scroll.isFollowing()).toBe(false);
-    expect(layout.row("r48")?.style.transform).toBe("");
+    expect(layout.glide()).toBe(0);
     expect(layout.topOf(layout.row("r48"))).toBeCloseTo(shown + 10);
   });
 
@@ -223,7 +223,7 @@ describe("TranscriptList at the end", () => {
     expect(scroll.isFollowing()).toBe(true);
     layout.rowHeights.set("r49", 254);
     layout.frame();
-    expect(layout.row("r48")?.style.transform).toBe("translateY(22px)");
+    expect(layout.glide()).toBe(22);
   });
 
   it("follows a reply started from a short transcript the reader had nudged", () => {

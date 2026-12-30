@@ -1252,7 +1252,7 @@ a.prompt-reference-link:focus-visible > .prompt-reference {
   will-change: transform;
 }
 
-/* Motion off: the kill-switch would freeze the sweep on a random frame, so
+/* Motion off: the kill-switch would rest the segment at full strength, so
  * settle on a faint full-track tint that still reads as "measuring". */
 html[data-animations="off"] .context-usage-pending {
   animation-name: none;
@@ -1260,26 +1260,6 @@ html[data-animations="off"] .context-usage-pending {
   width: 100%;
   opacity: 0.3;
   background: var(--acc-green);
-}
-
-/* Pulsing glow on the "Thinking" label while reasoning tokens stream in. Uses
- * `currentColor` so it inherits the thinking accent. Honours the global
- * `data-animations="off"` kill-switch (which zeroes animation-duration). */
-@keyframes thinking-glow {
-  0%,
-  100% {
-    opacity: 0.7;
-    text-shadow: none;
-  }
-  50% {
-    opacity: 1;
-    text-shadow: 0 0 8px currentColor;
-  }
-}
-
-.thinking-glow {
-  animation: thinking-glow 1.6s ease-in-out infinite;
-  will-change: opacity;
 }
 
 /* -------------------------------------------------------------------------
@@ -1296,6 +1276,10 @@ html[data-animations="off"] .context-usage-pending {
  * primitives rely on `animationend` to coordinate exit unmounts; a 0.001ms
  * duration fires the event immediately while still being instant to users.
  *
+ * One iteration, or an `infinite` loop would not stop but run as fast as the
+ * display allows. It then ends at once on the element's own style, so a loop
+ * needs a rule of its own only when that style is not its right still look.
+ *
  * `--ease-fluid` and `fade-up` are the project-wide animation primitives.
  * Use them via `[animation:var(--animate-fade-up)]` or via Tailwind v4's
  * arbitrary-property syntax. The default app-wide easing for transitions is
@@ -1307,6 +1291,7 @@ html[data-animations="off"] *::before,
 html[data-animations="off"] *::after {
   animation-duration: 0.001ms !important;
   animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
   transition-delay: 0ms !important;
   scroll-behavior: auto !important;

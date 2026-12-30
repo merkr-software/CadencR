@@ -175,7 +175,9 @@ body {
 .layer[data-active="true"] {
   transform: translateX(-50%) scale(1);
   opacity: 1;
-  filter: blur(0);
+  /* `none`, not `blur(0)`: same fade, but once it lands a zero blur would still have the GPU
+     redraw the whole layer through an offscreen buffer on every frame of a loop inside it. */
+  filter: none;
   pointer-events: auto;
   transition:
     opacity 260ms var(--n-out) 110ms,
@@ -185,7 +187,9 @@ body {
 /* A layer that has faded out keeps no loop running behind the cutout. The
    status rules set `animation` shorthands (which reset the play state) with
    higher specificity, hence the override. */
-.layer[data-active="false"] * {
+.layer[data-active="false"] *,
+/* Screen locked or asleep, window covered: hold every loop where it is until someone looks. */
+.island[data-unseen="true"] * {
   animation-play-state: paused !important;
 }
 
@@ -261,7 +265,17 @@ body {
 /* ── Index Dots orb ───────────────────────────────────────────────────── */
 
 .orb {
+  position: relative;
   flex: none;
+}
+.orb svg,
+.orb-core {
+  position: absolute;
+  inset: 0;
+}
+.orb svg {
+  width: 100%;
+  height: 100%;
   overflow: visible;
 }
 .orb-dot {
@@ -270,8 +284,6 @@ body {
 }
 .orb-core {
   fill: var(--n-primary);
-  transform-box: fill-box;
-  transform-origin: center;
 }
 .orb-check {
   fill: none;

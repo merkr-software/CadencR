@@ -416,8 +416,8 @@ html[data-animations="off"] [data-settings-flash] {
 }
 
 /* Motion off: drop the halo entirely rather than letting the global
- * `animation-duration: 0.001ms` kill-switch freeze it on a random frame. The
- * chip's orange tone already says "checks running" without any motion. */
+ * kill-switch rest it at full strength. The chip's orange tone already says
+ * "checks running" without any motion. */
 html[data-animations="off"] .pr-chip-checks-running::after {
   animation-name: none;
   opacity: 0;

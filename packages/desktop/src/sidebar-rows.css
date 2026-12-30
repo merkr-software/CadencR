@@ -160,9 +160,6 @@
     animation: none;
   }
 }
-html[data-animations="off"] :is(.sidebar-status-working, .sidebar-status-dot-working) {
-  animation: none;
-}
 
 /* H4: a row (or rail tile) whose conversation starts waiting, fails or gets an
  * unread reply flashes once in that state's color (useAttentionFlash). */

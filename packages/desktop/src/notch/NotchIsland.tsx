@@ -149,6 +149,7 @@ const PeekLayer = memo(function PeekLayer({
   width,
   bandHeight,
   paused,
+  visible,
   tone,
   error,
   onOpen,
@@ -163,6 +164,7 @@ const PeekLayer = memo(function PeekLayer({
   width: number;
   bandHeight: number;
   paused: boolean;
+  visible: boolean;
   tone: NotchTone;
   error: string | null;
   onOpen: (featureId: number | null, projectId: number | null) => void;
@@ -184,6 +186,7 @@ const PeekLayer = memo(function PeekLayer({
           notification={notification}
           agent={agent}
           paused={paused}
+          visible={visible}
           tone={tone}
           error={error}
           onOpen={() => {
@@ -253,6 +256,14 @@ export function NotchIsland(): React.JSX.Element | null {
   return feed.geometry ? <IslandView feed={feed} geometry={feed.geometry} /> : null;
 }
 
+function agentOfPeek(
+  peek: NotchNotification | null,
+  agents: readonly NotchAgent[],
+): NotchAgent | undefined {
+  if (peek?.featureId == null) return undefined;
+  return agents.find((agent) => agent.featureId === peek.featureId);
+}
+
 function IslandView({
   feed,
   geometry,
@@ -287,10 +298,7 @@ function IslandView({
   const shrinking = useShrinking(size.width * size.height);
 
   const band = geometry.notchHeight;
-  const peekAgent =
-    peek?.featureId != null
-      ? snapshot.agents.find((agent) => agent.featureId === peek.featureId)
-      : undefined;
+  const peekAgent = agentOfPeek(peek, snapshot.agents);
   const tone = peek ? peekTone(peek, peekAgent) : "done";
 
   return (
@@ -300,6 +308,7 @@ function IslandView({
       data-hardware={geometry.hardware}
       data-flat={lowProfile}
       data-shrinking={shrinking}
+      data-unseen={!feed.visible}
       data-hidden={mode === "idle" && !geometry.hardware}
       onWheel={swipeUpToClose}
       style={
@@ -331,6 +340,7 @@ function IslandView({
         width={islandSize("peek", geometry, bodies, style).width}
         bandHeight={band}
         paused={held}
+        visible={feed.visible}
         tone={tone}
         error={feed.error}
         onOpen={open}

@@ -1,7 +1,7 @@
 import { createMockApiFeature } from "@/test-fixtures";
 import { StrictMode } from "react";
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, createTestQueryClient } from "@/test-utils";
+import { render, screen, fireEvent, createTestQueryClient, waitFor } from "@/test-utils";
 import { getGetFeatureQueryKey, getGetProjectSettingsQueryKey } from "@/api/generated";
 import { fragmentToMarkdown } from "@/lib/selection-to-markdown";
 import { LinkRoutingContext, type LinkRouting } from "./links/LinkRoutingContext";
@@ -353,9 +353,40 @@ describe("Markdown", () => {
       expect(grown.filter((span) => span.style.getPropertyValue("--sd-delay") !== "")).toEqual([]);
     });
 
-    // The reveal animates the text color, not opacity: an opacity animation
-    // gives each word in flight its own compositor layer.
-    it("fades words in through the reveal keyframes, not Streamdown's opacity fade", () => {
+    /** The words fading through their opacity, or the others. */
+    const revealed = (container: HTMLElement, layered: boolean): string[] =>
+      animatedSpans(container)
+        .filter((element) => element.hasAttribute("data-reveal-layer") === layered)
+        .map((element) => element.textContent?.trim() || element.tagName);
+
+    // Opacity is what the compositor fades alone, but it would take a link's
+    // underline or a checkbox along, which are not part of the reveal.
+    it("fades words through their opacity, except where a line or a box would fade too", () => {
+      const { container } = render(
+        <Markdown
+          content={
+            "## head\n\nplain **bold** `code` [link](https://a.b) [**strong**](https://a.b) ~~struck~~\n\n- [ ] task"
+          }
+          isStreaming
+        />,
+      );
+      expect(revealed(container, true)).toEqual(["head", "plain", "bold", "code", "task"]);
+      expect(revealed(container, false)).toEqual(["link", "strong", "struck", "INPUT"]);
+    });
+
+    // Each word fading through its opacity is a compositor layer.
+    it("fades a burst through the color, and never changes how a word on screen fades", async () => {
+      const { container, rerender } = render(<Markdown content={words(8)} isStreaming />);
+      expect(revealed(container, true)).toHaveLength(8);
+      rerender(<Markdown content={words(80)} isStreaming />);
+      await waitFor(() => expect(animatedSpans(container)).toHaveLength(80));
+      expect(revealed(container, true)).toHaveLength(8);
+      rerender(<Markdown content={words(90)} isStreaming />);
+      await waitFor(() => expect(revealed(container, true)).toHaveLength(18));
+      expect(revealed(container, false)).toHaveLength(72);
+    });
+
+    it("names the reveal keyframes, not Streamdown's own fade", () => {
       const { container } = render(<Markdown content="alpha beta" isStreaming />);
       const spans = animatedSpans(container);
       expect(spans.length).toBeGreaterThan(0);

@@ -89,11 +89,26 @@ html[data-shell="phone"][data-keyboard-open] [data-empty-conversation] {
  * track stops short of the rounded corners and fades at both ends, so the
  * reflection emerges from and melts back into the border.
  *
- * The track clips: the mask only hides the reflection's paint, while its
- * translated box still overflowed the card's right edge by over a quarter of
- * its width.
- * That made the composer's scroller wide enough to swipe the whole prompt
- * sideways, and leave it off-centre, for as long as the agent ran. */
+ * The track clips to its own 1px: nothing of the moving layer paints or
+ * scrolls outside it (an overflowing one made the composer's scroller wide
+ * enough to swipe the whole prompt sideways).
+ *
+ * What moves is not the reflection but a sheet behind the 1px slit. The sheet
+ * draws the reflection on a slant, further left on each line down, so sliding
+ * it down moves the reflection right. The fade at both ends is then part of the
+ * sheet: it only slides vertically, so a horizontal mask on it stays where it
+ * is on screen, and is painted once with it. The plain form (the reflection
+ * sliding right, under a mask on the track) renders the same line to 2% of its
+ * brightness, but a mask over a moving layer makes Chromium render and copy an
+ * offscreen surface on every frame: 14% of a core in the GPU process during the
+ * crossing at 120 frames a second, against 4.8%.
+ *
+ * With T the track's width, the reflection is 0.28T wide and goes from -0.28T
+ * to 1.008T. The sheet holds the positions up to T, so it is 1.28T wide: `to
+ * bottom right` then slants the gradient by exactly that over its height, and
+ * its 2.56T hold the reflection from T to 1.28T (39.0625% to 50%), whatever T
+ * and the height are. The height sets how far apart the slit's two device lines
+ * are. Halfway down the slit (0.5px) is where the reflection is in place. */
 .composer-sweep {
   position: absolute;
   top: -1px;
@@ -102,28 +117,45 @@ html[data-shell="phone"][data-keyboard-open] [data-empty-conversation] {
   height: 1px;
   overflow: clip;
   pointer-events: none;
-  mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 .composer-sweep::before {
+  /* The soft edge around the reflection: what a 6px glow of it leaves on 1px. */
+  --sweep-glow: color-mix(in oklab, var(--primary) 4%, transparent);
   content: "";
   position: absolute;
   top: 0;
   left: 0;
-  width: 28%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--primary), transparent);
-  box-shadow: 0 0 6px 0 color-mix(in oklab, var(--primary) 60%, transparent);
-  opacity: 0.75;
+  width: 128%;
+  height: 192px;
+  background: linear-gradient(
+    to bottom right,
+    transparent 38.85%,
+    var(--sweep-glow) 39.0625%,
+    transparent 39.0625%,
+    var(--primary) 44.53125%,
+    transparent 50%,
+    var(--sweep-glow) 50%,
+    transparent 50.2125%
+  );
+  /* The track's fades, 8% of it at each end. */
+  mask: linear-gradient(90deg, transparent, #000 6.25%, #000 71.875%, transparent 78.125%);
+  /* No motion (the app's setting or the system's): the reflection rests, faint,
+   * at the top edge's middle. The keyframes hold both while it moves. */
+  transform: translateY(calc(-50% + 0.5px));
+  opacity: 0.4;
   animation: composer-sweep 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 }
-/* The crossing takes 55% of the cycle; the rest is a pause. */
+/* The crossing takes 55% of the cycle; the rest is a pause, the sheet out of
+ * the slit: nothing is drawn. */
 @keyframes composer-sweep {
   0% {
-    transform: translateX(-100%);
+    transform: translateY(calc(-100% + 0.5px));
+    opacity: 0.75;
   }
   55%,
   100% {
-    transform: translateX(360%);
+    transform: translateY(calc(0.625% + 0.5px));
+    opacity: 0.75;
   }
 }
 
@@ -347,11 +379,8 @@ html[data-shell="phone"][data-keyboard-open] [data-empty-conversation] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* No motion: the reflection rests, faint, at the top edge's middle. */
   .composer-sweep::before {
     animation: none;
-    left: 36%;
-    opacity: 0.4;
   }
   .composer-mode-flash,
   .composer-stop-arm {
