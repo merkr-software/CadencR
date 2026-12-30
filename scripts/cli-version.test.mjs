@@ -20,8 +20,3 @@ test("the CLI's package.json, Cargo.toml and locked version are equal", () => {
   assert.equal(version(manifest), cli.version, "CLI Cargo.toml must match its package.json");
   assert.equal(version(locked), cli.version, "locked CLI must match its package.json");
 });
-
-test("the app release preflight no longer requires the CLI to carry the app version", () => {
-  const files = read("scripts/release.sh").split(/^FILES$/m)[0];
-  assert.doesNotMatch(files, /^packages\/cli\//m);
-});

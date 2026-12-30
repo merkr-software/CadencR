@@ -2,7 +2,12 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: scripts/release.sh vX.Y.Z" >&2
+  cat >&2 <<'USAGE'
+Usage: scripts/release.sh vX.Y.Z [--accept-red-ci]
+
+  --accept-red-ci  create the tag although the CI of the commit is not green.
+                   Only on the developer's explicit decision.
+USAGE
 }
 
 fail() {
@@ -23,40 +28,6 @@ run() {
   "$@"
 }
 
-version_files() {
-  cat <<'FILES'
-packages/claude-agent-sdk-rs/package.json
-packages/opencode-sdk-rs/package.json
-packages/service/package.json
-packages/desktop/package.json
-packages/landing/package.json
-packages/claude-agent-sdk-rs/Cargo.toml
-packages/cli-discovery/Cargo.toml
-packages/codex-app-server-sdk-rs/Cargo.toml
-packages/opencode-sdk-rs/Cargo.toml
-packages/acp/Cargo.toml
-packages/acp-runtime/Cargo.toml
-packages/process/Cargo.toml
-packages/agent-api/Cargo.toml
-packages/claude-code/Cargo.toml
-packages/codex/Cargo.toml
-packages/opencode/Cargo.toml
-packages/base/Cargo.toml
-packages/git/Cargo.toml
-packages/agents/Cargo.toml
-packages/projects/Cargo.toml
-packages/conversations/Cargo.toml
-packages/plugins/Cargo.toml
-packages/mesh/Cargo.toml
-packages/schedules/Cargo.toml
-packages/editor/Cargo.toml
-packages/terminal/Cargo.toml
-packages/mcp/Cargo.toml
-packages/host/Cargo.toml
-packages/service/Cargo.toml
-FILES
-}
-
 assert_clean_worktree() {
   if [ -n "$(git status --porcelain)" ]; then
     git status --short >&2
@@ -70,6 +41,13 @@ latest_release_tag() {
   git tag --list 'v[0-9]*' --sort=-v:refname | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print; found = 1 }'
 }
 
+# Not `[ -n "$(git ls-remote …)" ]`: that reads an unreachable origin as "absent".
+origin_has() {
+  local found
+  found="$(git ls-remote origin "$1")" || fail "could not read $1 on origin"
+  [ -n "$found" ]
+}
+
 assert_tag_available() {
   local tag="$1"
   local repo="$2"
@@ -78,7 +56,7 @@ assert_tag_available() {
     fail "local tag already exists: $tag"
   fi
 
-  if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+  if origin_has "refs/tags/$tag"; then
     fail "remote tag already exists on origin: $tag"
   fi
 
@@ -107,80 +85,33 @@ assert_landing_news_ready() {
   fi
 }
 
-assert_versions_ready() {
-  local version="$1"
-  local file
+# A branch named like the tag makes `git push origin vX.Y.Z` and every other
+# short name ambiguous: integration branches are `release/X.Y` (CONTRIBUTING.md).
+assert_no_branch_named() {
+  local tag="$1"
 
-  while IFS= read -r file; do
-    [ -f "$file" ] || fail "expected version file is missing: $file"
-    case "$file" in
-      *.json)
-        grep -Eq '"version"[[:space:]]*:[[:space:]]*"'"$version"'"' "$file" \
-          || fail "$file does not contain version $version"
-        ;;
-      *.toml)
-        grep -Eq '^version[[:space:]]*=[[:space:]]*"'"$version"'"' "$file" \
-          || fail "$file does not contain package version $version"
-        ;;
-      *)
-        fail "unsupported version file type: $file"
-        ;;
-    esac
-  done < <(version_files)
+  if git show-ref --verify --quiet "refs/heads/$tag"; then
+    fail "a local branch is named $tag: rename or delete it before tagging"
+  fi
+  if origin_has "refs/heads/$tag"; then
+    fail "a branch of origin is named $tag: rename or delete it before tagging"
+  fi
 }
 
-run_trufflehog() {
-  local previous_hash="$1"
-  local exclude_paths_file="scripts/trufflehog-exclude-paths.txt"
-  local allowlist_file="scripts/trufflehog-allowlist.txt"
-  local results_file
-  results_file="$(mktemp)"
-  local current_branch
-  current_branch="$(git symbolic-ref --short -q HEAD || true)"
-  local args=(
-    trufflehog
-    git
-    --since-commit
-    "$previous_hash"
-    --skip-additional-refs
-    --json
-  )
+assert_ci_green() {
+  local accept_red="$1"
+  local status=0
 
-  if [ -n "$current_branch" ]; then
-    args+=(--branch "$current_branch")
-  fi
-
-  if [ -f "$exclude_paths_file" ]; then
-    args+=(--exclude-paths "$exclude_paths_file")
-  fi
-
-  args+=("${TRUFFLEHOG_GIT_URL:-file://$(pwd)}")
-
-  echo "Running trufflehog from previous release commit $previous_hash" >&2
-  run "${args[@]}" >"$results_file"
-
-  local unexpected=0
-  while IFS= read -r finding; do
-    local fingerprint
-    fingerprint="$(printf '%s' "$finding" | shasum -a 256 | awk '{print $1}')"
-    if [ -f "$allowlist_file" ] && grep -Fxq "$fingerprint" "$allowlist_file"; then
-      echo "release: allowed known TruffleHog fixture fingerprint $fingerprint" >&2
-      continue
-    fi
-    jq -r '"release: unexpected TruffleHog result: \(.detector) \(.file):\(.line)"' \
-      <<<"$finding" >&2
-    unexpected=1
-  done < <(
-    jq -c '{
-      detector: .DetectorName,
-      raw: .Raw,
-      commit: .SourceMetadata.Data.Git.commit,
-      file: .SourceMetadata.Data.Git.file,
-      line: .SourceMetadata.Data.Git.line
-    }' "$results_file"
-  )
-  rm -f "$results_file"
-  [ "$unexpected" -eq 0 ] || fail "TruffleHog found results outside the exact fingerprint allowlist"
+  node scripts/release-ci-status.mjs || status=$?
+  case "$status" in
+    0) ;;
+    3)
+      [ "$accept_red" = true ] \
+        || fail "wait for the CI, or fix it; --accept-red-ci overrides on the developer's decision"
+      echo "release: continuing without a green CI, as --accept-red-ci asks" >&2
+      ;;
+    *) fail "the CI state of this commit could not be established" ;;
+  esac
 }
 
 create_release_tag() {
@@ -192,15 +123,20 @@ create_release_tag() {
 }
 
 main() {
-  [ "$#" -eq 1 ] || { usage; exit 2; }
+  local accept_red=false
+  if [ "$#" -eq 2 ] && [ "$2" = --accept-red-ci ]; then
+    accept_red=true
+  elif [ "$#" -ne 1 ]; then
+    usage
+    exit 2
+  fi
   local tag="$1"
   [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "tag must match vX.Y.Z: $tag"
   local version="${tag#v}"
 
   require_cmd git
   require_cmd gh
-  require_cmd jq
-  require_cmd shasum
+  require_cmd node
   require_cmd trufflehog
 
   local repo_root
@@ -216,15 +152,17 @@ main() {
   [ "$previous_tag" != "$tag" ] || fail "requested tag is already the latest local release tag"
 
   local previous_hash
-  previous_hash="$(git rev-list -n 1 "$previous_tag")"
+  previous_hash="$(git rev-list -n 1 "refs/tags/$previous_tag")"
   local repo
   repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 
   assert_tag_available "$tag" "$repo"
+  assert_no_branch_named "$tag"
   assert_changelog_ready "$tag"
   assert_landing_news_ready "$tag" "$version"
-  assert_versions_ready "$version"
-  run_trufflehog "$previous_hash"
+  run node scripts/release-versions.mjs "$version"
+  assert_ci_green "$accept_red"
+  run node scripts/scan-secrets.mjs
   create_release_tag "$tag" "$previous_tag" "$previous_hash"
 
   cat <<SUMMARY
@@ -234,7 +172,7 @@ Previous commit:  $previous_hash
 Created local tag: $tag
 
 Next irreversible step for the agent:
-  git push origin $tag
+  git push origin refs/tags/$tag
 
 After pushing, do not reuse $tag if the tag or release must be deleted.
 Increment the version and create a new tag instead.

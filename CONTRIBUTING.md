@@ -326,10 +326,13 @@ Provider labels should be used only when the work is truly provider-specific. Ge
 Cadencr keeps `main` long-lived and creates a version-named integration branch for each
 feature release:
 
-| Branch                                | Meaning                                                | What lands here                                                      |
-| ------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| **`vX.Y.Z`** (for example, `v0.10.0`) | Temporary integration branch for that release.         | Feature branches, dependency bumps, follow-up polish                 |
-| **`main`**                            | Releasable. Every commit is a valid release candidate. | Promotions from a version branch, urgent fixes, release-prep commits |
+| Branch                                          | Meaning                                                | What lands here                                                      |
+| ----------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| **`release/X.Y`** (for example, `release/0.10`) | Temporary integration branch for that release.         | Feature branches, dependency bumps, follow-up polish                 |
+| **`main`**                                      | Releasable. Every commit is a valid release candidate. | Promotions from a version branch, urgent fixes, release-prep commits |
+
+The branch never has the name of the release tag (`vX.Y.Z`): Git cannot tell the two apart in
+`git push origin v0.10.0`, and `scripts/release.sh` refuses to tag while such a branch exists.
 
 Release tags (`vX.Y.Z`) are always cut from `main`. Pushing a tag triggers
 [`desktop-release.yml`](./.github/workflows/desktop-release.yml), which notarizes the app, publishes the
@@ -346,24 +349,24 @@ tagged at any moment, while the branch name makes the target milestone explicit.
 ```mermaid
 gitGraph
    commit id: "v0.9.0" tag: "v0.9.0"
-   branch v0.10.0
-   checkout v0.10.0
+   branch release/0.10
+   checkout release/0.10
    commit id: "feat: schedules"
    commit id: "polish: schedules"
    checkout main
    commit id: "fix: codex crash"
    commit id: "chore: prepare v0.9.1" tag: "v0.9.1"
-   checkout v0.10.0
+   checkout release/0.10
    merge main
    commit id: "polish: schedules again"
    checkout main
-   merge v0.10.0
+   merge release/0.10
    commit id: "chore: prepare v0.10.0" tag: "v0.10.0"
 ```
 
 ### Day-to-day work
 
-1. Find the active version branch for the upcoming feature release — for example, `v0.10.0`.
+1. Find the active version branch for the upcoming feature release — for example, `release/0.10`.
 2. Branch from that version branch, not `main`. Use short-lived branches named with a scope prefix and a
    short slug — for example `feat/desktop-sidebar-redesign`, `fix/session-runtime-status`,
    `chore/bump-electron`.
@@ -373,9 +376,9 @@ gitGraph
    promotes the version branch into `main`.
 
 ```bash
-git switch v0.10.0 && git pull
+git switch release/0.10 && git pull
 git switch -c feat/my-thing
-# …work, then open a PR against v0.10.0…
+# …work, then open a PR against release/0.10…
 ```
 
 ### Promoting to `main`
@@ -385,7 +388,7 @@ of promotions it contains:
 
 ```bash
 git switch main && git pull
-git merge --no-ff v0.10.0
+git merge --no-ff release/0.10
 git push origin main
 ```
 
@@ -402,7 +405,7 @@ git switch main && git pull
 git switch -c fix/urgent-thing
 # …fix, test…
 git switch main && git merge --no-ff fix/urgent-thing && git push origin main
-git switch v0.10.0 && git merge main && git push origin v0.10.0   # never skip this
+git switch release/0.10 && git merge main && git push origin release/0.10   # never skip this
 ```
 
 **The one rule that keeps this cheap:** `main` must never stay ahead of the active version branch. Every
@@ -412,17 +415,28 @@ version branch right away. Skip it once and the next promotion turns into confli
 ### Releasing
 
 Releases run from `main` via the `release` skill (`.claude/skills/release/SKILL.md`), which writes the
-changelog, bumps versions, runs a security review, verifies `origin/main` is green, and tags. For a feature
+changelog, bumps versions, runs a security review, and tags once `origin/main` is green. For a feature
 release:
 
-1. Promote the `vX.Y.Z` branch into `main`.
-2. Delete the version branch locally and remotely.
-3. Run the release skill from `main` to create the `vX.Y.Z` tag.
-4. Create the next version branch from the released `main` when feature development resumes.
+1. Promote the `release/X.Y` branch into `main`.
+2. Prepare the release: write the changelog, then run `pnpm release:prepare vX.Y.Z`. It sets the version
+   of every package of the app and refreshes both Cargo lockfiles and the digests of the official pages.
+   `--tool cli=0.16.0` and `--plugin provider-cursor=0.1.7` bump what ships on its own version.
+3. Push the preparation commit to `main`, and wait for its CI.
+4. Run `scripts/release.sh vX.Y.Z`. It checks the versions, the changelog, the CI of that very commit and
+   the secret scan, then creates the local tag. Push the tag it names.
+5. Delete the version branch, and create the next one from the released `main`.
 
-The branch and release tag intentionally use the same name, so the branch must be deleted **before**
-tagging; otherwise Git commands can become ambiguous between `refs/heads/vX.Y.Z` and
-`refs/tags/vX.Y.Z`.
+A tag spends its version for good, so what can fail runs before it:
+
+- **Secret scan.** CI scans every commit since the last release (`scripts/scan-secrets.mjs`). A finding
+  that is not a secret goes in `scripts/trufflehog-allowlist.txt`: its fingerprint binds the detector and
+  the value, so moving the fixture later changes nothing.
+- **Official plugins.** CI prepares every theme and page as its release tag would
+  (`scripts/rehearse-plugin-releases.mjs`).
+- **Missing runners.** When GitHub finds no macOS runner for a job,
+  [`rerun-unassigned-jobs.yml`](./.github/workflows/rerun-unassigned-jobs.yml) reruns it, up to six
+  attempts in all. A job that started and failed is never rerun.
 
 ### Releasing the SDKs and the CLI
 
@@ -646,14 +660,14 @@ stops the series. Free space is checked on both volumes first.
 ## Pull Request Process
 
 1. **Target the active version branch.** Contributor PRs are opened against the upcoming release branch
-   (for example, `v0.10.0`), never against `main` — see [Branching](#branching). Only maintainers push to
+   (for example, `release/0.10`), never against `main` — see [Branching](#branching). Only maintainers push to
    `main`, for promotions, urgent fixes, and release prep.
 2. **Open early.** Draft PRs are welcome for feedback before the work is final.
 3. **Use the PR template.** It prompts for summary, motivation, and a test plan.
 4. **Keep PRs focused.** A PR should be reviewable in one sitting. Split large changes.
 5. **CI must be green** — lint, typecheck, tests, knip, and format checks all pass. `ci.yml` runs them as
    parallel jobs: `rust`, `web`, `vitest` (sharded), `scripts`, `electron` (Ubuntu and macOS), `plugins`,
-   `artifacts` and `tab-template`; the required `Pre-commit checks` status passes only when all of them do.
+   `secrets`, `artifacts` and `tab-template`; the required `Pre-commit checks` status passes only when all of them do.
 6. **Link the issue.** Use `Closes #123`, `Fixes #123`, or explain why there is no issue.
 7. **Show visible changes.** Include screenshots or recordings for UI changes.
 8. **Merge with `--no-ff`.** Branches land as a merge commit (`git merge --no-ff`), never squashed or

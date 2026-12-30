@@ -12,7 +12,7 @@ const workflow = parse(
 test("dependency audits cover pull requests, releases and newly disclosed advisories", () => {
   assert.ok(Object.hasOwn(workflow.on, "pull_request"));
   assert.ok(Object.hasOwn(workflow.on, "workflow_dispatch"));
-  assert.deepEqual(workflow.on.push.branches, ["main", "v*"]);
+  assert.deepEqual(workflow.on.push.branches, ["main", "release/[0-9]*", "v*"]);
   assert.deepEqual(workflow.on.push.tags, ["v*"]);
   assert.ok(workflow.on.schedule.some(({ cron }) => typeof cron === "string" && cron.length > 0));
   assert.deepEqual(workflow.permissions, { contents: "read" });

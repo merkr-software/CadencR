@@ -77,6 +77,11 @@ their `dist/` ([Built payloads](#built-payloads)); no tab identity is allowliste
 here. Any necessary arbitrary compilation must happen separately in
 an isolated unprivileged job, without signing/publication credentials.
 
+CI rehearses this preparation for every theme and page of the policy, on each pull
+request and push: `scripts/rehearse-plugin-releases.mjs` runs the same script in
+production mode, with the tags in a scratch repository. A mismatch shows there,
+not on a tag that has already spent its version.
+
 ### Built payloads
 
 A payload file marked `"built": true` in the policy is one CI produces, so

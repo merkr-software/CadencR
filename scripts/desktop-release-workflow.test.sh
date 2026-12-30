@@ -25,10 +25,6 @@ case "$workflow_text" in
     ;;
 esac
 
-if grep -Eq '^packages/cli/' "$repo_root/scripts/release.sh"; then
-  fail "release preflight must not require the CLI package version to match the app tag"
-fi
-
 case "$workflow_text" in
   *"--publish never"*) ;;
   *) fail "desktop release workflow must build with electron-builder --publish never" ;;

@@ -125,7 +125,7 @@ test("only branch pushes save the Turbo cache", () => {
 
 test("CodeQL analyzes PRs into main and the version integration branches", () => {
   const codeql = read("codeql.yml");
-  assert.deepEqual(codeql.on.pull_request.branches, ["main", "v*"]);
+  assert.deepEqual(codeql.on.pull_request.branches, ["main", "release/[0-9]*", "v*"]);
   assert.deepEqual(codeql.on.push.branches, ["main"]);
   assert.ok(codeql.on.schedule.length > 0);
 });
@@ -147,6 +147,7 @@ test("official plugins have a separate read-only job included in the required ga
     "registry pack-theme",
     "cmp",
     "tar -tzf",
+    "node scripts/rehearse-plugin-releases.mjs",
   ])
     assert.ok(runs.includes(command), command);
   assert.doesNotMatch(
@@ -179,4 +180,30 @@ test("Electron exercises both PR platforms and checks the macOS-only process tes
   const upload = job.steps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
   assert.equal(upload.if, "failure()");
   assert.doesNotMatch(upload.with.path, /state\.json|\.db|\.env|\.log|\*\*/);
+});
+
+test("a push to an integration branch runs the CI, one to a plugin release branch does not", () => {
+  // GitHub's filter patterns, for the characters these ones use.
+  const matches = (pattern, branch) =>
+    new RegExp(`^${pattern.replaceAll(".", "\\.").replaceAll("*", "[^/]*")}$`).test(branch);
+  const runs = (branch) => ci.on.push.branches.some((pattern) => matches(pattern, branch));
+  for (const branch of ["main", "release/0.19", "release/1.0", "v0.19.0"]) {
+    assert.ok(runs(branch), branch);
+  }
+  for (const branch of ["release/cursor-0.1.7", "release/antigravity-0.1.6", "feat/x"]) {
+    assert.ok(!runs(branch), branch);
+  }
+});
+
+test("the secret scan reads every commit since the last release with a pinned TruffleHog", () => {
+  const { steps } = ci.jobs.secrets;
+  const checkout = steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  assert.equal(checkout.with["fetch-depth"], 0, "the range starts at a tag");
+  assert.equal(checkout.with["persist-credentials"], false);
+  const install = steps.find((step) => step.name === "Install TruffleHog");
+  assert.match(install.env.SHA256, /^[0-9a-f]{64}$/);
+  assert.match(install.run, /sha256sum --check --strict/);
+  assert.ok(install.run.indexOf("sha256sum") < install.run.indexOf("tar -xzf"));
+  assert.equal(steps.at(-1).run, "node scripts/scan-secrets.mjs");
+  assert.ok(steps.every((step) => !step["continue-on-error"] && !step.if));
 });

@@ -7,13 +7,15 @@ on:
       - main
       # Version integration branches (see CONTRIBUTING "Branching"). Pushes
       # there also seed the Rust and Turbo caches that PRs targeting them read.
+      - "release/[0-9]*"
+      # Their former name, which was also the release tag's.
       - "v*"
 
 permissions:
   contents: read
 
 # A new push to a PR supersedes the run in progress. Branch pushes are grouped
-# per commit, so every commit on main/vX.Y.Z keeps a full result and seeds the
+# per commit, so every commit on main or release/X.Y keeps a full result and seeds the
 # caches instead of being cancelled or queued behind the next push.
 concurrency:
   group: >-
@@ -70,7 +72,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           # PRs restore the cache of their base branch; only branch pushes
-          # write one, so PR runs cannot evict the main/vX.Y.Z entries.
+          # write one, so PR runs cannot evict the branches' entries.
           save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Rust format check
@@ -153,7 +155,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Restore on every run; only branch pushes save (see the end of the job),
-      # so PR runs neither grow the archive nor evict the main/vX.Y.Z entries.
+      # so PR runs neither grow the archive nor evict the branches' entries.
       # actions/cache/restore@v6.1.0
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -405,6 +407,47 @@ jobs:
                 test "$(tar -tzf "$work/$theme-1.tar.gz")" = "theme.json"
               ' _ {}
 
+      # The production path of official-plugin-release.yml, before a tag spends
+      # the version. Reads the commit and the public CLI release, writes nothing.
+      - name: Rehearse the release of every theme and page
+        run: node scripts/rehearse-plugin-releases.mjs
+
+  # On every pull request rather than at the tag, when a finding would mean
+  # rewriting pushed commits. The range is everything since the last release.
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # The release tags and every commit since the last one.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # actions/setup-node@v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install TruffleHog
+        env:
+          VERSION: 3.101.0
+          SHA256: 6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67
+        run: |
+          archive="$RUNNER_TEMP/trufflehog.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 --output "$archive" \
+            "https://github.com/trufflesecurity/trufflehog/releases/download/v${VERSION}/trufflehog_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/trufflehog"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/trufflehog" trufflehog
+          echo "$RUNNER_TEMP/trufflehog" >> "$GITHUB_PATH"
+
+      - name: Scan the commits since the last release
+        run: node scripts/scan-secrets.mjs
+
   artifacts:
     name: Release artifact compatibility
     uses: ./.github/workflows/artifact-compatibility.yml
@@ -448,7 +491,7 @@ jobs:
   precommit-checks:
     name: Pre-commit checks
     if: always()
-    needs: [rust, web, vitest, scripts, electron, plugins, artifacts, tab-template]
+    needs: [rust, web, vitest, scripts, electron, plugins, secrets, artifacts, tab-template]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
