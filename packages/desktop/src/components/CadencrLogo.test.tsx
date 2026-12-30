@@ -7,7 +7,7 @@ vi.mock("@/hooks/useTheme", () => ({
     themeId: "aurora",
     theme: {
       logo: {
-        src: "aurora-light-logo.svg",
+        ink: "#222429",
         alt: "Cadencr",
         variant: "light",
         displayScale: 1.24,
@@ -19,11 +19,20 @@ vi.mock("@/hooks/useTheme", () => ({
 }));
 
 describe("CadencrLogo", () => {
-  it("uses the active theme logo and its display scale", () => {
+  it("draws the ring in the theme's ink, at its display scale", () => {
     render(<CadencrLogo className="size-11" />);
 
-    const logo = screen.getByAltText("Cadencr");
-    expect(logo).toHaveAttribute("src", "aurora-light-logo.svg");
+    const logo = screen.getByRole("img", { name: "Cadencr" });
+    expect(logo.querySelector("g")).toHaveAttribute("fill", "#222429");
+    expect(logo.querySelectorAll("g > circle")).toHaveLength(12);
     expect(logo).toHaveStyle({ transform: "scale(1.24)" });
+  });
+
+  it("leaves the core to the theme's primary color", () => {
+    render(<CadencrLogo />);
+
+    const core = screen.getByRole("img", { name: "Cadencr" }).querySelector(":scope > circle");
+    expect(core).toHaveClass("fill-primary");
+    expect(core).not.toHaveAttribute("fill");
   });
 });
