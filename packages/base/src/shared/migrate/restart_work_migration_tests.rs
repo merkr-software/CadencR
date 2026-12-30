@@ -1,29 +1,9 @@
-use sqlx::migrate::Migrator;
-use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
+
+use super::test_fixtures::database_before;
 
 const RESTART_WORK: i64 = 20261126120000;
 const DROP_QUIT_INTENT: i64 = 20261227090000;
-
-/// A database that has run every migration older than `version`.
-async fn database_before(version: i64) -> SqlitePool {
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect("sqlite::memory:")
-        .await
-        .unwrap();
-    let before = Migrator {
-        migrations: super::MIGRATOR
-            .iter()
-            .filter(|m| m.version < version)
-            .cloned()
-            .collect::<Vec<_>>()
-            .into(),
-        ..Migrator::DEFAULT
-    };
-    before.run(&pool).await.unwrap();
-    pool
-}
 
 async fn count(pool: &SqlitePool, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
