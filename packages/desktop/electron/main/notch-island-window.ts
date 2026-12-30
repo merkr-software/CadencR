@@ -20,6 +20,8 @@ const POINTER_POLL_MS = 50;
 const POINTER_IDLE_POLL_MS = 200;
 const POINTER_NEAR_PX = 160;
 const MAX_PENDING_NOTIFICATIONS = 4;
+/** Occlusion flickers while windows and Spaces move; only a lasting cover may freeze the island. */
+const COVERED_AFTER_MS = 1000;
 
 /** One island per display, with its own geometry, readiness, and pointer state. */
 export class NotchIslandWindow {
@@ -36,6 +38,11 @@ export class NotchIslandWindow {
   private prefs: NotchPrefs;
   private locale: string;
   private snoozedUntil: number | null;
+  /** False while nobody can look at any screen (locked, asleep…); see `NotchScreenWatch`. */
+  private screenWatched: boolean;
+  /** macOS reports this window entirely covered, or its display asleep. */
+  private covered = false;
+  private coverTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private placement: NotchPlacement,
@@ -44,16 +51,21 @@ export class NotchIslandWindow {
       prefs: NotchPrefs;
       locale: string;
       snoozedUntil: number | null;
+      screenWatched: boolean;
     },
   ) {
     this.snapshot = state.snapshot;
     this.prefs = state.prefs;
     this.locale = state.locale;
     this.snoozedUntil = state.snoozedUntil;
+    this.screenWatched = state.screenWatched;
     this.bounds = windowBounds(placement);
     this.window = createWindow(this.bounds);
-    this.window.on("closed", () => this.stopPolling());
-    this.startPolling();
+    this.window.on("closed", () => this.stopTimers());
+    // On macOS these two follow the window's occlusion state, not only show() and hide().
+    this.window.on("hide", () => this.setCovered(true));
+    this.window.on("show", () => this.setCovered(false));
+    if (this.screenWatched) this.startPolling();
   }
 
   updatePlacement(placement: NotchPlacement): void {
@@ -79,6 +91,13 @@ export class NotchIslandWindow {
   pushSnapshot(snapshot: NotchSnapshot): void {
     this.snapshot = snapshot;
     if (this.ready) sendToWindow(this.window, "notch:snapshot", snapshot);
+  }
+
+  updateScreenWatched(watched: boolean): void {
+    this.updateVisible(() => (this.screenWatched = watched));
+    // Not while merely covered: were that report wrong, the island would ignore the pointer.
+    this.stopPolling();
+    if (watched) this.startPolling();
   }
 
   updateSnooze(until: number | null): void {
@@ -112,6 +131,7 @@ export class NotchIslandWindow {
       snapshot: this.snapshot,
       prefs: this.prefs,
       locale: this.locale,
+      visible: this.visible,
       snoozedUntil:
         this.snoozedUntil != null && Date.now() < this.snoozedUntil ? this.snoozedUntil : null,
     };
@@ -130,8 +150,31 @@ export class NotchIslandWindow {
   }
 
   destroy(): void {
-    this.stopPolling();
+    this.stopTimers();
     if (!this.window.isDestroyed()) this.window.destroy();
+  }
+
+  private get visible(): boolean {
+    return this.screenWatched && !this.covered;
+  }
+
+  private setCovered(covered: boolean): void {
+    if (this.coverTimer) clearTimeout(this.coverTimer);
+    this.coverTimer = null;
+    if (!covered) return this.updateVisible(() => (this.covered = false));
+    this.coverTimer = setTimeout(
+      () => this.updateVisible(() => (this.covered = true)),
+      COVERED_AFTER_MS,
+    );
+  }
+
+  /** Let the page hold its loops and countdowns while nobody can see it. */
+  private updateVisible(change: () => void): void {
+    const before = this.visible;
+    change();
+    if (this.ready && this.visible !== before) {
+      sendToWindow(this.window, "notch:visible", this.visible);
+    }
   }
 
   private geometry(): NotchGeometry {
@@ -155,6 +198,12 @@ export class NotchIslandWindow {
   private stopPolling(): void {
     if (this.pollTimer) clearTimeout(this.pollTimer);
     this.pollTimer = null;
+  }
+
+  private stopTimers(): void {
+    this.stopPolling();
+    if (this.coverTimer) clearTimeout(this.coverTimer);
+    this.coverTimer = null;
   }
 
   /** Click-through everywhere except this island's live hot rect; sample lazily when far away. */

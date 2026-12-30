@@ -43,7 +43,9 @@ function statusLabel(status: NotchNotification["status"], t: UiTranslator): stri
 
 /**
  * Auto-dismiss that pauses while the pointer holds the peek and resumes with
- * the time that was left — in step with the CSS drain bar, which pauses too.
+ * the time that was left — in step with the CSS drain bar, which pauses too. It
+ * also waits while nobody can see the island, so news that lands on a locked
+ * screen is still there on unlock.
  * The peek is keyed by notification, so a new one starts a fresh countdown.
  */
 function usePeekCountdown(totalMs: number, paused: boolean, onExpire: () => void) {
@@ -85,6 +87,7 @@ export function NotchPeek({
   notification,
   agent,
   paused,
+  visible,
   tone,
   error,
   onOpen,
@@ -96,6 +99,7 @@ export function NotchPeek({
   notification: NotchNotification;
   agent: NotchAgent | undefined;
   paused: boolean;
+  visible: boolean;
   tone: NotchTone;
   error: string | null;
   onOpen: () => void;
@@ -108,7 +112,7 @@ export function NotchPeek({
   const ref = useRef<HTMLDivElement>(null);
   useReportHeight(ref, onHeight);
   const totalMs = PEEK_MS[notification.status];
-  usePeekCountdown(totalMs, paused, onExpire);
+  usePeekCountdown(totalMs, paused || !visible, onExpire);
   const meta = [agent?.projectName, agent?.providerLabel].filter(Boolean).join(" · ");
   const preview = isNotchPreview(notification);
   const title = preview

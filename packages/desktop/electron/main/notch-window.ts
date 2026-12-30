@@ -20,6 +20,7 @@ import {
   type ProbedNotch,
 } from "./notch-geometry";
 import { NotchIslandWindow } from "./notch-island-window";
+import { NotchScreenWatch } from "./notch-screen-watch";
 import { sendNotificationClick } from "./notifications";
 import { sendToWindow } from "./safe-send";
 
@@ -39,6 +40,9 @@ export class NotchController {
   private snoozedUntil: number | null = null;
   private probe: Promise<ProbedNotch[] | null> | null = null;
   private placing: Promise<void> | null = null;
+  private readonly screenWatch = new NotchScreenWatch((watched) => {
+    for (const island of this.islands.values()) island.updateScreenWatched(watched);
+  });
   private readonly onDisplaysChanged = (): void => {
     this.probe = null;
     void this.place();
@@ -85,6 +89,7 @@ export class NotchController {
     this.enabled = enabled;
     if (enabled) {
       this.probe = null;
+      this.screenWatch.start();
       screen.on("display-added", this.onDisplaysChanged);
       screen.on("display-removed", this.onDisplaysChanged);
       screen.on("display-metrics-changed", this.onDisplayMetricsChanged);
@@ -97,6 +102,7 @@ export class NotchController {
       }
       return;
     }
+    this.screenWatch.stop();
     screen.off("display-added", this.onDisplaysChanged);
     screen.off("display-removed", this.onDisplaysChanged);
     screen.off("display-metrics-changed", this.onDisplayMetricsChanged);
@@ -210,6 +216,7 @@ export class NotchController {
               prefs: this.prefs,
               locale: this.locale,
               snoozedUntil: this.isSnoozed() ? this.snoozedUntil : null,
+              screenWatched: this.screenWatch.watched,
             }),
           );
         }

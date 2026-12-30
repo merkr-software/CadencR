@@ -27,6 +27,7 @@ const bridge: NotchBridge = {
   onGeometry: (cb) => onIpc("notch:geometry", cb),
   onPrefs: (cb) => onIpc("notch:prefs", cb),
   onLocale: (cb) => onIpc("notch:locale", cb),
+  onVisible: (cb) => onIpc("notch:visible", cb),
   onSnooze: (cb) => onIpc("notch:snoozed", cb),
 };
 
