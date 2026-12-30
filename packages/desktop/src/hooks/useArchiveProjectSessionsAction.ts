@@ -8,7 +8,7 @@ import { invalidateByUrlPrefix } from "@/lib/queryClient";
 import {
   archiveFeaturesInCachedLists,
   closeFeatureSession,
-  navigateToFeatureOrHome,
+  leaveConversation,
 } from "@/components/project-feature-navigation";
 
 interface UseArchiveProjectSessionsActionOptions {
@@ -84,7 +84,7 @@ export function useArchiveProjectSessionsAction({
           const remaining = features.filter(
             (feature) => feature.status === "active" && !archivedIds.has(feature.id),
           );
-          navigateToFeatureOrHome(navigate, projectId, remaining[0]);
+          leaveConversation(navigate, projectId, remaining[0]?.id);
         }
         reportArchiveResult(
           response.archived_ids.length,

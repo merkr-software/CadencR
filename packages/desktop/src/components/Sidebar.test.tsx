@@ -55,14 +55,12 @@ vi.mock("@tanstack/react-hotkeys", () => ({
   useHotkeys: vi.fn(),
 }));
 
-let mockLogoSrc = "dracula-logo.svg";
-
 vi.mock("@/hooks/useTheme", () => ({
   useTheme: () => ({
     themeId: "dracula",
     theme: {
       logo: {
-        src: mockLogoSrc,
+        ink: "#eff0f2",
         alt: "Cadencr",
         variant: "dark",
         displayScale: 1.24,
@@ -207,14 +205,13 @@ describe("Sidebar", () => {
     mockPinnedFeatures = [];
     mockSetCollapsed.mockClear();
     mockSidebarCollapsed = false;
-    mockLogoSrc = "dracula-logo.svg";
     mockLocation = { pathname: "/" };
   });
 
   it("renders the app name, logo and version on the home route", () => {
     render(<Sidebar onSearch={() => {}} />);
     expect(screen.getByText("Cadencr")).toBeInTheDocument();
-    expect(screen.getByAltText("Cadencr")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Cadencr" })).toBeInTheDocument();
     expect(screen.getByText("v1.2.3")).toBeInTheDocument();
   });
 
@@ -231,12 +228,6 @@ describe("Sidebar", () => {
     expect(sidebar).toHaveAttribute("aria-hidden", "true");
     expect(sidebar).toHaveAttribute("inert");
     expect(sidebar).toContainElement(screen.getByText("Cadencr"));
-  });
-
-  it("renders the logo selected by the active theme", () => {
-    mockLogoSrc = "aurora-light-logo.svg";
-    render(<Sidebar onSearch={() => {}} />);
-    expect(screen.getByAltText("Cadencr")).toHaveAttribute("src", "aurora-light-logo.svg");
   });
 
   it("renders settings link", () => {

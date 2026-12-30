@@ -11,6 +11,7 @@ mod git_dir;
 mod graph;
 mod image;
 mod stash;
+mod worktree_claims;
 mod worktree_list;
 
 pub use blame::*;
@@ -21,6 +22,7 @@ pub use git_dir::*;
 pub use graph::*;
 pub use image::*;
 pub use stash::*;
+pub use worktree_claims::*;
 pub use worktree_list::*;
 
 pub use repository::SETTING_FEATURE_BRANCH;

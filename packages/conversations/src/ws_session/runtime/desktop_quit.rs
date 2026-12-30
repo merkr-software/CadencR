@@ -153,6 +153,8 @@ mod tests {
 
     #[tokio::test]
     async fn dev_quit_keeps_the_runtime_if_recording_fails_then_closes_it_on_retry() {
+        // A quit closes the process-wide warm slot other tests fill.
+        let _turn = PREWARM_TEST_TURN.lock().await;
         let (pool, _, feature_id) = fixture().await;
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO agent_sessions (feature_id, agent_type, status)

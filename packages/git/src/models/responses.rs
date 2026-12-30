@@ -160,6 +160,14 @@ pub struct FeatureWorktreeInfo {
     pub branch_exists: Option<bool>,
     /// Whether the path is a usable Git working tree, not merely a directory.
     pub live: bool,
+    /// The user made this worktree outside Cadencr: removing it takes their
+    /// explicit agreement.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub external: bool,
+    /// The other conversations, not archived, that work in it: it is not
+    /// removed while there is one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared_with: Vec<i64>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]

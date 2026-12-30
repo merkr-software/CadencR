@@ -20,3 +20,7 @@ export function isSlashCommandDisabled(
 ): boolean {
   return command?.kind === "cadencr" && !command.standalone && !cadencrEnabled;
 }
+
+export function buildSlashCommandsKey(cwd: string, provider: string, profile?: string): string {
+  return `${provider}::${profile ?? ""}::${cwd}`;
+}

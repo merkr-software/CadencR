@@ -54,6 +54,10 @@ vi.mock("@/api/generated", async (importOriginal) => ({
 vi.mock("@/components/custom-actions/CustomActionsManager", () => ({
   CustomActionsManager: () => null,
 }));
+// The import page is covered by its own tests.
+vi.mock("@/components/import/ProjectImportPage", () => ({
+  ProjectImportPage: () => <input type="search" aria-label="Search conversations" />,
+}));
 const layout = vi.hoisted(() => ({ phone: false }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => layout.phone }));
 vi.mock("@/components/ModelSelector", () => ({
@@ -116,6 +120,26 @@ describe("ProjectSettingsDialog", () => {
       "href",
       "/marketplace?kind=lsp",
     );
+  });
+
+  it("has a page to import conversations, whose search takes the first Escape", async () => {
+    const onOpenChange = vi.fn();
+    const { user } = render(
+      <ProjectSettingsDialog
+        projectId={1}
+        projectName="My Project"
+        open
+        onOpenChange={onOpenChange}
+      />,
+    );
+    await openPage(user, /^Conversations$/);
+    expect(screen.getByRole("heading", { name: "Conversations" })).toBeInTheDocument();
+    const search = screen.getByRole("searchbox");
+    await user.type(search, "cart{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.clear(search);
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("opens as a full page on a phone, a centered box elsewhere", () => {

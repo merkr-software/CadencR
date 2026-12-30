@@ -4,6 +4,7 @@ import { composerKeyFor, useComposerContextStore } from "@/stores/composer-conte
 import { usePreparedConversationStore } from "@/stores/prepared-conversation-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { navigateToConversation } from "@/lib/conversation-route";
+import { getDockedSidebarSnapshot, getPhoneShellSnapshot } from "@/lib/form-factor";
 import { forgetFeatureProject } from "@/lib/plugin-tabs/feature-projects";
 import { noteFeatureDeleted } from "@/lib/saved-feature";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
@@ -137,12 +138,23 @@ export function adjacentFeature(
   return features[index + 1] ?? features[index - 1];
 }
 
-export function navigateToFeatureOrHome(
+/**
+ * Leaves the open conversation once it is archived or deleted. On desktop its
+ * neighbour opens, or the project's home screen when none remains. With the
+ * sidebar as the phone's drawer the user goes back to the list (`#/`):
+ * opening a neighbour would close the drawer they are sorting, and mark a
+ * conversation they did not pick as read.
+ */
+export function leaveConversation(
   navigate: NavigateFn,
   projectId: number,
-  feature: Feature | undefined,
+  neighbourId: number | null | undefined,
 ): void {
-  navigateToFeatureIdOrHome(navigate, projectId, feature?.id);
+  if (getPhoneShellSnapshot() && !getDockedSidebarSnapshot()) {
+    void navigate({ to: "/" });
+    return;
+  }
+  navigateToFeatureIdOrHome(navigate, projectId, neighbourId);
 }
 
 /** Open a conversation (`navigateToConversation`), or the project's home screen when none remains. */

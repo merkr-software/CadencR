@@ -77,9 +77,13 @@
   vertical-align: baseline;
 }
 
+/* The Cadencr mark, cut out of two inks: its core takes the theme's primary,
+ * its ring the brand ink of the ground. The split falls in the gap between them. */
 .prompt-reference[data-prompt-reference="cadencr"]::before {
-  background-image: url("../../../../assets/cadencr-mark-light.svg");
+  --mark-ink: #222429;
+  background: radial-gradient(circle closest-side, var(--primary) 37.5%, var(--mark-ink) 0);
+  mask: url("../../../../assets/cadencr-mark.svg") center / contain no-repeat;
 }
 :root[data-appearance="dark"] .prompt-reference[data-prompt-reference="cadencr"]::before {
-  background-image: url("../../../../assets/cadencr-mark-dark.svg");
+  --mark-ink: #eff0f2;
 }

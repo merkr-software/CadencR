@@ -1,5 +1,13 @@
 import { uiI18n } from "@/lib/i18n/ui";
-import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_NOTCH_PREFS,
@@ -102,6 +110,9 @@ async function renderCompactLayer(prefs: NotchPrefs, hardware = true): Promise<H
 }
 
 afterEach(() => {
+  // Before the bridge goes: unmounting first runs the effects still pending,
+  // and they call it.
+  cleanup();
   delete window.cadencrNotch;
   vi.useRealTimers();
 });

@@ -211,6 +211,9 @@ function LoadedForgeMarkdownImage(props: MarkdownImageProps): ReactElement {
  * stay put until the bytes arrive, so a thread never reflows as avatars land,
  * and a forge that will not part with the picture still names everyone. An
  * outright failure keeps the initials and explains itself on hover.
+ *
+ * The disc is a wash of `--foreground`, not `--muted`: CadencR Dark gives
+ * `--muted` the value of `--card`, which left the letters floating on the band.
  */
 export function ForgeAvatar({
   user,
@@ -230,7 +233,7 @@ export function ForgeAvatar({
     <span
       ref={setRef}
       className={cn(
-        "relative grid size-5 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-[10px] font-semibold text-foreground",
+        "relative grid size-5 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground/15 text-[10px] font-semibold text-foreground",
         className,
       )}
     >

@@ -10,8 +10,7 @@ export const Route = createLazyFileRoute("/agents")({
 
 /**
  * Conversations side by side are a desktop surface that makes no sense on a
- * phone: there, "Agents" is the inbox on the home page, so the phone layout is
- * sent to `#/` (one inbox, one implementation).
+ * phone: the phone layout is sent to `#/`, its list of conversations.
  */
 function AgentsRoute(): ReactElement | null {
   const isMobile = useIsMobile();

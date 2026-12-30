@@ -27,7 +27,7 @@ export function markBody({ dotR, coreR }, dots, core, indent = "  ") {
   return `<g fill="${dots}">${dotCircles(dotR)}</g>\n${indent}<circle cx="24" cy="24" r="${coreR}" fill="${core}"/>`;
 }
 
-/** Transparent 48-grid mark — the in-app logo asset. */
+/** Transparent 48-grid mark — the desktop's CSS mask asset. */
 export function markSvg(cut, dots, core) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
   ${markBody(cut, dots, core)}

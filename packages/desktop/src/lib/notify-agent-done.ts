@@ -21,6 +21,7 @@ import { NOTIFICATION_MODE_KEY, parseNotificationMode } from "@/lib/notification
 import { readNotificationBody } from "@/lib/notification-body";
 import { plainPreview } from "@/lib/notch/notch-action";
 import { notchSupportedHere } from "@/lib/notch/notch-capabilities";
+import { announceConversationOpened } from "@/lib/conversation-opened";
 import { queryClient } from "@/lib/queryClient";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import { isPaneInUse } from "@/stores/agents-view-store";
@@ -314,6 +315,7 @@ function openFromNotification(
         params: { machineId: payload.machine_id, conversationUuid: payload.conversation_uuid },
       }),
     );
+    announceConversationOpened(payload.conversation_uuid);
     return;
   }
   const { feature_id, project_id } = payload;
@@ -327,6 +329,7 @@ function openFromNotification(
     },
   });
   focusPromptAfter(nav);
+  announceConversationOpened(feature_id);
 }
 
 function focusPromptAfter(navigation: Promise<void>): void {

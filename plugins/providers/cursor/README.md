@@ -93,8 +93,9 @@ Generated `bin/provider` and `dist/` output are ignored, never committed.
 | Command                                                         | Behavior                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `models --format acp-config-options-v1 --cwd <dir>`             | On explicit discovery, runs `agent models` in `<dir>` (15 s timeout) and prints the same three selects as a live session: `mode`, `model` (values are the cold catalog ids — `auto`, `composer-2-fast`, `gpt-5.3-codex-high`, … — `currentValue` is the `(current)` entry or the first) and `access`, with their `_meta.cadencr` mappings. Failures say to run `agent login`; a missing CLI names the installer. |
-| `host-integration --format cadencr-host-integration-v1`         | Declares the `.cursor/rules`, `.cursor/commands`, `.cursor/skills`, `.cursor/mcp.json`, and `.cursor/cli.json` worktree paths and `excludeLauncherPorts: true`. See [Deliberate limitations](#deliberate-limitations) for compaction and resume.                                                                                                                                                                 |
+| `host-integration --format cadencr-host-integration-v1`         | Declares the `.cursor/rules`, `.cursor/commands`, `.cursor/skills`, `.cursor/mcp.json`, and `.cursor/cli.json` worktree paths and `excludeLauncherPorts: true` and `conversationHistory: true`. See [Deliberate limitations](#deliberate-limitations) for compaction and resume.                                                                                                                                 |
 | `slash-commands --format cadencr-slash-commands-v1 --cwd <dir>` | Prints Cursor's `/` catalog for `<dir>` without starting `agent acp`: `copy-request-id`, the project's and `~`'s `.claude/commands` / `.cursor/commands` files, and the `SKILL.md` skills Cursor lists (`~/.cursor/skills-cursor`, then `.cursor`, `.claude`, `.codex`, `.grok`, `.agents` `skills/`), with Cursor's descriptions; skills carry `"kind": "skill"`. See [Slash commands](#slash-commands).        |
+| `conversations list\|read --format cadencr-conversations-v1`    | The conversations Cursor saved for the given folders, and the messages of one, read from its files without starting `agent`. See [Saved conversations](#saved-conversations).                                                                                                                                                                                                                                    |
 | `run --protocol acp-v1 [args…]`                                 | ACP proxy. Descriptor arguments are passed to `agent` before the access flags and `acp`.                                                                                                                                                                                                                                                                                                                         |
 | `version`                                                       | Connector version (`0.1.0`).                                                                                                                                                                                                                                                                                                                                                                                     |
 | `updates --format cadencr-updates-v1`                           | Installed Cursor CLI version (`agent --version`) and the latest build pinned by `https://cursor.com/install` (fetched with the system `curl`).                                                                                                                                                                                                                                                                   |
@@ -260,6 +261,45 @@ commands (`/worktree`, `/best-of-n`, `/simplify`, … marked `(global)`), which
 the CLI fetches from Cursor's dashboard API. Cadencr adds them from the last
 live session in that directory. The file order is name order (Cursor uses raw
 directory order) and frontmatter is a YAML subset of what js-yaml accepts.
+
+## Saved conversations
+
+`conversations` implements the import contract of
+[the SDK](../../../packages/provider-plugin-sdk-rs/src/conversations.rs)
+(`src/conversations.rs`). Cursor's configuration folder is found as the CLI finds
+it: `CURSOR_CONFIG_DIR`, `$XDG_CONFIG_HOME/cursor`, then `~/.cursor`.
+
+| Folder                            | Holds                                                            | Folder it ran in    |
+| --------------------------------- | ---------------------------------------------------------------- | ------------------- |
+| `chats/<md5 of the folder>/<id>/` | Chats of the interactive CLI and `agent -p`, and every sub-agent | the hash            |
+| `acp-sessions/<id>/`              | Sessions of `agent acp`, the ones Cadencr starts included        | `meta.json` (`cwd`) |
+
+- **Listed:** the chats and sessions of the requested folders (a folder and its
+  resolved path are the same), without sub-agents and conversations that have no
+  turn. The title is Cursor's, else the first line of the first prompt.
+- **Read:** user and assistant text, thinking, tool calls and results, from
+  `store.db`. Its root blob lists every turn, those before a compaction included.
+  Tools get the names and input keys of a live session, a partial todo update
+  becomes the whole list, and the prompts Cursor writes itself (the end of a
+  background command) are left out. Images and the shell commands a user runs in
+  the CLI (absent from Cursor's own replay too) are not imported.
+- **Dates** are the ones Cursor saved. Older versions dated tool calls only: other
+  messages, and `updated_at` when the last turn has none, are then missing. The
+  store names no model reliably, so none is given.
+- **Cursor's files are never changed.** A settled store is opened as immutable.
+  One with a write-ahead log, as while Cursor runs, is copied to a private
+  temporary folder first, because even a read-only connection writes to the
+  `-shm` file. A conversation that cannot be decoded is reported on stderr and
+  left out of the list; reading it is an error.
+- **Reopening a chat.** `session/load` looks in `acp-sessions/` only and answers
+  "not found" for a chat. When Cadencr reopens one, the connector first
+  copies its store there under the same id; Cursor then replays it and continues
+  with its context (checked live with 2026.12.23, on a chat created for the
+  test). The chat stays as it was, so the terminal and Cadencr each continue
+  their own from there.
+
+The Cursor editor keeps its conversations elsewhere (`state.vscdb`); they are not
+listed. `session/list` is not used: it needs the CLI and knows no chat.
 
 ## Deliberate limitations
 

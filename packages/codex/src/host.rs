@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cadencr_agent_api::adapter::RuntimeMcpServerConfig;
+use cadencr_agent_api::adapter::{ConversationHistorySource, RuntimeMcpServerConfig};
 use codex_app_server_sdk_rs::ChildSession;
 
 /// Authorization bound to one thread, after the host verifies ownership
@@ -28,6 +28,8 @@ pub struct McpServerOptions {
 }
 
 pub struct CodexHost {
+    /// The rollouts Codex saves, for the host to import.
+    pub conversation_history: Option<&'static dyn ConversationHistorySource>,
     pub child_session: fn() -> Option<ChildSession>,
     pub ssh_auth_sock_parent: fn() -> Option<PathBuf>,
     pub private_temp_dir: fn() -> Result<PathBuf, String>,

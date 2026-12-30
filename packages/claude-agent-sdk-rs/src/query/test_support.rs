@@ -6,7 +6,6 @@
 
 #![cfg(test)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::mcp::McpServerConfig;
@@ -15,12 +14,23 @@ use crate::mcp::McpServerConfig;
 ///
 /// Replaces the ~7-line boilerplate every mock-CLI test would otherwise
 /// repeat.
+///
+/// Written by another process: on Linux, a child another test forks meanwhile
+/// would inherit our writable descriptor, and running the file fails (ETXTBSY)
+/// until that child is gone.
 pub(super) fn write_mock_cli(dir: &Path, script: &str) -> PathBuf {
     let script_path = dir.join("claude");
-    std::fs::write(&script_path, script).unwrap();
-    let mut perms = std::fs::metadata(&script_path).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&script_path, perms).unwrap();
+    let status = std::process::Command::new("/bin/sh")
+        .args([
+            "-c",
+            "printf '%s' \"$1\" > \"$2\" && /bin/chmod 755 \"$2\"",
+            "write-mock-cli",
+            script,
+        ])
+        .arg(&script_path)
+        .status()
+        .unwrap();
+    assert!(status.success(), "write the mock CLI: {status}");
     script_path
 }
 

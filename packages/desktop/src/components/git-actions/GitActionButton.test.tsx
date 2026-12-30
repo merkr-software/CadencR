@@ -23,6 +23,11 @@ import {
 
 const buttonMocks = vi.hoisted(() => ({ updatePending: false }));
 
+// The conversation's own rows have their test; here they would read it from the network.
+vi.mock("../phone-header/PhoneConversationActions", () => ({
+  PhoneConversationActions: () => null,
+}));
+
 vi.mock("./useGitUpdatePending", () => ({
   gitUpdateMutationKey: (featureId: number) => ["git-update", featureId],
   useGitUpdatePending: () => buttonMocks.updatePending,

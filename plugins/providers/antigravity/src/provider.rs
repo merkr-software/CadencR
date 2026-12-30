@@ -4,10 +4,11 @@ use std::process::ExitCode;
 
 use agent_client_protocol::schema::v1::SessionConfigOption;
 use cadencr_provider_sdk::{
-    CadencrProvider, HostIntegration, ProviderError, QuotaReport, ResumeCommand, SlashCommand,
-    UpdateReport, SESSION_ID_PLACEHOLDER,
+    CadencrProvider, ConversationHistory, HostIntegration, ProviderError, QuotaReport,
+    ResumeCommand, SlashCommand, UpdateReport, SESSION_ID_PLACEHOLDER,
 };
 
+use crate::conversations::SavedConversations;
 use crate::{catalog, cli, quota, relay, updates};
 
 pub struct AntigravityProvider;
@@ -19,13 +20,15 @@ impl CadencrProvider for AntigravityProvider {
         _provider_args: &[OsString],
     ) -> Result<Vec<SessionConfigOption>, ProviderError> {
         let binary = cli::resolve()?;
-        if let Some(model) = cadencr_provider_sdk::deferred_model_option() {
-            return Ok(vec![
-                model,
-                serde_json::from_value(crate::config::catalog_mode())?,
-            ]);
-        }
-        cli::runtime()?.block_on(catalog::discover(&binary, cwd))
+        let model = match cadencr_provider_sdk::deferred_model_option() {
+            Some(model) => model,
+            None => cli::runtime()?.block_on(catalog::discover(&binary, cwd))?,
+        };
+        Ok(vec![
+            model,
+            serde_json::from_value(crate::config::catalog_mode())?,
+            serde_json::from_value(crate::access::AccessMode::Default.config_option())?,
+        ])
     }
 
     fn slash_commands(&self, cwd: &Path) -> Result<Option<Vec<SlashCommand>>, ProviderError> {
@@ -60,6 +63,10 @@ impl CadencrProvider for AntigravityProvider {
 
     fn quota(&self) -> Result<QuotaReport, ProviderError> {
         cli::runtime()?.block_on(quota::report())
+    }
+
+    fn conversation_history(&self) -> Option<&dyn ConversationHistory> {
+        Some(&SavedConversations)
     }
 
     fn host_integration(&self) -> Result<Option<HostIntegration>, ProviderError> {

@@ -5,7 +5,10 @@ import type { Feature } from "@/api/generated";
 import { SidebarRowActionsProvider, useSidebarRowActions } from "./SidebarRowActionsProvider";
 
 interface MutationOptions {
-  mutation: { onSuccess: () => void; onError: (error: unknown) => void };
+  mutation: {
+    onSuccess: (data: unknown, variables: { id: number }) => void;
+    onError: (error: unknown) => void;
+  };
 }
 
 const mocks = vi.hoisted(() => ({
@@ -111,8 +114,12 @@ describe("SidebarRowActionsProvider", () => {
       await user.click(screen.getByText("unpin"));
       expect(mocks.pin).toHaveBeenCalledWith({ id: 12, data: { pinned: false } });
       expect(mocks.invalidate).not.toHaveBeenCalled();
-      mocks.pinOptions?.mutation.onSuccess();
+      mocks.pinOptions?.mutation.onSuccess(undefined, { id: 12 });
       expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ["/api/features"] });
+      expect(invalidateQueriesSpy).toHaveBeenCalledWith(
+        { queryKey: ["/api/features/12"] },
+        { cancelRefetch: false },
+      );
       expect(mocks.invalidate).toHaveBeenCalledWith(expect.anything(), [
         "/api/features/pinned",
         "/api/features/recent",

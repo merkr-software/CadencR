@@ -74,4 +74,4 @@ The renderer includes Noto Sans JP from Google through the Fontsource package. [
 
 ## Cadencr-original assets
 
-The Cadencr name, the Cadencr "Index Dots" logo (`packages/desktop/assets/cadencr-mark-{dark,light}.svg` and `packages/desktop/icons/{128x128.png,icon.icns,icon.ico}`), and the marketing content under `packages/landing/` are original works © 2026 Raphael Le Minor, released under the Apache License 2.0 together with the rest of this repository.
+The Cadencr name, the Cadencr "Index Dots" logo (`packages/desktop/assets/cadencr-mark.svg` and `packages/desktop/icons/{128x128.png,icon.icns,icon.ico}`), and the marketing content under `packages/landing/` are original works © 2026 Raphael Le Minor, released under the Apache License 2.0 together with the rest of this repository.

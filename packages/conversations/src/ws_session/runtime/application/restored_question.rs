@@ -195,9 +195,9 @@ mod tests {
             .await
             .unwrap();
 
-        assert!(!question_pending(&state).await, "the question is closed");
-        // The delivery task has not run yet (single-threaded test runtime):
-        // stand in for the runtime the service starts, so no CLI is spawned.
+        // Before any other await: the delivery task has not run yet
+        // (single-threaded test runtime). Stand in for the runtime the service
+        // starts, so no CLI is spawned.
         let (delivered, mut deliveries) = mpsc::unbounded_channel();
         {
             let mut map = sessions.try_lock().unwrap();
@@ -208,6 +208,7 @@ mod tests {
                 permission_tx: permission_response_channel().0,
             };
         }
+        assert!(!question_pending(&state).await, "the question is closed");
         let prompt = timeout(Duration::from_secs(5), deliveries.recv())
             .await
             .expect("the agent receives the answer")

@@ -19,6 +19,11 @@ static ACP_RUNTIME: AcpRuntime = AcpRuntime {
             args,
         ))
     },
+    replay: |hooks| {
+        Box::new(cadencr_acp_runtime::runtime::replay::ReplayProjection::new(
+            hooks,
+        ))
+    },
     stop_all_terminals: || Box::pin(cadencr_acp_runtime::runtime::stop_all_terminals()),
 };
 

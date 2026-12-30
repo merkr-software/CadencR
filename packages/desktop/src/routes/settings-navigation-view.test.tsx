@@ -201,7 +201,7 @@ describe("Settings page", () => {
     });
   });
 
-  it("opens the inbox on a phone with neither a page before Settings nor a last conversation", () => {
+  it("opens the list on a phone with neither a page before Settings nor a last conversation", () => {
     mocks.isMobile = true;
     render(<SettingsPage />);
     fireEvent.click(screen.getByRole("button", { name: "Back to workspace" }));

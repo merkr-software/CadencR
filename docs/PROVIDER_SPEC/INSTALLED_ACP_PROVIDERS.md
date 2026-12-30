@@ -346,6 +346,25 @@ so it has one account: the native CLI's. `GET /api/quotas?provider=<id>` returns
 the last reading, `POST /api/quotas/refresh` reads again, and
 `app/quotas_changed` tells viewers that it changed.
 
+## Host conventions for conversation import
+
+`GenericAcpAdapter` always offers a `ConversationHistorySource`; whether it can
+read anything is asked with `is_supported()`, by `GET /api/imports/providers`
+only. The source is the `conversations` command when `host-integration` declares
+`conversationHistory`, else ACP `session/list` and `session/load` when the
+connector advertises both
+([`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md#conversations-command)). "Not
+supported" is an answer of the connector; a failed declaration or probe is
+reported as an error.
+
+Session ids are the native agent's in both sources. For a managed package bound to
+its publisher, the host binds them as it does for a live session, so an imported
+conversation resumes like any other. The list is the agent's own, so it can include
+conversations CadencR started: the importer marks those it already has.
+
+`packages/service/tests/fixtures/fake_acp_history_agent.py` is an agent that can
+only list and load.
+
 ## Host conventions for goals
 
 A goal comes from `_meta.cadencr.goal` on a live `session_info_update`

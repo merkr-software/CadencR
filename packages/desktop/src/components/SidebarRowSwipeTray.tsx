@@ -1,6 +1,6 @@
 import { useEffect, useState, type FocusEvent, type ReactElement } from "react";
 import { LoaderCircle, type LucideIcon } from "lucide-react";
-import { useMutationPending } from "@/hooks/query-activity";
+import { useFeatureWritePending } from "@/hooks/query-activity";
 import type { RowSwipe } from "@/hooks/useRowSwipe";
 import { cn } from "@/lib/utils";
 
@@ -124,15 +124,6 @@ function isKeyboardFocus(target: EventTarget): boolean {
   return target instanceof Element && target.matches(":focus-visible");
 }
 
-function hasFeatureId(variables: unknown, featureId: number): boolean {
-  return (
-    typeof variables === "object" &&
-    variables !== null &&
-    "id" in variables &&
-    variables.id === featureId
-  );
-}
-
 /**
  * Mounted only while an action's write is in flight, so idle rows subscribe to
  * nothing: reports once no write of that kind for this conversation is pending.
@@ -146,10 +137,7 @@ function MutationSettleWatcher({
   featureId: number;
   onSettled: () => void;
 }): null {
-  const pending = useMutationPending({
-    mutationKey,
-    predicate: (mutation) => hasFeatureId(mutation.state.variables, featureId),
-  });
+  const pending = useFeatureWritePending(mutationKey, featureId);
   useEffect(() => {
     if (!pending) onSettled();
   }, [onSettled, pending]);

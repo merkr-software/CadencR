@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   getGetFeatureQueryOptions,
@@ -11,10 +11,7 @@ import {
   type Feature,
 } from "@/api/generated";
 import type { ConfirmFeatureAction } from "@/components/RootOverlays";
-import {
-  forgetDeletedFeature,
-  navigateToFeatureIdOrHome,
-} from "@/components/project-feature-navigation";
+import { forgetDeletedFeature, leaveConversation } from "@/components/project-feature-navigation";
 import { useAppClose } from "@/hooks/useAppClose";
 import { useArchiveFeatureAction } from "@/hooks/useArchiveFeatureAction";
 import { useAutoUpdateBridge } from "@/hooks/useAutoUpdateBridge";
@@ -28,10 +25,12 @@ import { useRemotePairingToast } from "@/hooks/useRemotePairingToast";
 import { useRemoteSleepGuard } from "@/hooks/useRemoteSleepGuard";
 import { useGlobalShortcutById, useShortcut } from "@/hooks/useShortcut";
 import { useThemeSync } from "@/hooks/useTheme";
-import { useRouteFeatureIds } from "@/hooks/useRouteFeatureIds";
+import { locationFeatureId, useRouteFeatureIds } from "@/hooks/useRouteFeatureIds";
 import { useVisualViewportHeight } from "@/hooks/useVisualViewportHeight";
 import { useAppZoom } from "@/hooks/useZoom";
+import { onConversationOpened } from "@/lib/conversation-opened";
 import { navigateToConversation } from "@/lib/conversation-route";
+import { parseRemoteConversationPath } from "@/lib/mesh/remote-conversation-route";
 import { resolveFeatureArchiveAction } from "@/lib/feature-archive-decision";
 import {
   initNotificationPermission,
@@ -101,14 +100,24 @@ function useRootEnvironment(isMobile: boolean) {
   useEffect(() => listenForPushNavigation(navigate, queryClient), [navigate, queryClient]);
 }
 
+const PHONE_HOME = "phone-home";
+
+/** `#/` itself: with a project asked for, it opens that project's conversation. */
+function isPhoneHome(location: { pathname: string; search: { projectId?: unknown } }): boolean {
+  return location.pathname === "/" && location.search.projectId == null;
+}
+
 /**
- * Navigating closes the mobile drawer. A leaf of its own: it follows the
- * location, which the root layout itself never needs to render for.
+ * The phone's drawer follows the page: the list is the phone's home, so `#/`
+ * opens it, and going anywhere else closes it, as does opening the conversation
+ * it already covers (from the palette, a notification). A leaf of its
+ * own: it follows the location, which the root layout itself never needs to
+ * render for. Mounted in the phone layout only.
  */
-export const MobileDrawerRouteCloser = memo(function MobileDrawerRouteCloser({
-  close,
+export const MobileDrawerRouteSync = memo(function MobileDrawerRouteSync({
+  setOpen,
 }: {
-  close: () => void;
+  setOpen: (open: boolean) => void;
 }): null {
   // The marketplace's views share one pathname and the drawer links to two of
   // them, so its view counts. No other search param is a navigation: they
@@ -117,11 +126,25 @@ export const MobileDrawerRouteCloser = memo(function MobileDrawerRouteCloser({
     select: ({ location }) =>
       location.pathname === "/marketplace"
         ? `${location.pathname}#${location.search.view ?? ""}`
-        : location.pathname,
+        : isPhoneHome(location)
+          ? PHONE_HOME
+          : location.pathname,
   });
   useEffect(() => {
-    close();
-  }, [close, destination]);
+    setOpen(destination === PHONE_HOME);
+  }, [destination, setOpen]);
+  const router = useRouter();
+  useEffect(
+    () =>
+      onConversationOpened((conversation) => {
+        // Another conversation closes it as its page arrives, just above.
+        const { location } = router.state;
+        const shown =
+          parseRemoteConversationPath(location.pathname)?.uuid ?? locationFeatureId(location);
+        if (shown === conversation) setOpen(false);
+      }),
+    [router, setOpen],
+  );
   return null;
 });
 
@@ -181,7 +204,7 @@ function useRootFeatureActions(route: RootRouteIds) {
         if (route.activeProjectId == null) return;
         const targetId = deleteNavTargetRef.current;
         deleteNavTargetRef.current = null;
-        navigateToFeatureIdOrHome(navigate, route.activeProjectId, targetId);
+        leaveConversation(navigate, route.activeProjectId, targetId);
       },
     },
   });

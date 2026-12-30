@@ -14,8 +14,8 @@ export function usePendingKind(featureId: number): PendingKind {
 }
 
 /**
- * A conversation's status glyph outside the sidebar rows (command palette,
- * phone inbox): the sidebar's shapes, an archived conversation's box, and a
+ * A conversation's status glyph outside the sidebar rows (the command
+ * palette): the sidebar's shapes, an archived conversation's box, and a
  * pending request's shield or question in its kind's color.
  */
 export function ConversationStatus({

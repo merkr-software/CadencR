@@ -1,5 +1,13 @@
 import type { ReactNode } from "react";
-import { GitBranch, FolderTree, Package, SlidersHorizontal, SquarePen, Zap } from "lucide-react";
+import {
+  GitBranch,
+  FolderTree,
+  MessagesSquare,
+  Package,
+  SlidersHorizontal,
+  SquarePen,
+  Zap,
+} from "lucide-react";
 import type { Project } from "@/api/generated";
 import type { UiTranslator } from "@/lib/i18n/ui";
 
@@ -7,6 +15,7 @@ export type ProjectSettingsPageId =
   | "general"
   | "git"
   | "worktrees"
+  | "conversations"
   | "actions"
   | "editor"
   | "publication";
@@ -59,6 +68,15 @@ export function projectSettingsPages(
     );
   }
   pages.push(
+    {
+      id: "conversations",
+      label: t("project.settingsDialog.conversations", "Conversations"),
+      description: t(
+        "project.settingsDialog.conversationsDescription",
+        "Import the conversations your agents already had in this project's folder or its worktrees, and continue them here.",
+      ),
+      icon: <MessagesSquare className={ICON_CLASS} />,
+    },
     {
       id: "actions",
       label: t("project.settingsDialog.customActions", "Custom actions"),

@@ -50,6 +50,7 @@ function PhoneShellChrome({
           collapsed={collapsed}
           onClose={() => setCollapsed(true)}
           onOpen={() => setCollapsed(false)}
+          size="full"
           closeLabel={t("shell.navigation.closeMenu", "Close menu")}
         >
           <Sidebar onSearch={onSearch} />
@@ -61,8 +62,7 @@ function PhoneShellChrome({
 
 /**
  * The phone layout's docked sidebar (a foldable on its side), beside the page
- * at the drawer's width (its touch-sized header and rows are laid out for
- * it). Collapsed, the rail shows in front of it and it stays mounted at zero
+ * at a side panel's width, with the drawer's touch-sized header and rows. Collapsed, the rail shows in front of it and it stays mounted at zero
  * width, inert, as on the desktop, so expanding it again keeps its scroll and
  * open sections.
  */
@@ -128,8 +128,8 @@ function focusMainContent(event: FocusEvent<HTMLElement>): void {
  * - Desktop: a resizable sidebar panel and its handle before the main panel,
  *   plus the collapsed rail before the column.
  * - Phone: the group holds the main panel alone, full-bleed; the sidebar is an
- *   off-canvas drawer after the column (collapsed = closed), so a 390px
- *   viewport isn't eaten by a 200px+ rail.
+ *   off-canvas drawer after the column (collapsed = closed), as wide as the
+ *   phone: it is the phone's home (`#/`), not a panel beside a page.
  * - Phone on a wide touch screen (`docked`, a foldable on its side): the
  *   sidebar before the column, collapsing to the rail as on the desktop.
  *
@@ -204,6 +204,8 @@ export function AppShell({
             <ResizablePanel id="main">
               <main
                 data-focus-zone="main-content"
+                // The phone's list covers the page, for a screen reader too.
+                inert={isMobile && !docked && !collapsed}
                 tabIndex={isMobile ? undefined : 0}
                 className={cn(
                   "h-full overflow-hidden outline-none",

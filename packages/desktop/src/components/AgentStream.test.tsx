@@ -20,12 +20,16 @@ vi.mock("./agent-session/ToolSummaryBlock", () => ({ ToolSummaryBlock: () => nul
 // Per-block render counts captured by the AgentBlock mock. Tests that care
 // about the memoisation of `AgentStreamItem` read this map after re-rendering.
 const blockRenderCounts = new Map<string, number>();
+/** Blocks last rendered as receiving stream chunks. */
+const streamingBlocks = new Set<string>();
 
 vi.mock("./AgentBlock", async () => {
   const actual = await vi.importActual<typeof import("./AgentBlock")>("./AgentBlock");
   return {
     ...actual,
-    AgentBlock: ({ block }: { block: AgentBlockData }) => {
+    AgentBlock: ({ block, isStreaming }: { block: AgentBlockData; isStreaming?: boolean }) => {
+      if (isStreaming) streamingBlocks.add(block.id);
+      else streamingBlocks.delete(block.id);
       blockRenderCounts.set(block.id, (blockRenderCounts.get(block.id) ?? 0) + 1);
       return <div data-testid={`block-${block.id}`}>{block.content}</div>;
     },
@@ -49,6 +53,7 @@ function makeBlock(
 describe("AgentStream", () => {
   beforeEach(() => {
     blockRenderCounts.clear();
+    streamingBlocks.clear();
   });
 
   it("renders blocks", () => {
@@ -282,6 +287,16 @@ describe("AgentStream", () => {
     rerender(<AgentStream blocks={[prompt, makeBlock("r1", "step")]} isStreaming />);
     expect(screen.getByTestId("block-0")).toBeVisible();
     expect(screen.getByTestId("block-r1")).toBeVisible();
+  });
+
+  it("keeps streaming the reply that grows above a prompt sent mid-turn", () => {
+    const prompt = makeBlock("p1", "go", "user_message");
+    const followUp = makeBlock("p2", "and this", "user_message");
+    const { rerender } = render(
+      <AgentStream blocks={[prompt, makeBlock("r1", "step")]} isStreaming />,
+    );
+    rerender(<AgentStream blocks={[prompt, makeBlock("r1", "step two"), followUp]} isStreaming />);
+    expect(streamingBlocks).toEqual(new Set(["r1"]));
   });
 
   it("does not re-render unchanged AgentStreamItem blocks during streaming", () => {

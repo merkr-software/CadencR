@@ -10,11 +10,17 @@ use crate::host::ProjectsHost;
 use crate::state::ProjectsContext;
 use crate::workflow::worktree_lifecycle;
 use cadencr_git::models::{DeleteFeatureBranchParams, DeleteWorktreeParams, SuccessResponse};
+use cadencr_git::repository::{get_feature_setting, SETTING_WORKTREE_PATH};
 use cadencr_git::service as git_service;
 
 /// Git refusals that mean the option doesn't apply to this conversation (the
 /// dialog doesn't offer it), rather than a cleanup that went wrong.
-const UNAVAILABLE_BLOCKS: [&str; 3] = ["default_worktree", "default_branch", "target_branch"];
+const UNAVAILABLE_BLOCKS: [&str; 4] = [
+    "default_worktree",
+    "default_branch",
+    "target_branch",
+    worktree_lifecycle::SHARED_WORKTREE,
+];
 
 /// Why a browser step waits: it runs when the desktop app registers its bridge.
 pub(super) const WAITING_FOR_DESKTOP: &str = "waiting for the desktop app";
@@ -60,6 +66,9 @@ pub(super) async fn run(
         StepName::Branch => {
             // Keyed on the recorded branch, not the worktree: a retry comes
             // after an earlier run removed the worktree.
+            if let Some(outcome) = branch_in_use(state, feature_id).await {
+                return outcome;
+            }
             let params = DeleteFeatureBranchParams {
                 project_id,
                 feature_id,
@@ -67,6 +76,21 @@ pub(super) async fn run(
             };
             git_outcome(git_service::delete_feature_branch(&state.git, params).await)
         }
+    }
+}
+
+/// The branch of a worktree kept for another conversation stays checked out
+/// there: Git would refuse to delete it.
+async fn branch_in_use(state: &ProjectsContext, feature_id: i64) -> Option<StepOutcome> {
+    let refusal = async {
+        let path = get_feature_setting(&state.read_pool, feature_id, SETTING_WORKTREE_PATH).await?;
+        let Some(path) = path else { return Ok(None) };
+        worktree_lifecycle::shared_worktree_refusal(state, feature_id, &path).await
+    };
+    match refusal.await {
+        Ok(None) => None,
+        Ok(Some(refusal)) => Some(git_outcome(Ok(refusal))),
+        Err(error) => Some(git_outcome(Err(error))),
     }
 }
 

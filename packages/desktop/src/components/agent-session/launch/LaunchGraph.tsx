@@ -125,9 +125,15 @@ export function LaunchBranch({
   );
 }
 
-export function LaunchError({ error }: { error: string }): ReactElement {
+export function LaunchError({
+  error,
+  className,
+}: {
+  error: string;
+  className?: string;
+}): ReactElement {
   return (
-    <span title={error} className="min-w-0 truncate text-[var(--acc-red)]">
+    <span title={error} className={cn("min-w-0 truncate text-[var(--acc-red)]", className)}>
       {error}
     </span>
   );

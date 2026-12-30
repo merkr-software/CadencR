@@ -26,7 +26,7 @@ const ATTENTION: ResolvedAttentionResult = {
   ],
 };
 
-function renderChrome(props: { menuBadge?: boolean; currentFeatureId?: number }) {
+function renderChrome(props: { currentFeatureId?: number }) {
   return render(
     <SidebarAttentionContext.Provider value={ATTENTION}>
       <SidebarCollapsedChrome visible onExpand={vi.fn()} {...props} />
@@ -38,11 +38,6 @@ describe("SidebarCollapsedChrome on a phone", () => {
   it("counts what waits elsewhere on the menu button of a conversation", () => {
     renderChrome({ currentFeatureId: 2 });
     expect(screen.getByRole("button")).toHaveAccessibleName("Open menu , 1 for you");
-  });
-
-  it("leaves the count off where the page lists For me itself (the inbox)", () => {
-    renderChrome({ menuBadge: false });
-    expect(screen.getByRole("button")).toHaveAccessibleName("Open menu");
   });
 
   it("keeps the menu button just clear of the edge-swipe strip without traffic lights", () => {

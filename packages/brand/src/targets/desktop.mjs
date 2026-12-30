@@ -1,4 +1,4 @@
-// Every brand asset the desktop app ships: the in-app logo SVGs, the PWA and
+// Every brand asset the desktop app ships: the in-app mark's mask, the PWA and
 // favicon set served to browsers (remote access), and the Electron app icons.
 //
 // Root-level copies (favicon.ico, apple-touch-icon*.png) matter: browsers and
@@ -13,14 +13,7 @@ import {
   tileStandard,
   tileSvg,
 } from "../svg/mark.mjs";
-import {
-  EMERALD,
-  EMERALD_DEEP,
-  FAVICON_CUT as FAV,
-  INK,
-  INK_LIGHT,
-  STANDARD_CUT as STD,
-} from "../tokens.mjs";
+import { EMERALD, FAVICON_CUT as FAV, INK, STANDARD_CUT as STD } from "../tokens.mjs";
 
 const appStandard = () => appIconSvg(STD, 17);
 const appSmall = () => appIconSvg(FAV, 16);
@@ -46,13 +39,9 @@ export const desktop = {
   name: "desktop",
   root: "packages/desktop",
   assets: [
-    // ─── In-app logo (consumed by src/lib/themes/logos.ts) ─────────────────
-    { path: "assets/cadencr-mark-dark.svg", kind: "svg", svg: () => markSvg(STD, INK, EMERALD) },
-    {
-      path: "assets/cadencr-mark-light.svg",
-      kind: "svg",
-      svg: () => markSvg(STD, INK_LIGHT, EMERALD_DEEP),
-    },
+    // ─── In-app mark, used as a CSS mask (prompt-reference.css) ────────────
+    // Only its shape counts there. The logo itself is inline: CadencrLogo.tsx.
+    { path: "assets/cadencr-mark.svg", kind: "svg", svg: () => markSvg(STD, INK, EMERALD) },
 
     // ─── PWA + favicon set (public/, linked from index.html) ───────────────
     // Homescreen tiles are opaque: iOS ignores apple-touch-icons with alpha.

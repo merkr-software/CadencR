@@ -5,7 +5,7 @@ use std::sync::Arc;
 use sqlx::SqlitePool;
 
 use super::updates::ProviderUpdateService;
-use crate::imports::jobs::ImportJobRegistry;
+use crate::imports::{jobs::ImportJobRegistry, SeenWorktrees};
 
 /// Told that a provider's selected profile changed (`None`) or that the named
 /// one was edited or deleted: it may now sign in with another account.
@@ -25,6 +25,9 @@ pub struct AgentsState {
     /// `GET /api/imports/jobs/{id}`. Not persisted: a restart drops them, which
     /// is fine because already-imported sessions are skipped on re-run.
     pub import_jobs: ImportJobRegistry,
+    /// Where the conversations last offered for import ran, to say that a
+    /// worktree was removed since.
+    pub import_worktrees: SeenWorktrees,
     on_account_change: AccountListener,
 }
 
@@ -42,6 +45,7 @@ impl AgentsState {
             write_pool,
             provider_updates: ProviderUpdateService::default(),
             import_jobs: ImportJobRegistry::new(),
+            import_worktrees: SeenWorktrees::default(),
             on_account_change,
         }
     }

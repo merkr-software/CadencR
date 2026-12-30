@@ -102,6 +102,19 @@ Implement these when the connector can tell which version of the native provider
 - `update` must never prompt: `stdin` is closed. On failure, either command exits non-zero and prints `{"message": "..."}` with an actionable reason; `stderr` is never shown. A non-zero `updates` exit without that message reads as "Updates not managed".
 - Version strings are trimmed, at most 64 characters, without control characters.
 
+## Optional conversation import
+
+Implement these when the native provider saves its conversations on this machine, so the user can import them into a project. Declare the command by printing `{"conversationHistory": true}` from `host-integration --format cadencr-host-integration-v1`. Without it, Cadencr uses ACP `session/list` and `session/load` if the connector advertises both; with neither, import is shown as not supported.
+
+| Command                                                                                        | Required behavior                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `conversations list --format cadencr-conversations-v1 --cwd <absolute-path> [--cwd <path>...]` | Print one JSON array of `{"session_id", "cwd", "title"?, "model"?, "branch"?, "started_at"?, "updated_at"?}` for the conversations that ran in exactly these folders, `[]` when there is none, within 30 seconds.        |
+| `conversations read --format cadencr-conversations-v1 --cwd <absolute-path> --session <id>`    | Print one JSON line per message, oldest first: `{"role", "kind", "content", "tool_name"?, "tool_use_id"?, "model"?, "created_at"?}`. Print `{"not_found": true}` for an unknown conversation. Finish within 120 seconds. |
+
+- `role` is `user` or `assistant`; `kind` is `text`, `thinking`, `tool_use` (`content` is the JSON input) or `tool_result`. Dates are RFC 3339.
+- `session_id` is the ACP session ID that resumes the conversation. Leave sub-agents out.
+- Never send a prompt or change what the native provider saved. On failure, exit non-zero and print `{"message": "..."}` as the last line.
+
 ## ACP v1 runtime requirements
 
 - Complete ACP v1 initialization and `session/new` over stdio.

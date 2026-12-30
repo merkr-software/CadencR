@@ -13,7 +13,7 @@ import {
   archiveFeaturesInCachedLists,
   archiveNavigationTarget,
   closeFeatureSession,
-  navigateToFeatureIdOrHome,
+  leaveConversation,
 } from "@/components/project-feature-navigation";
 import { readLoadedIdList } from "@/hooks/usePersistedIdSet";
 import { useTerminalStore } from "@/hooks/useTerminalState";
@@ -138,7 +138,7 @@ function leaveArchivedFeature(projectId: number, featureId: number | undefined):
   // Imported lazily: the router's route tree imports the stores this module is
   // loaded from.
   import("@/router")
-    .then(({ router }) => navigateToFeatureIdOrHome(router.navigate, projectId, featureId))
+    .then(({ router }) => leaveConversation(router.navigate, projectId, featureId))
     .catch((error: unknown) => {
       toast.error(
         translateUi(

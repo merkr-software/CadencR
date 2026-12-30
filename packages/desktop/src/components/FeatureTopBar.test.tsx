@@ -53,7 +53,7 @@ vi.mock("@/hooks/useTheme", () => ({
     themeId: "dracula",
     theme: {
       logo: {
-        src: "dracula-logo.svg",
+        ink: "#eff0f2",
         alt: "Cadencr",
         variant: "dark",
         displayScale: 1.24,

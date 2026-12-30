@@ -1,5 +1,5 @@
 import { CadencrError } from "./errors.js";
-import { StrictMode, Suspense, startTransition, useLayoutEffect, useState } from "react";
+import { StrictMode, Suspense, startTransition, useEffect, useLayoutEffect, useState } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -61,8 +61,12 @@ describe("CadencrProvider", () => {
     host = createTestHost({ shortcuts: ["refresh", "next"] });
     function Counter() {
       const [count, setCount] = useState(0);
+      const [listening, setListening] = useState(false);
       useShortcut("refresh", () => setCount((value) => value + 1));
-      return <p data-testid="count">{count}</p>;
+      // Runs after the hook's own effect, which is what subscribes: the text is
+      // in the page before that, and a press then reaches nobody.
+      useEffect(() => setListening(true), []);
+      return listening && <p data-testid="count">{count}</p>;
     }
     render(
       <CadencrProvider connectOptions={{ transport: host.transport }}>

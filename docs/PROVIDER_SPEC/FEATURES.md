@@ -63,9 +63,14 @@ types and must not branch on provider identity.
 | 17  | Durable session restore                  | ACP optional capability      | ✅          | ✅    | ✅            | ✅       |
 | 18  | Usage limits of the account              | ACP optional capability      | ✅          | ✅    | ❌            | ❌       |
 | 19  | Goals across turns                       | ACP optional capability      | 🟡          | ✅    | ❌            | ❌       |
+| 20  | Import of saved conversations            | ACP optional capability      | ✅          | ✅    | ✅            | ✅       |
 
 The Antigravity plugin reports usage limits through the optional
 [`quota` command](./PROVIDER_PACKAGE.md#quota-command).
+
+An installed provider imports saved conversations through the optional
+[`conversations` command](./PROVIDER_PACKAGE.md#conversations-command), else
+through ACP `session/list` and `session/load`, whose replay has no dates.
 
 Claude Code's goals can be stopped but not paused, and give their figures only
 once met. Any connector can report goals

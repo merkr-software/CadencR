@@ -23,6 +23,10 @@ interface ArchiveCleanupStateArgs {
   hasResidualWorktreeDirectory: boolean;
   showWorktreeRemoval: boolean;
   showBranchRemoval: boolean;
+  /** The user made the worktree: only they decide that it goes. */
+  externalWorktree: boolean;
+  /** Another conversation, not archived along, works in the worktree. */
+  worktreeInUse: boolean;
 }
 
 interface ArchiveCleanupState {
@@ -41,6 +45,9 @@ interface ArchiveCleanupState {
   targetBranch: string;
   forceBranchDelete: boolean;
   forceWorktreeDelete: boolean;
+  worktreeIsDirty: boolean;
+  externalWorktree: boolean;
+  worktreeInUse: boolean;
   isCheckingWorktree: boolean;
   isCheckingBranch: boolean;
   gitStatusError: unknown;
@@ -68,16 +75,24 @@ export function useArchiveCleanupState(args: ArchiveCleanupStateArgs): ArchiveCl
     t,
   );
   const isCheckingWorktree = removeWorktree && args.hasLiveWorktree && gitStatus.isLoading;
+  const worktreeIsDirty =
+    removeWorktree && args.hasLiveWorktree && isDirtyGitStatus(gitStatus.data);
+  // Forcing also discards local changes: with their state unknown, the
+  // service refuses and says what is in the way.
+  const isWorktreeStateKnown = !args.hasLiveWorktree || gitStatus.data != null;
   const forceWorktreeDelete =
     removeWorktree &&
     (args.hasResidualWorktreeDirectory ||
-      (args.hasLiveWorktree && isDirtyGitStatus(gitStatus.data)));
+      worktreeIsDirty ||
+      (args.externalWorktree && isWorktreeStateKnown));
+  const branchRemovalDisabled = branchSafety.branchRemovalDisabled || args.worktreeInUse;
 
   const controls = useCleanupSelectionControls({
     open: args.open,
     showWorktreeRemoval: args.showWorktreeRemoval,
     showBranchRemoval: args.showBranchRemoval,
-    branchRemovalDisabled: branchSafety.branchRemovalDisabled,
+    worktreeInUse: args.worktreeInUse,
+    branchRemovalDisabled,
     removeWorktree,
     removeBranch,
     setRemoveWorktree,
@@ -90,7 +105,7 @@ export function useArchiveCleanupState(args: ArchiveCleanupStateArgs): ArchiveCl
       showBranchRemoval: args.showBranchRemoval,
       removeWorktree,
       removeBranch,
-      branchRemovalDisabled: branchSafety.branchRemovalDisabled,
+      branchRemovalDisabled,
       noWorktreeBranchMode,
       isCheckingBranchRemovalSafety: branchSafety.isCheckingBranchRemovalSafety,
       isRemovingDefaultBranch: branchSafety.isRemovingDefaultBranch,
@@ -101,6 +116,9 @@ export function useArchiveCleanupState(args: ArchiveCleanupStateArgs): ArchiveCl
       targetBranch: branchSafety.targetBranch,
       forceBranchDelete: branchSafety.forceBranchDelete,
       forceWorktreeDelete,
+      worktreeIsDirty,
+      externalWorktree: args.externalWorktree,
+      worktreeInUse: args.worktreeInUse,
       isCheckingWorktree,
       isCheckingBranch: removeBranch && branchCheck.isLoading,
       gitStatusError:
@@ -110,12 +128,14 @@ export function useArchiveCleanupState(args: ArchiveCleanupStateArgs): ArchiveCl
       toggleBranch: controls.toggleBranch,
     }),
     [
+      args.externalWorktree,
       args.hasLiveWorktree,
+      args.worktreeInUse,
       args.showWorktreeRemoval,
       args.showBranchRemoval,
       removeWorktree,
       removeBranch,
-      branchSafety.branchRemovalDisabled,
+      branchRemovalDisabled,
       noWorktreeBranchMode,
       branchSafety.isCheckingBranchRemovalSafety,
       branchSafety.isRemovingDefaultBranch,
@@ -129,6 +149,7 @@ export function useArchiveCleanupState(args: ArchiveCleanupStateArgs): ArchiveCl
       branchCheck.error,
       branchCheck.isLoading,
       forceWorktreeDelete,
+      worktreeIsDirty,
       isCheckingWorktree,
       gitStatus.isError,
       gitStatus.error,
@@ -236,6 +257,7 @@ interface CleanupSelectionControlArgs {
   open: boolean;
   showWorktreeRemoval: boolean;
   showBranchRemoval: boolean;
+  worktreeInUse: boolean;
   branchRemovalDisabled: boolean;
   removeWorktree: boolean;
   removeBranch: boolean;
@@ -252,6 +274,7 @@ function useCleanupSelectionControls({
   open,
   showWorktreeRemoval,
   showBranchRemoval,
+  worktreeInUse,
   branchRemovalDisabled,
   removeWorktree,
   removeBranch,
@@ -269,11 +292,15 @@ function useCleanupSelectionControls({
     if (removeBranch && (!showBranchRemoval || branchRemovalDisabled)) setRemoveBranch(false);
   }, [branchRemovalDisabled, removeBranch, setRemoveBranch, showBranchRemoval]);
 
+  useEffect(() => {
+    if (removeWorktree && worktreeInUse) setRemoveWorktree(false);
+  }, [removeWorktree, setRemoveWorktree, worktreeInUse]);
+
   const toggleWorktree = useCallback((): void => {
-    if (!showWorktreeRemoval) return;
+    if (!showWorktreeRemoval || worktreeInUse) return;
     if (removeWorktree && removeBranch) return;
     setRemoveWorktree((value) => !value);
-  }, [removeBranch, removeWorktree, setRemoveWorktree, showWorktreeRemoval]);
+  }, [removeBranch, removeWorktree, setRemoveWorktree, showWorktreeRemoval, worktreeInUse]);
 
   const toggleBranch = useCallback((): void => {
     if (!showBranchRemoval || branchRemovalDisabled) return;

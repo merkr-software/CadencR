@@ -79,9 +79,10 @@ export function SessionHint() {
   };
 
   // A short pane of the Agents page keeps the title only: `agents-view.css`
-  // hides what is marked `data-session-hint-more`.
+  // hides what is marked `data-session-hint-more`. So does a phone's open
+  // keyboard, which can hide the rest too (`composer.css`).
   return (
-    <div className="flex w-full max-w-lg flex-col items-center gap-5">
+    <div data-session-hint className="flex w-full max-w-lg flex-col items-center gap-5">
       <div className="flex flex-col items-center gap-2 text-center">
         <div
           aria-hidden

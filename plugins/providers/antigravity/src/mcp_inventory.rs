@@ -3,6 +3,8 @@
 //! CLI roots on the native permission path when their inventory is unknown.
 mod projects;
 
+pub(crate) use self::projects::file_uri_path;
+
 use std::collections::HashSet;
 use std::fs;
 use std::io::{self, Read};

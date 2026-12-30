@@ -18,7 +18,8 @@
 /* A phone on its side (the tab bar's 499px step): 44px rows leave the list
  * almost no room between the drawer's fixed top and bottom, so those fold.
  * The header drops to 44px, Marketplace and Schedules share one line, the
- * plan limits stay in Settings, and the footer (Full screen, Settings) runs on
+ * plan limits stay in Settings, the swipe hint leaves its peek alone to
+ * teach, and the footer (Full screen, Settings) runs on
  * one line. */
 @media (max-height: 499px) {
   [data-shell="phone"] [data-sidebar-header] {
@@ -31,7 +32,7 @@
     flex: 1 1 0;
     min-width: 0;
   }
-  [data-shell="phone"] [data-sidebar-quotas] {
+  [data-shell="phone"] :is([data-sidebar-quotas], [data-row-swipe-hint]) {
     display: none;
   }
   [data-shell="phone"] [data-sidebar-footer] {
@@ -79,4 +80,25 @@ html[data-animations="off"] .sidebar-row-swipe-tray {
   .sidebar-row-swipe-tray {
     transition: none;
   }
+}
+
+/* The first row's actions peeking out once, to show that rows swipe
+ * (`RowSwipeHint`). Without motion the hint's line says it alone. */
+@keyframes row-swipe-peek {
+  0%,
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+  30%,
+  65% {
+    clip-path: inset(0 0 0 calc(100% - 72px));
+  }
+}
+.sidebar-row-swipe-tray[data-peek] {
+  animation: row-swipe-peek 1500ms var(--ease-fluid, ease-in-out);
+}
+
+/* The drawer covers the phone: a border would only line the screen's edge. */
+[data-drawer-panel] [data-app-sidebar] {
+  border-right-width: 0;
 }

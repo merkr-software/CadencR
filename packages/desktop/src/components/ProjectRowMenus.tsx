@@ -1,7 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import {
   Archive,
-  Download,
   Ellipsis,
   FolderInput,
   FolderSearch,
@@ -167,15 +166,6 @@ function ProjectDropdownItems({
       <DropdownMenuItem
         onClick={(event) => {
           event.stopPropagation();
-          controller.setImportProject(target);
-        }}
-      >
-        <Download className="size-4" />{" "}
-        {t("project.rowMenus.importExistingSessions", "Import existing sessions")}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        onClick={(event) => {
-          event.stopPropagation();
           controller.setArchiveSessionsProject(target);
         }}
       >
@@ -230,9 +220,6 @@ export function ProjectRowContextMenu({
           {label}
         </ContextMenuActionItem>
       ))}
-      <ContextMenuActionItem icon={Download} onSelect={() => controller.setImportProject(target)}>
-        {t("project.rowMenus.importExistingSessions", "Import existing sessions")}
-      </ContextMenuActionItem>
       <ContextMenuActionItem
         icon={Archive}
         onSelect={() => controller.setArchiveSessionsProject(target)}

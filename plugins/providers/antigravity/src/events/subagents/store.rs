@@ -215,7 +215,7 @@ pub(super) fn read_nested_child(brain: &Path, parent: &str, id: &str) -> Option<
     })
 }
 
-pub(in crate::events) fn parent_transcript(brain: &Path, parent: &str) -> Option<PathBuf> {
+pub(crate) fn parent_transcript(brain: &Path, parent: &str) -> Option<PathBuf> {
     Some(directory(&generated(brain, parent)?, "logs")?.join("transcript_full.jsonl"))
 }
 
@@ -279,7 +279,7 @@ fn record_id(path: &Path) -> Option<&str> {
     path.file_stem()?.to_str().filter(|id| uuid_segment(id))
 }
 
-pub(super) fn open_file(path: &Path) -> io::Result<File> {
+pub(crate) fn open_file(path: &Path) -> io::Result<File> {
     if !fs::symlink_metadata(path)?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,

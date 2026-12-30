@@ -1,6 +1,15 @@
 import { contextItemDetail, contextItemLabel } from "@/lib/composer-context-presentation";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   ClipboardPaste,
   FileText,
@@ -67,14 +76,55 @@ export const ContextTray = memo(function ContextTray(): ReactElement | null {
       className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 empty:hidden"
     >
       <PreparedConversationNotice />
-      {hasContent && <AttachmentChips items={attachments.items} onRemove={attachments.remove} />}
-      {items.map((item) => (
-        <ContextChip key={item.id} item={item} onRemove={remove} />
-      ))}
+      {hasContent && (
+        <ChipRow count={attachments.items.length + items.length}>
+          <AttachmentChips items={attachments.items} onRemove={attachments.remove} />
+          {items.map((item) => (
+            <ContextChip key={item.id} item={item} onRemove={remove} />
+          ))}
+        </ChipRow>
+      )}
       {suggestions}
     </div>
   );
 });
+
+/**
+ * The chips wrap with the rest of the tray on desktop. On a phone they keep to
+ * one line that scrolls sideways, edge to edge: each line they would wrap onto
+ * is a line the draft loses above the keyboard.
+ */
+function ChipRow({ count, children }: { count: number; children: ReactNode }): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  useRevealAddedChip(ref, count);
+  return (
+    <div
+      ref={ref}
+      data-context-chips
+      className="contents phone:-mx-3 phone:flex phone:min-w-0 phone:basis-[calc(100%+1.5rem)] phone:gap-1.5 phone:overflow-x-auto phone:overscroll-x-contain phone:px-3 phone:[scrollbar-width:none]"
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Scrolls the phone's line to a chip just added, which may be past its edge. */
+function useRevealAddedChip(ref: RefObject<HTMLDivElement | null>, count: number): void {
+  const known = useRef<readonly Element[]>([]);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    const chips = [...row.children];
+    const added = chips.findLast((chip) => !known.current.includes(chip));
+    known.current = chips;
+    if (!(added instanceof HTMLElement) || row.scrollWidth <= row.clientWidth) return;
+    // Not `scrollIntoView`, which may also scroll the page iOS keeps pinned
+    // above its keyboard.
+    const chip = added.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    row.scrollLeft += chip.left + chip.width / 2 - (box.left + box.width / 2);
+  }, [count, ref]);
+}
 
 function ContextChip({
   item,
@@ -169,7 +219,7 @@ function Chip({
   return (
     <span
       title={title}
-      className="group/chip inline-flex h-7 max-w-[280px] items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 pr-1 pl-1.5 text-[12px]"
+      className="group/chip inline-flex h-7 max-w-[280px] items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 pr-1 pl-1.5 text-[12px] phone:h-8 phone:shrink-0 phone:pr-0"
     >
       {icon}
       <span
@@ -196,7 +246,7 @@ function Chip({
             event.stopPropagation();
             onRemove();
           }}
-          className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground phone:size-8"
         >
           <X className="size-3" />
         </button>

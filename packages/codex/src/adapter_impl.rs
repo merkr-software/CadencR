@@ -71,6 +71,10 @@ impl AgentRuntimeAdapter for CodexAdapter {
         Some(self)
     }
 
+    fn conversation_history(&self) -> Option<&dyn adapter::ConversationHistorySource> {
+        self.host.conversation_history
+    }
+
     fn quota(&self) -> Option<&dyn adapter::QuotaSource> {
         Some(self)
     }

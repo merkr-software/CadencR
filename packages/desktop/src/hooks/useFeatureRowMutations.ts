@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
+  getGetFeatureQueryKey,
   useDeleteFeature,
   useUpdateFeaturePinned,
   useUpdateFeatureStatus,
@@ -12,7 +13,7 @@ import {
 import {
   adjacentFeature,
   forgetDeletedFeature,
-  navigateToFeatureOrHome,
+  leaveConversation,
 } from "@/components/project-feature-navigation";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { trackFeature } from "@/lib/feature-usage";
@@ -46,9 +47,19 @@ export function useFeatureRowMutations({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const invalidateFeatures = (): void => void invalidateFeatureLists(queryClient, projectId);
+  // Awaited, so the write stays pending until what is on screen (the phone
+  // header's actions) shows its result.
+  const refreshFeature = (_data: unknown, { id }: { id: number }): Promise<void> => {
+    invalidateFeatures();
+    // Joins the refetch the backend's own `feature_event` may have started.
+    return queryClient.invalidateQueries(
+      { queryKey: getGetFeatureQueryKey(id) },
+      { cancelRefetch: false },
+    );
+  };
   const { mutate: updatePinned } = useUpdateFeaturePinned({
     mutation: {
-      onSuccess: invalidateFeatures,
+      onSuccess: refreshFeature,
       onError: (error) =>
         toast.error(
           apiErrorMessage(
@@ -63,7 +74,7 @@ export function useFeatureRowMutations({
   });
   const { mutate: updateStatus } = useUpdateFeatureStatus({
     mutation: {
-      onSuccess: invalidateFeatures,
+      onSuccess: refreshFeature,
       onError: (error) =>
         toast.error(
           apiErrorMessage(
@@ -118,7 +129,7 @@ export function useFeatureRowMutations({
       deleteMutate({ id: featureId }).then(
         () => {
           if (leaveFor !== null && projectId !== null) {
-            navigateToFeatureOrHome(navigate, projectId, leaveFor);
+            leaveConversation(navigate, projectId, leaveFor?.id);
           }
           onDeleted?.();
         },

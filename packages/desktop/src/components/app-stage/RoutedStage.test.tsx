@@ -5,7 +5,7 @@ import type { WorkspaceTarget } from "@/components/workspace-pool/workspace-pool
 
 /**
  * The stage keeps the conversation layer (and its pool) at one place in the
- * tree across the phone inbox and a layout flip.
+ * tree across the phone list and a layout flip.
  */
 
 interface MockMatch {
@@ -131,7 +131,7 @@ function conversation(featureId: number): Partial<typeof mocks.state> {
     },
   };
 }
-const INBOX = { pathname: "/", locationPathname: "/", match: null };
+const PHONE_LIST = { pathname: "/", locationPathname: "/", match: null };
 
 function layer(): HTMLElement | null {
   return document.querySelector("[data-conversation-layer]");
@@ -153,9 +153,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("RoutedStage on a phone", () => {
-  it("keeps the conversation mounted across the inbox", () => {
+  it("keeps the conversation mounted across the list", () => {
     render(<RoutedStage outlet={OUTLET} />);
-    // The inbox page: the pool is mounted, every workspace hidden, presses pass through.
+    // The list page: the pool is mounted, every workspace hidden, presses pass through.
     expect(layer()?.dataset.conversationLayer).toBe("hidden");
     expect(layer()?.className).toContain("pointer-events-none");
     expect(mocks.targets.at(-1)).toBeNull();
@@ -165,7 +165,7 @@ describe("RoutedStage on a phone", () => {
     expect(layer()?.dataset.conversationLayer).toBe("shown");
     expect(pool.dataset.session).toBe("ws-feature-7");
 
-    act(() => mocks.set(INBOX));
+    act(() => mocks.set(PHONE_LIST));
     expect(screen.getByTestId("pool")).toBe(pool);
     expect(mocks.targets.at(-1)).toBeNull();
 
@@ -174,7 +174,7 @@ describe("RoutedStage on a phone", () => {
     expect(mocks.counts.pool).toBe(1);
   });
 
-  it("never shows the layer without a conversation going to and from the inbox", () => {
+  it("never shows the layer without a conversation going to and from the list", () => {
     render(<RoutedStage outlet={OUTLET} />);
     // Each navigation moves the location first, then commits its matches.
     const navigate = (next: Partial<typeof mocks.state>): void => {
@@ -182,9 +182,9 @@ describe("RoutedStage on a phone", () => {
       act(() => mocks.set(next));
     };
     navigate(conversation(7));
-    navigate(INBOX);
+    navigate(PHONE_LIST);
     navigate(conversation(8));
-    navigate(INBOX);
+    navigate(PHONE_LIST);
     expect(mocks.frames.length).toBeGreaterThan(0);
     for (const frame of mocks.frames) {
       expect(frame.layer === "shown").toBe(frame.target !== null);
@@ -289,7 +289,7 @@ describe("RoutedStage fades", () => {
     expect(layer()?.className).toContain("animate-in");
   });
 
-  it("opens on the phone inbox at once and fades the conversation opened from it", () => {
+  it("opens on the phone list at once and fades the conversation opened from it", () => {
     render(<RoutedStage outlet={OUTLET} />);
     expect(page()).not.toContain("animate-in");
     act(() => mocks.set(conversation(3)));

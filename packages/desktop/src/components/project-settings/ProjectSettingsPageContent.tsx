@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { Project } from "@/api/generated";
 import { CustomActionsManager } from "@/components/custom-actions/CustomActionsManager";
+import { ProjectImportPage } from "@/components/import/ProjectImportPage";
 import { ProviderPublicationPackagePreparation } from "@/components/ProviderPublicationPackagePreparation";
 import { ProviderPublicationPreparation } from "@/components/ProviderPublicationPreparation";
 import { ProjectColorField } from "@/components/settings/ProjectColorField";
@@ -24,6 +25,7 @@ interface PageContentProps {
   authoringTarget: Project["authoring_target"];
   /** Off while the page stays mounted behind another one. */
   visible: boolean;
+  onClose: () => void;
   state: ProjectSettingsState;
 }
 
@@ -50,6 +52,10 @@ export function ProjectSettingsPageContent({
       );
     case "worktrees":
       return <WorktreeList projectId={projectId} visible={props.visible} />;
+    case "conversations":
+      return (
+        <ProjectImportPage projectId={projectId} visible={props.visible} onClose={props.onClose} />
+      );
     case "actions":
       return (
         <SettingsCard>

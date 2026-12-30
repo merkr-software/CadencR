@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useCustomActionsUiStore } from "@/stores/custom-actions-ui-store";
 
 import { PhoneBranchSection } from "./PhoneBranchSection";
+import { PhoneConversationActions } from "./PhoneConversationActions";
 import { PhoneGitActionList } from "./PhoneGitActionList";
 
 interface PhoneFeatureMoreSheetProps {
@@ -39,7 +40,8 @@ interface PhoneFeatureMoreSheetProps {
 
 /**
  * The phone header's "…": one sheet for what the desktop header spreads over
- * its title line, its second line and its right side — the label, the branch
+ * its title line, its second line and its right side — the label, the
+ * conversation's own actions (pin, archive), the branch
  * (copy, the conversation's branches), the worktree's state, the Git actions
  * and the custom actions. Its open state is the Git picker's
  * (`useGitActionController`), so the Git actions shortcut opens it too.
@@ -79,23 +81,18 @@ export function PhoneFeatureMoreSheet({
           event.preventDefault();
         }}
       >
-        <DialogTitle className="sr-only">
-          {t("phone.header.actions", "Conversation actions")}
-        </DialogTitle>
-        <DialogDescription className="sr-only">
-          {git
-            ? t(
-                "phone.header.actionsDescription",
-                "Branch, worktree, Git and custom actions for this conversation.",
-              )
-            : t("customActions.customActionsLauncher.customActions", "Custom actions")}
-        </DialogDescription>
+        <SheetName hasGit={git !== null} />
         <div className="flex flex-col overflow-y-auto px-2 pt-2 pb-3">
           {featureLabel && (
             <div className="flex min-h-11 items-center px-2">
               <FeatureLabelChip label={featureLabel} className="max-w-full" />
             </div>
           )}
+          <PhoneConversationActions
+            featureId={featureId}
+            projectId={projectId}
+            onHandOff={handOff}
+          />
           {git && (
             <>
               <PhoneSheetHeading className="px-2">
@@ -144,6 +141,29 @@ export function PhoneFeatureMoreSheet({
         </div>
       </PhoneSheetContent>
     </Dialog>
+  );
+}
+
+/** The sheet's name and what it holds, for screen readers. */
+function SheetName({ hasGit }: { hasGit: boolean }): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <>
+      <DialogTitle className="sr-only">
+        {t("phone.header.actions", "Conversation actions")}
+      </DialogTitle>
+      <DialogDescription className="sr-only">
+        {hasGit
+          ? t(
+              "phone.header.allActionsDescription",
+              "Pin, archive, branch, worktree, Git and custom actions for this conversation.",
+            )
+          : t(
+              "phone.header.noGitActionsDescription",
+              "Pin, archive and custom actions for this conversation.",
+            )}
+      </DialogDescription>
+    </>
   );
 }
 

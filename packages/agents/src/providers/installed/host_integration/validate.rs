@@ -29,6 +29,8 @@ pub struct HostIntegration {
     /// user's first prompt.
     pub prewarm: bool,
     pub manual_update_checks: bool,
+    /// The package answers `conversations list|read`.
+    pub conversation_history: bool,
 }
 
 #[derive(Deserialize)]
@@ -43,6 +45,8 @@ struct RawHostIntegration {
     prewarm: bool,
     #[serde(default)]
     manual_update_checks: bool,
+    #[serde(default)]
+    conversation_history: bool,
 }
 
 #[derive(Deserialize)]
@@ -70,6 +74,7 @@ pub fn parse_host_integration(bytes: &[u8]) -> Result<HostIntegration, String> {
         exclude_launcher_ports: raw.exclude_launcher_ports,
         prewarm: raw.prewarm,
         manual_update_checks: raw.manual_update_checks,
+        conversation_history: raw.conversation_history,
     })
 }
 
@@ -162,10 +167,12 @@ mod tests {
             "worktreeConfigPaths": [".cursor/rules", ".cursor/mcp.json"],
             "resumeCommand": { "program": "agent", "args": ["--resume", "{session_id}"] },
             "prewarm": true,
+            "conversationHistory": true,
             "futureField": 1
         }))
         .unwrap();
         assert!(parsed.prewarm);
+        assert!(parsed.conversation_history);
         assert!(!parse(json!({})).unwrap().prewarm, "prewarm is opt-in");
         assert_eq!(parsed.compact_command.as_deref(), Some("compress"));
         assert_eq!(parsed.worktree_config_paths.len(), 2);
@@ -197,6 +204,7 @@ mod tests {
             json!({ "resumeCommand": { "program": "agent", "args": ["{cwd}"] } }),
             json!({ "resumeCommand": { "program": "agent", "args": vec!["x"; 17] } }),
             json!({ "resumeCommand": { "args": [] } }),
+            json!({ "conversationHistory": "yes" }),
         ] {
             assert!(parse(value.clone()).is_err(), "{value} should be rejected");
         }

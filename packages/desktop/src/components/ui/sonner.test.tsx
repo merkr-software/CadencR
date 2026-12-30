@@ -7,6 +7,9 @@ import { Toaster } from "./sonner";
 // Sonner adds a toast to the Toaster in a `setTimeout` but delivers a dismissal
 // through two animation frames. Electron can run both frames before the timer,
 // so these tests drive the two queues separately.
+const layout = vi.hoisted(() => ({ phone: false }));
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => layout.phone }));
+
 const frames = new Map<number, FrameRequestCallback>();
 let nextFrame = 0;
 
@@ -42,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  layout.phone = false;
   toast.dismiss();
   act(() => useToastAnchorStore.setState({ anchor: null }));
   frames.clear();
@@ -83,6 +87,25 @@ describe("Toaster", () => {
     runTimers();
 
     expect(shownToasts()).toEqual(["Updated"]);
+  });
+
+  it("clears the phone's page header, and stacks above the list's footer when it is open", () => {
+    layout.phone = true;
+    // Another anchor renders the memoized toaster again with the phone layout.
+    act(() => useToastAnchorStore.setState({ anchor: { bottom: 90, left: 20, width: 350 } }));
+    toast.success("Archived");
+    runTimers();
+    const toaster = (): CSSStyleDeclaration =>
+      document.querySelector<HTMLElement>("[data-sonner-toaster]")!.style;
+    expect(toaster().getPropertyValue("--mobile-offset-bottom")).toBe("90px");
+    expect(toaster().getPropertyValue("--mobile-offset-left")).toBe("20px");
+    expect(toaster().getPropertyValue("--mobile-offset-right")).toBe("20px");
+
+    act(() => useToastAnchorStore.setState({ anchor: null }));
+    const top = "calc(env(safe-area-inset-top) + 52px)";
+    expect(toaster().getPropertyValue("--mobile-offset-top")).toBe(top);
+    expect(toaster().getPropertyValue("--offset-top")).toBe(top);
+    layout.phone = false;
   });
 
   it("follows a drag to the left but not down, over the sidebar footer", () => {

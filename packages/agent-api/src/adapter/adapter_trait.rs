@@ -97,6 +97,12 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         None
     }
 
+    /// Conversations the provider's CLI saved on this machine; `None` when they
+    /// cannot be imported.
+    fn conversation_history(&self) -> Option<&dyn super::ConversationHistorySource> {
+        None
+    }
+
     /// Account limits; `None` when the provider exposes none.
     fn quota(&self) -> Option<&dyn super::QuotaSource> {
         None

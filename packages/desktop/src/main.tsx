@@ -50,8 +50,8 @@ installDiagnosticStoreObservers();
 // render is the real one, and it starts now, beside pairing and the runtime
 // config. `prefetch` attaches its handler at once and never rejects: a failed
 // load is left to `LazyAgentSession`, which loads it again under its
-// `LazyBoundary` and offers Reload there. The phone layout opens on the
-// inbox, which fetches the chunk once its cards are up (`PhoneInbox`).
+// `LazyBoundary` and offers Reload there. The phone layout opens on its
+// list, whose page fetches the chunk once idle (`PhoneListHome`).
 const agentSessionLoaded = getPhoneShellSnapshot() ? null : prefetchAgentSession();
 
 // Preload the API endpoint before mounting so sync accessors everywhere have

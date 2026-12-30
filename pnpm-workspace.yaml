@@ -23,10 +23,12 @@ minimumReleaseAgeExclude:
   # GHSA-f86p-h4j2-7qgj, GHSA-9wx9-5pv9-3349: escape serialized values.
   # Remove after 2026-11-01T11:47:50.822Z (14 days after publication).
   - "seroval@1.6.11"
-  # GHSA-g3hv-75wg-m249: bound glob preprocessing and use the safe matcher.
-  # Remove after 2026-11-10T22:26:03.755Z (14 days after latest publication).
-  - "minimatch@11.0.1"
-  - "@isaacs/nonrecursive-glob-match@1.0.1"
+  # GHSA-p9q2-3w37-w9wr: 11.0.25 is the first fixed release. It requires these
+  # releases of its two dependencies.
+  # Remove after 2027-01-08T21:29:13.651Z (14 days after the latest publication).
+  - "minimatch@11.0.25"
+  - "@isaacs/nonrecursive-glob-match@1.1.13"
+  - "brace-expansion@5.1.6"
   # GHSA-mrhx-c7xc-m3w5: bound validation of oversized collections.
   # Remove after 2026-10-25T16:18:23.878Z (14 days after publication).
   - "zod@4.6.6"
@@ -51,13 +53,10 @@ minimumReleaseAgeExclude:
   # first fixed release; 7.1.2 follows it.
   # Remove after 2026-12-13T03:57:00.653Z (14 days after publication).
   - "cross-spawn@7.1.2"
-  # GHSA-3924-r96c-gp9w: bound the shared matcher cache key weighting.
-  # Remove after 2026-12-14T19:39:15.988Z (14 days after publication).
-  - "minimatch@11.0.10"
-  # tar 7 has no fix for GHSA-mhqm-9wj8-w7r4 and 15 related advisories; 8.0.2
-  # is the first fixed release. node-gyp is patched below for its new API.
-  # Remove after 2026-12-16T00:05:33.721Z (14 days after publication).
-  - "tar@8.0.5"
+  # GHSA-h4px-73qx-fmc4, GHSA-qxp6-2fh7-hvwj, GHSA-q6pp-gp3x-fc7h and related are
+  # fixed from 8.2.2; 8.2.3 also bounds the names of a global PAX header.
+  # Remove after 2027-01-11T00:16:24.573Z (14 days after publication).
+  - "tar@8.2.3"
   # GHSA-hrxw-jjj6-2g2j: sanitize mermaid output with the first fixed release.
   # Remove after 2026-12-06T14:32:04.961Z (14 days after publication).
   - "dompurify@3.5.0"
@@ -166,7 +165,7 @@ overrides:
   "lodash-es@>=4.0.0 <4.18.0": 4.18.0
   "markdown-it@>=14.0.0 <14.3.3": 14.3.3
   # Legacy default-import consumers are adapted by the patches below.
-  "minimatch@<11.0.10": 11.0.10
+  "minimatch@<11.0.25": 11.0.25
   "nanoid@>=3.0.0 <3.3.18": 3.3.18
   # Upstream pins vulnerable Nano ID 4.0.2 exactly. Scope the required v5
   # replacement to its ESM consumer instead of rewriting every Nano ID edge.
@@ -191,7 +190,9 @@ overrides:
   "smol-toml@>=1.0.0 <1.9.0": 1.9.0
   "source-map-js@>=1.0.0 <1.2.2": 1.2.2
   "svgo@>=4.0.0 <4.1.0": 4.1.0
-  "tar@<8.0.0": 8.0.5
+  # tar 7 has no fix for GHSA-mhqm-9wj8-w7r4 and 15 related advisories. node-gyp is
+  # patched below for the API of tar 8.
+  "tar@<8.2.2": 8.2.3
   "tinypool@>=2.0.0 <2.1.2": 2.1.2
   "undici@>=6.0.0 <6.29.1": 6.29.1
   "undici@>=7.0.0 <7.30.1": 7.30.1

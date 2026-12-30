@@ -5,9 +5,9 @@ import { readSavedFeature } from "@/lib/saved-feature";
 /**
  * Settings' way out ("Back to workspace", Escape). The desktop layout goes to
  * `#/`, which reopens the last conversation. In the phone layout `#/` is the
- * Agents inbox, so Back returns where Settings was opened from: the history
+ * list of conversations, so Back returns where Settings was opened from: the history
  * entry before it (stepping over the settings pages visited since), else the
- * last conversation on this device, else the inbox.
+ * last conversation on this device, else the list.
  */
 export function useSettingsBack(phone: boolean): () => void {
   const router = useRouter();

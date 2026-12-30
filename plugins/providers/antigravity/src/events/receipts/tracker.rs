@@ -221,7 +221,7 @@ fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
 /// Extract the raw user prompt from Antigravity's `<USER_REQUEST>` wrapper.
 /// Truncated oversized prefixes skip closing-tag stripping so literal
 /// `</USER_REQUEST>` lines inside the prompt prefix are never cut short.
-pub(super) fn extract_user_request_text(content: &str, truncated: bool) -> &str {
+pub(crate) fn extract_user_request_text(content: &str, truncated: bool) -> &str {
     let body = content
         .strip_prefix(USER_REQUEST_OPEN)
         .map(|rest| {
