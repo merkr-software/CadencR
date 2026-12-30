@@ -61,6 +61,7 @@ impl CompactionState {
 impl CodexSession {
     pub(super) async fn start_compaction(&self) -> Result<(), RuntimeError> {
         self.compaction.begin()?;
+        self.suggestions.withdraw(&self.client).await;
         if let Err(error) = self.client.thread_compact_start(self.thread_id()).await {
             *self.compaction.0.lock().expect("compaction state poisoned") = State::default();
             return Err(map_sdk_error(error));

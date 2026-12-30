@@ -13,6 +13,7 @@ mod event;
 mod event_background;
 mod event_mode;
 mod event_prompt;
+mod event_suggestion;
 mod event_types;
 mod goal;
 mod permission;

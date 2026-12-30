@@ -866,6 +866,12 @@
           "messageToTheAgent": "エージェントへのメッセージ",
           "typeAShellCommand": "シェルコマンドを入力…"
         },
+        "promptSuggestion": {
+          "accept": "提案されたメッセージを使う",
+          "announceButton": "提案されたメッセージ: {{text}}。入力欄の後のボタンで使えます。",
+          "announceTab": "提案されたメッセージ: {{text}}。入力欄で Tab キーを押すと使えます。",
+          "use": "使う"
+        },
         "pullRequestLinkSuggestion": {
           "attach": "添付",
           "dismiss": "閉じる",
@@ -5298,6 +5304,12 @@
             "title": "命名プロンプト"
           },
           "title": "会話名"
+        },
+        "suggestions": {
+          "description": "エージェントがターンを終えたとき、次に送るとよいメッセージの提案を空の入力欄に表示します。提案ごとに追加のリクエストが発生し、プランの利用上限に含まれます。実行中のエージェントには、次のメッセージから変更が反映されます。",
+          "groupDescription": "エージェントの作業が終わると、空の入力欄に表示されます。Tab キー（スマートフォンではボタン）で採用し、編集または送信できます。Claude と Codex に対応。",
+          "label": "次のメッセージを提案する",
+          "title": "次のメッセージの提案"
         }
       },
       "data": {
@@ -5455,6 +5467,10 @@
             "conversation-names": {
               "keywords": "自動命名、タイトル、命名モデル、命名プロンプト",
               "label": "会話名"
+            },
+            "suggested-message": {
+              "keywords": "メッセージの提案, フォローアップ, 自動補完, tab, claude",
+              "label": "次のメッセージの提案"
             }
           },
           "label": "エージェント"

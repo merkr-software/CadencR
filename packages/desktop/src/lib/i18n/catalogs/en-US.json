@@ -958,6 +958,12 @@
           "messageToTheAgent": "Message to the agent",
           "typeAShellCommand": "Type a shell command…"
         },
+        "promptSuggestion": {
+          "accept": "Use the suggested message",
+          "announceButton": "Suggested message: {{text}}. The button after the prompt uses it.",
+          "announceTab": "Suggested message: {{text}}. Press Tab in the prompt to use it.",
+          "use": "Use"
+        },
         "pullRequestLinkSuggestion": {
           "attach": "Attach",
           "dismiss": "Dismiss",
@@ -5480,6 +5486,12 @@
             "title": "Naming prompt"
           },
           "title": "Conversation names"
+        },
+        "suggestions": {
+          "description": "When an agent finishes a turn, show the message it suggests you send next in the empty composer. Each suggestion is an extra request that counts toward your plan's limits. A running agent takes the change from your next message.",
+          "groupDescription": "Offered in the empty composer when the agent is done. Accept it with Tab, or its button on a phone, then edit or send it. Claude and Codex.",
+          "label": "Suggest the next message",
+          "title": "Suggested next message"
         }
       },
       "data": {
@@ -5644,6 +5656,10 @@
             "conversation-names": {
               "keywords": "auto-naming, title, naming model, naming prompt",
               "label": "Conversation names"
+            },
+            "suggested-message": {
+              "keywords": "prompt suggestion, follow-up, autocomplete, tab, claude",
+              "label": "Suggested next message"
             }
           },
           "label": "Agents"

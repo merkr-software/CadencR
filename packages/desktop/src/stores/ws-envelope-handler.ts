@@ -1,3 +1,4 @@
+import { handlePromptSuggestion } from "./ws-prompt-suggestion-handler";
 import {
   handleRuntimeOverridesChanged,
   handleRuntimeSessionId,
@@ -205,6 +206,7 @@ const SESSION_ACTION_HANDLERS: Record<HandledSessionAction, SessionActionHandler
   [SESSION_ACTION.branchneeds_confirm]: ignoreSessionAction,
   [SESSION_ACTION.runtime_session_id]: handleRuntimeSessionId,
   [SESSION_ACTION.prompt_steering]: handlePromptSteering,
+  [SESSION_ACTION.prompt_suggestion]: handlePromptSuggestion,
   [SESSION_ACTION.mcp_servers]: handleMcpServers,
   [SESSION_ACTION.user_message]: handleCanonicalUserMessage,
   [SESSION_ACTION.permissionrequest]: handlePermissionRequest,

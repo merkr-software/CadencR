@@ -137,6 +137,11 @@ function dispatchPrompt(
   if (session.featureId !== null && !isRemoteSessionId(sessionId)) {
     presentation.onUserPromptDispatched(session.featureId);
   }
+  // The composer empties before the turn starts: what it last suggested must not
+  // show again in between.
+  if (session.promptSuggestion !== null) {
+    set(updateSession(get(), sessionId, { promptSuggestion: null }));
+  }
   // A follow-up sent before the first prompt shows asks for no branch: it does
   // not move the launch.
   if (session.blocks.length === 0 && (options.branchSetup || session.launchWorkspace === null)) {

@@ -26,7 +26,7 @@ use tracing::{debug, warn};
 
 use super::super::{QueryState, SdkSessions};
 use super::prompt_checkpoint::capture_before_tools;
-use super::prompt_pending_mcp::attach_cadencr_mcp_to;
+use super::prompt_pending_settings::apply_spawn_settings_to;
 use crate::state::ConversationsContext;
 use cadencr_agents::adapter::{AgentRuntimeSession, RuntimeSpawnConfig};
 use cadencr_agents::runtime_adapter;
@@ -80,7 +80,7 @@ async fn prewarm(
     };
     let permission = Arc::new(late_permission::LatePermissionHandler::default());
     options.permission_handler = Some(permission.clone());
-    attach_cadencr_mcp_to(app_state, feature_id, db_session_id, &mut options)
+    apply_spawn_settings_to(app_state, feature_id, db_session_id, &mut options)
         .map_err(|error| error.to_string())?;
     let markers = worktree::provisional_markers_dir()?;
     let admitted = || app_state.session_runtimes.accepting_prompts();

@@ -11,7 +11,7 @@ use tokio::sync::{broadcast, oneshot, Mutex};
 
 use crate::client_io::{spawn_reader, spawn_reaper, spawn_stderr_reader, ReaderState, StderrTail};
 use crate::client_launch::profile_aware_command;
-use crate::client_state::{Inner, PendingRequestGuard};
+use crate::client_state::{Inner, PendingRequestGuard, SentRequest};
 use crate::discovery::resolved_codex_command;
 use crate::error::SdkError;
 use crate::event_queue::EventHub;
@@ -291,31 +291,39 @@ impl CodexAppServerClient {
         params: Value,
         timeout: Duration,
     ) -> Result<Value, SdkError> {
+        self.send_request(method, params)
+            .await?
+            .answer(timeout)
+            .await
+    }
+
+    /// Send a request without waiting for its answer.
+    pub(crate) async fn send_request(
+        &self,
+        method: &str,
+        params: Value,
+    ) -> Result<SentRequest, SdkError> {
         let id = self.inner.next_id.fetch_add(1, Ordering::SeqCst);
-        let (tx, rx) = oneshot::channel();
+        let (tx, answer) = oneshot::channel();
         self.inner
             .pending
             .lock()
             .map_err(|_| SdkError::Protocol("pending request lock poisoned".to_string()))?
             .insert(id, tx);
-        let pending_guard = PendingRequestGuard {
-            pending: Arc::clone(&self.inner.pending),
-            id,
+        let sent = SentRequest {
+            pending: PendingRequestGuard {
+                pending: Arc::clone(&self.inner.pending),
+                id,
+            },
+            answer,
         };
-        let write_result = self
-            .write_json(json!({
-                "id": id,
-                "method": method,
-                "params": params,
-            }))
-            .await;
-        write_result?;
-        let result = tokio::time::timeout(timeout, rx)
-            .await
-            .map_err(|_| SdkError::Timeout("request"))?
-            .map_err(|_| SdkError::ResponseClosed)?;
-        drop(pending_guard);
-        result
+        self.write_json(json!({
+            "id": id,
+            "method": method,
+            "params": params,
+        }))
+        .await?;
+        Ok(sent)
     }
 
     pub async fn notify(&self, method: &str, params: Value) -> Result<(), SdkError> {

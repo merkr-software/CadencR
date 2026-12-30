@@ -26,6 +26,11 @@ pub fn setting_enabled_by_default(key: &str) -> Result<bool, AppError> {
     cadencr_base::settings_store::global_inspect_document(|doc| enabled_by_default_in(doc, key))
 }
 
+/// A switch that is off when absent. Read failures must reach the caller.
+pub fn setting_disabled_by_default(key: &str) -> Result<bool, AppError> {
+    Ok(cadencr_base::settings_store::global_read(key)?.as_deref() == Some("true"))
+}
+
 pub fn enabled_by_default_in(
     doc: &serde_json::Map<String, serde_json::Value>,
     key: &str,

@@ -48,6 +48,7 @@ impl CodexSession {
     pub(super) async fn interrupt_session(&self) -> Result<(), RuntimeError> {
         // First: a goal being activated meanwhile finds it (`settle_goal`).
         self.interrupts.fetch_add(1, Ordering::SeqCst);
+        self.suggestions.withdraw(&self.client).await;
         self.pause_goal_for_stop().await;
         // A turn being started has no id yet: wait for `turn/start` to give
         // it, or the stop would target the previous turn and miss this one.

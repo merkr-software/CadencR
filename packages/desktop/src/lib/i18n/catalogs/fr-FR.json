@@ -906,6 +906,12 @@
           "messageToTheAgent": "Message à l'agent",
           "typeAShellCommand": "Saisissez une commande shell…"
         },
+        "promptSuggestion": {
+          "accept": "Utiliser le message suggéré",
+          "announceButton": "Message suggéré : {{text}}. Le bouton après la zone de saisie l'utilise.",
+          "announceTab": "Message suggéré : {{text}}. Appuyez sur Tab dans la zone de saisie pour l'utiliser.",
+          "use": "Utiliser"
+        },
         "pullRequestLinkSuggestion": {
           "attach": "Joindre",
           "dismiss": "Fermer",
@@ -5518,6 +5524,12 @@
             "title": "Prompt de nommage"
           },
           "title": "Noms des conversations"
+        },
+        "suggestions": {
+          "description": "Quand un agent termine un tour, afficher dans la zone de saisie vide le message qu'il vous suggère d'envoyer. Chaque suggestion est une requête de plus, comptée dans les limites de votre forfait. Un agent déjà lancé applique le changement à partir de votre prochain message.",
+          "groupDescription": "Proposé dans la zone de saisie vide quand l'agent a terminé. Acceptez-le avec Tab, ou avec son bouton sur téléphone, puis modifiez-le ou envoyez-le. Claude et Codex.",
+          "label": "Suggérer le prochain message",
+          "title": "Prochain message suggéré"
         }
       },
       "data": {
@@ -5689,6 +5701,10 @@
             "conversation-names": {
               "keywords": "nommage automatique, titre, modèle de nommage, prompt de nommage",
               "label": "Noms des conversations"
+            },
+            "suggested-message": {
+              "keywords": "suggestion de message, relance, autocomplétion, tab, claude",
+              "label": "Prochain message suggéré"
             }
           },
           "label": "Agents"

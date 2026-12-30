@@ -39,6 +39,10 @@ impl StreamReaderTask {
                 .await;
             return;
         }
+        if let Some(text) = runtime_event.prompt_suggestion() {
+            self.offer_prompt_suggestion(text).await;
+            return;
+        }
         state.last_runtime_activity = tokio::time::Instant::now();
         state.diagnostics.record(runtime_event.raw_json());
         // Follow-ups acquire the runtime before the generation lock. Never

@@ -886,6 +886,12 @@
           "messageToTheAgent": "Nachricht an den Agenten",
           "typeAShellCommand": "Gib einen Shell-Befehl ein …"
         },
+        "promptSuggestion": {
+          "accept": "Vorgeschlagene Nachricht übernehmen",
+          "announceButton": "Vorgeschlagene Nachricht: {{text}}. Die Schaltfläche nach dem Eingabefeld übernimmt sie.",
+          "announceTab": "Vorgeschlagene Nachricht: {{text}}. Drücke Tab im Eingabefeld, um sie zu übernehmen.",
+          "use": "Übernehmen"
+        },
         "pullRequestLinkSuggestion": {
           "attach": "Anhängen",
           "dismiss": "Schließen",
@@ -5408,6 +5414,12 @@
             "title": "Prompt für die Benennung"
           },
           "title": "Unterhaltungsnamen"
+        },
+        "suggestions": {
+          "description": "Wenn ein Agent eine Runde beendet, im leeren Eingabefeld die Nachricht anzeigen, die er dir als Nächstes vorschlägt. Jeder Vorschlag ist eine zusätzliche Anfrage, die auf die Limits deines Tarifs angerechnet wird. Ein laufender Agent übernimmt die Änderung ab deiner nächsten Nachricht.",
+          "groupDescription": "Erscheint im leeren Eingabefeld, wenn der Agent fertig ist. Übernimm sie mit Tab oder auf dem Smartphone mit der Schaltfläche und bearbeite oder sende sie dann. Claude und Codex.",
+          "label": "Nächste Nachricht vorschlagen",
+          "title": "Vorgeschlagene nächste Nachricht"
         }
       },
       "data": {
@@ -5572,6 +5584,10 @@
             "conversation-names": {
               "keywords": "automatische Benennung, Titel, Modell für die Benennung, Prompt für die Benennung",
               "label": "Unterhaltungsnamen"
+            },
+            "suggested-message": {
+              "keywords": "Nachrichtenvorschlag, Folgenachricht, Autovervollständigung, Tab, Claude",
+              "label": "Vorgeschlagene nächste Nachricht"
             }
           },
           "label": "Agenten"

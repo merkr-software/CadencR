@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import type { QueuedPrompt } from "@/api/generated";
 import { toastError } from "@/lib/api-errors";
 import {
@@ -47,6 +47,23 @@ function useQueueTransport(target: PromptQueueTarget | null) {
   }, [kind, nodeId, sessionId]);
 }
 
+const hasPendingPrompt = (items: QueuedPrompt[]): boolean =>
+  items.some((item) => item.status === "pending" || item.status === "delivering");
+
+const queueQuery = (transport: PromptQueueTransport | null) =>
+  queryOptions({
+    queryKey: transport?.queryKey ?? NO_QUEUE,
+    queryFn: ({ signal }) => (transport ? transport.list(signal) : Promise.resolve(EMPTY)),
+    enabled: transport !== null,
+  });
+
+/** Whether a message waits to go out; also true while that is unknown. */
+export function useHasQueuedPrompt(target: PromptQueueTarget | null): boolean {
+  const transport = useQueueTransport(target);
+  const { data = true } = useQuery({ ...queueQuery(transport), select: hasPendingPrompt });
+  return data;
+}
+
 /**
  * A session's prompts queued for after the current turn: the user's own, then
  * those other conversations' agents queued for it. The list is the server's,
@@ -57,11 +74,7 @@ function useQueueTransport(target: PromptQueueTarget | null) {
 export function usePromptQueue(target: PromptQueueTarget | null): PromptQueueApi {
   const transport = useQueueTransport(target);
   const available = transport !== null;
-  const list = useQuery({
-    queryKey: transport?.queryKey ?? NO_QUEUE,
-    queryFn: ({ signal }) => (transport ? transport.list(signal) : Promise.resolve(EMPTY)),
-    enabled: available,
-  });
+  const list = useQuery(queueQuery(transport));
   // `mutateAsync` is stable, so the callbacks (and the editor's key commands
   // downstream) don't rebuild on each streamed delta. One mutation serves
   // every change but the enqueue, whose queued prompt the composer reads.

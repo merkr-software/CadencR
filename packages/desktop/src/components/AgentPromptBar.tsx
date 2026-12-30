@@ -1,5 +1,5 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { forwardRef, memo, useMemo } from "react";
+import { forwardRef, memo, useId, useMemo } from "react";
 import { useSessionCommandPending } from "@/hooks/useSessionCommandPending";
 import { cn } from "@/lib/utils";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
@@ -27,6 +27,8 @@ import { ContextMeter } from "./composer/ContextMeter";
 import { ContextTray } from "./composer/ContextTray";
 import { HistoryButton } from "./composer/HistoryButton";
 import { RunningSweep } from "./composer/RunningSweep";
+import { PromptSuggestionButton, PromptSuggestionStatus } from "./composer/PromptSuggestion";
+import { usePromptSuggestion } from "./composer/usePromptSuggestion";
 import { StopArmHint } from "./composer/StopArmHint";
 import { useComposerContextValue } from "./composer/useComposerContextValue";
 import { InstrumentPlacementContext } from "./composer/InstrumentPlacement";
@@ -176,6 +178,8 @@ function PromptSurface({
   const citesKeys = useShowsKeyboardHints();
   const { editorActions, sending, state } = controller;
   const rows = useInstrumentRows();
+  const suggestion = usePromptSuggestion(props, controller);
+  const suggestionId = useId();
   const slashCommands = useMemo(() => {
     const commands = withSideQuestionSkill(props.slashCommandsOverride, props.sessionId, t);
     const { canSuggest } = sending;
@@ -237,7 +241,11 @@ function PromptSurface({
           onArrowUp={editorActions.handleArrowUp}
           onArrowDown={editorActions.handleArrowDown}
           isBrowsingHistory={editorActions.isBrowsingHistory}
-          placeholder={promptPlaceholder(props, controller, { citesKeys, queueCombo }, t)}
+          placeholder={
+            suggestion?.text ?? promptPlaceholder(props, controller, { citesKeys, queueCombo }, t)
+          }
+          onAcceptSuggestion={suggestion?.accept}
+          describedBy={suggestion ? suggestionId : undefined}
           className="min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-0 py-0 text-sm leading-(--composer-line) shadow-none focus:border-0 focus:ring-0"
           localReferences={props.localReferences}
           mentionProjectId={props.projectId}
@@ -248,6 +256,12 @@ function PromptSurface({
           promptCommandPolicy={controller.promptCommandPolicy}
           onPasteImages={state.attachments.addFiles}
           onPasteLongText={editorActions.handlePasteLongText}
+        />
+        <PromptSuggestionButton suggestion={suggestion} />
+        <PromptSuggestionStatus
+          id={suggestionId}
+          suggestion={suggestion}
+          announces={!props.disableShortcuts && props.agentTabActive !== false}
         />
       </div>
       <InstrumentRow

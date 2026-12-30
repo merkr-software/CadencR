@@ -12,7 +12,8 @@ use crate::trusted_mcp::is_automatic;
 use crate::turn_start::{turn_start_params, TurnStartOptions};
 use crate::turn_steer_recovery::{steer_failure_recovery, SteerFailureRecovery};
 use cadencr_agent_api::adapter::{
-    AgentRuntimeSession, RuntimeEffectiveConfig, RuntimeError, RuntimePermissionResponse,
+    AgentRuntimeSession, RuntimeEffectiveConfig, RuntimeError, RuntimePermissionMode,
+    RuntimePermissionResponse,
 };
 
 impl CodexSession {
@@ -55,6 +56,8 @@ impl CodexSession {
             params["clientUserMessageId"] = Value::String(client_message_id.to_string());
         }
         let _starting = self.turn_start.lock().await;
+        let planning = permission_mode == Some(RuntimePermissionMode::Plan);
+        self.suggestions.prompt_starts(&self.client, planning).await;
         self.automatic_mcp
             .lock()
             .await

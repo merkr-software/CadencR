@@ -906,6 +906,12 @@
           "messageToTheAgent": "Mensaje al agente",
           "typeAShellCommand": "Escribe un comando de shell…"
         },
+        "promptSuggestion": {
+          "accept": "Usar el mensaje sugerido",
+          "announceButton": "Mensaje sugerido: {{text}}. El botón situado después del campo de texto lo usa.",
+          "announceTab": "Mensaje sugerido: {{text}}. Pulsa Tab en el campo de texto para usarlo.",
+          "use": "Usar"
+        },
         "pullRequestLinkSuggestion": {
           "attach": "Adjuntar",
           "dismiss": "Descartar",
@@ -5518,6 +5524,12 @@
             "title": "Prompt para los nombres"
           },
           "title": "Nombres de las conversaciones"
+        },
+        "suggestions": {
+          "description": "Cuando un agente termina un turno, muestra en el campo de texto vacío el mensaje que te sugiere enviar. Cada sugerencia es una petición adicional que cuenta para los límites de tu plan. Un agente en marcha aplica el cambio a partir de tu próximo mensaje.",
+          "groupDescription": "Se ofrece en el campo de texto vacío cuando el agente ha terminado. Acéptalo con Tab, o con su botón en el teléfono, y luego edítalo o envíalo. Claude y Codex.",
+          "label": "Sugerir el siguiente mensaje",
+          "title": "Siguiente mensaje sugerido"
         }
       },
       "data": {
@@ -5689,6 +5701,10 @@
             "conversation-names": {
               "keywords": "nombre automático, título, modelo para nombres, prompt para nombres",
               "label": "Nombres de las conversaciones"
+            },
+            "suggested-message": {
+              "keywords": "sugerencia de mensaje, seguimiento, autocompletar, tab, claude",
+              "label": "Siguiente mensaje sugerido"
             }
           },
           "label": "Agentes"

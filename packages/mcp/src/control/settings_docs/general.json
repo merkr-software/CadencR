@@ -80,6 +80,10 @@
     "agent_restart_resume_enabled": {
       "description": "After an update, a restart or a crash, resume the agents it interrupted."
     },
+    "prompt_suggestions_enabled": {
+      "description": "After a turn, show the next message the agent suggests in the empty composer; Tab accepts it. Off when unset: each suggestion costs an extra model request.",
+      "interactions": "Claude and Codex only. A running agent takes it from your next message."
+    },
     "agent_runtime_auto_name": {
       "description": "Provider that titles new conversations, by id (see project_list_agent_providers).",
       "interactions": "Goes with model_auto_name: change both together."

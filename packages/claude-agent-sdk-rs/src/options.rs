@@ -71,10 +71,18 @@ pub struct Options {
     /// every startup/control stdin frame.
     #[builder(default = true)]
     pub replay_user_messages: bool,
+    /// Settings for this run alone (`--settings`). They rank above the user's
+    /// and the project's files, and below an organisation's managed settings.
+    pub settings: Option<serde_json::Value>,
     /// Language / locale override passed to the CLI.
     pub language: Option<String>,
 
     // --- Runtime-only fields (not serialised to CLI flags) ---
+    /// Ask the CLI for a [`PromptSuggestion`](crate::SdkMessage::PromptSuggestion)
+    /// after each turn. Sent in `initialize`, whose unknown fields older CLIs
+    /// ignore: the equivalent `--prompt-suggestions` flag stops them at launch.
+    #[builder(default)]
+    pub prompt_suggestions: bool,
     /// Permission handler. When set, every permission control_request from
     /// the CLI is dispatched to this trait method on a *separate* task so
     /// the SDK reader keeps processing other inbound messages (notably the
@@ -222,6 +230,9 @@ impl Options {
         if self.allow_dangerously_skip_permissions {
             args.push("--allow-dangerously-skip-permissions".to_string());
         }
+
+        let settings = self.settings.iter();
+        args.extend(settings.flat_map(|settings| ["--settings".to_string(), settings.to_string()]));
 
         if let Some(lang) = &self.language {
             args.push("--language".to_string());

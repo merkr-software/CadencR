@@ -11,6 +11,7 @@ use super::{seed_known_subagents, send_error, QueryState, SdkSessions, WsSender}
 use crate::state::ConversationsContext;
 use crate::ws_session::persistence::WsSessionPersistence;
 use crate::ws_session::runtime::helpers::send_state_not_saved;
+use crate::ws_session::runtime::prompt::prompt_suggestions::prompt_suggestions_or_off;
 use cadencr_agents::adapter::{RuntimePermissionMode, RuntimeSessionHandle, RuntimeSpawnConfig};
 use cadencr_agents::runtime_adapter;
 
@@ -265,6 +266,7 @@ async fn pending_spawn_config(
             allow_bypass_permissions: handle.config.allow_bypass_permissions,
             mcp_servers: pending.mcp_servers.clone(),
             permission_handler: Some(Arc::new(bridge)),
+            prompt_suggestions: prompt_suggestions_or_off(),
             env: handle.config.env.clone().or_else(|| pending.env.clone()),
             profile: pending.profile.clone(),
             env_unset: pending.env_unset.clone(),

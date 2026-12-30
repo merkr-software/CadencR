@@ -267,6 +267,11 @@ export interface SessionEntry extends SessionConfigState, SessionLaunchState {
   cwd: string | null;
   queuedPrompts: QueuedPrompt[];
   /**
+   * The next message the agent suggests, until the conversation moves on (see
+   * `ws-prompt-suggestion`). Never saved: a reload forgets it.
+   */
+  promptSuggestion: string | null;
+  /**
    * Envelope id of the in-flight `session.init`, cleared once it is answered
    * or the socket drops. A `session.error` echoing it as `ref` means the
    * queued prompts will never be sent.
@@ -341,6 +346,7 @@ export function createSessionEntry(): SessionEntry {
     sessionDbId: null,
     cwd: null,
     queuedPrompts: [],
+    promptSuggestion: null,
     initRequestId: null,
     streamHealth: createStreamHealth(),
     persistenceStatus: null,

@@ -9451,6 +9451,15 @@ export interface SessionPromptSteeringPayload {
   supported: boolean;
 }
 
+/**
+ * What the agent suggests the user sends next. It answers the turn that just
+ * ended and is stored nowhere: the next turn, or a reload, drops it.
+ */
+export interface SessionPromptSuggestionPayload {
+  session_id: string;
+  text: string;
+}
+
 export interface SessionPromptsResponse {
   /** Oldest first. */
   prompts: SessionPrompt[];
@@ -10405,6 +10414,7 @@ export const WsSessionAction = {
   persistence_status: "persistence_status",
   subagent_updated: "subagent_updated",
   prompt_steering: "prompt_steering",
+  prompt_suggestion: "prompt_suggestion",
 } as const;
 
 export type WsSessionCommandOneOfAction =
@@ -11205,6 +11215,18 @@ export type WsSessionEventOneOfSevenseven = {
   payload: SessionPromptSteeringPayload;
 };
 
+export type WsSessionEventOneOfSevennineAction =
+  (typeof WsSessionEventOneOfSevennineAction)[keyof typeof WsSessionEventOneOfSevennineAction];
+
+export const WsSessionEventOneOfSevennineAction = {
+  prompt_suggestion: "prompt_suggestion",
+} as const;
+
+export type WsSessionEventOneOfSevennine = {
+  action: WsSessionEventOneOfSevennineAction;
+  payload: SessionPromptSuggestionPayload;
+};
+
 /**
  * Session-domain server events, flattened beside the envelope id/domain/ref.
  */
@@ -11247,7 +11269,8 @@ export type WsSessionEvent =
   | WsSessionEventOneOfSevenone
   | WsSessionEventOneOfSeventhree
   | WsSessionEventOneOfSevenfive
-  | WsSessionEventOneOfSevenseven;
+  | WsSessionEventOneOfSevenseven
+  | WsSessionEventOneOfSevennine;
 
 export type GetAgentCatalogParams = {
   /** Workspace path used to discover project-local provider modes */

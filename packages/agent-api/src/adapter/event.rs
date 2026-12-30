@@ -161,6 +161,7 @@ impl RuntimeEvent {
             RuntimeEventKind::Init(_)
                 | RuntimeEventKind::QuotaUpdated(_)
                 | RuntimeEventKind::GoalUpdated(_)
+                | RuntimeEventKind::PromptSuggested { .. }
                 | RuntimeEventKind::Other
         )
     }

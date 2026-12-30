@@ -1,6 +1,7 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import type { SessionEntry, WsSessionStore } from "./ws-session-types";
 import { clearQuestionDraft } from "./question-drafts";
+import { expirePromptSuggestion } from "./ws-prompt-suggestion";
 import { createIdleTurnLifecycle } from "./ws-turn-lifecycle";
 
 export function updateSession(
@@ -24,7 +25,7 @@ export function patchSessionEntry(prev: SessionEntry, patch: Partial<SessionEntr
   ) {
     clearQuestionDraft(prev.sessionDbId, prev.pendingRequestId);
   }
-  return next;
+  return expirePromptSuggestion(prev, next);
 }
 
 function normalizeSessionPatch(

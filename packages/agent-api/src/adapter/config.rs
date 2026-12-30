@@ -297,6 +297,10 @@ pub struct RuntimeSpawnConfig {
     pub allow_bypass_permissions: bool,
     pub mcp_servers: Option<HashMap<String, RuntimeMcpServerConfig>>,
     pub permission_handler: Option<Arc<dyn RuntimeToolPermissionHandler>>,
+    /// Ask the provider for a suggested next message after each turn
+    /// ([`super::RuntimeEvent::prompt_suggestion`]). It may cost a model call,
+    /// so a runtime that offers it only does so when this is set.
+    pub prompt_suggestions: bool,
     /// Extra env vars injected into the spawned runtime. Adapters decide how
     /// to apply this (Claude Code merges it into the CLI subprocess env;
     /// ACP-backed providers may ignore it when configuration is handled elsewhere).
@@ -342,6 +346,7 @@ impl Default for RuntimeSpawnConfig {
             allow_bypass_permissions: false,
             mcp_servers: None,
             permission_handler: None,
+            prompt_suggestions: false,
             env: None,
             profile: None,
             env_unset: Vec::new(),
