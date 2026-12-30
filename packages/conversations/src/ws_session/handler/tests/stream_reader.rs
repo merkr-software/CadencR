@@ -770,7 +770,7 @@ async fn read_closed_stream(
     terminal
 }
 
-async fn persisted_stream_outcome(
+pub(super) async fn persisted_stream_outcome(
     app_state: &ConversationsContext,
     db_session_id: i64,
 ) -> (String, i64) {

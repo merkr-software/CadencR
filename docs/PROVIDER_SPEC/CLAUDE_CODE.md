@@ -170,9 +170,22 @@ even when the fork failed, so the outcome comes from the `task_notification`
 that precedes it, and its text wraps the report in a preamble the adapter
 removes.
 
-Past the adapter, nothing guesses from the name `Skill`: the service marks the
-block (`AgentBlock.subagent`) from its registry, `agent_subagent_runs`, and
-pushes `session.subagent_updated` for a live one.
+The CLI makes no `Skill` call for a forked skill the user types (`/my-skill`).
+It announces it with a `task_started` that has a `subagent_type`, the
+description `/my-skill` and no `tool_use_id`, then says nothing of what the fork
+does until it ends: its messages come all at once, under the parent
+`forked-command-my-skill`, the same for every run. The adapter
+([`typed_forks.rs`](../../packages/claude-code/src/subagents/typed_forks.rs))
+adds the missing `Skill` call and its result under an id of the run's own
+(`typed-skill-<task_id>`) and moves those messages to it. The card therefore
+shows at once and its actions only at the end. The added result is empty,
+because the CLI sends the answer as a message of the conversation.
+
+Past the adapter, the name `Skill` never decides what is a sub-agent: the
+service marks the block (`AgentBlock.subagent`) from its registry,
+`agent_subagent_runs`, and pushes `session.subagent_updated` for a live one. The
+desktop reads the name for one thing: a `Skill` card with an empty result has no
+report of its own, while an `Agent` card falls back on its last text.
 
 ### 7. Todo
 

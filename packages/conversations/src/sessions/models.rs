@@ -76,6 +76,7 @@ pub struct AgentMessageRow {
     pub session_id: i64,
     pub message_uuid: Option<String>,
     pub delivery_state: Option<String>,
+    pub received_through: Option<i64>,
     pub content: String,
     pub message_type: String,
     pub tool_name: Option<String>,
@@ -112,6 +113,10 @@ pub struct AgentBlock {
         skip_serializing_if = "Option::is_none"
     )]
     pub prompt_delivery_state: Option<UserMessageDeliveryState>,
+    /// The last message id written when the agent took this one in: what it
+    /// wrote up to there reads before it (`sessions/reading_order.rs`).
+    #[serde(rename = "receivedThrough", skip_serializing_if = "Option::is_none")]
+    pub received_through: Option<i64>,
     #[serde(rename = "type")]
     pub type_: String,
     pub content: String,
@@ -148,8 +153,8 @@ pub struct AgentBlock {
     /// bounded preview of it, so the client can say what loading it costs.
     #[serde(rename = "fullContentBytes", skip_serializing_if = "Option::is_none")]
     pub full_content_bytes: Option<u64>,
-    /// The greatest message id joined into this block (consecutive text or
-    /// thinking rows become one block), when it holds more than its own row.
+    /// The greatest message id in this block, for text and thinking: their
+    /// consecutive rows become one block.
     /// Server-side only: a page cut by size resumes past it.
     #[serde(skip)]
     pub last_message_id: Option<i64>,
@@ -165,6 +170,7 @@ impl AgentBlock {
             id,
             message_uuid: None,
             prompt_delivery_state: None,
+            received_through: None,
             type_: type_.to_string(),
             content,
             tool_name: None,
@@ -356,6 +362,7 @@ mod tests {
             id: "msg-1".to_string(),
             message_uuid: Some("a48cc11a-8a72-47f7-8577-d5c533d7909c".to_string()),
             prompt_delivery_state: Some(UserMessageDeliveryState::ReceivedAgent),
+            received_through: None,
             type_: "text".to_string(),
             content: "hello".to_string(),
             tool_name: None,
@@ -393,6 +400,7 @@ mod tests {
             id: "msg-2".to_string(),
             message_uuid: None,
             prompt_delivery_state: None,
+            received_through: None,
             type_: "tool_call".to_string(),
             content: "{\"cmd\":\"ls\"}".to_string(),
             tool_name: Some("Bash".to_string()),
@@ -423,6 +431,7 @@ mod tests {
             id: "msg-child".to_string(),
             message_uuid: None,
             prompt_delivery_state: None,
+            received_through: None,
             type_: "text".to_string(),
             content: "child content".to_string(),
             tool_name: None,
@@ -444,6 +453,7 @@ mod tests {
             id: "msg-task".to_string(),
             message_uuid: None,
             prompt_delivery_state: None,
+            received_through: None,
             type_: "tool_call".to_string(),
             content: "{}".to_string(),
             tool_name: Some("Task".to_string()),

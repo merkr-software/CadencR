@@ -8,6 +8,7 @@ mod markdown_images;
 pub mod message_dispatch;
 pub mod models;
 pub mod prompt_index;
+pub(crate) mod reading_order;
 pub mod repository;
 pub mod routes;
 pub mod todo_models;

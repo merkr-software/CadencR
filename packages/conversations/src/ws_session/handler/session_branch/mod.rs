@@ -28,6 +28,7 @@ use super::helpers::{parse_session_id, send_error};
 use super::session_control::{reply_and_broadcast, resolve_owner_sessions};
 use super::types::{QueryState, SdkSessions, WsSender};
 use crate::error::AppError;
+use crate::sessions::reading_order::ReadingOrder;
 use crate::state::ConversationsContext;
 use cadencr_agents::adapter::{BranchContext, BranchError, RuntimeSpawnConfig};
 use cadencr_agents::providers::runtime_adapter;
@@ -158,14 +159,11 @@ pub async fn load_inputs(
         return Err(BranchAbort::NotAUserMessage);
     }
 
-    let cut_user_ordinal: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM agent_messages \
-         WHERE session_id = ? AND message_type = 'user_message' AND id <= ?",
-    )
-    .bind(db_session_id)
-    .bind(message_id)
-    .fetch_one(pool)
-    .await?;
+    let cut_user_ordinal = ReadingOrder::load(pool, db_session_id)
+        .await?
+        .cut_at(message_id)
+        .ok_or(BranchAbort::SessionNotFound)?
+        .ordinal;
 
     // The agent runs in the feature's worktree, or — for "on branch" features —
     // directly in the project folder. Rewind/fork must target whichever it is;
@@ -184,7 +182,7 @@ pub async fn load_inputs(
         profile,
         cwd,
         message_text,
-        cut_user_ordinal: cut_user_ordinal.max(0) as usize,
+        cut_user_ordinal,
         cut_provider_uuid,
     })
 }
@@ -436,6 +434,34 @@ mod tests {
             message_text: "first".into(),
             cut_user_ordinal: 1,
             cut_provider_uuid: None,
+        }
+    }
+
+    /// The provider holds its prompts in the order it took them in: one that
+    /// reads after the cut must not count, or the context is cut too late.
+    #[tokio::test]
+    async fn the_ordinal_counts_the_prompts_that_read_before_the_cut() {
+        let pool = crate::shared::test_db::migrated_pool().await;
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p');
+             INSERT INTO features (id, project_id, title, status) VALUES (1, 1, 'f', 'active');
+             INSERT INTO agent_sessions (id, feature_id, agent_type) VALUES (1, 1, 'session');
+             INSERT INTO agent_messages
+                 (id, session_id, role, message_type, content, received_through) VALUES
+               (1, 1, 'user', 'user_message', 'first', NULL),
+               (2, 1, 'user', 'user_message', 'taken in late', 5),
+               (3, 1, 'user', 'user_message', 'taken in with it', 5),
+               (4, 1, 'user', 'user_message', 'never taken in', NULL),
+               (5, 1, 'assistant', 'text', 'answer', NULL);",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        for (cut, expected) in [(1, 1), (2, 2), (3, 3), (4, 4)] {
+            match load_inputs(&pool, 1, cut).await {
+                Ok(inputs) => assert_eq!(inputs.cut_user_ordinal, expected, "cut at {cut}"),
+                Err(abort) => panic!("cut at {cut}: {}", abort.message()),
+            }
         }
     }
 

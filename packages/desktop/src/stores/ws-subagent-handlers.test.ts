@@ -6,14 +6,17 @@ import { queryClient } from "@/lib/queryClient";
 import { subagentReport } from "@/lib/subagents/subagent-report";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { StoreAccessors } from "./ws-envelope-handler";
+import { handleTurnComplete } from "./ws-envelope-turn-handlers";
 import { handleMessageBatch } from "./ws-message-envelope-handler";
 import { SessionTransportRegistry } from "./ws-session-transport";
 import { createSessionEntry, type SessionEntry, type WsSessionStore } from "./ws-session-types";
 import { handleSubagentUpdated } from "./ws-subagent-handlers";
 import { mergeCanonicalBlocks } from "./ws-user-message-reconciliation";
 
-function liveSession(): StoreAccessors & { blocks: () => AgentBlockData[] } {
-  const session: SessionEntry = { ...createSessionEntry(), featureId: 7, sessionDbId: 1 };
+function liveSession(
+  sessionDbId: number | null = 1,
+): StoreAccessors & { blocks: () => AgentBlockData[] } {
+  const session: SessionEntry = { ...createSessionEntry(), featureId: 7, sessionDbId };
   let state = { sessions: { s1: session } } as unknown as WsSessionStore;
   return {
     get: () => state,
@@ -108,6 +111,83 @@ describe("a skill that turns out to run in a sub-agent", () => {
     const nested = ctx.blocks()[0].childBlocks?.[0];
     expect(nested).toMatchObject({ toolUseId: "sk", subagent: true });
     expect(nested?.childBlocks?.map((child) => child.toolUseId)).toEqual(["r1"]);
+  });
+
+  // The answer of a skill the user typed is a message of the conversation, and
+  // neither it nor the call is streamed.
+  const start = { type: "message_start", message: { id: "m0" } };
+  const text = (id: string, content: string, parent: string | null = null) => ({
+    type: "assistant",
+    parent_tool_use_id: parent,
+    message: { id, content: [{ type: "text", text: content }] },
+  });
+  it.each([
+    { after: "a turn that ended", events: [start], ended: true },
+    { after: "a turn a background agent keeps open", events: [start], ended: false },
+    { after: "a turn joined after its message started", events: [], ended: true },
+  ])("shows a typed skill and its answer once each after $after", ({ events, ended }) => {
+    const ctx = liveSession();
+    const streamed = [
+      ...events,
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Hello" } },
+      { type: "content_block_stop", index: 0 },
+    ].map((event) => ({ type: "stream_event", parent_tool_use_id: null, event }));
+    receive(ctx, [...streamed, text("m0", "Hello")]);
+    if (ended) handleTurnComplete(ctx, "s1", { reason: "provider_complete" });
+
+    receive(ctx, [call("sk", "Skill", { skill: "audit" })]);
+    handleSubagentUpdated(ctx, "s1", run("sk"));
+    receive(ctx, [
+      text("c1", "Reading the code first.", "sk"),
+      call("r1", "Read", { file_path: "/a" }, "sk"),
+      result("sk", ""),
+      text("m1", "Two issues"),
+    ]);
+
+    const [hello, card, answer, ...others] = deriveAgentStreamDisplayBlocks(ctx.blocks());
+    expect(others).toEqual([]);
+    expect(hello.content).toBe("Hello");
+    expect(card).toMatchObject({ subagent: true, taskComplete: true });
+    expect(answer.content).toBe("Two issues");
+    expect(subagentReport(card.childBlocks ?? [])).toBeNull();
+  });
+
+  // A message's thinking and text come back as two whole messages: the text is
+  // then at index 0, although it was streamed at index 1.
+  it.each([
+    { stamp: "a gap", next: 9 },
+    { stamp: "a restarted reader", next: 1 },
+  ])("does not repeat a message whose start was missed in $stamp", ({ next }) => {
+    // Without a saved session, a gap triggers no read of the history.
+    const ctx = liveSession(null);
+    const stream = (event: object) => ({ type: "stream_event", parent_tool_use_id: null, event });
+    handleMessageBatch(ctx, "s1", [
+      { seq: 3, blocks: [stream(start)] },
+      {
+        seq: next,
+        blocks: [
+          stream({
+            type: "content_block_start",
+            index: 1,
+            content_block: { type: "text", text: "Hello" },
+          }),
+          text("m1", "Hello"),
+        ],
+      },
+    ]);
+    expect(ctx.blocks().map((block) => block.content)).toEqual(["Hello"]);
+  });
+
+  it("shows a whole message after a process that died while streaming another", () => {
+    const ctx = liveSession();
+    const block = { type: "text", text: "Cut sh" };
+    const events = [start, { type: "content_block_start", index: 0, content_block: block }];
+    handleMessageBatch(ctx, "s1", [
+      { seq: 7, blocks: events.map((event) => ({ type: "stream_event", event })) },
+      { seq: 1, blocks: [text("m1", "Two issues")] },
+    ]);
+    expect(ctx.blocks().map((shown) => shown.content)).toEqual(["Cut sh", "Two issues"]);
   });
 
   it("does not touch a skill the registry never names", () => {

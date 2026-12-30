@@ -33,14 +33,13 @@ pub(super) fn handback_report(content: &[claude_agent_sdk_rs::ContentBlock]) -> 
     })
 }
 
-/// The handed-back report replaces the pointer the CLI reports instead, and
-/// the CLI's tool-use count stops counting the handback call itself.
+/// The handed-back report replaces the pointer the CLI reports instead. The
+/// CLI's tool-use count is taken as is: it leaves the handback call out (seen
+/// from 2.1.351 to 2.1.358; versions before mid-November 2026 counted it).
 pub(super) fn apply_handback(patch: &mut RuntimeSubagentPatch, report: Option<String>) {
-    let Some(report) = report.and_then(|report| summarize_subagent_result(&report)) else {
-        return;
-    };
-    patch.result_summary = Some(report);
-    patch.tool_use_count = patch.tool_use_count.map(|count| count.saturating_sub(1));
+    if let Some(report) = report.and_then(|report| summarize_subagent_result(&report)) {
+        patch.result_summary = Some(report);
+    }
 }
 
 #[cfg(test)]

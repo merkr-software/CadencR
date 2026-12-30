@@ -4,7 +4,7 @@
 
 /// Canonical column list for `agent_messages` reads. Shared so the various
 /// fetch helpers in this module can't drift out of sync.
-pub(super) const MESSAGE_SELECT: &str = "SELECT id, session_id, message_uuid, delivery_state, content, message_type, tool_name, tool_use_id, parent_tool_use_id, created_at, model";
+pub(super) const MESSAGE_SELECT: &str = "SELECT id, session_id, message_uuid, delivery_state, received_through, content, message_type, tool_name, tool_use_id, parent_tool_use_id, created_at, model";
 
 /// Canonical column list for `agent_sessions` reads. Shared so the various
 /// fetch helpers in this module can't drift out of sync.

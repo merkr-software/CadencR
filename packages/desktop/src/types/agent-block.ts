@@ -77,6 +77,8 @@ export interface AgentBlockData {
   [bashPreviewMayOmitMetadata]?: true;
   /** Receipt state for local user prompt blocks when a runtime supports it. */
   promptDeliveryState?: PromptDeliveryState;
+  /** The last message id written when the agent took this prompt in. */
+  receivedThrough?: number;
   /** For `error` blocks — machine-readable code from the backend. */
   errorCode?: string;
   /** Provenance for machine-generated prompts and tool results. */

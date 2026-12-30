@@ -5,7 +5,7 @@ import { normalizeMessageUuid } from "@/lib/message-uuid";
 import { isFileChangeTool } from "@/lib/tool-adapter";
 import { adoptSubagentCarriers } from "@/lib/subagents/subagent-carriers";
 import { parseToolArgsObject } from "@/lib/tool-args";
-import { movePendingPromptBlocksToTail } from "./ws-pending-prompts";
+import { movePendingPromptBlocksToTail, placeReceivedPrompts } from "./ws-pending-prompts";
 
 import { blockMessageDbId } from "./ws-message-identity";
 import { recoverToolMessageIds } from "./ws-tool-message-identity";
@@ -69,7 +69,9 @@ export function mergeCanonicalBlocks(
   atSubmission = false,
 ): AgentBlockData[] {
   if (incoming.length === 0) return existing;
-  return mergeRows(adoptSubagentCarriers(existing, incoming), incoming, atSubmission);
+  return placeReceivedPrompts(
+    mergeRows(adoptSubagentCarriers(existing, incoming), incoming, atSubmission),
+  );
 }
 
 function mergeRows(
@@ -118,6 +120,11 @@ function mergeRows(
           working.slice(existing.length),
         );
   return atSubmission ? merged : movePendingPromptBlocksToTail(merged);
+}
+
+/** Give the prompts of saved history the place they have in the live transcript. */
+export function orderPrompts(blocks: AgentBlockData[], atSubmission = false): AgentBlockData[] {
+  return orderPendingPrompts(placeReceivedPrompts(blocks), atSubmission);
 }
 
 export function orderPendingPrompts(
@@ -330,7 +337,8 @@ function canonicalBlocksEqual(left: AgentBlockData, right: AgentBlockData): bool
     left.messageUuid === right.messageUuid &&
     left.createdAt === right.createdAt &&
     originsEqual(left.origin, right.origin) &&
-    left.promptDeliveryState === right.promptDeliveryState
+    left.promptDeliveryState === right.promptDeliveryState &&
+    left.receivedThrough === right.receivedThrough
   );
 }
 

@@ -8,7 +8,8 @@
 //! `system/task_*` lifecycle that settles background agents, and the
 //! model/effort a custom agent definition pins, the report a sub-agent
 //! hands back through its own call when the carrier's result only points at it,
-//! and the `Skill` calls that turn out to run in a forked sub-agent.
+//! and the skills that turn out to run in a forked sub-agent, called by the
+//! model or typed by the user.
 //!
 //! The task lifecycle travels on the CLI's side queue, so it can trail the
 //! main stream: a carrier whose tool_result already arrived is not revived by
@@ -22,7 +23,10 @@ mod lifecycle;
 mod resume;
 mod skills;
 mod task_events;
+#[cfg(test)]
+mod test_support;
 mod tool_result;
+mod typed_forks;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -42,6 +46,7 @@ use skills::SkillCall;
 pub(super) use task_events::terminal_task_status;
 use task_events::TaskEvent;
 use tool_result::{parse_agent_tool_result, AgentToolResult};
+use typed_forks::TypedFork;
 
 /// At most one progress update per agent per interval.
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
@@ -104,6 +109,8 @@ pub(super) struct ClaudeSubagentState {
     carriers: HashMap<String, CarrierPhase>,
     /// Skill calls not known to run an agent, by tool_use id (see [`skills`]).
     skills: HashMap<String, SkillCall>,
+    /// The forked skill the user typed, while it runs (see [`typed_forks`]).
+    typed_fork: Option<TypedFork>,
     /// Lifecycle tasks by `task_id` (`task_updated` names only the task).
     tasks: HashMap<String, TaskEntry>,
     /// Reports sub-agents handed back, by carrier. Kept, not taken: the
@@ -615,7 +622,7 @@ mod tests {
         ));
         assert_eq!(done.result_summary.as_deref(), Some("Found 3 adapters"));
         assert_eq!(done.total_tokens, Some(900));
-        assert_eq!(done.tool_use_count, Some(2));
+        assert_eq!(done.tool_use_count, Some(3));
 
         // Without a structured result the report still settles the summary.
         observe(
@@ -650,7 +657,7 @@ mod tests {
             notification("a8f3c2", "completed", pointer, usage.clone()),
         ));
         assert_eq!(end.result_summary.as_deref(), Some("scout done"));
-        assert_eq!(end.tool_use_count, Some(1));
+        assert_eq!(end.tool_use_count, Some(2));
 
         // A handback the queue's end overtook still lands on the run.
         let mut state = ClaudeSubagentState::default();
@@ -694,7 +701,7 @@ mod tests {
             ),
         ));
         assert_eq!(done.result_summary.as_deref(), Some("# QA repo"));
-        assert_eq!(done.tool_use_count, Some(1));
+        assert_eq!(done.tool_use_count, Some(2));
     }
 
     /// CLI 2.1.312: a `SendMessage` resume, then the resumed run's end, which

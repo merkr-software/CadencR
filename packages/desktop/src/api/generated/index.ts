@@ -298,6 +298,12 @@ export interface AgentBlock {
   /** @nullable */
   parentToolUseId?: string | null;
   promptDeliveryState?: AgentBlockPromptDeliveryState;
+  /**
+   * The last message id written when the agent took this one in: what it
+   * wrote up to there reads before it (`sessions/reading_order.rs`).
+   * @nullable
+   */
+  receivedThrough?: number | null;
   /** @nullable */
   sourceToolName?: string | null;
   /**

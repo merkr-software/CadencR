@@ -1,3 +1,5 @@
+use sqlx::migrate::Migrator;
+use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::support;
@@ -36,6 +38,7 @@ pub async fn seed_applied_migrations_before(pool: &SqlitePool, version: i64) {
     }
     ensure_remote_devices(pool, version).await;
     ensure_plugin_tab_config(pool, version).await;
+    ensure_subagent_runs(pool, version).await;
 }
 
 /// The mesh links migration (20261211120000) extends `remote_devices`, which
@@ -78,6 +81,33 @@ async fn ensure_plugin_tab_config(pool: &SqlitePool, baseline: i64) {
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             is_secret INTEGER NOT NULL DEFAULT 0 CHECK (is_secret IN (0, 1))
         );",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// The sub-agent action counts migration (20261230230000) reads the runs the
+/// registry migration (20261030120000) created and the calls saved under them:
+/// a fixture baselined after the latter gets what it reads here.
+async fn ensure_subagent_runs(pool: &SqlitePool, baseline: i64) {
+    if baseline <= 20261030120000 {
+        return;
+    }
+    sqlx::raw_sql(
+        "CREATE TABLE IF NOT EXISTS agent_subagent_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL,
+            tool_use_id TEXT NOT NULL,
+            tool_use_count INTEGER
+         );
+         CREATE TABLE IF NOT EXISTS agent_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL,
+            message_type TEXT NOT NULL DEFAULT 'text',
+            tool_name TEXT,
+            parent_tool_use_id TEXT
+         );",
     )
     .execute(pool)
     .await
@@ -571,4 +601,24 @@ async fn ensure_feature_compaction_column(pool: &SqlitePool) {
     if migration_applied(pool, 20260803120000).await {
         ensure_column(pool, "features", "compacted_at", "TEXT").await;
     }
+}
+
+/// A database that has run every migration older than `version`.
+pub async fn database_before(version: i64) -> SqlitePool {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    let before = Migrator {
+        migrations: super::MIGRATOR
+            .iter()
+            .filter(|m| m.version < version)
+            .cloned()
+            .collect::<Vec<_>>()
+            .into(),
+        ..Migrator::DEFAULT
+    };
+    before.run(&pool).await.unwrap();
+    pool
 }

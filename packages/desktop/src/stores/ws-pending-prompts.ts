@@ -26,6 +26,102 @@ export function movePendingPromptBlocksToTail(blocks: AgentBlockData[]): AgentBl
   return [...stable, ...pending];
 }
 
+/**
+ * Put each prompt sent while the agent worked below what the agent wrote before
+ * taking it in. Its row dates from the send, so saved history alone would show
+ * it earlier than the live transcript did. The backend cuts a rewind or a fork
+ * in the same order (`sessions/reading_order.rs`).
+ */
+export function placeReceivedPrompts(blocks: AgentBlockData[]): AgentBlockData[] {
+  if (!blocks.some((block) => block.receivedThrough !== undefined)) return blocks;
+  const displaced = displacedPrompts(blocks);
+  const places = new Map(displaced.map((prompt) => [prompt.block, prompt]));
+  const placed = displaced.reduce((rows, prompt) => placePrompt(rows, prompt, places), blocks);
+  return placed.every((block, index) => block === blocks[index]) ? blocks : placed;
+}
+
+interface PlacedPrompt {
+  block: AgentBlockData;
+  id: number;
+  /** The last message id that reads before it. */
+  through: number;
+}
+
+/**
+ * The prompts that read below rows written after them, in reading order. One
+ * without a receipt stays after those sent earlier. A pending one has no place
+ * yet.
+ */
+function displacedPrompts(blocks: AgentBlockData[]): PlacedPrompt[] {
+  const prompts = blocks
+    .flatMap((block) => {
+      const id = blockMessageDbId(block);
+      if (id === null || block.type !== "user_message" || isPendingPromptBlock(block)) return [];
+      return [{ block, id }];
+    })
+    .sort((left, right) => left.id - right.id);
+  let reached = 0;
+  return prompts
+    .map(({ block, id }) => {
+      const through = Math.max(id, block.receivedThrough ?? reached);
+      reached = Math.max(reached, block.receivedThrough ?? 0);
+      return { block, id, through };
+    })
+    .filter(({ id, through }) => through > id)
+    .sort((left, right) => left.through - right.through || left.id - right.id);
+}
+
+/** `prompt` in its place, or `blocks` itself when it stands there already. */
+function placePrompt(
+  blocks: AgentBlockData[],
+  prompt: PlacedPrompt,
+  places: ReadonlyMap<AgentBlockData, PlacedPrompt>,
+): AgentBlockData[] {
+  let index = -1;
+  let lastBefore = -1;
+  let firstAfter = blocks.length;
+  let isPastItsAnswer = false;
+  for (const [position, block] of blocks.entries()) {
+    if (block === prompt.block) {
+      index = position;
+      continue;
+    }
+    const isBefore = readsBefore(block, prompt, places);
+    if (isBefore === false) {
+      firstAfter = Math.min(firstAfter, position);
+      isPastItsAnswer ||= block.type !== "user_message";
+    }
+    // One without a receipt may be held down there by the live view: it says
+    // nothing of where the others stand.
+    const isStray = isPastItsAnswer && isUnreceipted(block);
+    if (isBefore === true && !isStray) lastBefore = position;
+  }
+  // Without a receipt its place is only the earliest one: the live view may
+  // hold it further down, where the agent took it in.
+  const isTooLow = index > firstAfter && !isUnreceipted(prompt.block);
+  if (index > lastBefore && !isTooLow) return blocks;
+  const others = blocks.filter((block) => block !== prompt.block);
+  const target = index < lastBefore ? lastBefore : lastBefore + 1;
+  return [...others.slice(0, target), prompt.block, ...others.slice(target)];
+}
+
+function isUnreceipted(block: AgentBlockData): boolean {
+  return block.type === "user_message" && block.receivedThrough === undefined;
+}
+
+/** Null for a row without a place to compare: a live one, or a pending prompt. */
+function readsBefore(
+  block: AgentBlockData,
+  prompt: PlacedPrompt,
+  places: ReadonlyMap<AgentBlockData, PlacedPrompt>,
+): boolean | null {
+  const id = blockMessageDbId(block);
+  if (id === null || isPendingPromptBlock(block)) return null;
+  if (block.type !== "user_message") return id <= prompt.through;
+  const through = places.get(block)?.through ?? id;
+  return through === prompt.through ? id < prompt.id : through < prompt.through;
+}
+
 /** Return the insertion point immediately before an already-canonical pending suffix. */
 export function pendingPromptTailStartIndex(blocks: AgentBlockData[]): number {
   let index = blocks.length;

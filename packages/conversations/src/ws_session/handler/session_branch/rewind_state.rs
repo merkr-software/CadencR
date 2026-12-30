@@ -1,8 +1,10 @@
 //! State mutation helpers for `branch.rewind`.
 
+use sqlx::AssertSqlSafe;
 use tracing::warn;
 
 use super::BranchInputs;
+use crate::sessions::reading_order::{ReadingOrder, BEFORE_CUT};
 use cadencr_git::checkpoints;
 
 /// Result of attempting the worktree code restore during a rewind.
@@ -78,7 +80,7 @@ pub async fn apply_rewind_state(
     Ok(code_outcome)
 }
 
-/// Delete the cut message and everything after it, then swap the provider
+/// Delete the cut message and everything that reads after it, then swap the provider
 /// session id. Checkpoints are removed explicitly (the FK also cascades).
 async fn apply_db_rewind(
     pool: &sqlx::SqlitePool,
@@ -86,22 +88,30 @@ async fn apply_db_rewind(
     message_id: i64,
     new_runtime_session_id: Option<&str>,
 ) -> Result<(), sqlx::Error> {
+    let cut = ReadingOrder::load(pool, db_session_id)
+        .await?
+        .cut_at(message_id)
+        .ok_or(sqlx::Error::RowNotFound)?;
     // One transaction so a failure partway through can never leave the
     // conversation half-deleted or pointing at a stale runtime session id.
     let mut tx = pool.begin().await?;
-    sqlx::query(
+    sqlx::query(AssertSqlSafe(format!(
         "DELETE FROM turn_checkpoints WHERE message_id IN \
-         (SELECT id FROM agent_messages WHERE session_id = ? AND id >= ?)",
-    )
+         (SELECT m.id FROM agent_messages AS m WHERE m.session_id = ? AND NOT ({BEFORE_CUT}))"
+    )))
     .bind(db_session_id)
-    .bind(message_id)
+    .bind(cut.through)
+    .bind(&cut.later)
     .execute(&mut *tx)
     .await?;
-    sqlx::query("DELETE FROM agent_messages WHERE session_id = ? AND id >= ?")
-        .bind(db_session_id)
-        .bind(message_id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(AssertSqlSafe(format!(
+        "DELETE FROM agent_messages AS m WHERE m.session_id = ? AND NOT ({BEFORE_CUT})"
+    )))
+    .bind(db_session_id)
+    .bind(cut.through)
+    .bind(&cut.later)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("UPDATE agent_sessions SET runtime_session_id = ? WHERE id = ?")
         .bind(new_runtime_session_id)
         .bind(db_session_id)
@@ -127,7 +137,7 @@ mod tests {
             "CREATE TABLE agent_sessions (id INTEGER PRIMARY KEY, runtime_session_id TEXT);
              CREATE TABLE agent_messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL,
-                role TEXT, content TEXT, message_type TEXT);
+                role TEXT, content TEXT, message_type TEXT, received_through INTEGER);
              CREATE TABLE turn_checkpoints (message_id INTEGER PRIMARY KEY, commit_sha TEXT);
              INSERT INTO agent_sessions (id, runtime_session_id) VALUES (1, 'old-sid');
              INSERT INTO agent_messages (id, session_id, role, content, message_type) VALUES
@@ -186,6 +196,32 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(sid.as_deref(), Some("new-sid"));
+    }
+
+    /// q2 and q3 were sent while the agent wrote a2, and taken in after it.
+    #[tokio::test]
+    async fn a_rewind_keeps_what_the_agent_wrote_before_it_took_the_message_in() {
+        let sent_while_working = "UPDATE agent_messages SET received_through = 4 WHERE id = 3;
+             UPDATE agent_messages SET received_through = 6 WHERE id = 5;
+             INSERT INTO agent_messages (id, session_id, role, content, message_type) VALUES
+                (6, 1, 'assistant', 'a2, end', 'text'),
+                (7, 1, 'assistant', 'a3', 'text');";
+        for (cut, kept) in [(3, vec![1, 2, 4]), (5, vec![1, 2, 3, 4, 6])] {
+            let pool = pool_with_messages().await;
+            sqlx::raw_sql(sent_while_working)
+                .execute(&pool)
+                .await
+                .unwrap();
+
+            apply_db_rewind(&pool, 1, cut, None).await.unwrap();
+
+            let remaining: Vec<i64> =
+                sqlx::query_scalar("SELECT id FROM agent_messages ORDER BY id")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(remaining, kept, "rewound to {cut}");
+        }
     }
 
     #[tokio::test]

@@ -4,6 +4,10 @@
 //! fork can never surface. Kept separate from the WS handler so the handler
 //! stays a thin orchestration layer.
 
+use sqlx::AssertSqlSafe;
+
+use crate::sessions::reading_order::{ReadingOrder, BEFORE_CUT, IN_READING_ORDER, MOVED};
+
 mod copy;
 use copy::{copy_message_origins, copy_subagent_runs, copy_worktree_settings, record_fork_lineage};
 
@@ -27,6 +31,10 @@ pub async fn create_forked_feature(
     draft_text: &str,
     new_runtime_session_id: Option<&str>,
 ) -> Result<ForkResult, sqlx::Error> {
+    let cut = ReadingOrder::load(pool, source_session_id)
+        .await?
+        .cut_at(message_id)
+        .ok_or(sqlx::Error::RowNotFound)?;
     let mut tx = pool.begin().await?;
 
     let (project_id, source_title): (i64, Option<String>) =
@@ -86,11 +94,11 @@ pub async fn create_forked_feature(
     .await?
     .last_insert_rowid();
 
-    // Copy messages [0, message_id) into the new session, preserving order,
+    // Copy what reads before the cut into the new session, in reading order,
     // with what is known of their delivery: a widget answer that failed must
     // not read as sent (and lock its widget) in the fork. One still on its
     // way has no receipt to wait for there, so it reads as unconfirmed.
-    sqlx::query(
+    sqlx::query(AssertSqlSafe(format!(
         "INSERT INTO agent_messages \
             (session_id, role, content, message_type, tool_name, tool_use_id, \
              parent_tool_use_id, model, provider_message_uuid, message_uuid, \
@@ -100,11 +108,14 @@ pub async fn create_forked_feature(
              CASE delivery_state WHEN 'pending_agent' THEN 'delivery_unknown' \
                  ELSE delivery_state END, \
              created_at \
-         FROM agent_messages WHERE session_id = ? AND id < ? ORDER BY id",
-    )
+         FROM agent_messages AS m LEFT JOIN {MOVED} AS moved ON moved.id = m.id \
+         WHERE m.session_id = ? AND {BEFORE_CUT} ORDER BY {IN_READING_ORDER}"
+    )))
     .bind(new_session_id)
+    .bind(&cut.moved)
     .bind(source_session_id)
-    .bind(message_id)
+    .bind(cut.through)
+    .bind(&cut.later)
     .execute(&mut *tx)
     .await?;
     copy_subagent_runs(&mut tx, new_session_id, source_session_id).await?;
@@ -117,7 +128,7 @@ pub async fn create_forked_feature(
         message_id,
     )
     .await?;
-    copy_message_origins(&mut tx, new_session_id, source_session_id, message_id).await?;
+    copy_message_origins(&mut tx, new_session_id, source_session_id, &cut).await?;
 
     tx.commit().await?;
     Ok(ForkResult {
@@ -156,7 +167,7 @@ mod tests {
                 role TEXT, content TEXT, message_type TEXT, tool_name TEXT,
                 tool_use_id TEXT, parent_tool_use_id TEXT, model TEXT,
                 provider_message_uuid TEXT, message_uuid TEXT, delivery_state TEXT,
-                created_at TEXT);
+                received_through INTEGER, created_at TEXT);
              CREATE TABLE agent_subagent_runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL,
                 tool_use_id TEXT NOT NULL, parent_tool_use_id TEXT, status TEXT NOT NULL,
@@ -593,18 +604,57 @@ mod tests {
         assert_eq!(source_origins, 4, "the source keeps its origins");
     }
 
+    /// q2 was sent while the agent wrote a2, and taken in after it.
     #[tokio::test]
-    async fn fork_keeps_what_is_known_of_each_delivery() {
+    async fn a_fork_reads_in_the_order_the_agent_took_its_messages_in() {
         let pool = pool_with_source_feature().await;
         sqlx::raw_sql(
-            "UPDATE agent_messages SET delivery_state = 'delivery_failed' WHERE id = 1;
-             UPDATE agent_messages SET delivery_state = 'pending_agent' WHERE id = 3;",
+            "UPDATE agent_messages SET received_through = 4 WHERE id = 3;
+             INSERT INTO agent_messages (id, session_id, role, content, message_type) VALUES
+                (5, 1, 'assistant', 'a3', 'text'),
+                (6, 1, 'user', 'q3', 'user_message');
+             INSERT INTO agent_message_origins (message_id, origin_kind, note) VALUES
+                (3, 'system_generated', 'ui_submission');",
         )
         .execute(&pool)
         .await
         .unwrap();
 
-        let fork = create_forked_feature(&pool, 1, 9, 4, "q3", None)
+        for (cut, kept) in [
+            (3, vec!["q1", "a1", "a2"]),
+            (6, vec!["q1", "a1", "a2", "q2 ui_submission", "a3"]),
+        ] {
+            let fork = create_forked_feature(&pool, 1, 9, cut, "", None)
+                .await
+                .unwrap();
+            let copied: Vec<String> = sqlx::query_scalar(
+                "SELECT m.content || COALESCE(' ' || o.note, '')
+                 FROM agent_messages m LEFT JOIN agent_message_origins o
+                   ON o.message_id = m.id AND o.note <> 'Forked conversation'
+                 WHERE m.session_id = ? ORDER BY m.id",
+            )
+            .bind(fork.new_session_id)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            assert_eq!(copied, kept, "forked at {cut}");
+        }
+    }
+
+    #[tokio::test]
+    async fn fork_keeps_what_is_known_of_each_delivery() {
+        let pool = pool_with_source_feature().await;
+        sqlx::raw_sql(
+            "UPDATE agent_messages SET delivery_state = 'delivery_failed' WHERE id = 1;
+             UPDATE agent_messages SET delivery_state = 'pending_agent' WHERE id = 3;
+             INSERT INTO agent_messages (id, session_id, role, content, message_type)
+                VALUES (5, 1, 'user', 'q3', 'user_message');",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let fork = create_forked_feature(&pool, 1, 9, 5, "q3", None)
             .await
             .unwrap();
 
@@ -621,6 +671,7 @@ mod tests {
                 ("q1".to_string(), Some("delivery_failed".to_string())),
                 ("a1".to_string(), None),
                 ("q2".to_string(), Some("delivery_unknown".to_string())),
+                ("a2".to_string(), None),
             ]
         );
     }

@@ -15,6 +15,8 @@ export interface StreamContext {
   model: string | null;
   contentBlockIds: Map<number, string>;
   parentToolUseId: string | null;
+  /** Provider id of the message streamed last, by parent; absent when it gives none. */
+  messageIds: Map<string | null, string>;
 }
 
 export type StreamSessionId = string | symbol;
@@ -38,6 +40,7 @@ export function getOrCreateStreamContext(
     model: null,
     contentBlockIds: new Map(),
     parentToolUseId: null,
+    messageIds: new Map(),
   };
   state.streams.set(streamSessionId, created);
   return created;

@@ -27,7 +27,7 @@ use cadencr_agent_api::adapter::{
     non_empty_str, RuntimeSubagentPatch, RuntimeSubagentStatus, RuntimeSubagentUpdate,
 };
 
-const SKILL_TOOL_NAME: &str = "Skill";
+pub(super) const SKILL_TOOL_NAME: &str = "Skill";
 
 /// A `Skill` call not known to run an agent.
 #[derive(Debug)]
@@ -172,57 +172,10 @@ pub(super) fn is_background(structured: &Value) -> bool {
 mod tests {
     use serde_json::{json, Value};
 
-    use super::super::ClaudeSubagentState;
+    use super::super::test_support::{capture, patches, replay, statuses};
     use cadencr_agent_api::adapter::{
-        RuntimeEvent, RuntimeSubagentPatch, RuntimeSubagentStatus, RuntimeUserContentBlock,
+        RuntimeEvent, RuntimeSubagentStatus, RuntimeUserContentBlock,
     };
-
-    macro_rules! capture {
-        ($name:literal) => {
-            include_str!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/tests/fixtures/",
-                $name,
-                ".jsonl"
-            ))
-        };
-    }
-
-    fn message(value: Value) -> claude_agent_sdk_rs::SdkMessage {
-        claude_agent_sdk_rs::SdkMessage::from_raw(value)
-    }
-
-    async fn replay(lines: impl IntoIterator<Item = Value>) -> Vec<RuntimeEvent> {
-        let mut state = ClaudeSubagentState::default();
-        let mut events = Vec::new();
-        for line in lines {
-            events.push(state.normalize(message(line)).await);
-        }
-        events
-    }
-
-    fn lines(capture: &str) -> Vec<Value> {
-        capture
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("valid capture line"))
-            .collect()
-    }
-
-    /// Every patch reported, oldest first, all of the same carrier.
-    fn patches(events: &[RuntimeEvent], carrier: &str) -> Vec<RuntimeSubagentPatch> {
-        events
-            .iter()
-            .flat_map(|event| event.subagent_updates())
-            .map(|update| {
-                assert_eq!(update.tool_use_id, carrier);
-                update.patch.clone()
-            })
-            .collect()
-    }
-
-    fn statuses(patches: &[RuntimeSubagentPatch]) -> Vec<RuntimeSubagentStatus> {
-        patches.iter().filter_map(|patch| patch.status).collect()
-    }
 
     fn result_text(events: &[RuntimeEvent], carrier: &str) -> Value {
         events
@@ -243,7 +196,7 @@ mod tests {
     #[tokio::test]
     async fn a_forked_skill_is_a_sub_agent_from_its_start_to_its_report() {
         let carrier = "toolu_016ypLPcgRemTi1FpNAq1nnW";
-        let events = replay(lines(capture!("skill_fork"))).await;
+        let events = replay(capture!("skill_fork")).await;
 
         assert!(events[0].subagent_updates().is_empty(), "not known yet");
         let started = &events[1].subagent_updates()[0].patch;
@@ -268,7 +221,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_skill_without_a_fork_stays_an_ordinary_call() {
-        let events = replay(lines(capture!("skill_inline"))).await;
+        let events = replay(capture!("skill_inline")).await;
         assert!(events
             .iter()
             .all(|event| event.subagent_updates().is_empty()));
@@ -281,7 +234,7 @@ mod tests {
     #[tokio::test]
     async fn a_failed_fork_is_failed_although_its_result_reports_success() {
         let carrier = "toolu_01WP2ed3u4Bpvta8ckThTe9V";
-        let events = replay(lines(capture!("skill_fork_failed"))).await;
+        let events = replay(capture!("skill_fork_failed")).await;
         let patches = patches(&events, carrier);
         assert_eq!(
             statuses(&patches).last(),
@@ -298,7 +251,7 @@ mod tests {
     #[tokio::test]
     async fn an_interrupted_fork_is_stopped() {
         let carrier = "toolu_01LXYWi2SHxJb8ffYVgaiF8r";
-        let events = replay(lines(capture!("skill_fork_interrupted"))).await;
+        let events = replay(capture!("skill_fork_interrupted")).await;
         assert_eq!(
             statuses(&patches(&events, carrier)).last(),
             Some(&RuntimeSubagentStatus::Stopped)

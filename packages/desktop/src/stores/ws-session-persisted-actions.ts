@@ -18,7 +18,7 @@ import { trimTailPromptTurnBoundary } from "./ws-pending-prompts";
 import { type PersistedStatePayload, type SessionEntry, updateSession } from "./ws-session-types";
 import { transitionTurn } from "./ws-turn-lifecycle";
 import { parseAccessMode } from "@/types/access-mode";
-import { mergeCanonicalBlocks, orderPendingPrompts } from "./ws-user-message-reconciliation";
+import { mergeCanonicalBlocks, orderPrompts } from "./ws-user-message-reconciliation";
 
 interface DecodedQuestion {
   questions: AgentQuestion[];
@@ -259,7 +259,7 @@ export function applyPersistedState(
     return;
   }
 
-  const orderedBlocks = orderPendingPrompts(blocks, existing?.promptReceiptsAtSubmission);
+  const orderedBlocks = orderPrompts(blocks, existing?.promptReceiptsAtSubmission);
   const session = ctx.getSession(sessionId);
 
   ctx.set(
