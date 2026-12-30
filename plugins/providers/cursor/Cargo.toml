@@ -2,7 +2,7 @@
 name = "cadencr-plugin-provider-cursor"
 # Connector version, independent of the Cadencr app and the Cursor CLI. Keep in
 # lockstep with package.json, package-template.json and readiness.json.
-version = "0.1.6"
+version = "0.1.7"
 edition = "2021"
 license.workspace = true
 description = "Cadencr provider connector for the Cursor Agent CLI (ACP v1 proxy)"
@@ -16,7 +16,7 @@ path = "src/main.rs"
 [dependencies]
 agent-client-protocol = "3.4.0"
 bon.workspace = true
-cadencr-provider-sdk = { path = "../../../packages/provider-plugin-sdk-rs", version = "0.6" }
+cadencr-provider-sdk = { path = "../../../packages/provider-plugin-sdk-rs", version = "0.7" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 futures-util = { version = "0.3", default-features = false }
 md-5 = "0.11"

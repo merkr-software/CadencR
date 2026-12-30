@@ -17,7 +17,7 @@ executable's command contract — `models`, `run`, `version`, and the optional
 
 ```toml
 [dependencies]
-cadencr-provider-sdk = "0.6"
+cadencr-provider-sdk = "0.7"
 agent-client-protocol = "3.4"
 serde_json = "1"
 ```
