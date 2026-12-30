@@ -54,12 +54,8 @@ export function ScheduleProfileChip({
   // show its own loading and error states, as it does in the composer.
   const isResolved = !profiles.isLoading && !profiles.isError;
   if (isResolved && (profiles.data?.profiles?.length ?? 0) === 0) return null;
-  // Preserve the shown provider if selecting a profile would otherwise fall
-  // back to a different global provider.
-  const provider =
-    target.kind === "new_conversation" && runtime.providerId !== runtime.newSessionProviderId
-      ? runtime.providerId
-      : target.provider;
+  // A chosen profile belongs to the provider shown when the user chose it.
+  const provider = target.kind === "new_conversation" ? runtime.providerId : target.provider;
   return (
     <ClaudeProfileCombobox
       value={runtime.profile ?? profiles.data?.active ?? DEFAULT_CLAUDE_PROFILE_NAME}

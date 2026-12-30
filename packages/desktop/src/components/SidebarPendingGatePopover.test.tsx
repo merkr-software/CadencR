@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Feature } from "@/api/generated";
 import { SidebarAttentionContext } from "@/components/SidebarAttentionProvider";
-import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
+import {
+  reportBrowserViewportBounds,
+  SuppressBrowserViewWhileOpen,
+} from "@/lib/browser-suppression";
 import {
   clearDesktopBridgeOverrideForTests,
   setDesktopBridgeOverrideForTests,
@@ -121,6 +124,38 @@ beforeEach(() => {
 afterEach(clearDesktopBridgeOverrideForTests);
 
 describe("SidebarPendingGatePopover", () => {
+  it("leaves a separate Browser pane usable while a docked quick reply is open", async () => {
+    const setBrowserSuppressed = vi.fn(async () => {});
+    setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });
+    const scopeId = 123;
+    const browser = { x: 700, y: 0, width: 500, height: 600 };
+    reportBrowserViewportBounds(scopeId, browser);
+    const { unmount } = render(row());
+    const card = (await screen.findByTestId("gate-body")).closest<HTMLElement>(
+      '[data-slot="popover-content"]',
+    )!;
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(260, 100, 352, 200));
+    try {
+      act(() => reportBrowserViewportBounds(scopeId, browser));
+      expect(setBrowserSuppressed).not.toHaveBeenCalled();
+      expect(card).toBeInTheDocument();
+
+      act(() => reportBrowserViewportBounds(scopeId, { ...browser, x: 500 }));
+      expect(setBrowserSuppressed).toHaveBeenLastCalledWith(true);
+
+      act(() => reportBrowserViewportBounds(scopeId, browser));
+      expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
+      expect(card).toBeInTheDocument();
+
+      act(() => reportBrowserViewportBounds(scopeId, { ...browser, x: 500 }));
+      expect(setBrowserSuppressed).toHaveBeenLastCalledWith(true);
+      unmount();
+      expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
+    } finally {
+      act(() => reportBrowserViewportBounds(scopeId, { ...browser, width: 0 }));
+    }
+  });
+
   it("lets the pointer cross into a Zen quick reply, then closes without dismissing its request", async () => {
     const setBrowserSuppressed = vi.fn(async () => {});
     setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });

@@ -65,7 +65,8 @@ vi.mock("@/hooks/useFavoriteModels", () => ({
 // The project's own default resolution has its own settings cascade; here we
 // only care that the chip shows what it resolves to.
 vi.mock("@/hooks/useNewSessionSelection", () => ({
-  useNewSessionSelection: () => mockNewSessionSelection(),
+  useNewSessionSelection: (enabled: boolean, profile?: string) =>
+    mockNewSessionSelection(enabled, profile),
 }));
 
 vi.mock("@/api/agentRuntime", async (importOriginal) => ({
@@ -323,24 +324,31 @@ describe("ScheduleComposer", () => {
     },
   );
 
-  it("keeps the inherited provider for an existing schedule with only a profile pin", () => {
+  it("uses the configured selection for a legacy profile pin even when the last prompt differs", () => {
+    mockNewSessionSelection.mockImplementation((_enabled: boolean, profile?: string) => ({
+      providerId: profile ? "codex" : "claude_code",
+      modelId: profile ? "gpt-5" : "sonnet",
+      isLoading: false,
+    }));
     render(
-      <WorkspaceForProject defaultModel={{ providerId: "codex", modelId: "gpt-5" }}>
+      <WorkspaceForProject defaultModel={{ providerId: "claude_code", modelId: "haiku" }}>
         <Harness
           initial={{ kind: "new_conversation", project_id: 1, profile: "individual-account" }}
         />
       </WorkspaceForProject>,
     );
 
+    expect(mockNewSessionSelection).toHaveBeenCalledWith(true, "individual-account");
     expect(mockAgentCatalog).toHaveBeenCalledWith(
       expect.objectContaining({
-        provider: "claude_code",
+        provider: "codex",
         profile: "individual-account",
         enabled: true,
       }),
     );
-    expect(screen.getByText("Sonnet")).toBeInTheDocument();
-    expect(screen.queryByText("GPT-5")).not.toBeInTheDocument();
+    expect(screen.getByText("GPT-5")).toBeInTheDocument();
+    expect(screen.queryByText("Sonnet")).not.toBeInTheDocument();
+    expect(screen.queryByText("Haiku")).not.toBeInTheDocument();
   });
 
   it("leaves a peer schedule free of this machine's workspace defaults", () => {

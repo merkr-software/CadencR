@@ -345,11 +345,11 @@ mod tests {
         upsert_profile("scheduled-work", &Default::default())
             .await
             .unwrap();
-        last_prompt_on("codex_cli", "gpt-5").await;
         let config = |assignments| {
             serde_json::json!({
                 "workspaces": [
-                    {"id": "default"},
+                    {"id": "default",
+                     "defaultModel": {"providerId": "claude_code", "modelId": "sonnet"}},
                     {"id": "studio",
                      "defaultModel": {"providerId": "claude_code", "modelId": "haiku"},
                      "defaultProfile": {"providerId": "claude_code", "profileId": "scheduled-work"}}
@@ -378,7 +378,7 @@ mod tests {
         let fresh = select(&pool, project_id, PROJECT_PATH, &target)
             .await
             .unwrap();
-        assert_eq!(fresh.provider, "codex_cli");
+        assert_eq!(fresh.inherited.as_ref().unwrap().model_id, "sonnet");
         let runtime = resolve(&pool, project_id, PROJECT_PATH, &target, Some(selection))
             .await
             .unwrap();

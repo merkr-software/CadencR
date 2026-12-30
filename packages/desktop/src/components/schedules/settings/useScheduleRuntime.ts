@@ -35,8 +35,6 @@ export interface ScheduleRuntime {
   /** Agent the run will use — pinned, inherited from the conversation, or the
    *  project default. */
   providerId: string | undefined;
-  /** The provider an existing profile-only pin inherits from the global selection. */
-  newSessionProviderId: string | undefined;
   /** Catalog entry for that agent: its modes, access modes and models. */
   provider: RuntimeProviderOption | undefined;
   modelId: string | undefined;
@@ -63,16 +61,19 @@ export function useScheduleRuntime(target: ScheduleTarget, projectPath?: string)
   const auto = target.node?.trim() === AUTO_NODE;
   const fixedPeer = elsewhere && !auto;
   const inheritsNewSession = target.kind !== "conversation" && !fixedPeer;
-  const newSession = useNewSessionSelection(inheritsNewSession);
+  const pinnedProvider = target.provider?.trim() || undefined;
+  const pinnedModel = target.model?.trim() || undefined;
+  const pinnedProfile = target.profile?.trim() || undefined;
+  // Match the scheduler: a legacy profile-only pin uses the configured
+  // selection for that profile, bypassing the last-prompt selection.
+  const profileOnly = !pinnedProvider && !pinnedModel ? pinnedProfile : undefined;
+  const newSession = useNewSessionSelection(inheritsNewSession, profileOnly);
   const conversation = useTargetedConversation(target);
   const { defaultModel, defaultProfile } = useProjectSidebarWorkspace(target.project_id);
   const { isLoading: workspacesLoading } = useSidebarWorkspaces();
   // Auto needs the planning machine's workspace to choose the provider.
   const hasProjectWorkspace =
     target.kind === "new_conversation" && target.project_id != null && !fixedPeer;
-  const pinnedProvider = target.provider?.trim() || undefined;
-  const pinnedModel = target.model?.trim() || undefined;
-  const pinnedProfile = target.profile?.trim() || undefined;
   // A profile-only pin retains its global provider and model across project moves.
   const inheritsWorkspaceModel =
     hasProjectWorkspace && pinnedProvider == null && pinnedModel == null && pinnedProfile == null;
@@ -117,7 +118,6 @@ export function useScheduleRuntime(target: ScheduleTarget, projectPath?: string)
       (elsewhere ? undefined : unpinnedModelId(target, inherited, provider, providerId));
     return {
       providerId,
-      newSessionProviderId: newSession.providerId,
       provider,
       modelId,
       model: findModel(provider, providerId, modelId),
