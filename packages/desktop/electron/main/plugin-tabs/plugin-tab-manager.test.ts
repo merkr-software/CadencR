@@ -197,6 +197,44 @@ describe("PluginTabManager layout", () => {
     expect(win.contentView.addChildView).toHaveBeenCalledTimes(2);
   });
 
+  it("detaches the covered guest and keeps a separate guest available until a modal opens", () => {
+    const tabs = manager();
+    tabs.open("left", "graph");
+    tabs.open("right", "graph");
+    const [left, right] = guests;
+    tabs.setBounds("left", BOUNDS, 1);
+    tabs.setBounds("right", { ...BOUNDS, x: 500 }, 1);
+    tabs.setVisible("left", true);
+    tabs.setVisible("right", true);
+    left.focused = true;
+
+    const { addChildView, removeChildView } = win.contentView;
+    tabs.setNativeViewOcclusions([{ x: 260, y: 100, width: 200, height: 100 }]);
+    expect(removeChildView.mock.calls).toEqual([[left.view]]);
+    expect(win.webContents.focus).toHaveBeenCalledOnce();
+    left.focused = false;
+
+    tabs.setSuppressed(true);
+    expect(removeChildView.mock.calls).toEqual([[left.view], [right.view]]);
+    addChildView.mockClear();
+    tabs.setSuppressed(false);
+    expect(addChildView.mock.calls).toEqual([[right.view]]);
+    tabs.setBounds("left", { ...BOUNDS, x: 470 }, 1);
+    expect(addChildView.mock.calls).toEqual([[right.view], [left.view]]);
+    expect(guests).toEqual([left, right]);
+  });
+
+  it("keeps a guest detached when it appears under an already open card", () => {
+    const tabs = manager();
+    tabs.setNativeViewOcclusions([BOUNDS]);
+    tabs.open("i1", "graph");
+    tabs.setVisible("i1", true);
+    tabs.setBounds("i1", BOUNDS, 1);
+    expect(win.contentView.addChildView).not.toHaveBeenCalled();
+    tabs.setNativeViewOcclusions([]);
+    expect(win.contentView.addChildView).toHaveBeenCalledExactlyOnceWith(guests[0]?.view);
+  });
+
   it("detaches a guest whose placeholder collapsed to zero size", () => {
     const tabs = manager();
     tabs.open("i1", "graph");

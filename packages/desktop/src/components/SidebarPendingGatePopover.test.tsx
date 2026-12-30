@@ -2,15 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Feature } from "@/api/generated";
 import { SidebarAttentionContext } from "@/components/SidebarAttentionProvider";
-import {
-  reportBrowserViewportBounds,
-  SuppressBrowserViewWhileOpen,
-} from "@/lib/browser-suppression";
+import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
 import {
   clearDesktopBridgeOverrideForTests,
   setDesktopBridgeOverrideForTests,
 } from "@/lib/desktop-bridge";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
+import { notifyZoomApplied } from "@/lib/zoom-coordinator";
 import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
@@ -124,36 +122,44 @@ beforeEach(() => {
 afterEach(clearDesktopBridgeOverrideForTests);
 
 describe("SidebarPendingGatePopover", () => {
-  it("leaves a separate Browser pane usable while a docked quick reply is open", async () => {
+  it("publishes the quick reply bounds on placement and zoom, then clears them on removal", async () => {
     const setBrowserSuppressed = vi.fn(async () => {});
-    setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });
-    const scopeId = 123;
-    const browser = { x: 700, y: 0, width: 500, height: 600 };
-    reportBrowserViewportBounds(scopeId, browser);
+    const setNativeViewOcclusions = vi.fn(async () => {});
+    setDesktopBridgeOverrideForTests({
+      isElectron: true,
+      setBrowserSuppressed,
+      setNativeViewOcclusions,
+    });
     const { unmount } = render(row());
     const card = (await screen.findByTestId("gate-body")).closest<HTMLElement>(
       '[data-slot="popover-content"]',
     )!;
-    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(260, 100, 352, 200));
-    try {
-      act(() => reportBrowserViewportBounds(scopeId, browser));
-      expect(setBrowserSuppressed).not.toHaveBeenCalled();
-      expect(card).toBeInTheDocument();
+    const wrapper = card.closest<HTMLElement>("[data-radix-popper-content-wrapper]")!;
+    const bounds = vi.spyOn(wrapper, "getBoundingClientRect");
+    bounds.mockReturnValue(new DOMRect(260, 100, 352, 200));
+    wrapper.style.marginLeft = "1px";
+    await waitFor(() =>
+      expect(setNativeViewOcclusions).toHaveBeenLastCalledWith([
+        { x: 260, y: 100, width: 352, height: 200 },
+      ]),
+    );
 
-      act(() => reportBrowserViewportBounds(scopeId, { ...browser, x: 500 }));
-      expect(setBrowserSuppressed).toHaveBeenLastCalledWith(true);
+    bounds.mockReturnValue(new DOMRect(260, 180, 352, 200));
+    wrapper.style.marginLeft = "2px";
+    await waitFor(() =>
+      expect(setNativeViewOcclusions).toHaveBeenLastCalledWith([
+        { x: 260, y: 180, width: 352, height: 200 },
+      ]),
+    );
+    setNativeViewOcclusions.mockClear();
+    act(notifyZoomApplied);
+    expect(setNativeViewOcclusions).toHaveBeenCalledExactlyOnceWith([
+      { x: 260, y: 180, width: 352, height: 200 },
+    ]);
 
-      act(() => reportBrowserViewportBounds(scopeId, browser));
-      expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
-      expect(card).toBeInTheDocument();
-
-      act(() => reportBrowserViewportBounds(scopeId, { ...browser, x: 500 }));
-      expect(setBrowserSuppressed).toHaveBeenLastCalledWith(true);
-      unmount();
-      expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
-    } finally {
-      act(() => reportBrowserViewportBounds(scopeId, { ...browser, width: 0 }));
-    }
+    unmount();
+    expect(setNativeViewOcclusions).toHaveBeenLastCalledWith([]);
+    expect(setBrowserSuppressed).not.toHaveBeenCalled();
   });
 
   it("lets the pointer cross into a Zen quick reply, then closes without dismissing its request", async () => {

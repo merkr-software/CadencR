@@ -4,7 +4,6 @@ import {
   useWorkspaceActivity,
   type WorkspaceActivity,
 } from "@/components/workspace-pool/workspace-activity";
-import { reportBrowserViewportBounds } from "@/lib/browser-suppression";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { subscribeZoomApplied } from "@/lib/zoom-coordinator";
 
@@ -145,7 +144,6 @@ export function useBrowserViewportBounds(
       trackerRef.current = createBrowserViewportBoundsTracker({
         activity,
         onBounds: (bounds) => {
-          reportBrowserViewportBounds(scopeId, bounds);
           void desktopBridge.setBrowserBounds(bounds, scopeId).catch(onError);
         },
       });

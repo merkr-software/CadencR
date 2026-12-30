@@ -1,45 +1,58 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { desktopBridge, isDesktopShell } from "@/lib/desktop-bridge";
+import { subscribeZoomApplied } from "@/lib/zoom-coordinator";
 import type { BrowserBounds } from "@/shared/browser-types";
 
 /**
- * The embedded browser is a native `WebContentsView` that always paints above
- * the React DOM, so any overlay rendered over the viewport region (modals,
- * the address-bar autocomplete) would otherwise be hidden behind the guest
- * page. Mounting `useSuppressBrowserView()` asks the main process to hide the
- * native views while the overlay is open.
- *
- * Ref-counted so concurrent overlays (e.g. a dialog opened from within
- * another) compose correctly — the browser only returns once the last one
- * unmounts.
+ * Native Browser and plugin views paint above the React DOM. Modal overlays
+ * hold global suppression until the last one unmounts. Non-modal cards send
+ * their rectangles so Electron can detach the views they cover.
  */
 let openCount = 0;
-const viewportBounds = new Map<number, BrowserBounds>();
-const viewportListeners = new Set<() => void>();
+const occlusions = new Map<HTMLElement, BrowserBounds>();
 
-/** Receives the same visible bounds that the browser sends to Electron. */
-export function reportBrowserViewportBounds(scopeId: number, bounds: BrowserBounds): void {
-  if (bounds.width > 0 && bounds.height > 0) viewportBounds.set(scopeId, bounds);
-  else if (!viewportBounds.delete(scopeId)) return;
-  viewportListeners.forEach((listener) => listener());
-}
-
-function sync(): void {
-  // Suppression is best-effort UI polish; a failure must not bubble into the
-  // overlay that requested it. The bridge resolves to a no-op off the desktop,
-  // and the optional call tolerates partially-mocked bridges in tests.
+function syncSuppression(): void {
+  // IPC can fail while the Electron window is closing.
   void desktopBridge.setBrowserSuppressed?.(openCount > 0)?.catch(() => undefined);
 }
 
-/** Suppress the native browser view for as long as the caller is mounted. */
+function syncOcclusions(): void {
+  void desktopBridge.setNativeViewOcclusions?.([...occlusions.values()])?.catch(() => undefined);
+}
+
+function clearOcclusion(element: HTMLElement): void {
+  if (occlusions.delete(element)) syncOcclusions();
+}
+
+function measureOcclusion(element: HTMLElement, force = false): void {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  if (width <= 0 || height <= 0) {
+    clearOcclusion(element);
+    return;
+  }
+  const previous = occlusions.get(element);
+  if (
+    !force &&
+    previous?.x === x &&
+    previous.y === y &&
+    previous.width === width &&
+    previous.height === height
+  )
+    return;
+
+  occlusions.set(element, { x, y, width, height });
+  syncOcclusions();
+}
+
+/** Suppress native views for as long as a modal overlay is mounted. */
 export function useSuppressBrowserView(active = true): void {
   useLayoutEffect(() => {
     if (!active || !isDesktopShell()) return;
     openCount += 1;
-    sync();
+    syncSuppression();
     return () => {
       openCount -= 1;
-      sync();
+      syncSuppression();
     };
   }, [active]);
 }
@@ -55,37 +68,27 @@ export function SuppressBrowserViewWhileOpen(): null {
   return null;
 }
 
-/** Non-modal cards only hide a native view they would actually cover. */
-export function SuppressBrowserViewWhenCovered({ element }: { element: HTMLElement | null }): null {
-  const [covered, setCovered] = useState(false);
+/** Publish a non-modal card's rectangle until its Radix content unmounts. */
+export function SuppressNativeViewsWhenCovered({ element }: { element: HTMLElement | null }): null {
   useLayoutEffect(() => {
     if (!element || !isDesktopShell()) return;
-    const measure = (): void =>
-      setCovered(viewportBounds.size > 0 && coversBrowser(element.getBoundingClientRect()));
-    viewportListeners.add(measure);
+    // The wrapper holds the full footprint while the card scales in and out.
+    const wrapper = element.closest<HTMLElement>("[data-radix-popper-content-wrapper]");
+    const box = wrapper ?? element;
+    const measure = (): void => measureOcclusion(box);
     const sizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    sizeObserver?.observe(element);
-    // Radix repositions the card by transforming its wrapper. Its position
-    // may change even when neither the card nor the browser changes size.
-    const wrapper = element.closest("[data-radix-popper-content-wrapper]");
+    sizeObserver?.observe(box);
     const positionObserver = new MutationObserver(measure);
     if (wrapper)
       positionObserver.observe(wrapper, { attributes: true, attributeFilter: ["style"] });
+    const unsubscribeZoomApplied = subscribeZoomApplied(() => measureOcclusion(box, true));
     measure();
     return () => {
-      viewportListeners.delete(measure);
       sizeObserver?.disconnect();
       positionObserver.disconnect();
+      unsubscribeZoomApplied();
+      clearOcclusion(box);
     };
   }, [element]);
-  useSuppressBrowserView(element !== null && covered);
   return null;
-}
-
-function coversBrowser(card: DOMRect): boolean {
-  if (card.width <= 0 || card.height <= 0) return false;
-  return [...viewportBounds.values()].some(
-    ({ x, y, width, height }) =>
-      card.left < x + width && card.right > x && card.top < y + height && card.bottom > y,
-  );
 }

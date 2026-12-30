@@ -29,7 +29,7 @@ import { usePendingGatePopoverOpen } from "@/hooks/usePendingGatePopoverOpen";
 import { useSidebarEdgeAnchor } from "@/hooks/useSidebarEdgeAnchor";
 import { useUsesGateSheet } from "@/hooks/useUsesGateSheet";
 import { GATE_TRIGGER_ATTRIBUTES } from "@/lib/pending-gate-surface";
-import { SuppressBrowserViewWhenCovered } from "@/lib/browser-suppression";
+import { SuppressNativeViewsWhenCovered } from "@/lib/browser-suppression";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
 import {
   useGatePopoverOriginOn,
@@ -216,7 +216,7 @@ function QuickReply({
           popover.hoverHandlers?.onPointerLeave();
         }}
       >
-        <SuppressBrowserViewWhenCovered element={content} />
+        <SuppressNativeViewsWhenCovered element={content} />
         {shownOrigin ? (
           <GatePopoverFrame
             featureId={featureId}

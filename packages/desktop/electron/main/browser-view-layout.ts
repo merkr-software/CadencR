@@ -1,6 +1,7 @@
-import type { BrowserWindow, WebContentsView } from "electron";
+import type { BrowserWindow, WebContents, WebContentsView } from "electron";
 
 import { browserBounds, devtoolsBounds, offscreenBounds } from "./browser-manager-layout";
+import { reclaimRendererFocus } from "./browser-manager-utils";
 import type { ManagedTab } from "./browser-tab-events";
 import type { BrowserBounds } from "./browser-types";
 import { fitBrowserResponsiveViewport } from "../../src/shared/browser-responsive";
@@ -23,14 +24,13 @@ function placeView(view: WebContentsView, visible: boolean, bounds: BrowserBound
 }
 
 /**
- * Idempotent parenting of native views to the main window, plus the
- * suppression flag: while a renderer overlay is open every view is fully
- * detached, because a merely hidden WebContentsView still sits in the macOS
- * hit-test chain and swallows clicks meant for the React overlay. Shared by the
- * Browser tab (`BrowserViewLayout`) and custom-tab guests (`PluginTabManager`).
+ * Owns native view attachment, including detaching views under React overlays.
+ * Detaching removes the view from the macOS hit-test chain. Modal overlays
+ * detach all views, and non-modal overlays detach the ones they intersect.
  */
 export class NativeViewAttachment {
   private suppressed = false;
+  private occlusions: readonly BrowserBounds[] = [];
   // Views currently parented to the window, so attach/detach stays idempotent
   // (the viewport ResizeObserver re-runs layout on every frame).
   private readonly attachedViews = new Set<WebContentsView>();
@@ -48,6 +48,20 @@ export class NativeViewAttachment {
     return true;
   }
 
+  setNativeViewOcclusions(bounds: readonly BrowserBounds[]): void {
+    this.occlusions = bounds;
+  }
+
+  isOccluded(bounds: BrowserBounds): boolean {
+    return this.occlusions.some(
+      (card) =>
+        card.x < bounds.x + bounds.width &&
+        card.x + card.width > bounds.x &&
+        card.y < bounds.y + bounds.height &&
+        card.y + card.height > bounds.y,
+    );
+  }
+
   isAttached(view: WebContentsView): boolean {
     return this.attachedViews.has(view);
   }
@@ -58,8 +72,20 @@ export class NativeViewAttachment {
     attached: boolean,
     visible: boolean,
     bounds: BrowserBounds,
+    focusOwner?: WebContents | null,
   ): void {
-    if (!attached || this.suppressed) {
+    const covered = visible && this.isOccluded(bounds);
+    if (
+      covered &&
+      this.isAttached(view) &&
+      focusOwner &&
+      !focusOwner.isDestroyed() &&
+      focusOwner.isFocused()
+    ) {
+      // A removed focused guest leaves the window without a keyboard responder.
+      reclaimRendererFocus(this.liveWindow());
+    }
+    if (!attached || this.suppressed || covered) {
       this.detach(view);
       return;
     }
@@ -77,6 +103,7 @@ export class NativeViewAttachment {
   detachAll(): void {
     for (const view of [...this.attachedViews]) this.detach(view);
     this.suppressed = false;
+    this.occlusions = [];
   }
 
   private attach(view: WebContentsView): boolean {
@@ -117,6 +144,10 @@ export class BrowserViewLayout {
     return this.views.setSuppressed(value);
   }
 
+  setNativeViewOcclusions(bounds: readonly BrowserBounds[]): void {
+    this.views.setNativeViewOcclusions(bounds);
+  }
+
   /**
    * Position + visibility for all views from each scope's active tab + bounds,
    * devtools and suppression state. Single source of truth so activate /
@@ -146,10 +177,22 @@ export class BrowserViewLayout {
       const base = scopeBounds ?? { x: 0, y: 0, width: 0, height: 0 };
       const responsive = this.responsiveGeometry(tab, base, rendererZoomByScope.get(scope) ?? 1);
       if (active) this.syncResponsiveScale(tab, responsive.nativeScale);
-      this.views.layoutView(tab.view, guestAttached, active && guestAttached, responsive.bounds);
+      this.views.layoutView(
+        tab.view,
+        guestAttached,
+        active && guestAttached,
+        responsive.bounds,
+        tab.webContents,
+      );
       if (tab.devtoolsView) {
         const dtVisible = active && devToolsOpen;
-        this.views.layoutView(tab.devtoolsView, attachThis, dtVisible, devtoolsBounds(base));
+        this.views.layoutView(
+          tab.devtoolsView,
+          attachThis,
+          dtVisible,
+          devtoolsBounds(base),
+          tab.devtoolsWebContents,
+        );
       }
     }
   }

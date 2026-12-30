@@ -297,6 +297,8 @@ contextBridge.exposeInMainWorld("cadencr", {
     ipcRenderer.invoke("browser:set-bounds", bounds, scopeId, webFrame.getZoomFactor()),
   setBrowserSuppressed: (value: boolean): Promise<void> =>
     ipcRenderer.invoke("browser:set-suppressed", value),
+  setNativeViewOcclusions: (bounds: BrowserBounds[]): Promise<void> =>
+    ipcRenderer.invoke("browser:set-native-view-occlusions", bounds, webFrame.getZoomFactor()),
   getBrowserSiteInfo: (tabId: string): Promise<BrowserSiteInfo> =>
     ipcRenderer.invoke("browser:get-site-info", tabId),
   setBrowserSitePermission: (

@@ -84,6 +84,21 @@ export function offscreenBounds(bounds: BrowserBounds): BrowserBounds {
   };
 }
 
+export function rendererOcclusionToWindow(
+  win: BrowserWindow | null,
+  bounds: BrowserBounds,
+  zoomFactor: number,
+): BrowserBounds {
+  // Card edges stay fractional and can extend beyond the visible renderer.
+  const scaled = scaleBounds(bounds, zoomFactor);
+  const offset = contentOffset(win);
+  return {
+    ...scaled,
+    x: scaled.x + Math.max(0, Math.round(offset.x)),
+    y: scaled.y + Math.max(0, Math.round(offset.y)),
+  };
+}
+
 export function browserBounds(bounds: BrowserBounds, devtoolsOpen: boolean): BrowserBounds {
   return browserPageBounds(bounds, devtoolsOpen);
 }
