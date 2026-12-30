@@ -6,9 +6,11 @@ import { join } from "node:path";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { ELF_MACHINE, prepareLinuxSidecar, readElfMachine } = require(
-  "../packages/desktop/build/linux-sidecar.cjs",
-);
+const {
+  ELF_MACHINE,
+  prepareLinuxSidecar,
+  readElfMachine,
+} = require("../packages/desktop/build/linux-sidecar.cjs");
 
 function elfHeader(machine, { littleEndian = true } = {}) {
   const header = Buffer.alloc(64);

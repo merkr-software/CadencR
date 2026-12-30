@@ -205,11 +205,10 @@ test("prune removes only this repository's volume of a worktree git no longer kn
 test("prune refuses arguments it does not know", (t) => {
   const { root, main } = checkouts(t);
   const docker = fakeDocker(root, {});
-  const result = spawnSync(
-    "bash",
-    [join(main, "scripts/linux-container.sh"), "prune", "--force"],
-    { encoding: "utf8", env: { ...process.env, BASH_ENV: "", CADENCR_LINUX_ARCH: "arm64", ...docker.env } },
-  );
+  const result = spawnSync("bash", [join(main, "scripts/linux-container.sh"), "prune", "--force"], {
+    encoding: "utf8",
+    env: { ...process.env, BASH_ENV: "", CADENCR_LINUX_ARCH: "arm64", ...docker.env },
+  });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /usage: .* prune \[--dry-run\]/);
   assert.deepEqual(docker.calls(), [""]);
@@ -267,7 +266,11 @@ test("prune lists volumes without a repository label for removal by hand", (t) =
   assert.doesNotMatch(output, /legacy cadencr-linux-src-arm64 /, "the main checkout's volume");
   assert.doesNotMatch(output, /unrelated-project-volume/);
   assert.match(output, /no orphan volume/);
-  assert.deepEqual(docker.volumes(), [legacy, "cadencr-linux-src-arm64", "unrelated-project-volume"]);
+  assert.deepEqual(docker.volumes(), [
+    legacy,
+    "cadencr-linux-src-arm64",
+    "unrelated-project-volume",
+  ]);
 });
 
 test("clean also removes the worktree's volume named before repository labels", (t) => {
@@ -286,5 +289,9 @@ test("clean also removes the worktree's volume named before repository labels", 
   const output = run(first, ["clean"], docker.env);
   assert.match(output, new RegExp(`removed ${volume(first)}$`, "m"));
   assert.match(output, new RegExp(`removed ${legacyName(first)}$`, "m"));
-  assert.deepEqual(docker.volumes(), [volume(second), legacyName(second), "cadencr-linux-src-arm64"]);
+  assert.deepEqual(docker.volumes(), [
+    volume(second),
+    legacyName(second),
+    "cadencr-linux-src-arm64",
+  ]);
 });

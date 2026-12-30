@@ -1,22 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
 
 const templates = {
-  install: readFileSync(
-    "packages/desktop/build/linux/after-install.tpl",
-    "utf8",
-  ),
+  install: readFileSync("packages/desktop/build/linux/after-install.tpl", "utf8"),
   remove: readFileSync("packages/desktop/build/linux/after-remove.tpl", "utf8"),
 };
 
@@ -37,17 +28,11 @@ test("DEB and RPM use the command line templates", () => {
         "build/linux/after-install.tpl",
         `${file} ${target}`,
       );
-      assert.equal(
-        config[target].afterRemove,
-        "build/linux/after-remove.tpl",
-        `${file} ${target}`,
-      );
+      assert.equal(config[target].afterRemove, "build/linux/after-remove.tpl", `${file} ${target}`);
     }
     assert.ok(
       config.extraResources.some(
-        (entry) =>
-          entry.from === "resources/bin/${arch}/cadencr" &&
-          entry.to === "bin/cadencr",
+        (entry) => entry.from === "resources/bin/${arch}/cadencr" && entry.to === "bin/cadencr",
       ),
       `${file} bundles the CLI`,
     );
@@ -56,14 +41,8 @@ test("DEB and RPM use the command line templates", () => {
 
 test("/usr/bin/cadencr links to the bundled command line, replacing the old Electron link", () => {
   const install = render(templates.install);
-  assert.match(
-    install,
-    /CADENCR_CLI='\/opt\/Cadencr\/resources\/bin\/cadencr'/,
-  );
-  assert.match(
-    install,
-    /update-alternatives --remove 'cadencr' '\/opt\/Cadencr\/cadencr'/,
-  );
+  assert.match(install, /CADENCR_CLI='\/opt\/Cadencr\/resources\/bin\/cadencr'/);
+  assert.match(install, /update-alternatives --remove 'cadencr' '\/opt\/Cadencr\/cadencr'/);
   assert.match(
     install,
     /update-alternatives --install '\/usr\/bin\/cadencr' 'cadencr' "\$CADENCR_CLI" 100/,
