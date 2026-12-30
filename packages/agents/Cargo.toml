@@ -1,6 +1,6 @@
 [package]
 name = "cadencr-agents"
-version = "0.18.0"
+version = "0.18.1"
 edition = "2021"
 license.workspace = true
 publish = false
@@ -16,6 +16,7 @@ bzip2 = "0.6.1"
 cadencr-acp = { path = "../acp" }
 cadencr-agent-api = { path = "../agent-api" }
 cadencr-base = { path = "../base" }
+cadencr-git = { path = "../git" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
 chrono = { version = "0.4", features = ["serde"] }
@@ -43,6 +44,7 @@ toml_edit = "0.22"
 tracing = "0.1"
 utoipa = { version = "5", features = ["axum_extras"] }
 uuid = { version = "1", features = ["v4", "v5"] }
+zstd = { version = "0.13", default-features = false }
 zip = { version = "9.0.5", default-features = false, features = ["deflate", "bzip2"] }
 
 [features]

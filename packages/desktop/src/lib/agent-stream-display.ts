@@ -85,12 +85,12 @@ export function replyOpenerBlockId(
   blocks: readonly AgentBlockData[],
   streamingBlockId: string | null,
 ): string | null {
-  const last = blocks.at(-1);
-  if (streamingBlockId === null || last?.id !== streamingBlockId || last.type !== "text") {
-    return null;
-  }
-  const previous = blocks.at(-2);
-  return previous === undefined || previous.type === "user_message" ? last.id : null;
+  if (streamingBlockId === null) return null;
+  // Not always the last one: prompts sent mid-turn wait under it.
+  const index = blocks.findLastIndex((block) => block.id === streamingBlockId);
+  if (blocks[index]?.type !== "text") return null;
+  const previous = blocks[index - 1];
+  return previous === undefined || previous.type === "user_message" ? streamingBlockId : null;
 }
 
 /**

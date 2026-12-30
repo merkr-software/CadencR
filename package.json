@@ -56,6 +56,7 @@
     "rust:clean": "node scripts/rust-storage.mjs clean",
     "rust:prune": "node scripts/rust-storage.mjs prune",
     "verify:commits": "node scripts/verify-commits.mjs",
+    "release:prepare": "node scripts/release-prepare.mjs",
     "prepare": "husky",
     "build:mac:signed": "pnpm --filter @cadencr/desktop build:mac:signed",
     "notarize:mac:status": "pnpm --filter @cadencr/desktop notarize:mac:status",

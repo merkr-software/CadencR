@@ -1,5 +1,6 @@
 //! Requests from Cadencr that the connector intercepts before Cursor.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,6 +11,7 @@ use super::rpc::{await_response, RpcError, RpcResult};
 use super::state::SessionState;
 use super::{invalid_params, session_id_of, Proxy};
 use crate::config_view::config_options_of;
+use crate::conversations::prepare_session_load;
 use crate::extensions::plan::FOLLOWUP_PROMPT;
 
 const AUTH_TIMEOUT: Duration = Duration::from_secs(60);
@@ -78,6 +80,12 @@ impl Proxy {
     async fn session_restore(&self, method: &str, params: Value) -> RpcResult {
         let session_id =
             session_id_of(&params).ok_or_else(|| invalid_params("`sessionId` is required"))?;
+        if let Some(cwd) = params.get("cwd").and_then(Value::as_str) {
+            // Before Cursor looks for the session: it may be a terminal chat.
+            prepare_session_load(&session_id, Path::new(cwd))
+                .await
+                .map_err(|error| RpcError::internal(error.to_string()))?;
+        }
         let mut result = self
             .load_with_inventory(&session_id, method, params)
             .await?;

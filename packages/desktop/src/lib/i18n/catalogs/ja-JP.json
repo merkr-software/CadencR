@@ -526,6 +526,8 @@
         "cleanupReportMissing": "クリーンアップが終わるまでにサービスから応答がありませんでした。未完了の手順は一覧から確認できます。"
       },
       "archiveCleanupDialog": {
+        "removeAWorktreeCreatedOutsideCadencr": "Cadencr の外部で作成されたワークツリーを削除しますか？",
+        "cadencrDidNotCreateThisWorktree": "このワークツリーは Cadencr が作成したものではありません。削除するとフォルダーが消去され、未コミットまたは未追跡の変更は完全に失われます。",
         "archiveCleanup": "アーカイブのクリーンアップ",
         "blocked": "ブロック中",
         "cleaningUp": "クリーンアップ中…",
@@ -562,6 +564,8 @@
         "review": "確認"
       },
       "archiveCleanupOptions": {
+        "anotherConversationUsesThisWorktree": "別の会話がこのワークツリーを使用しているため、ワークツリーとそのブランチは残されます。",
+        "thisWorktreeWasCreatedOutsideCadencr": "このワークツリーは Cadencr の外部で作成されました。続行すると、Cadencr が作成したものではありませんが削除されます。",
         "cannotRemoveDefaultBranch": "デフォルトブランチ <branch>{{branch}}</branch> は削除できません。",
         "cannotRemoveTheTargetBranch": "対象ブランチは削除できません。",
         "checkingBranchMergeStatus": "ブランチのマージ状況を確認中…",
@@ -1262,52 +1266,60 @@
       "images": {
         "readFailed": "読み取りに失敗しました"
       },
-      "importConversationList": {
-        "alreadyImported": " · インポート済み",
-        "back": "戻る",
-        "couldnTLoadConversations": "会話を読み込めませんでした",
-        "importSelection_other": "{{count}} 件をインポート",
-        "messageCount_other": "{{count}} 件のメッセージ",
-        "messageCount_zero": "{{count}} 件のメッセージ",
-        "noLocalProviderSessions": "{{provider}} のローカルセッションストレージで、このプロジェクトのパスを検索しました。先にこのプロジェクトのフォルダーで {{provider}} を実行してください。",
-        "noMatchingConversations": "一致する会話はありません",
-        "noProviderConversations": "{{provider}} の会話が見つかりませんでした",
-        "retry": "再試行",
-        "searchConversationsByTitle": "タイトルで会話を検索…",
-        "selectAll": "すべて選択",
-        "selectAllVisibleConversations": "表示中の会話をすべて選択",
-        "selected_other": "{{count}} 件を選択中",
-        "starting": "開始中…",
-        "tryADifferentSearchTerm": "別の検索語をお試しください。",
-        "unknownError": "不明なエラー",
-        "unselectAll": "すべて選択解除"
-      },
-      "importConversationPickerStep": {
-        "failedToStartImport": "インポートを開始できませんでした"
-      },
-      "importConversationsDialog": {
-        "importIntoProject": "会話のインポート — <project>{{name}}</project>",
-        "pullExistingConversationsIntoThisProjectAlreadyImported": "既存の会話をこのプロジェクトに取り込みます。インポート済みのセッションはスキップされます。"
-      },
-      "importProgressStep": {
+      "import": {
+        "agents": "エージェント",
+        "agentsFailed": "エージェントを一覧表示できませんでした: {{error}}",
+        "agentsHint": "エージェントを選ぶと、その会話だけが表示されます。",
+        "allImported": "すべてインポート済みです",
         "alreadyImported": "インポート済み",
-        "databaseError": "セッションを保存できませんでした",
-        "done": "完了",
-        "empty": "空のセッション",
-        "importComplete": "インポート完了",
-        "imported": "インポート済み",
-        "importedConversations_other": "{{count}} 件の会話をインポートしました",
-        "importingConversations": "会話をインポート中…",
-        "moreSkipped_other": "…ほか {{count}} 件",
-        "notFound": "セッションが見つかりません",
-        "parseError": "セッションを読み取れませんでした",
-        "skipped": "スキップ済み",
-        "skippedSessions": "スキップしたセッション"
-      },
-      "importProviderStep": {
-        "chooseWhereYourExistingConversationsLive": "既存の会話の保存元を選択してください。",
-        "providerLogo": "{{provider}} のロゴ",
-        "sessionsStoredUnder": "セッションの保存先: {{path}}"
+        "background": "インポートはバックグラウンドで続くので、そのまま作業を進められます。",
+        "checkFailed": "会話を検索できませんでした",
+        "choose": "選択",
+        "chooseFrom": "{{agent}} の会話を選択",
+        "clearFilters": "フィルターをクリア",
+        "conversationCount_other": "{{count}} 件の会話",
+        "detachedWorktree": "ブランチのないワークツリー",
+        "dismiss": "この結果を閉じる",
+        "emptyHint": "このプロジェクトのフォルダーまたはワークツリーでエージェントが行った会話がここに表示されます。",
+        "foundCount_other": "{{count}} 件の会話が見つかりました",
+        "foundDescription": "エージェントはすでにこのプロジェクトで作業しています。これらの会話をインポートすると、ここで続きを行えます。後からプロジェクト設定でインポートすることもできます。",
+        "hiddenCount_other": "{{count}} 件はフィルターで非表示",
+        "hideImported": "インポート済みを隠す",
+        "importCount_other": "{{count}} 件の会話をインポート",
+        "importCount_zero": "インポート",
+        "importedCount_other": "{{count}} 件の会話をインポートしました",
+        "importing": "会話をインポート中…",
+        "jobFailed": "{{agent}} からインポートできませんでした: {{error}}",
+        "looking": "会話を検索中…",
+        "messageCount_other": "{{count}} 件のメッセージ",
+        "noAgents": "エージェントがまだインストールされていません。",
+        "noMatch": "一致する会話はありません",
+        "noneFound": "会話が見つかりません",
+        "notImportedCount_other": "{{count}} 件は未インポート",
+        "open": "開く",
+        "openConversation": "「{{title}}」を開く",
+        "progress": "{{completed}} / {{total}}",
+        "projectFolder": "プロジェクトフォルダー",
+        "refresh": "更新",
+        "retry": "再試行",
+        "retryAgent": "{{agent}} を再試行",
+        "search": "タイトルまたはブランチで検索…",
+        "selectAll_other": "すべて選択 ({{count}})",
+        "selectPlace": "{{place}} 内をすべて選択",
+        "selectedCount_other": "{{count}} 件を選択中",
+        "showAllAgents": "すべてのエージェントを表示",
+        "showAllOutcomes_other": "{{count}} 件すべて表示",
+        "showImported_other": "インポート済みの {{count}} 件を表示",
+        "skipped": {
+          "empty": "空の会話",
+          "notFound": "すでに存在しません",
+          "notSaved": "保存できませんでした",
+          "unreadable": "読み取れませんでした",
+          "worktreeMissing": "ワークツリーが存在しません"
+        },
+        "startFailed": "インポートに失敗しました",
+        "toImport": "インポート対象",
+        "unsupported": "このプラグインは会話のインポートに対応していません"
       },
       "permission": {
         "responseFailed": "応答を送信できませんでした",
@@ -4688,7 +4700,6 @@
       "rowMenus": {
         "archiveAllSessions": "すべてのセッションをアーカイブ",
         "deleteProject": "プロジェクトを削除",
-        "importExistingSessions": "既存のセッションをインポート",
         "locateFolder": "フォルダーを探す…",
         "moveFolder": "フォルダーを移動…",
         "moveToWorkspace": "ワークスペースに移動",
@@ -4711,7 +4722,9 @@
         "general": "一般",
         "generalDescription": "サイドバーやプロジェクト名が表示される場所で、このプロジェクトを見分けるための設定です。",
         "publication": "公開",
-        "publicationDescription": "このプラグインのファイルを確認し、マーケットプレイスに必要なものを準備します。"
+        "publicationDescription": "このプラグインのファイルを確認し、マーケットプレイスに必要なものを準備します。",
+        "conversations": "会話",
+        "conversationsDescription": "このプロジェクトのフォルダーまたはワークツリーでエージェントが行った会話をインポートして、ここで続けられます。"
       },
       "tree": {
         "addFailed": "プロジェクトを追加できませんでした",
@@ -10807,7 +10820,6 @@
         "projectSettings": "プロジェクト設定",
         "projectLocation": "プロジェクトの場所",
         "projectSetup": "プロジェクトのセットアップ",
-        "import": "インポート",
         "conversation": "会話",
         "fileSearch": "ファイル検索",
         "gitAction": "Git アクション",
@@ -10843,16 +10855,19 @@
         "hideSetup": "セットアップを隠す",
         "setupDetails": "セットアップの詳細",
         "actions": "会話のアクション",
-        "actionsDescription": "この会話のブランチ、ワークツリー、Git、カスタムアクションです。",
         "customActionsLoadFailed": "カスタムアクションを読み込めませんでした。",
         "actionsFailed": "会話のアクション、失敗した処理があります",
-        "actionsRunning": "会話のアクション、実行中の処理があります"
+        "actionsRunning": "会話のアクション、実行中の処理があります",
+        "conversation": "会話",
+        "archive": "アーカイブ…",
+        "delete": "削除…",
+        "allActionsDescription": "この会話のピン留め、アーカイブ、ブランチ、ワークツリー、Git、カスタムアクション。",
+        "noGitActionsDescription": "この会話のピン留め、アーカイブ、カスタムアクション。"
       },
-      "inbox": {
-        "noConversationsDetail": "会話を始めましょう。エージェントからの質問、作業中の内容、完了した作業がここに表示されます。",
-        "recentEmpty": "最近の項目はほかにありません",
-        "newConversationIn": "新しい会話の作成先",
-        "projectsLoadFailed": "プロジェクトを読み込めませんでした"
+      "newConversationIn": "新しい会話の作成先",
+      "swipeHint": {
+        "text": "会話を左にスワイプすると、ピン留めやアーカイブができます。長押しでその他の操作を表示します。",
+        "close": "このヒントを閉じる"
       }
     },
     "markdown": {

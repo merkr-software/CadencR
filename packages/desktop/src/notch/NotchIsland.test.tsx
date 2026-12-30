@@ -1,5 +1,15 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { uiI18n } from "@/lib/i18n/ui";
-import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_NOTCH_PREFS,
@@ -9,6 +19,7 @@ import {
   type NotchNotification,
   type NotchSnapshot,
 } from "@/shared/notch";
+import { readCssRules } from "@/test/css-rules";
 import { notchAgent as agent } from "./notch-fixtures";
 import { NotchIsland } from "./NotchIsland";
 
@@ -18,6 +29,7 @@ interface BridgeHandles {
   hover: (hovering: boolean) => void;
   snapshot: (snapshot: NotchSnapshot) => void;
   snoozed: (until: number | null) => void;
+  visible: (visible: boolean) => void;
   updateLocale: (locale: string) => void;
 }
 
@@ -32,6 +44,7 @@ function installBridge(
   let hover: (hovering: boolean) => void = () => {};
   let snapshot: (next: NotchSnapshot) => void = () => {};
   let updateLocale: (locale: string) => void = () => {};
+  let visible: (next: boolean) => void = () => {};
   let snoozed: (until: number | null) => void = () => {};
   const bridge: NotchBridge = {
     ready: () =>
@@ -47,6 +60,7 @@ function installBridge(
         snapshot: { agents },
         prefs,
         locale: "en",
+        visible: true,
         snoozedUntil,
       }),
     setHotRect: vi.fn(() => Promise.resolve()),
@@ -72,6 +86,10 @@ function installBridge(
       updateLocale = cb;
       return () => {};
     },
+    onVisible: (cb) => {
+      visible = cb;
+      return () => {};
+    },
     onSnooze: (cb) => {
       snoozed = cb;
       return () => {};
@@ -85,6 +103,7 @@ function installBridge(
     snapshot: (next: NotchSnapshot) => snapshot(next),
     updateLocale: (locale: string) => updateLocale(locale),
     snoozed: (until: number | null) => snoozed(until),
+    visible: (next: boolean) => visible(next),
   };
   window.cadencrNotch = handles;
   return handles;
@@ -102,6 +121,9 @@ async function renderCompactLayer(prefs: NotchPrefs, hardware = true): Promise<H
 }
 
 afterEach(() => {
+  // Before the bridge goes: unmounting first runs the effects still pending,
+  // and they call it.
+  cleanup();
   delete window.cadencrNotch;
   vi.useRealTimers();
 });
@@ -499,6 +521,49 @@ async function heldPeek(
   await screen.findByRole("button", { name: "Close" });
   return handles;
 }
+
+describe("NotchIsland while nobody can see it", () => {
+  it("pauses every animation under it", () => {
+    const css = readCssRules(pathToFileURL(path.join(__dirname, "notch.css")));
+    const paused = css.find(({ body }) => body === "animation-play-state: paused !important;");
+    expect(paused?.selector).toContain('.island[data-unseen="true"] *');
+  });
+
+  it("does not announce as done an agent that went back to work meanwhile", async () => {
+    const handles = installBridge(DEFAULT_NOTCH_PREFS);
+    const { container } = render(<NotchIsland />);
+    await waitFor(() => expect(mode(container)).toBe("compact"));
+    act(() => handles.visible(false));
+    act(() => handles.notify(finished));
+    expect(mode(container)).toBe("peek");
+    act(() => handles.snapshot({ agents: [agent(1, "running")] }));
+    expect(mode(container)).toBe("peek");
+    act(() => handles.visible(true));
+    expect(mode(container)).toBe("compact");
+  });
+
+  it("holds its loops, and keeps a peek's full countdown for the moment someone looks", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const handles = installBridge(DEFAULT_NOTCH_PREFS);
+    const { container } = render(<NotchIsland />);
+    await waitFor(() => expect(mode(container)).toBe("compact"));
+    expect(island(container).getAttribute("data-unseen")).toBe("false");
+
+    act(() => handles.visible(false));
+    act(() => handles.notify(finished));
+    act(() => vi.advanceTimersByTime(10 * 60_000));
+    expect(island(container).getAttribute("data-unseen")).toBe("true");
+    expect(mode(container)).toBe("peek");
+    // Waiting is not being held: the pointer's controls stay away.
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+
+    act(() => handles.visible(true));
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(mode(container)).toBe("peek");
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(mode(container)).toBe("compact");
+  });
+});
 
 describe("NotchIsland snooze and close", () => {
   it("tucks the compact ears away while snoozed, and brings them back once it ends", async () => {

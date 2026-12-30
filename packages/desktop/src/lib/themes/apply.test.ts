@@ -7,6 +7,7 @@ import { setUserThemes } from "./user-registry";
 import { TERMINAL_DARK_THEME, TERMINAL_LIGHT_THEME } from "./cadencr-terminal";
 import { readThemeCssVars, toThemeDefinition } from "./user-theme";
 import { chromeOf } from "./chrome";
+import { DRACULA_THEME } from "./dracula";
 import { FROST_DARK_THEME } from "./frost-dark";
 
 describe("theme paint hint", () => {
@@ -139,6 +140,35 @@ describe("theme paint hint", () => {
     expect(document.documentElement.dataset.textureBase).toBeUndefined();
     expect(document.documentElement.style.getPropertyValue("--ambient-base")).toBe("");
     setUserThemes([]);
+  });
+
+  it("marks an opaque, untextured page, and only that", () => {
+    const root = document.documentElement;
+    const { cssVars } = DRACULA_THEME;
+    if (!cssVars) throw new Error("Dracula carries its tokens as data");
+    const theme = (background: string, chrome = chromeOf(DRACULA_THEME)) => {
+      const id = "user:ground" as const;
+      setUserThemes([
+        {
+          ...DRACULA_THEME,
+          id,
+          chrome,
+          cssVars: { ...cssVars, "--background": background },
+        },
+      ]);
+      applyThemeToDocument(id);
+      return root.hasAttribute("data-opaque-ground");
+    };
+    try {
+      expect(theme("#111419")).toBe(true);
+      expect(theme("oklch(0.18 0.022 262 / 0.55)")).toBe(false);
+      // Texture behind an opaque page: the mask stays, whatever shows.
+      expect(theme("#111419", chromeOf(FROST_DARK_THEME))).toBe(false);
+      expect(theme("#111419")).toBe(true);
+    } finally {
+      setUserThemes([]);
+      root.removeAttribute("data-opaque-ground");
+    }
   });
 
   it("resolves the cached light system theme before React mounts", () => {

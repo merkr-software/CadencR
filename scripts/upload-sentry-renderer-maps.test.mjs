@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
-import { chmod, copyFile, mkdtemp, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
-import { uploadSentryRendererMaps } from "./upload-sentry-renderer-maps.mjs";
+import { archiveRendererDiagnostics } from "../packages/desktop/scripts/archive-renderer-diagnostics.mjs";
+import {
+  uploadDiagnosticsArchive,
+  uploadSentryRendererMaps,
+} from "./upload-sentry-renderer-maps.mjs";
+import { testTempDir } from "./test-temp-dir.mjs";
 
 const env = {
   SENTRY_AUTH_TOKEN: "test-token",
@@ -16,8 +19,8 @@ const env = {
   SENTRY_PROJECT: "test-project",
 };
 
-async function fixture() {
-  const rendererDir = await mkdtemp(path.join(os.tmpdir(), "cadencr-sentry-maps-"));
+async function fixture(t) {
+  const rendererDir = testTempDir(t, "cadencr-sentry-maps-");
   await mkdir(path.join(rendererDir, "assets"));
   await writeFile(
     path.join(rendererDir, "build-info.json"),
@@ -32,7 +35,7 @@ async function fixture() {
 }
 
 test("uploads exact bytes to a regional API with matching release/dist and hidden map headers", async (t) => {
-  const rendererDir = await fixture();
+  const rendererDir = await fixture(t);
   const calls = [];
   const stored = [];
   const server = createServer(async (incoming, response) => {
@@ -101,13 +104,10 @@ test("uploads exact bytes to a regional API with matching release/dist and hidde
   assert.equal(stored.length, 2);
 });
 
-test("standalone uploader preserves mapless workers and never advertises fabricated maps", async () => {
-  const rendererDir = await fixture();
+test("the uploader preserves mapless workers and never advertises fabricated maps", async (t) => {
+  const rendererDir = await fixture(t);
   const workers = ["z-worker.js", "a-worker.js"];
   for (const name of workers) await writeFile(path.join(rendererDir, "assets", name), `// ${name}`);
-  const copied = path.join(await mkdtemp(path.join(os.tmpdir(), "cadencr-uploader-")), "tool.mjs");
-  await copyFile(new URL("./upload-sentry-renderer-maps.mjs", import.meta.url), copied);
-  const { uploadSentryRendererMaps: standalone } = await import(pathToFileURL(copied).href);
   const uploaded = [];
   const stored = [];
   const request = async (url, options) => {
@@ -127,7 +127,7 @@ test("standalone uploader preserves mapless workers and never advertises fabrica
     return new Response("{}", { status: 201 });
   };
   const args = { rendererDir, env, request };
-  const result = await standalone(args);
+  const result = await uploadSentryRendererMaps(args);
   assert.deepEqual(result.unmapped, [...workers].sort());
   assert.equal(result.files, 4);
   for (const name of workers) {
@@ -141,13 +141,13 @@ test("standalone uploader preserves mapless workers and never advertises fabrica
     uploaded.find((body) => body.get("name") === "~/assets/index-abc.js").get("header"),
     "Sourcemap:~/assets/index-abc.js.map",
   );
-  assert.deepEqual(await standalone(args), result);
+  assert.deepEqual(await uploadSentryRendererMaps(args), result);
   assert.equal(uploaded.length, 4, "identical unmapped bundles are also skipped on retry");
 });
 
-test("missing entry maps and invalid maps after an unmapped worker fail before any request", async () => {
+test("missing entry maps and invalid maps after an unmapped worker fail before any request", async (t) => {
   for (const scenario of ["index", "notch", "invalid", "directory"]) {
-    const rendererDir = await fixture();
+    const rendererDir = await fixture(t);
     const assets = path.join(rendererDir, "assets");
     await writeFile(path.join(assets, "a-worker.js"), "// no source map");
     if (scenario === "index") await unlink(path.join(assets, "index-abc.js.map"));
@@ -178,8 +178,8 @@ test(
   {
     skip: process.platform === "win32" || process.getuid?.() === 0,
   },
-  async () => {
-    const rendererDir = await fixture();
+  async (t) => {
+    const rendererDir = await fixture(t);
     const map = path.join(rendererDir, "assets/index-abc.js.map");
     let requests = 0;
     await chmod(map, 0);
@@ -202,8 +202,8 @@ test(
   },
 );
 
-test("existing files are paginated; same name in another dist is ignored and conflicting bytes fail", async () => {
-  const rendererDir = await fixture();
+test("existing files are paginated; same name in another dist is ignored and conflicting bytes fail", async (t) => {
+  const rendererDir = await fixture(t);
   let pages = 0;
   let uploads = 0;
   const request = async (url, options) => {
@@ -235,8 +235,8 @@ test("existing files are paginated; same name in another dist is ignored and con
   assert.equal(uploads, 0);
 });
 
-test("missing or nonstring build metadata fails before network requests", async () => {
-  const rendererDir = await fixture();
+test("missing or nonstring build metadata fails before network requests", async (t) => {
+  const rendererDir = await fixture(t);
   for (const info of [
     {},
     { version: 1, buildId: "id" },
@@ -277,8 +277,8 @@ test("missing credentials skip all reads; partial credentials and foreign token 
   }
 });
 
-test("invalid maps fail before upload; provider failures expose only HTTP status", async () => {
-  const rendererDir = await fixture();
+test("invalid maps fail before upload; provider failures expose only HTTP status", async (t) => {
+  const rendererDir = await fixture(t);
   let calls = 0;
   const request = async () => {
     calls += 1;
@@ -297,43 +297,70 @@ test("invalid maps fail before upload; provider failures expose only HTTP status
   assert.equal(calls, 1);
 });
 
-for (const name of ["desktop-release.yml", "desktop-linux-release.yml"]) {
+test("the archive a release publishes uploads the same bytes, and is left intact", async (t) => {
+  const rendererDir = await fixture(t);
+  const outputDir = testTempDir(t, "cadencr-sentry-archive-");
+  const info = { version: "0.15.1", buildId: "exact-build", platform: "darwin" };
+  await writeFile(path.join(rendererDir, "build-info.json"), JSON.stringify(info));
+  await writeFile(path.join(outputDir, "pnpm-lock.yaml"), "");
+  const archive = await archiveRendererDiagnostics({
+    rendererDir,
+    outputDir,
+    lockfile: path.join(outputDir, "pnpm-lock.yaml"),
+  });
+  const before = await readFile(archive);
+  const names = [];
+  const request = async (_url, { method, body }) => {
+    if (method === "GET") return Response.json([]);
+    if (body instanceof FormData) names.push(body.get("name"));
+    return Response.json({}, { status: 201 });
+  };
+  const result = await uploadDiagnosticsArchive(archive, { env, request });
+  assert.deepEqual([result.release, result.dist], ["cadencr@0.15.1", "exact-build"]);
+  assert.deepEqual(names, ["~/assets/index-abc.js.map", "~/assets/index-abc.js"]);
+  assert.deepEqual(await readFile(archive), before);
+  assert.deepEqual(await uploadDiagnosticsArchive(archive, { env: {} }), { skipped: true });
+});
+
+for (const { name, builder, archive } of [
+  {
+    name: "desktop-release.yml",
+    builder: "release",
+    archive: "$RUNNER_TEMP/Cadencr-${RELEASE_TAG#v}-darwin-renderer-diagnostics.tar.gz",
+  },
+  {
+    name: "desktop-linux-release.yml",
+    builder: "build",
+    archive: "dist/Cadencr-${RELEASE_TAG#v}-linux-renderer-diagnostics.tar.gz",
+  },
+]) {
   test(`${name} keeps telemetry public configuration in Rust builds and uploader credentials in one step`, async () => {
     const workflow = parse(await readFile(`.github/workflows/${name}`, "utf8"));
-    const job = workflow.jobs.release ?? workflow.jobs.build;
+    const { [builder]: job, sentry } = workflow.jobs;
     const config = { ...workflow.env, ...job.env };
-    assert.equal(config.CADENCR_SENTRY_UPLOAD_CONFIGURED, "${{ secrets.SENTRY_AUTH_TOKEN != '' }}");
     for (const key of ["CADENCR_SENTRY_DSN", "CADENCR_POSTHOG_KEY", "CADENCR_POSTHOG_HOST"]) {
       assert.equal(config[key], `\${{ vars.${key} }}`);
     }
     assert.equal(config.CADENCR_TELEMETRY_DEV_ENABLED, undefined);
-    const steps = job.steps;
-    const uploadIndex = steps.findIndex(
-      (step) => step.name === "Upload optional Sentry renderer source maps",
-    );
-    const archiveIndex = steps.findIndex(
-      (step) => step.name === "Archive exact renderer bundles and source maps",
-    );
-    const loadIndex = steps.findIndex(
-      (step) => step.name === "Load Sentry uploader from workflow commit",
-    );
-    assert.ok(uploadIndex > loadIndex && loadIndex > archiveIndex);
-    for (const index of [loadIndex, uploadIndex]) {
-      assert.equal(steps[index].if, "env.CADENCR_SENTRY_UPLOAD_CONFIGURED == 'true'");
+    const { [builder]: _built, sentry: _sentry, ...others } = workflow.jobs;
+    assert.doesNotMatch(JSON.stringify([workflow.env, job, others]), /SENTRY_AUTH_TOKEN/);
+    const upload = sentry.steps.at(-1);
+    assert.equal(upload.run, `node scripts/upload-sentry-renderer-maps.mjs "${archive}"`);
+    assert.equal(upload.env.SENTRY_AUTH_TOKEN, "${{ secrets.SENTRY_AUTH_TOKEN }}");
+    assert.equal(upload.env.SENTRY_URL, "${{ vars.SENTRY_URL }}");
+    assert.doesNotMatch(JSON.stringify(sentry.steps.slice(0, -1)), /SENTRY_|secrets\./);
+  });
+
+  test(`${name} never waits for Sentry, and shows its failure`, async () => {
+    const { jobs } = parse(await readFile(`.github/workflows/${name}`, "utf8"));
+    assert.equal(jobs.sentry.needs, builder);
+    for (const [id, { needs = [] }] of Object.entries(jobs)) {
+      assert.ok(![needs].flat().includes("sentry"), `${id} waits for Sentry`);
     }
-    assert.match(steps[loadIndex].run, /set -euo pipefail/);
-    assert.match(steps[loadIndex].run, /upload-sentry-renderer-maps\.mjs\?ref=\$GITHUB_SHA/);
-    assert.match(steps[loadIndex].run, /test -s/);
-    assert.equal(steps[loadIndex].env.SENTRY_AUTH_TOKEN, undefined);
-    assert.equal(steps[loadIndex].env.GH_TOKEN, "${{ github.token }}");
-    assert.equal(steps[uploadIndex].run, 'node "$RUNNER_TEMP/cadencr-sentry-uploader.mjs"');
-    assert.equal(steps[uploadIndex]["continue-on-error"], undefined);
-    assert.equal(
-      steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with.ref,
-      "refs/tags/${{ env.RELEASE_TAG }}",
-    );
-    assert.equal(steps[uploadIndex].env.SENTRY_AUTH_TOKEN, "${{ secrets.SENTRY_AUTH_TOKEN }}");
-    assert.equal(config.SENTRY_AUTH_TOKEN, undefined);
-    assert.equal(steps[uploadIndex].env.SENTRY_URL, "${{ vars.SENTRY_URL }}");
+    for (const item of [jobs.sentry, ...jobs.sentry.steps]) {
+      assert.equal(item["continue-on-error"], undefined);
+    }
+    // The maps come from the archive of the exact build, never from a rebuild.
+    assert.doesNotMatch(JSON.stringify(jobs.sentry), /electron-vite|pnpm/);
   });
 }

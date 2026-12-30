@@ -1,6 +1,9 @@
 //! End-to-end: the built connector proxies a scripted fake `agent` CLI
 //! (`tests/fixtures/fake_agent.py`) while this test plays Cadencr's host.
 
+#[path = "../src/conversations/fixtures.rs"]
+mod fixtures;
+
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -38,7 +41,11 @@ type Responder<'a> = &'a mut dyn FnMut(&Value) -> Value;
 
 impl Host {
     fn spawn(log: &Path) -> Self {
-        let mut process = connector(log)
+        Self::start(&mut connector(log))
+    }
+
+    fn start(connector: &mut Command) -> Self {
+        let mut process = connector
             .args(["run", "--protocol", "acp-v1"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -260,7 +267,8 @@ async fn host_integration_preserves_worktree_config_without_automatic_cli_startu
                 ".cursor/mcp.json", ".cursor/cli.json"
             ],
             "excludeLauncherPorts": true,
-            "manualUpdateChecks": true
+            "manualUpdateChecks": true,
+            "conversationHistory": true
         })
     );
     let wrong = connector(&dir.path().join("log.jsonl"))
@@ -389,7 +397,10 @@ async fn proxies_a_cursor_session_end_to_end() {
         received(&agent, "authenticate")[0]["methodId"],
         "cursor_login"
     );
-    assert_eq!(acp_spawns(&agent)[0], ["--sandbox", "enabled", "acp"]);
+    assert_eq!(
+        acp_spawns(&agent)[0],
+        ["--trust", "--sandbox", "enabled", "acp"]
+    );
 
     let cwd = dir.path().to_string_lossy().to_string();
     let created = host
@@ -588,7 +599,7 @@ async fn full_access_before_the_first_prompt_waits_for_cursor_to_save_it() {
     assert!(reply.get("error").is_none(), "{reply}");
     assert_eq!(
         acp_spawns(&agent_log(&log))[2],
-        ["--sandbox", "enabled", "acp"]
+        ["--trust", "--sandbox", "enabled", "acp"]
     );
 }
 
@@ -782,7 +793,10 @@ async fn auto_review_and_tool_normalization(host: &mut Host, log: &Path, session
         "auto_review"
     );
     let spawns = acp_spawns(&agent_log(log));
-    assert_eq!(spawns[2], ["--auto-review", "--sandbox", "enabled", "acp"]);
+    assert_eq!(
+        spawns[2],
+        ["--trust", "--auto-review", "--sandbox", "enabled", "acp"]
+    );
     host.take_seen();
 
     let reply = host
@@ -929,4 +943,100 @@ async fn deferred_full_access_auto_approved_mcp_permission_upgrades_placeholder_
             .len()
             > 24_000
     );
+}
+
+#[tokio::test]
+async fn saved_conversations_list_read_and_resume() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    let (log, project) = (root.join("agent.jsonl"), root.join("project"));
+    std::fs::create_dir(&project).unwrap();
+    let cursor = root.join("cursor");
+    let digest = <md5::Md5 as md5::Digest>::digest(project.to_str().unwrap().as_bytes());
+    let folder: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    let mut chat = fixtures::Conversation::new("chat-1");
+    let steps = [
+        chat.tool(1, "Shell", json!({ "command": "make" }), "built"),
+        chat.assistant_text("Done"),
+    ];
+    chat.turn("Build it", &steps);
+    chat.save_settled(&cursor.join("chats").join(folder).join("chat-1"))
+        .await;
+
+    let conversations = |action: &'static str, rest: &[&str]| {
+        let mut command = connector(&log);
+        command
+            .env("CURSOR_CONFIG_DIR", &cursor)
+            .args([
+                "conversations",
+                action,
+                "--format",
+                "cadencr-conversations-v1",
+            ])
+            .arg("--cwd")
+            .arg(&project)
+            .args(rest);
+        async move {
+            let output = command.output().await.unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            String::from_utf8(output.stdout).unwrap()
+        }
+    };
+    let listed: Value = serde_json::from_str(&conversations("list", &[]).await).unwrap();
+    assert_eq!(
+        listed,
+        json!([{
+            "session_id": "chat-1", "cwd": project, "title": "Build it",
+            "started_at": "2026-01-02T03:04:05.000Z", "updated_at": "2026-01-02T03:04:07.500Z"
+        }])
+    );
+    let transcript: Vec<Value> = conversations("read", &["--session", "chat-1"])
+        .await
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let kinds: Vec<_> = transcript
+        .iter()
+        .map(|line| {
+            (
+                line["kind"].as_str().unwrap(),
+                line["content"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("text", "Build it"),
+            ("tool_use", r#"{"command":"make"}"#),
+            ("tool_result", "built"),
+            ("text", "Done"),
+        ]
+    );
+    assert_eq!(transcript[1]["tool_name"], "Bash");
+    let missing = conversations("read", &["--session", "nope"]).await;
+    assert_eq!(missing, "{\"not_found\":true}\n");
+    // Neither command started the CLI nor made the chat a session.
+    assert!(agent_log(&log).is_empty());
+    assert!(!cursor.join("acp-sessions").exists());
+
+    let mut host = Host::start(connector(&log).env("CURSOR_CONFIG_DIR", &cursor));
+    host.request("initialize", json!({ "protocolVersion": 1 }))
+        .await;
+    let load = |id: &str| json!({ "sessionId": id, "cwd": project, "mcpServers": [] });
+    let loaded = host.request("session/load", load("chat-1")).await;
+    assert!(loaded["result"]["configOptions"].is_array(), "{loaded}");
+    assert_eq!(
+        updates_of(&host.take_seen(), "agent_message_chunk").len(),
+        1
+    );
+    let unknown = host.request("session/load", load("nope")).await;
+    assert_eq!(unknown["error"]["code"], -32602);
+    // Now a session, it is still listed once.
+    let listed: Value = serde_json::from_str(&conversations("list", &[]).await).unwrap();
+    assert_eq!(listed.as_array().unwrap().len(), 1);
 }

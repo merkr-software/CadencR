@@ -16,6 +16,8 @@ export interface TranscriptDom {
   scroller: HTMLElement;
   /** The scroller's one child: the header, the rows, the footer. */
   content: HTMLElement;
+  /** The box around `list`: cuts off what a glide (`TailGlide`) draws below it. */
+  rowsClip: HTMLElement;
   /** The rows' parent. */
   list: HTMLElement;
   footer: HTMLElement;

@@ -22,7 +22,7 @@ function runBeforeLoad(): unknown {
 }
 
 describe("/agents before it loads", () => {
-  it("sends the phone layout to the inbox before the grid's chunk loads", () => {
+  it("sends the phone layout to its list before the grid's chunk loads", () => {
     mocks.phone = true;
     const thrown = runBeforeLoad();
     expect(isRedirect(thrown)).toBe(true);

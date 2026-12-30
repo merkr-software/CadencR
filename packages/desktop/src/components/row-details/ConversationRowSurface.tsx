@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/context-menu";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useTouchLongPress } from "@/hooks/useTouchLongPress";
+import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
 import type { RowDetailsProps } from "./RowDetails";
 import { RowDetailsPopover } from "./RowDetailsPopover";
 import { RowDetailsSheet } from "./RowDetailsSheet";
@@ -47,7 +48,11 @@ function PointerRow({
     <>
       <ContextMenu>
         <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-        <ContextMenuContent onCloseAutoFocus={onCloseAutoFocus}>{menu}</ContextMenuContent>
+        <ContextMenuContent onCloseAutoFocus={onCloseAutoFocus}>
+          {/* The menu can open over a pane, where a native view would cover it. */}
+          <SuppressBrowserViewWhileOpen />
+          {menu}
+        </ContextMenuContent>
       </ContextMenu>
       <RowDetailsPopover rowRef={rowRef} disabled={editing} {...details} />
     </>

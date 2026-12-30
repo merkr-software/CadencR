@@ -77,6 +77,11 @@ their `dist/` ([Built payloads](#built-payloads)); no tab identity is allowliste
 here. Any necessary arbitrary compilation must happen separately in
 an isolated unprivileged job, without signing/publication credentials.
 
+CI rehearses this preparation for every theme and page of the policy, on each pull
+request and push: `scripts/rehearse-plugin-releases.mjs` runs the same script in
+production mode, with the tags in a scratch repository. A mismatch shows there,
+not on a tag that has already spent its version.
+
 ### Built payloads
 
 A payload file marked `"built": true` in the policy is one CI produces, so
@@ -255,7 +260,7 @@ unchanged. A provider without a `MEDIA` entry prepares the same bytes as before.
 
 #### Activating listing media
 
-The pinned CLIs (`0.15.11` in
+The pinned CLIs (`0.15.12` in
 `tooling/marketplace-registry/ci/released-cli.env`,
 `scripts/cli-qualification.env`, and `scripts/official-plugin-author-cli.env`)
 support submission media. The 11 official themes, `typescript-language-server`,

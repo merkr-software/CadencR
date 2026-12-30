@@ -8,7 +8,7 @@
 const CONVERSATION_CONTENT_KEY = "/ws-session";
 /** The list and every detail page of the marketplace share this key. */
 const MARKETPLACE_CONTENT_KEY = "/marketplace";
-/** `#/`: the phone layout's inbox (or, with `?projectId=`, the project's restore). */
+/** `#/`: the phone layout's list (or, with `?projectId=`, the project's restore). */
 const HOME_CONTENT_KEY = "/";
 
 /**
@@ -25,14 +25,14 @@ export function routedContentKey(pathname: string): string {
 }
 
 export interface StageLayout {
-  /** The workspace pool stays mounted: on a conversation, and on the phone inbox it returns from. */
+  /** The workspace pool stays mounted: on a conversation, and on the phone list it returns from. */
   keepConversations: boolean;
   /** A conversation is on screen. */
   conversationShown: boolean;
 }
 
 /**
- * The stage for a page. The pool outlives the phone inbox so the way back to
+ * The stage for a page. The pool outlives the phone list so the way back to
  * a conversation is a flip, not a cold mount; any other page (settings, the
  * desktop home that redirects) unmounts it, as before.
  */

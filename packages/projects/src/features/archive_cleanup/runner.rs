@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use super::journal::{self, PlannedStep};
 use super::order::{
-    consent_of, destroy_commands_stopped, dirty_refusal, position, waiting_on, Waiting,
-    WAITING_FOR_DISCARD,
+    consent_of, destroy_commands_stopped, position, unconfirmed_removal, waiting_on, Waiting,
+    WAITING_FOR_CONFIRMATION,
 };
 use super::steps;
 use super::{CleanupReport, StepName, StepOutcome, StepStatus};
@@ -312,9 +312,9 @@ async fn run(
             Waiting::On(reason) => StepOutcome::pending(Some(reason.into())),
             Waiting::KeepsItsBlock => continue,
         };
-        if let Some(refusal) = dirty_refusal(step, &outcome) {
+        if let Some(refusal) = unconfirmed_removal(step, &outcome) {
             // The worktree's own refusal, shown on it: the destroy commands
-            // wait for the user to confirm losing its changes.
+            // wait for the user to confirm its removal.
             if let Some(worktree) = position(&planned, StepName::Worktree) {
                 settle(
                     state,
@@ -326,7 +326,7 @@ async fn run(
                 )
                 .await?;
             }
-            let waiting = StepOutcome::pending(Some(WAITING_FOR_DISCARD.into()));
+            let waiting = StepOutcome::pending(Some(WAITING_FOR_CONFIRMATION.into()));
             settle(state, project_id, feature_id, &mut planned, index, waiting).await?;
             continue;
         }
@@ -474,6 +474,7 @@ mod tests {
         for (key, value) in [
             ("worktree_path", worktree.to_str().unwrap()),
             ("worktree_branch", "feat"),
+            ("worktree_mode", "new"),
         ] {
             sqlx::query("INSERT INTO feature_settings (feature_id, key, value) VALUES (?, ?, ?)")
                 .bind(feature_id)
@@ -598,7 +599,7 @@ mod tests {
         );
         assert_eq!(
             status(&report, StepName::DestroyCommands),
-            (StepStatus::Pending, Some(WAITING_FOR_DISCARD.into()))
+            (StepStatus::Pending, Some(WAITING_FOR_CONFIRMATION.into()))
         );
         assert_eq!(run_count(), 0);
         // Nothing failed yet: a skip from a stale dialog is refused, not ignored.
@@ -830,5 +831,94 @@ mod tests {
             Err(AppError::Conflict(_))
         ));
         assert!(fx.worktree.exists());
+    }
+
+    /// The conversation did not create its worktree: it was imported, or
+    /// started in a worktree the user already had.
+    async fn worktree_made_by_the_user(fx: &Fixture) {
+        sqlx::query("UPDATE feature_settings SET value = 'reuse' WHERE key = 'worktree_mode'")
+            .execute(&fx.state.write_pool)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_worktree_the_user_made_is_removed_only_with_their_consent() {
+        let fx = fixture().await;
+        std::fs::remove_file(fx.worktree.join("scratch.txt")).unwrap();
+        worktree_made_by_the_user(&fx).await;
+        let project_id = project_of(&fx.state, fx.feature_id).await.unwrap();
+        let ran = fx.worktree.parent().unwrap().join("destroy-ran");
+        let script = format!("touch {}", cli_discovery::shell_quote(ran.as_os_str()));
+        cadencr_base::settings_store::project_set(
+            &fx.state.write_pool,
+            project_id,
+            "destroy_worktree",
+            &script,
+        )
+        .await
+        .unwrap();
+
+        let report = archive_with_cleanup(&fx.state, fx.feature_id, &remove_both(), Archiver::User)
+            .await
+            .unwrap()
+            .cleanup;
+        let worktree = report.worktree.unwrap();
+        assert_eq!(worktree.status, StepStatus::Blocked);
+        assert_eq!(
+            worktree.reason.as_deref(),
+            Some(worktree_lifecycle::EXTERNAL_WORKTREE)
+        );
+        assert!(fx.worktree.exists());
+        assert!(!ran.exists(), "destroy commands ran without consent");
+
+        let consent = ResumeForce {
+            worktree: true,
+            ..Default::default()
+        };
+        let report = resume(&fx.state, fx.feature_id, consent).await.unwrap();
+        assert_eq!(
+            status_of(&report, StepName::Worktree),
+            Some(StepStatus::Done)
+        );
+        assert!(!fx.worktree.exists());
+        assert!(ran.exists());
+    }
+
+    #[tokio::test]
+    async fn a_worktree_another_conversation_uses_stays_even_when_forced() {
+        let fx = fixture().await;
+        let project_id = project_of(&fx.state, fx.feature_id).await.unwrap();
+        let other: i64 = sqlx::query_scalar(
+            "INSERT INTO features (project_id, title) VALUES (?, 'Other') RETURNING id",
+        )
+        .bind(project_id)
+        .fetch_one(&fx.state.write_pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO feature_settings (feature_id, key, value) VALUES (?, 'worktree_path', ?)",
+        )
+        .bind(other)
+        .bind(fx.worktree.to_str().unwrap())
+        .execute(&fx.state.write_pool)
+        .await
+        .unwrap();
+        let forced = ArchiveRequest {
+            force_remove_worktree: true,
+            force_remove_branch: true,
+            ..remove_both()
+        };
+        let report = archive_with_cleanup(&fx.state, fx.feature_id, &forced, Archiver::User)
+            .await
+            .unwrap()
+            .cleanup;
+        for step in [StepName::Worktree, StepName::Branch] {
+            let outcome = report.get(step).unwrap();
+            assert_eq!(outcome.status, StepStatus::Skipped, "{report:?}");
+            assert!(outcome.reason.as_deref().unwrap().contains("Other"));
+        }
+        assert!(report.is_settled(), "{report:?}");
+        assert!(fx.worktree.join("scratch.txt").exists());
     }
 }

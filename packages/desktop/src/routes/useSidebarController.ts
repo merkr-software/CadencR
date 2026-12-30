@@ -47,7 +47,7 @@ function clampSidebarWidth(raw: string | null): number {
 export function useSidebarController(isMobile: boolean, docked = false) {
   const leftWidth = useSetting("sidebar_left_width");
   const collapsedSetting = useSetting("sidebar_collapsed");
-  const phone = usePhoneSidebarState(docked);
+  const phone = usePhoneSidebarState(isMobile, docked);
   const setPhoneCollapsed = phone.setCollapsed;
   const leftSidebarRef = useRef<HTMLDivElement>(null);
   const sidebarPanelRef = useRef<PanelImperativeHandle>(null);
@@ -138,7 +138,7 @@ export function useSidebarController(isMobile: boolean, docked = false) {
 
   return useMemo(
     () => ({
-      closeMobileDrawer: phone.closeDrawer,
+      setMobileDrawerOpen: phone.setDrawerOpen,
       collapsed,
       defaultLeftSize,
       handleLayoutChanged,
@@ -149,11 +149,11 @@ export function useSidebarController(isMobile: boolean, docked = false) {
       storedWidth,
     }),
     [
+      phone.setDrawerOpen,
       collapsed,
       defaultLeftSize,
       handleLayoutChanged,
       onPanelResize,
-      phone.closeDrawer,
       setCollapsed,
       storedWidth,
     ],
@@ -169,11 +169,16 @@ function useCollapsedAttribute(collapsed: boolean): void {
   }, [collapsed]);
 }
 
+/** Whether the app opens on `#/` itself, before the router can be read. */
+function startsOnHome(): boolean {
+  return ["", "#", "#/"].includes(window.location.hash);
+}
+
 interface PhoneSidebarState {
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
-  /** Closes the drawer (a navigation); leaves a docked sidebar as it is. */
-  closeDrawer: () => void;
+  /** Opens or closes the drawer (a navigation); leaves a docked sidebar as it is. */
+  setDrawerOpen: (open: boolean) => void;
 }
 
 /**
@@ -181,8 +186,9 @@ interface PhoneSidebarState {
  * docked, the rail's. Two states, so turning the foldable back upright does
  * not open the drawer because the docked sidebar was expanded.
  */
-function usePhoneSidebarState(docked: boolean): PhoneSidebarState {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+function usePhoneSidebarState(isMobile: boolean, docked: boolean): PhoneSidebarState {
+  // The list is the phone's home: a cold start there opens on it, not into it.
+  const [drawerOpen, setDrawerOpen] = useState(() => isMobile && startsOnHome());
   const [dockedRail, setDockedRail] = useState(false);
   const setCollapsed = useCallback(
     (next: boolean): void => {
@@ -191,12 +197,8 @@ function usePhoneSidebarState(docked: boolean): PhoneSidebarState {
     },
     [docked],
   );
-  const closeDrawer = useCallback((): void => setDrawerOpen(false), []);
   const collapsed = docked ? dockedRail : !drawerOpen;
-  return useMemo(
-    () => ({ collapsed, setCollapsed, closeDrawer }),
-    [closeDrawer, collapsed, setCollapsed],
-  );
+  return useMemo(() => ({ collapsed, setCollapsed, setDrawerOpen }), [collapsed, setCollapsed]);
 }
 
 /**

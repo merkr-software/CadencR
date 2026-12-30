@@ -1,0 +1,152 @@
+/*
+ * The glow on the "Thinking" label while reasoning streams in: over 1.6 s the
+ * text goes from 70% to full opacity and back while its shadow grows from none
+ * to 8px of `currentColor` (so it takes the thinking accent).
+ *
+ * Animating `text-shadow` would repaint the label on the main thread at every
+ * frame of a turn. Only opacities move here, which composite: `ThinkingLabel`
+ * lays four copies of the shadow under the text, at 1.2, 2.5, 4.8 and 8px, and
+ * each one fades into the next as the blur would grow. Between two of them the
+ * drawing stays within 2% of the true blur; a single 8px copy is 10% off.
+ */
+.thinking-glow {
+  position: relative;
+  animation: thinking-glow 1.6s ease-in-out infinite;
+  will-change: opacity;
+}
+@keyframes thinking-glow {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.thinking-halo {
+  position: absolute;
+  inset: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.thinking-halo::before,
+.thinking-halo::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: attr(data-text);
+  /* Leaves the shadow alone, still in `currentColor`. */
+  -webkit-text-fill-color: transparent;
+  /* Two copies in a crossfade add up; one over the other would be paler. */
+  mix-blend-mode: plus-lighter;
+  /* No halo when motion is off. */
+  opacity: 0;
+  will-change: opacity;
+}
+.thinking-halo:nth-of-type(1)::before {
+  text-shadow: 0 0 1.2px currentColor;
+  animation: thinking-halo-1 1.6s linear infinite;
+}
+.thinking-halo:nth-of-type(1)::after {
+  text-shadow: 0 0 2.5px currentColor;
+  animation: thinking-halo-2 1.6s linear infinite;
+}
+.thinking-halo:nth-of-type(2)::before {
+  text-shadow: 0 0 4.8px currentColor;
+  animation: thinking-halo-3 1.6s linear infinite;
+}
+.thinking-halo:nth-of-type(2)::after {
+  text-shadow: 0 0 8px currentColor;
+  animation: thinking-halo-4 1.6s linear infinite;
+}
+
+/*
+ * Each easing is the part of the text's `ease-in-out` between two keyframes, so
+ * a copy's opacity follows the blur the text is at. Written out: a keyframe's
+ * easing takes no `var()`.
+ */
+@keyframes thinking-halo-1 {
+  0% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.382, 0, 0.706, 0.398);
+  }
+  13.45% {
+    opacity: 0.15;
+    animation-timing-function: cubic-bezier(0.349, 0.291, 0.679, 0.632);
+  }
+  19.39%,
+  80.61% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.321, 0.368, 0.651, 0.709);
+  }
+  86.55% {
+    opacity: 0.15;
+    animation-timing-function: cubic-bezier(0.294, 0.602, 0.618, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes thinking-halo-2 {
+  0%,
+  13.45% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.349, 0.291, 0.679, 0.632);
+  }
+  19.39% {
+    opacity: 0.3125;
+    animation-timing-function: cubic-bezier(0.341, 0.317, 0.666, 0.667);
+  }
+  27.93%,
+  72.07% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.334, 0.333, 0.659, 0.683);
+  }
+  80.61% {
+    opacity: 0.3125;
+    animation-timing-function: cubic-bezier(0.321, 0.368, 0.651, 0.709);
+  }
+  86.55%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes thinking-halo-3 {
+  0%,
+  19.39% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.341, 0.317, 0.666, 0.667);
+  }
+  27.93% {
+    opacity: 0.6;
+    animation-timing-function: cubic-bezier(0.287, 0.531, 0.588, 1);
+  }
+  50% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.412, 0, 0.713, 0.469);
+  }
+  72.07% {
+    opacity: 0.6;
+    animation-timing-function: cubic-bezier(0.334, 0.333, 0.659, 0.683);
+  }
+  80.61%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes thinking-halo-4 {
+  0%,
+  27.93% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.287, 0.531, 0.588, 1);
+  }
+  50% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.412, 0, 0.713, 0.469);
+  }
+  72.07%,
+  100% {
+    opacity: 0;
+  }
+}

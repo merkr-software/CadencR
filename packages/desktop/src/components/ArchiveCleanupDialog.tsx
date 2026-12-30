@@ -16,6 +16,7 @@ import {
   useGetArchiveCleanup,
   useRetryArchiveCleanup,
   type ArchiveCleanupStatus,
+  type CleanupReport,
   type RetryArchiveCleanupRequest,
   type StepOutcome,
 } from "@/api/generated";
@@ -33,6 +34,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import {
   DESTROY_SCRIPT_FAILED,
   DIRTY_WORKTREE,
+  EXTERNAL_WORKTREE,
   cleanupStepLabel,
   describeStep,
   reportedSteps,
@@ -51,7 +53,34 @@ type ForceAction = {
   confirm: { title: string; description: string } | null;
 };
 
-function forceActions(t: UiTranslator): Record<ForcedStep, ForceAction> {
+function removeExternalWorktree(t: UiTranslator): ForceAction {
+  return {
+    action: t("conversation.archiveCleanupDialog.removeWorktreeAnyway", "Remove worktree anyway"),
+    request: { force_remove_worktree: true },
+    confirm: {
+      title: t(
+        "conversation.archiveCleanupDialog.removeAWorktreeCreatedOutsideCadencr",
+        "Remove a worktree created outside Cadencr?",
+      ),
+      description: t(
+        "conversation.archiveCleanupDialog.cadencrDidNotCreateThisWorktree",
+        "Cadencr did not create this worktree. Removing it deletes its folder and permanently loses any uncommitted or untracked changes in it.",
+      ),
+    },
+  };
+}
+
+function forceActions(
+  t: UiTranslator,
+  cleanup: CleanupReport | undefined,
+): Record<ForcedStep, ForceAction> {
+  const actions = stepForceActions(t);
+  return cleanup?.worktree?.reason === EXTERNAL_WORKTREE
+    ? { ...actions, worktree: removeExternalWorktree(t) }
+    : actions;
+}
+
+function stepForceActions(t: UiTranslator): Record<ForcedStep, ForceAction> {
   return {
     // Past the project's failed destroy commands, not past local changes: the
     // step's card says what is left behind, so the button acts at once.
@@ -120,7 +149,7 @@ export function ArchiveCleanupDialog(): ReactElement {
     },
   });
   const status = query.data;
-  const actions = forceActions(t);
+  const actions = forceActions(t, status?.cleanup);
   const confirm = confirming ? actions[confirming].confirm : null;
   const busy = retry.isPending || status?.running === true;
   const run = (request: RetryArchiveCleanupRequest): Promise<void> =>
@@ -319,7 +348,7 @@ function CleanupActions(props: {
   onForce: (step: ForcedStep) => void;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const actions = forceActions(t);
+  const actions = forceActions(t, props.status.cleanup);
   const blocked = FORCED_STEPS.filter((name) =>
     isForceable(name, props.status.cleanup[name] ?? undefined),
   );
@@ -348,14 +377,14 @@ function CleanupActions(props: {
 
 /** What each step's force goes past: the destroy commands' own failure
  * (not a removal already under way, nor an unreadable setting, which Resume
- * retries), the worktree's local changes, the branch's unmerged commits. */
+ * retries), the worktree's local changes or its being the user's own, the branch's unmerged commits. */
 function isForceable(name: ForcedStep, step: StepOutcome | undefined): boolean {
   if (step?.status !== "blocked") return false;
   switch (name) {
     case "destroy_commands":
       return step.reason === DESTROY_SCRIPT_FAILED;
     case "worktree":
-      return step.reason === DIRTY_WORKTREE;
+      return step.reason === DIRTY_WORKTREE || step.reason === EXTERNAL_WORKTREE;
     case "branch":
       return true;
   }

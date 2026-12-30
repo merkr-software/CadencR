@@ -7,6 +7,7 @@ import { useCreateProject, getListProjectsQueryKey, type Project } from "@/api/g
 import { Button } from "@/components/ui/button";
 import { projectNameFromPath } from "@/hooks/useAddProjectAtPath";
 import { desktopBridge } from "@/lib/desktop-bridge";
+import { FoundConversations } from "@/components/import/FoundConversations";
 import { NewProjectOnboardingDialog } from "@/components/NewProjectOnboardingDialog";
 import { useNewProjectOnboarding } from "@/lib/project-onboarding";
 import { OnboardingFooter } from "../OnboardingFooter";
@@ -86,6 +87,11 @@ export function ChooseWorkspaceStep({
         onPickFolder={pickFolder}
       />
 
+      {/* Keyed: another folder has its own conversations, all ticked again. */}
+      {createdProject ? (
+        <FoundConversations key={createdProject.id} projectId={createdProject.id} />
+      ) : null}
+
       <OnboardingFooter
         primaryLabel={t("common.continue", "Continue")}
         primaryDisabled={primaryDisabled}
@@ -99,6 +105,7 @@ export function ChooseWorkspaceStep({
           projectId={onboardingProject.id}
           projectName={onboardingProject.name}
           open={true}
+          offersImport={false}
           onOpenChange={(open) => {
             if (!open) closeOnboarding();
           }}

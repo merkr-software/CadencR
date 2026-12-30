@@ -19,7 +19,7 @@ function boxed<T extends HTMLElement>(element: T, box: Partial<DOMRect>): T {
 
 /** aside[data-app-sidebar] > footer > settings row, each with a mutable box. */
 function sidebar() {
-  const sidebarBox = { width: 260 };
+  const sidebarBox = { left: 0, width: 260 };
   const footerBox = { top: 750 };
   const rowBox = { left: 13, width: 234 };
   const aside = boxed(document.createElement("aside"), sidebarBox);
@@ -81,6 +81,20 @@ describe("useToastAnchor", () => {
 
     aside.dispatchEvent(Object.assign(new Event("transitionend"), { propertyName: "transform" }));
     expect(anchor()?.left).toBe(21);
+  });
+
+  it("waits for the phone's drawer to finish sliding in", () => {
+    const { ref, aside, sidebarBox } = sidebar();
+    const drawer = document.createElement("div");
+    drawer.setAttribute("data-drawer-panel", "");
+    drawer.appendChild(aside);
+    sidebarBox.left = -390;
+    renderHook(() => useToastAnchor(ref, true));
+    expect(anchor()).toBeNull();
+
+    sidebarBox.left = 0;
+    drawer.dispatchEvent(Object.assign(new Event("transitionend"), { propertyName: "translate" }));
+    expect(anchor()?.left).toBe(13);
   });
 
   it("clears the anchor once disabled", () => {

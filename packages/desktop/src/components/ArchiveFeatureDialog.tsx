@@ -34,6 +34,10 @@ interface ArchiveFeatureDialogProps {
   hasResidualWorktreeDirectory: boolean;
   showWorktreeRemoval: boolean;
   showBranchRemoval: boolean;
+  /** The user made the worktree outside Cadencr: removing it warns them. */
+  externalWorktree?: boolean;
+  /** The other active conversations in the worktree: it stays while one does. */
+  worktreeSharedWith?: readonly number[];
   onOpenChange: (open: boolean) => void;
   onArchive: (featureId: number, options: ArchiveFeatureOptions) => void;
 }
@@ -46,11 +50,18 @@ export function ArchiveFeatureDialog({
   hasResidualWorktreeDirectory,
   showWorktreeRemoval,
   showBranchRemoval,
+  externalWorktree = false,
+  worktreeSharedWith,
   onOpenChange,
   onArchive,
 }: ArchiveFeatureDialogProps): ReactElement {
   const confirmationLock = useConfirmSubmissionLock(open);
   const killState = useKillTerminalsState(open, feature);
+  const relativeState = useArchiveRelativeOptions({
+    open,
+    featureId: feature?.id,
+    disabled: confirmationLock.isConfirming,
+  });
   const cleanupState = useArchiveCleanupState({
     open,
     feature,
@@ -59,13 +70,11 @@ export function ArchiveFeatureDialog({
     hasResidualWorktreeDirectory,
     showWorktreeRemoval,
     showBranchRemoval,
+    externalWorktree,
+    // Those archived along no longer need it.
+    worktreeInUse: (worktreeSharedWith ?? []).some((id) => !relativeState.selectedIds.includes(id)),
   });
   const runsDestroyCommands = useProjectRunsDestroyCommands(projectId, open && showWorktreeRemoval);
-  const relativeState = useArchiveRelativeOptions({
-    open,
-    featureId: feature?.id,
-    disabled: confirmationLock.isConfirming,
-  });
   const submission = useArchiveSubmission({
     feature,
     onArchive,

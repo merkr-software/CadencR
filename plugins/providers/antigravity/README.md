@@ -40,6 +40,8 @@ can run account and version checks automatically.
   `agy conversations clean --yes <id>`. Cleanup only concerns saved history.
   Continuing an existing session can also start the CLI. After **Send**,
   **Stop** during startup can interrupt the turn after prompt delivery.
+- **Importing conversations** does not start `agy`. The connector reads its
+  saved history, see [Conversation import](#conversation-import).
 - **Check for updates** and **Update** are explicit actions. The connector
   opts out of periodic version checks.
 
@@ -72,6 +74,7 @@ background reply status.
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Model picker                  | Choose **Load models…** to run `agy models` for the signed-in account.                                                                                                                                    |
 | Thinking level and mode       | The cold catalog groups models with multiple thinking levels and reports the levels for each model. The live ACP session confirms the available choices. Some modes depend on account or sandbox support. |
+| Access mode                   | Connector-owned **Access** control (**Default**, **Auto Review**, **Full Access**) with hard guardrails that applies immediately without restarting `agy acp`.                                           |
 | Questions                     | CadencR displays interactive questions as single-choice prompts. If Antigravity prints a numbered question in the chat, send the chosen number as a follow-up message.                                    |
 | Permissions                   | CadencR shows the scope warning supplied by Antigravity for persistent grants.                                                                                                                            |
 | Context usage                 | CadencR displays context usage when Antigravity reports it through ACP.                                                                                                                                   |
@@ -84,9 +87,10 @@ background reply status.
 | Slash commands and compaction | The composer lists ACP prompt commands and invocable skills before the first message. During a session it follows the CLI’s live catalog.                                                                 |
 | Workspace instructions        | The connector declares `AGENTS.md`, `GEMINI.md`, and Antigravity configuration under `.agents/` for CadencR worktrees.                                                                                    |
 
-If `agy` exits or sends an unreadable frame, the connector answers every request
-still waiting on it with a JSON-RPC error (`-32603`: `Antigravity CLI exited`,
-or `Antigravity CLI connection failed` for an unreadable frame) before it
+If `agy` exits, sends an unreadable frame, or closes a pipe asynchronously, the
+connector monitors both writer pipes and answers every request still waiting on
+it with a JSON-RPC error (`-32603`: `Antigravity CLI exited`, or `Antigravity
+CLI connection failed`) within a bounded 1-second shutdown window before it
 stops, so a prompt in flight fails instead of hanging.
 
 Child journals and prompt receipts are read only while a child or a receipt is
@@ -148,6 +152,130 @@ The `agy 1.5.14` ACP evaluator can classify even a read-only MCP call as
 from its own attached servers. A warning on the one-time grant goes through
 Antigravity’s permission flow. Native policy also applies to `browser_evaluate`,
 `browser_open_external_url`, `project_respond_gate`, and external MCP servers. See [Antigravity CLI permissions](https://antigravity.google/docs/permissions#antigravity-cli).
+
+### Access mode and guardrails
+
+The connector exposes a synthetic **Access** control (`Default`, `Auto Review`,
+`Full Access`) without ever passing permission-bypass flags (`--dangerously-skip-permissions`,
+`--yolo`, `-y`, or `yolo`/`bypassPermissions` on `--approval-mode` / `--permission-mode`)
+to `agy acp` — custom provider arguments attempting to supply those flags are
+rejected before spawning `agy` so Antigravity's terminal sandbox stays available
+and escalated permission requests remain subject to connector guardrails. The
+control switches immediately without restarting the session:
+
+- **Default** delegates every permission decision to Antigravity's native policy
+  (plus CadencR's verified attached-MCP approval in Auto mode).
+- **Auto Review** auto-approves routine escalated commands (such as `gh`, `git`,
+  build/test tools, read-only introspection such as `command -v`), workspace/`/tmp`
+  file edits, and verified session-attached external MCP tools, while forwarding
+  CadencR's own MCP servers through CadencR's host trust policy. It asks before:
+  - git commands that lose work (`push --force`/`+ref`/`--delete`, `reset --hard`,
+    `clean -f`, `checkout -- <file>`, `restore`, `branch -D`, `stash drop`, etc.)
+    or that act on another repository;
+  - writes, moves and deletions outside the workspace/`/tmp`, and tools other
+    than read-only ones that run or point there;
+  - reads of credentials (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.netrc`,
+    `~/.cadencr/database`, external `.env*`), including through a glob, a
+    variable or a recursive read of a parent folder;
+  - `eval`, `ssh`, `tmux`, `crontab`, `launchctl` and system settings;
+  - commands the guardrails do not know, and deleting the workspace itself or
+    its `.git`;
+  - unattached or unresolved MCP servers, Antigravity security-warned prompts,
+    and Plan-mode mutations.
+- **Full Access** auto-approves escalated commands, file edits, and canonical
+  MCP tools while keeping the hard guardrails active.
+
+Both modes ask when a command cannot be judged from its text:
+
+- unknown or conflicting tool schemas, missing command/file arguments, unclosed
+  quotes, excessive nesting;
+- a command name, script file, deletion or write target that only the shell
+  will know (`$TOOL`, `$(…)`, a glob outside the workspace/`/tmp`);
+- downloaded, decoded or otherwise opaque code given to a shell or a script
+  runner (`curl … | sh`, `bash <(…)`, `sh -c "$(…)"`), a file downloaded then
+  run by the same command, and `| xargs rm` on names that are not a listing of
+  the workspace;
+- a credential read and sent by the same command
+  (`cat ~/.ssh/id_rsa | curl -d @- …`);
+- changes under `/usr/local`, `/opt` and `/Applications`;
+- inline code (`python -c`, `node -e`, `perl -e`, heredocs) that starts
+  processes, evaluates built code, or changes files this scan does not follow;
+- options, settings and variables that name a program (`git -c core.pager=…`,
+  `tar --to-command`, `GIT_SSH_COMMAND`, `LD_PRELOAD`), and launchers such as
+  `parallel`, `script` or `busybox`.
+
+Across both **Auto Review** and **Full Access**, hard guardrails automatically
+deny (`reject_once` only when uniquely identified, falling back to `cancelled` —
+never `reject_always`, with explicit feedback) privilege escalation (`sudo`,
+`su`, `doas`, `pkexec`, `pfexec`, `run0`, `dzdo`, `gsudo`, `sudoedit`,
+`osascript … administrator privileges`, including through wrappers, `env -S`,
+control flow, substitutions, pipes, herestrings/heredocs, or inline scripts),
+deleting or modifying the user's home directory, filesystem root, critical OS
+paths, sensitive credential folders/files, or CadencR's production database
+(`~/.cadencr/database` / `$XDG_DATA_HOME/cadencr/database`, resolving symlinks
+before `..` so symlinked ancestors and descendants cannot bypass checks, via
+file tools, redirects, inline scripts, `rm`, `mv`, `cp`, `install`, `tee`,
+`truncate`, `sqlite3`, `dd`, `sed -i`, `find`, `rsync`, `git clean -f`, or
+recursive `chmod`/`chown`), as well as disk wipes, system power commands, and
+fork bombs. Interactive questions and plan approvals (`AskUserQuestion`,
+`ExitPlanMode`, `ask_question`, `request_user_input`, `exit_plan_mode`,
+`present_plan`, `enter_plan_mode`, `notify_user`, and `interaction_*` calls)
+always remain interactive.
+
+What the guardrails do not understand is asked about, never approved: an
+unknown option of `env` or `xargs`, an unusual shell construct, a command too
+long to judge within a second.
+
+The guardrails read the command, not what it runs. A script file, a `make`
+target or a package script is approved without its content being inspected, so
+in **Full Access** an agent can write a script and run it. They reduce
+accidents and obvious abuse; Antigravity's sandbox and your review remain the
+protection against hostile code.
+
+Guardrails apply to every `session/request_permission` request emitted by
+`agy acp`. In Antigravity's native **Auto** mode, Antigravity's own classifier
+evaluates `BypassSandbox` commands first and can execute commands it considers
+safe without sending a permission request over ACP; pairing **Auto Review** or
+**Full Access** with native **Default** or **Accept edits** routes every
+command through the connector's local guardrails instead.
+
+When the connector launches inside a linked Git worktree, a separated gitdir or
+submodule with a reciprocal `core.worktree` entry, or a subdirectory of a Git
+repository whose `.git` metadata lives outside the launch `cwd`, it validates
+the Git metadata structure (including the reciprocal worktree pointer) and
+passes `--add-dir <dir>` for the enclosing common Git directory to `agy acp` so
+Git operations work inside Antigravity's sandbox without needing sandbox bypass
+approvals. Incomplete or unrelated Git-shaped directories, `/`, top-level OS
+roots, `$HOME`, and ancestors of `$HOME` are never added. The whole common Git directory becomes
+writable in the sandbox, including its `hooks/` and `config`, which Git runs or
+reads for every worktree of the repository.
+
+## Conversation import
+
+A CadencR version that imports conversations from provider plugins can offer
+those `agy` saved for a project. The connector reads them from
+`~/.gemini/antigravity-cli`, without starting `agy` or sending a prompt:
+
+| Command                                          | Reads                                                                                               |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `conversations list --cwd <path>...`             | `conversation_summaries.db`, plus the first and last records of each transcript for dates and model |
+| `conversations read --cwd <path> --session <id>` | `brain/<id>/.system_generated/logs/transcript_full.jsonl`                                           |
+
+Both also take `--format cadencr-conversations-v1`. The database is opened
+read-only and can be read while `agy` runs.
+
+- The list follows `session/list` of `agy acp`: conversations whose first
+  workspace is that folder, not one inside it, without subagents, empty conversations and
+  `agy -p` runs.
+- A conversation whose transcript is missing or unreadable is skipped, and
+  the reason is written to the connector's diagnostics.
+- Prompts are shown without the context `agy` adds to them, and tools have the
+  names and inputs of a live session. A call without a saved result stays a
+  call. Images and system notices are not imported.
+- The listed ID reopens the conversation in CadencR and with
+  `agy --conversation <session-id>`.
+
+The format was checked with `agy` `1.6.5`.
 
 ## Build and test
 

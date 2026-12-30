@@ -29,8 +29,23 @@ const HOST_INTEGRATION_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Debug)]
 pub struct HostIntegrationCache {
     provider_id: String,
-    loaded: RwLock<Option<Arc<HostIntegration>>>,
+    loaded: RwLock<Option<Loaded>>,
     load: tokio::sync::Mutex<()>,
+}
+
+#[derive(Debug, Clone)]
+struct Loaded {
+    integration: Arc<HostIntegration>,
+    /// The command ran and its answer is unknown: unlike a package without
+    /// the command, this one may declare something.
+    failure: Option<String>,
+}
+
+/// Why a package has no integration.
+enum Undeclared {
+    Quarantined,
+    NoCommand(String),
+    Failed(String),
 }
 
 impl HostIntegrationCache {
@@ -44,10 +59,8 @@ impl HostIntegrationCache {
 
     /// The integration as last loaded; empty until the first load finished.
     pub fn current(&self) -> Arc<HostIntegration> {
-        self.loaded
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone()
+        self.loaded_value()
+            .map(|loaded| loaded.integration)
             .unwrap_or_default()
     }
 
@@ -55,23 +68,40 @@ impl HostIntegrationCache {
     /// installation has nothing to run and declares nothing.
     pub async fn ensure_loaded(&self, installation: &HostInstallation) -> Arc<HostIntegration> {
         if let Some(loaded) = self.loaded_value() {
-            return loaded;
+            return loaded.integration;
         }
         let _load = self.load.lock().await;
         if let Some(loaded) = self.loaded_value() {
-            return loaded;
+            return loaded.integration;
         }
-        let (integration, diagnostic) = match installation.launchable() {
+        let declared = match installation.launchable() {
             Ok(executable) => discover(executable).await,
-            Err(_) => (HostIntegration::default(), None),
+            Err(_) => Err(Undeclared::Quarantined),
+        };
+        let (integration, diagnostic, failure) = match declared {
+            Ok(integration) => (integration, None, None),
+            Err(Undeclared::Quarantined) => (HostIntegration::default(), None, None),
+            Err(Undeclared::NoCommand(reason)) => (HostIntegration::default(), Some(reason), None),
+            Err(Undeclared::Failed(reason)) => {
+                let failure = reason.clone();
+                (HostIntegration::default(), Some(reason), Some(failure))
+            }
         };
         record_diagnostic(&self.provider_id, diagnostic);
         let integration = Arc::new(integration);
         *self
             .loaded
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(integration.clone());
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Loaded {
+            integration: integration.clone(),
+            failure,
+        });
         integration
+    }
+
+    /// Why the declaration of a package that has the command is unknown.
+    pub fn failure(&self) -> Option<String> {
+        self.loaded_value()?.failure
     }
 
     /// Forget the cached declaration, e.g. after the connector updated itself.
@@ -82,7 +112,7 @@ impl HostIntegrationCache {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     }
 
-    fn loaded_value(&self) -> Option<Arc<HostIntegration>> {
+    fn loaded_value(&self) -> Option<Loaded> {
         self.loaded
             .read()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -92,44 +122,32 @@ impl HostIntegrationCache {
 
 async fn discover(
     executable: &super::installation::LocalExecutable,
-) -> (HostIntegration, Option<String>) {
+) -> Result<HostIntegration, Undeclared> {
     let args = [
         OsString::from("host-integration"),
         OsString::from("--format"),
         OsString::from(HOST_INTEGRATION_FORMAT),
     ];
     let cwd = dirs::home_dir().unwrap_or_else(std::env::temp_dir);
-    let output =
-        match run_provider_subcommand(executable, &args, &cwd, HOST_INTEGRATION_TIMEOUT).await {
-            Ok(output) => output,
-            Err(error) => {
-                return (
-                    HostIntegration::default(),
-                    Some(format!("provider `host-integration` command {error}")),
-                )
-            }
-        };
+    let output = run_provider_subcommand(executable, &args, &cwd, HOST_INTEGRATION_TIMEOUT)
+        .await
+        .map_err(|error| {
+            Undeclared::Failed(format!("provider `host-integration` command {error}"))
+        })?;
     if !output.status.success() {
         // Stderr can contain credentials; only its size is reported.
-        return (
-            HostIntegration::default(),
-            Some(format!(
-                "provider has no `host-integration` command (exited with {}, {} diagnostic \
-                 bytes); using default host integration",
-                output.status,
-                output.stderr.len()
-            )),
-        );
+        return Err(Undeclared::NoCommand(format!(
+            "provider has no `host-integration` command (exited with {}, {} diagnostic \
+             bytes); using default host integration",
+            output.status,
+            output.stderr.len()
+        )));
     }
-    match parse_host_integration(&output.stdout) {
-        Ok(integration) => (integration, None),
-        Err(reason) => (
-            HostIntegration::default(),
-            Some(format!(
-                "provider `host-integration` output was rejected: {reason}"
-            )),
-        ),
-    }
+    parse_host_integration(&output.stdout).map_err(|reason| {
+        Undeclared::Failed(format!(
+            "provider `host-integration` output was rejected: {reason}"
+        ))
+    })
 }
 
 fn diagnostics() -> &'static Mutex<HashMap<String, String>> {
@@ -228,6 +246,7 @@ mod tests {
         assert!(loaded.compact_command.is_none());
         assert!(host_integration_diagnostic("hi-invalid")
             .is_some_and(|message| message.contains("rejected")));
+        assert!(cache.failure().is_some());
 
         let older = tempfile::tempdir().unwrap();
         let exits = script(older.path(), "exit 2");
@@ -236,5 +255,6 @@ mod tests {
         assert_eq!(*loaded, super::HostIntegration::default());
         assert!(host_integration_diagnostic("hi-older")
             .is_some_and(|message| message.contains("no `host-integration` command")));
+        assert!(cache.failure().is_none(), "an older package did answer");
     }
 }

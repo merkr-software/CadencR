@@ -5,7 +5,7 @@
       "id": "github-issues",
       "name": "GitHub",
       "description": "Read, review and merge the pull requests of your projects, answer their issues, and have agents work on both.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "repository": "https://github.com/merkr-software/CadencR",
       "license": "Apache-2.0",
       "api_version": 1,

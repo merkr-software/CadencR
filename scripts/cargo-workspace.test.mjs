@@ -9,6 +9,7 @@ import {
   SERVICE_LAYERS,
   workspaceMembers,
 } from "./cargo-workspace.mjs";
+import { appVersionFiles } from "./release-versions.mjs";
 import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 import { collectPathDependencies } from "./service-dev-watch.mjs";
 
@@ -225,9 +226,7 @@ test("the façade links the ACP engine independently of host and adapters", () =
 test("ACP crates, adapters and transport SDKs follow the service release version", () => {
   // The provider plugin SDK has its own release train.
   const transports = sdk.filter(({ name }) => name !== "cadencr-provider-sdk");
-  const release = readFileSync(new URL("./release.sh", import.meta.url), "utf8")
-    .split(/^FILES$/m)[0]
-    .split("\n");
+  const release = appVersionFiles();
   const manifests = [...shared, ...adapters, ...transports].map(({ manifest }) => manifest);
   const serviceVersion = packages.get("cadencr-service").version;
   for (const manifest of manifests) {

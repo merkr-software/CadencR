@@ -32,6 +32,7 @@ describe("MobileDrawer", () => {
     const panel = screen.getByTestId("body").parentElement as HTMLElement;
     const backdrop = screen.getByRole("button", { name: "Close menu" });
     expect(panel.className).toContain("translate-x-0");
+    expect(panel).not.toHaveAttribute("inert");
     expect(backdrop.className).toContain("opacity-100");
 
     rerender(
@@ -41,7 +42,26 @@ describe("MobileDrawer", () => {
     );
 
     expect(panel.className).toContain("-translate-x-full");
+    expect(panel).toHaveAttribute("inert");
     expect(backdrop.className).toContain("pointer-events-none");
+  });
+
+  it("covers the phone as a page, or leaves part of it as a panel", () => {
+    const body = <div data-testid="body">drawer body</div>;
+    const { rerender } = render(
+      <MobileDrawer collapsed={false} size="full" onClose={vi.fn()} closeLabel="Close menu">
+        {body}
+      </MobileDrawer>,
+    );
+    const panel = screen.getByTestId("body").parentElement as HTMLElement;
+    expect(panel).toHaveClass("w-full");
+
+    rerender(
+      <MobileDrawer collapsed={false} onClose={vi.fn()} closeLabel="Close menu">
+        {body}
+      </MobileDrawer>,
+    );
+    expect(panel).toHaveClass("w-[85vw]");
   });
 
   describe("swipe gestures", () => {

@@ -133,8 +133,24 @@
   animation-name: guide-grow-at-12;
 }
 
-/* The kill switch in theme.css only shortens durations: a loop would
- * then flicker on arbitrary frames. */
+/*
+ * Chromium composites a transform inside an SVG only at a zoom of 1, and a
+ * Retina screen counts as a zoom of 2: every moving group would be redrawn by
+ * the main thread at each frame. Undone here for the groups alone, whose user
+ * units ignore it: same drawing, moved by the compositor. At another app zoom
+ * the loops play as before, on the main thread. Only for the app itself, which
+ * the corner property stands for: other engines apply `zoom` their own way.
+ */
+@supports (-electron-corner-smoothing: 60%) {
+  @media (resolution: 2dppx) {
+    .guide-illu--animated > * {
+      zoom: 0.5;
+    }
+  }
+}
+
+/* The kill switch in theme.css plays a loop once, in no time: its first frame,
+ * often an empty scene, could still show. */
 html[data-animations="off"] .guide-illu * {
   animation: none !important;
 }

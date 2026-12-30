@@ -81,6 +81,16 @@ RELEASE_NOTES = {
         "rely on live ACP plan updates in CadencR 0.18.0, rebuild todo state on session/load, "
         "and refresh Rust dependencies to clear transitive advisories."
     ),
+    ("cursor", "0.1.7"): (
+        "Import the conversations saved by the Cursor CLI and continue them in CadencR 0.18.1 or later, "
+        "without changing Cursor's files. Conversations of the Cursor editor are not covered. "
+        "Keep the text and status of todo items when Cursor sends a partial update."
+    ),
+    ("cursor", "0.1.8"): (
+        "Work with recent Cursor CLI versions, which refuse a session in a folder that is not trusted: "
+        "the connector could not be installed, and conversations failed in Default and Auto Review. "
+        "The folder of a conversation is now trusted when it starts, and Cursor remembers it."
+    ),
     ("antigravity", "0.1.1"): (
         "Allow empty Antigravity plugins directories, disabled plugin entries, and local file:// folder project resources "
         "during MCP inventory verification so Auto-mode one-time approval for attached CadencR MCP tools succeeds cleanly. "
@@ -106,6 +116,13 @@ RELEASE_NOTES = {
         "map agy 1.5.16+ update_steps calls to the CadencR todo list (excluding subagents), "
         "report account plan limits via agy usage --json on agy 1.5.22+ for CadencR 0.18.0, "
         "and refresh Rust dependencies to clear transitive advisories."
+    ),
+    ("antigravity", "0.1.6"): (
+        "Add an Access control (Default, Auto Review, Full Access) that applies without restarting agy, "
+        "with guardrails that refuse privilege escalation and destructive system commands, "
+        "and ask before what they cannot judge. "
+        "Let Git work inside linked worktrees without extra approvals. "
+        "Import the conversations saved by agy and continue them in CadencR 0.18.1 or later."
     ),
 }
 

@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-pub(crate) use self::tracker::ReceiptTracker;
+pub(crate) use self::tracker::{extract_user_request_text, ReceiptTracker};
 use super::{request_id, session_update, validated_session_id};
 use crate::events::subagents::parent_transcript;
 
@@ -402,7 +402,6 @@ mod tests {
     use std::io::Write;
     use std::time::Duration;
 
-    use super::tracker::extract_user_request_text;
     use super::*;
 
     const SESSION: &str = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";

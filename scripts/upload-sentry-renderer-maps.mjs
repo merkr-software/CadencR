@@ -1,5 +1,7 @@
-import { readFile, readdir } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { mkdtemp, readFile, readdir, rename, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -86,10 +88,10 @@ async function rendererFiles(assetDir) {
 
 /** Upload existing build bytes only; never inject, rebuild, delete or rewrite artifacts. */
 export async function uploadSentryRendererMaps({
-  rendererDir = "packages/desktop/out/renderer",
+  rendererDir,
   env = process.env,
   request = fetch,
-} = {}) {
+}) {
   if (!env.SENTRY_AUTH_TOKEN) return { skipped: true };
   for (const key of ["SENTRY_ORG", "SENTRY_PROJECT", "SENTRY_URL"]) {
     if (!env[key]) throw new Error(`${key} is required when SENTRY_AUTH_TOKEN is set`);
@@ -164,13 +166,34 @@ export async function uploadSentryRendererMaps({
   };
 }
 
+/**
+ * The same upload, from the archive the release publishes beside the app
+ * (packages/desktop/scripts/archive-renderer-diagnostics.mjs): it holds the exact
+ * bundles and maps, so the upload needs no build and can be redone at any time.
+ */
+export async function uploadDiagnosticsArchive(archive, options = {}) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "cadencr-sentry-upload-"));
+  try {
+    execFileSync("tar", ["-xzf", path.resolve(archive), "-C", directory]);
+    const rendererDir = path.join(directory, "renderer");
+    // The manifest starts with every field of the build's own build-info.json.
+    await rename(path.join(directory, "manifest.json"), path.join(rendererDir, "build-info.json"));
+    return await uploadSentryRendererMaps({ ...options, rendererDir });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  uploadSentryRendererMaps()
-    .then((result) => {
-      console.log(result.skipped ? "Sentry source-map upload disabled" : JSON.stringify(result));
-    })
-    .catch((error) => {
-      console.error(error instanceof Error ? error.message : "Sentry source-map upload failed");
-      process.exitCode = 1;
-    });
+  try {
+    const [archive, ...rest] = process.argv.slice(2);
+    if (!archive || rest.length > 0) {
+      throw new Error("usage: upload-sentry-renderer-maps.mjs <renderer diagnostics archive>");
+    }
+    const result = await uploadDiagnosticsArchive(archive);
+    console.log(result.skipped ? "Sentry source-map upload disabled" : JSON.stringify(result));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "Sentry source-map upload failed");
+    process.exitCode = 1;
+  }
 }

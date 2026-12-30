@@ -3,21 +3,23 @@
 
 use super::journal::PlannedStep;
 use super::{StepName, StepOutcome, StepStatus};
-use crate::workflow::worktree_lifecycle::{RemovalConsent, DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE};
+use crate::workflow::worktree_lifecycle::{
+    RemovalConsent, DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE, EXTERNAL_WORKTREE,
+};
 
 pub(super) const WAITING_FOR_WORKTREE: &str = "waiting for the worktree removal";
 const WAITING_FOR_DESTROY_COMMANDS: &str = "waiting for the destroy commands";
-/// The destroy commands wait while the worktree's changes are not confirmed
-/// lost: they run only for a removal that will happen.
-pub(super) const WAITING_FOR_DISCARD: &str =
-    "waiting for you to confirm discarding the worktree's changes";
+/// The destroy commands wait while the worktree's removal is not confirmed:
+/// they run only for a removal that will happen.
+pub(super) const WAITING_FOR_CONFIRMATION: &str =
+    "waiting for you to confirm removing the worktree";
 
 pub(super) enum Waiting {
     No,
     On(&'static str),
-    /// A worktree refused for its changes keeps saying so while the destroy
-    /// commands wait for that confirmation (and only then: a refusal the
-    /// user has since made moot by committing gives way).
+    /// A worktree refused for want of a consent keeps saying so while the
+    /// destroy commands wait for that confirmation (and only then: a refusal
+    /// the user has since made moot by committing gives way).
     KeepsItsBlock,
 }
 
@@ -35,12 +37,12 @@ pub(super) fn waiting_on(planned: &[PlannedStep], step: StepName) -> Waiting {
         StepName::Worktree if unsettled(StepName::DestroyCommands) => {
             let step = |name| position(planned, name).map(|index| &planned[index]);
             let refused = step(StepName::Worktree)
-                .is_some_and(|worktree| !worktree.force && is_dirty_refusal(&worktree.outcome));
-            let waiting_for_discard = step(StepName::DestroyCommands).is_some_and(|destroy| {
+                .is_some_and(|worktree| !worktree.force && is_unconfirmed(&worktree.outcome));
+            let waiting_for_confirmation = step(StepName::DestroyCommands).is_some_and(|destroy| {
                 destroy.outcome.status == StepStatus::Pending
-                    && destroy.outcome.reason.as_deref() == Some(WAITING_FOR_DISCARD)
+                    && destroy.outcome.reason.as_deref() == Some(WAITING_FOR_CONFIRMATION)
             });
-            if refused && waiting_for_discard {
+            if refused && waiting_for_confirmation {
                 Waiting::KeepsItsBlock
             } else {
                 Waiting::On(WAITING_FOR_DESTROY_COMMANDS)
@@ -52,7 +54,7 @@ pub(super) fn waiting_on(planned: &[PlannedStep], step: StepName) -> Waiting {
 
 /// What `step` runs under. The destroy commands run for the worktree
 /// removal: they go past its changes only when the user confirmed losing
-/// them. The removal skips the commands only when they had a step of their
+/// them, and past a worktree the user made only with that consent too. The removal skips the commands only when they had a step of their
 /// own (a plan made before they existed runs them with the removal).
 pub(super) fn consent_of(planned: &[PlannedStep], step: StepName) -> RemovalConsent {
     let owner = match step {
@@ -66,13 +68,17 @@ pub(super) fn consent_of(planned: &[PlannedStep], step: StepName) -> RemovalCons
     }
 }
 
-/// The destroy step refused a worktree with uncommitted changes.
-pub(super) fn dirty_refusal(step: StepName, outcome: &StepOutcome) -> Option<StepOutcome> {
-    (step == StepName::DestroyCommands && is_dirty_refusal(outcome)).then(|| outcome.clone())
+/// The destroy step refused a worktree whose removal takes a consent.
+pub(super) fn unconfirmed_removal(step: StepName, outcome: &StepOutcome) -> Option<StepOutcome> {
+    (step == StepName::DestroyCommands && is_unconfirmed(outcome)).then(|| outcome.clone())
 }
 
-fn is_dirty_refusal(outcome: &StepOutcome) -> bool {
-    outcome.status == StepStatus::Blocked && outcome.reason.as_deref() == Some(DIRTY_WORKTREE)
+fn is_unconfirmed(outcome: &StepOutcome) -> bool {
+    outcome.status == StepStatus::Blocked
+        && matches!(
+            outcome.reason.as_deref(),
+            Some(DIRTY_WORKTREE | EXTERNAL_WORKTREE)
+        )
 }
 
 /// The destroy commands themselves failed: only then may the user go past
@@ -148,14 +154,14 @@ mod tests {
         ));
     }
 
-    fn waiting_for_discard() -> StepOutcome {
-        StepOutcome::pending(Some(WAITING_FOR_DISCARD.into()))
+    fn waiting_for_confirmation() -> StepOutcome {
+        StepOutcome::pending(Some(WAITING_FOR_CONFIRMATION.into()))
     }
 
     #[test]
     fn a_worktree_refused_for_its_changes_keeps_its_block_until_forced() {
         let refused = [
-            step(StepName::DestroyCommands, false, waiting_for_discard()),
+            step(StepName::DestroyCommands, false, waiting_for_confirmation()),
             step(StepName::Worktree, false, dirty()),
         ];
         assert!(matches!(
@@ -163,7 +169,7 @@ mod tests {
             Waiting::KeepsItsBlock
         ));
         let forced = [
-            step(StepName::DestroyCommands, false, waiting_for_discard()),
+            step(StepName::DestroyCommands, false, waiting_for_confirmation()),
             step(StepName::Worktree, true, dirty()),
         ];
         assert_eq!(
@@ -173,7 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dirty_refusal_gives_way_once_the_commands_ran_on_a_clean_worktree() {
+    fn an_unconfirmed_removal_gives_way_once_the_commands_ran_on_a_clean_worktree() {
         // Committed since, resumed: the commands ran and failed, so the
         // worktree waits on them, not on a discard it no longer needs.
         let failed = StepOutcome::blocked(DESTROY_SCRIPT_FAILED.into(), "exit 1".into());
@@ -212,7 +218,7 @@ mod tests {
         // Planned before the commands existed: the removal runs them itself.
         let without_step = [step(StepName::Worktree, false, StepOutcome::pending(None))];
         assert!(!consent_of(&without_step, StepName::Worktree).skip_destroy_commands);
-        assert!(dirty_refusal(StepName::DestroyCommands, &dirty()).is_some());
-        assert!(dirty_refusal(StepName::Worktree, &dirty()).is_none());
+        assert!(unconfirmed_removal(StepName::DestroyCommands, &dirty()).is_some());
+        assert!(unconfirmed_removal(StepName::Worktree, &dirty()).is_none());
     }
 }

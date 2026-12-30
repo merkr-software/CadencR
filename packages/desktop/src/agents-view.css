@@ -245,17 +245,17 @@ section.agent-pane[data-agent-pane]
   &[data-running] [data-composer-action]:not([data-composer-action="filled"]) {
     visibility: visible;
   }
-  &[data-running] :has(> [data-composer-action]:not([data-composer-action="filled"])) {
+  &[data-running] .composer-stop-slot {
     order: 1;
   }
 }
 /* The draft stays clear of Stop, open or not: it must not wrap anew. */
-.agent-pane [data-composer-card][data-running] > :has([contenteditable]) {
+.agent-pane [data-composer-card][data-running] > [data-composer-draft] {
   padding-right: 3rem;
 }
 /* Once its row is wider than 30rem, Stop spells its name (composer.css). */
 @container agent-pane (min-width: calc(32rem + 2px)) {
-  .agent-pane [data-composer-card][data-running] > :has([contenteditable]) {
+  .agent-pane [data-composer-card][data-running] > [data-composer-draft] {
     padding-right: 5.5rem;
   }
 }

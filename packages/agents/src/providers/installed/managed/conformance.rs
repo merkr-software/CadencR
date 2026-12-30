@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 mod acp_probe;
 mod command_probe;
+mod conversations_probe;
 mod model_reconciliation;
 
 const CONFORMANCE_TIMEOUT: Duration = Duration::from_secs(90);
@@ -41,6 +42,8 @@ pub struct ManagedConformanceReport {
     pub resume: ManagedProbeOutcome,
     pub load: ManagedProbeOutcome,
     pub close: ManagedProbeOutcome,
+    /// `NotAdvertised` for a package without the optional command.
+    pub conversations: ManagedProbeOutcome,
     /// Prompt/tool capabilities require a real user turn and are never claimed
     /// by this non-billable admission probe.
     pub prompt: ManagedProbeOutcome,
@@ -48,7 +51,7 @@ pub struct ManagedConformanceReport {
     pub os_sandbox_applied: bool,
 }
 
-/// Result of probing one optional ACP lifecycle capability.
+/// Result of probing one optional capability.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ManagedProbeOutcome {
@@ -73,6 +76,7 @@ pub enum ManagedConformanceErrorCode {
     ConfigurationFailed,
     RestoreFailed,
     CleanupFailed,
+    ConversationsFailed,
     TimedOut,
 }
 
@@ -117,7 +121,12 @@ async fn verify_inner(
 ) -> Result<ManagedConformanceReport, ManagedConformanceError> {
     let version = command_probe::verify_version(&request).await?;
     let discovered = command_probe::discover_models(&request).await?;
-    acp_probe::probe_acp(request, discovered, version).await
+    let conversations = conversations_probe::probe_conversations(&request).await?;
+    let report = acp_probe::probe_acp(request, discovered, version).await?;
+    Ok(ManagedConformanceReport {
+        conversations,
+        ..report
+    })
 }
 
 #[derive(Debug)]
@@ -147,40 +156,18 @@ mod tests {
 
     use super::*;
 
-    async fn probe_fixture(
-        flags: &[&str],
-    ) -> (
-        Result<ManagedConformanceReport, ManagedConformanceError>,
-        Vec<Value>,
-    ) {
+    type Admission = Result<ManagedConformanceReport, ManagedConformanceError>;
+
+    /// For a package refused before its ACP runtime starts.
+    async fn probe_admission(flags: &[&str]) -> Admission {
         let cwd = tempfile::tempdir().unwrap();
-        let state = cwd.path().join("state.json");
-        let forbidden = cwd.path().join("forbidden-method");
-        let mut args = vec![
-            "--state".into(),
-            state.to_string_lossy().into_owned(),
-            "--forbidden".into(),
-            forbidden.to_string_lossy().into_owned(),
-        ];
-        args.extend(flags.iter().map(|flag| flag.to_string()));
-        let result = verify_managed_provider(
-            ManagedConformanceRequest::builder()
-                .executable(
-                    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                        .join("../service/tests/fixtures/managed_reject_active_resume_agent.py"),
-                )
-                .args(args)
-                .env(BTreeMap::new())
-                .cwd(cwd.path().to_path_buf())
-                .expected_provider_version("1.2.3".to_string())
-                .build(),
-        )
-        .await;
-        assert!(
-            !forbidden.exists(),
-            "conformance must not send a prompt or authenticate"
-        );
-        let calls: Vec<Value> = std::fs::read_to_string(state.with_extension("json.calls"))
+        run_fixture(cwd.path(), flags).await
+    }
+
+    async fn probe_fixture(flags: &[&str]) -> (Admission, Vec<Value>) {
+        let cwd = tempfile::tempdir().unwrap();
+        let result = run_fixture(cwd.path(), flags).await;
+        let calls: Vec<Value> = std::fs::read_to_string(cwd.path().join("state.json.calls"))
             .unwrap()
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
@@ -196,6 +183,36 @@ mod tests {
         (result, calls)
     }
 
+    async fn run_fixture(cwd: &std::path::Path, flags: &[&str]) -> Admission {
+        let state = cwd.join("state.json");
+        let forbidden = cwd.join("forbidden-method");
+        let mut args = vec![
+            "--state".into(),
+            state.to_string_lossy().into_owned(),
+            "--forbidden".into(),
+            forbidden.to_string_lossy().into_owned(),
+        ];
+        args.extend(flags.iter().map(|flag| flag.to_string()));
+        let result = verify_managed_provider(
+            ManagedConformanceRequest::builder()
+                .executable(
+                    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                        .join("../service/tests/fixtures/managed_reject_active_resume_agent.py"),
+                )
+                .args(args)
+                .env(BTreeMap::new())
+                .cwd(cwd.to_path_buf())
+                .expected_provider_version("1.2.3".to_string())
+                .build(),
+        )
+        .await;
+        assert!(
+            !forbidden.exists(),
+            "conformance must not send a prompt or authenticate"
+        );
+        result
+    }
+
     #[tokio::test]
     async fn admission_applies_the_discovered_model_before_strict_confirmation_and_restore() {
         let (result, calls) = probe_fixture(&["--different-initial-model"]).await;
@@ -209,6 +226,25 @@ mod tests {
         assert_eq!(report.resume, ManagedProbeOutcome::Passed);
         assert_eq!(report.close, ManagedProbeOutcome::Passed);
         assert_eq!(report.prompt, ManagedProbeOutcome::Unprobed);
+    }
+
+    #[tokio::test]
+    async fn the_conversations_command_is_checked_only_when_declared() {
+        let (undeclared, _) = probe_fixture(&[]).await;
+        assert_eq!(
+            undeclared.unwrap().conversations,
+            ManagedProbeOutcome::NotAdvertised
+        );
+        let (declared, _) = probe_fixture(&["--conversations"]).await;
+        assert_eq!(declared.unwrap().conversations, ManagedProbeOutcome::Passed);
+        for flag in ["--conversations-missing", "--conversations-invalid"] {
+            let failure = probe_admission(&["--conversations", flag]).await;
+            assert_eq!(
+                failure.unwrap_err().code,
+                ManagedConformanceErrorCode::ConversationsFailed,
+                "{flag}"
+            );
+        }
     }
 
     #[tokio::test]

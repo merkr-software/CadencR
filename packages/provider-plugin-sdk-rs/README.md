@@ -6,8 +6,8 @@ agent provider packages.
 A provider package is a native executable that Cadencr runs to talk to an
 agent over [ACP](https://agentclientprotocol.com) v1. This crate implements the
 executable's command contract — `models`, `run`, `version`, and the optional
-`updates` / `update` / `host-integration` / `slash-commands` / `quota` — so a
-connector only implements the `CadencrProvider` trait.
+`updates` / `update` / `host-integration` / `slash-commands` / `quota` /
+`conversations` — so a connector only implements the `CadencrProvider` trait.
 
 [Documentation](https://cadencr.com/docs/provider-sdk/) ·
 [crates.io](https://crates.io/crates/cadencr-provider-sdk) ·
@@ -17,7 +17,7 @@ connector only implements the `CadencrProvider` trait.
 
 ```toml
 [dependencies]
-cadencr-provider-sdk = "0.6"
+cadencr-provider-sdk = "0.7"
 agent-client-protocol = "3.4"
 serde_json = "1"
 ```
@@ -94,6 +94,7 @@ JSON results or ACP messages.
 | `host-integration --format cadencr-host-integration-v1`               | prints the host conventions the provider opts into (optional)          |
 | `slash-commands --format cadencr-slash-commands-v1 --cwd <abs-path>`  | prints the `/` commands for a directory (optional)                     |
 | `quota --format cadencr-quota-v1`                                     | prints the account's usage limits (optional)                           |
+| `conversations list\|read --format cadencr-conversations-v1 …`        | prints the conversations the agent saved (optional)                    |
 
 The contract is language-neutral: any executable implementing it works, and
 this crate is only the reference path. The normative specification is
@@ -145,6 +146,7 @@ default prints `{}` (no integration). Every field is optional:
 | `exclude_launcher_ports` | `excludeLauncherPorts` | Defaults to `false`. Set it if the connector and its immediate children only host infrastructure. The host still attributes listeners on deeper descendants.                                                                                |
 | `prewarm`                | `prewarm`              | Defaults to `false`. Set it only if a session opened with `session/new` and closed without a prompt leaves nothing in the native agent's history: the host then opens one before the first prompt and closes it unused after three minutes. |
 | `manual_update_checks`   | `manualUpdateChecks`   | Defaults to `false`. Set it if checking versions starts the native CLI: the host then checks only when the user asks.                                                                                                                       |
+| `conversation_history`   | `conversationHistory`  | Set by the harness when `conversation_history()` returns a reader.                                                                                                                                                                          |
 
 The harness runs `HostIntegration::validate()` — the same rules the host
 applies — before printing, so an invalid declaration fails the command
@@ -237,6 +239,58 @@ fn quota() -> QuotaReport {
 
 To push a change during a session, attach `meta::quota_meta(&quota)` to a
 `session_info_update` with the windows that changed.
+
+## Optional conversation import
+
+Override `conversation_history()` to return a `ConversationHistory`, so the user
+can import the conversations the native agent saved on this machine. The harness
+then answers both `conversations` commands and declares `conversationHistory`.
+
+| Method                  | Returns                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `list(directories)`     | The top-level conversations that ran in one of these exact folders. Empty when there is none.     |
+| `read(cwd, session_id)` | The messages, oldest first; `None` when the conversation does not exist or ran in another folder. |
+
+```rust,no_run
+use std::path::{Path, PathBuf};
+
+use cadencr_provider_sdk::{
+    ConversationHistory, ProviderError, SavedConversation, SavedMessage, SavedMessageKind,
+    SavedMessageRole,
+};
+
+struct History;
+
+impl ConversationHistory for History {
+    fn list(&self, directories: &[PathBuf]) -> Result<Vec<SavedConversation>, ProviderError> {
+        // Read the agent's own index here.
+        Ok(vec![SavedConversation::builder("session-1", &directories[0])
+            .title("Fix the login page")
+            .updated_at("2026-12-01T11:00:00Z")
+            .build()])
+    }
+
+    fn read(
+        &self,
+        _cwd: &Path,
+        session_id: &str,
+    ) -> Result<Option<Vec<SavedMessage>>, ProviderError> {
+        Ok((session_id == "session-1").then(|| {
+            vec![SavedMessage::builder(SavedMessageRole::User, SavedMessageKind::Text, "Hello")
+                .created_at("2026-12-01T09:00:00Z")
+                .build()]
+        }))
+    }
+}
+```
+
+Session ids are the ACP `sessionId`s your connector resumes. Date every message
+the agent dates: without a date, CadencR cannot add later messages to an imported
+conversation. Never send a prompt or change the saved files. An `Err` is shown to
+the user.
+
+Without this method, CadencR falls back to ACP `session/list` and `session/load`
+when the connector advertises both.
 
 ## `_meta.cadencr` helpers
 

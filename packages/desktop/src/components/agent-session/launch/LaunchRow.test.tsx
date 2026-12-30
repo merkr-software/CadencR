@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@/test-utils";
+import { act, createEvent, fireEvent, render, screen, within } from "@/test-utils";
 import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { AgentSessionProvider } from "../agent-session-context";
@@ -141,6 +141,31 @@ describe("LaunchRow", () => {
       setSession({ worktreeStatus: "ready", worktreeSetupRun: { ...run, endedAtMs: 9_000 } }),
     );
     expect(line).toHaveTextContent(/^Worktree createdfeature\/aSet.*Setup complete8s$/);
+  });
+
+  it("plays its entrance once, whatever comes in the line later", () => {
+    setSession({
+      worktreeStatus: "setup_running",
+      worktreeBranch: "feature/a",
+      worktreeBase: "main",
+      worktreeSetupRun: { commands: COMMANDS, startedAtMs: 1_000, endedAtMs: null },
+    });
+    const { rerender } = render(launchRow(true));
+    rerender(launchRow(false));
+    const label = screen
+      .getByRole("button", { name: /Worktree created/ })
+      .querySelector(".launch-record-place-label") as Element;
+    const entering = () => label.closest("[data-entering]");
+    const endAnimation = (animationName: string) => {
+      const event = createEvent.animationEnd(label);
+      Object.defineProperty(event, "animationName", { value: animationName });
+      fireEvent(label, event);
+    };
+
+    endAnimation("fade-in");
+    expect(entering()).not.toBeNull();
+    endAnimation("launch-record-label");
+    expect(entering()).toBeNull();
   });
 
   it("folds to one line that opens the commands and their output", async () => {

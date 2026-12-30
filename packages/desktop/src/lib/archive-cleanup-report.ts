@@ -12,6 +12,10 @@ export const DESTROY_SCRIPT_FAILED = "destroy_script_failed";
  * untracked changes: removing it anyway takes the consent to lose them. */
 export const DIRTY_WORKTREE = "dirty_worktree";
 
+/** The service's `blocked_reason` for a worktree the user made outside
+ * Cadencr: removing it takes their consent, like losing its changes. */
+export const EXTERNAL_WORKTREE = "external_worktree";
+
 /** The service's steps: a new one must get a label here before this builds. */
 export type CleanupStepName = keyof CleanupReport;
 

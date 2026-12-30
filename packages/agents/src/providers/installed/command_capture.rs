@@ -37,9 +37,13 @@ pub(super) enum CommandFailure {
 
 impl CommandFailure {
     pub(super) fn of(output: &ManagedCommandOutput) -> Self {
-        match (parse_message(&output.stdout), output.status.code()) {
+        Self::of_exit(output.status, &output.stdout)
+    }
+
+    pub(super) fn of_exit(status: ExitStatus, stdout: &[u8]) -> Self {
+        match (parse_message(stdout), status.code()) {
             (Some(message), _) => Self::Reported(message),
-            (None, None | Some(PANIC_EXIT_CODE)) => Self::Crashed(output.status),
+            (None, None | Some(PANIC_EXIT_CODE)) => Self::Crashed(status),
             (None, Some(_)) => Self::Unsupported,
         }
     }

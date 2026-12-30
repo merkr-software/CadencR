@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 
-use cadencr_agent_api::adapter::{LocalProfileSource, RuntimeError, RuntimeMcpServerConfig};
+use cadencr_agent_api::adapter::{
+    ConversationHistorySource, LocalProfileSource, RuntimeError, RuntimeMcpServerConfig,
+};
 use cli_discovery::ChildSession;
 
 type Env = HashMap<String, String>;
@@ -17,6 +19,8 @@ type ApprovalFactory = fn(Option<&HashMap<String, RuntimeMcpServerConfig>>) -> M
 
 pub struct ClaudeHost {
     pub profiles: &'static dyn LocalProfileSource,
+    /// The transcripts Claude Code saves, for the host to import.
+    pub conversation_history: Option<&'static dyn ConversationHistorySource>,
     pub default_profile: &'static str,
     pub profile_env: fn(Option<&str>) -> Result<Option<Env>, RuntimeError>,
     pub config_dir: fn(Option<&str>) -> Result<PathBuf, String>,
@@ -55,6 +59,7 @@ pub(super) mod test_host {
 
     pub(crate) static HOST: ClaudeHost = ClaudeHost {
         profiles: &Profiles,
+        conversation_history: None,
         default_profile: "default",
         profile_env: |_| Ok(None),
         config_dir: |_| unreachable!(),

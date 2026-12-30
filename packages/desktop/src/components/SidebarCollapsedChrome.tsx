@@ -16,9 +16,7 @@ import { useSidebarRailMode } from "@/stores/sidebar-config-store";
 interface SidebarCollapsedChromeProps {
   visible: boolean;
   onExpand: () => void;
-  /** Phone: the menu button counts For me entries (`PhoneMenuAttentionDot`); off on the inbox. */
-  menuBadge?: boolean;
-  /** Phone: the conversation on screen, left out of that count. */
+  /** Phone: the conversation on screen, left out of the menu button's count of For me entries. */
   currentFeatureId?: number | null;
 }
 
@@ -33,7 +31,6 @@ interface SidebarCollapsedChromeProps {
 export function SidebarCollapsedChrome({
   visible,
   onExpand,
-  menuBadge = true,
   currentFeatureId = null,
 }: SidebarCollapsedChromeProps): ReactElement {
   // A docked phone sidebar collapses to the rail, which owns expand: like the
@@ -60,11 +57,7 @@ export function SidebarCollapsedChrome({
       inert={shown ? undefined : true}
     >
       {isMobile ? (
-        <MobileMenuButton
-          onExpand={onExpand}
-          badge={menuBadge}
-          currentFeatureId={currentFeatureId}
-        />
+        <MobileMenuButton onExpand={onExpand} currentFeatureId={currentFeatureId} />
       ) : showTitlebarActions ? (
         <TitlebarActions onExpand={onExpand} />
       ) : (
@@ -89,11 +82,9 @@ const MOBILE_MENU_BUTTON_INSET = HAS_MAC_WINDOW_CONTROLS ? "ml-[68px]" : "ml-1";
 
 function MobileMenuButton({
   onExpand,
-  badge,
   currentFeatureId,
 }: {
   onExpand: () => void;
-  badge: boolean;
   currentFeatureId: number | null;
 }): ReactElement {
   const { t } = useUiTranslation();
@@ -108,7 +99,7 @@ function MobileMenuButton({
     >
       <PanelLeft className="size-5" />
       <span className="sr-only">{openMenu}</span>
-      {badge && <PhoneMenuAttentionDot exceptFeatureId={currentFeatureId} />}
+      <PhoneMenuAttentionDot exceptFeatureId={currentFeatureId} />
     </Button>
   );
 }

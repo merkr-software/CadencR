@@ -444,28 +444,37 @@ mod tests {
             }
         });
         for phase in 0..3 {
-            let before = count.load(Ordering::Relaxed);
-            let response = if phase == 0 {
-                acquire_or_cached(context.clone(), false, none()).await
-            } else if phase == 1 {
-                acquire_or_cached(
-                    context.clone(),
-                    true,
-                    answer(body(&bytes, None), Default::default()),
-                )
-                .await
-            } else {
-                acquire_or_cached(
-                    context.clone(),
-                    true,
-                    answer(Err(invalid("offline fixture")), Default::default()),
-                )
-                .await
-            };
-            let catalogue = response.0.unwrap();
-            assert_eq!(catalogue.index.signed.packages.len(), 1_000);
-            assert_eq!(response.1.is_some(), phase == 2);
-            assert!(count.load(Ordering::Relaxed) > before);
+            // On a busy machine, offloaded work can end before the heartbeat gets
+            // its turn: try again. A phase done entirely on the async worker never lets it.
+            let mut ticked = false;
+            for _ in 0..20 {
+                let before = count.load(Ordering::Relaxed);
+                let response = if phase == 0 {
+                    acquire_or_cached(context.clone(), false, none()).await
+                } else if phase == 1 {
+                    acquire_or_cached(
+                        context.clone(),
+                        true,
+                        answer(body(&bytes, None), Default::default()),
+                    )
+                    .await
+                } else {
+                    acquire_or_cached(
+                        context.clone(),
+                        true,
+                        answer(Err(invalid("offline fixture")), Default::default()),
+                    )
+                    .await
+                };
+                let catalogue = response.0.unwrap();
+                assert_eq!(catalogue.index.signed.packages.len(), 1_000);
+                assert_eq!(response.1.is_some(), phase == 2);
+                ticked = count.load(Ordering::Relaxed) > before;
+                if ticked {
+                    break;
+                }
+            }
+            assert!(ticked, "phase {phase} ran on the async worker");
         }
         heartbeat.abort();
     }

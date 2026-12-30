@@ -203,14 +203,9 @@ mod tests {
     fn a_live_pid_without_its_port_is_stale() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE_NAME);
-        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let port = listener.local_addr().unwrap().port();
-        drop(listener);
-        write_private(
-            &path,
-            &Connection::new(std::process::id(), port, "t".into()),
-        )
-        .unwrap();
+        // Below every ephemeral range: a port just freed by this test could
+        // already be another test's listener.
+        write_private(&path, &Connection::new(std::process::id(), 1, "t".into())).unwrap();
 
         assert_eq!(read_live(&path).unwrap(), None);
         assert!(!path.exists());

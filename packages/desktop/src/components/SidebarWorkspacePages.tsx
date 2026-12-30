@@ -1,5 +1,6 @@
 import { useRef, type ReactElement } from "react";
-import { ActiveSidebarSections } from "@/components/SidebarActiveFeature";
+import { RowSwipeHint } from "@/components/RowSwipeHint";
+import { ActiveRowTap, ActiveSidebarSections } from "@/components/SidebarActiveFeature";
 import { SidebarProjectCreation } from "@/components/SidebarProjectCreation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useSidebarWorkspaceSwipe } from "@/hooks/useSidebarWorkspaceSwipe";
@@ -14,9 +15,11 @@ import { cn } from "@/lib/utils";
 /** Each page owns its vertical scroll. The adjacent page only mounts during a swipe. */
 export function SidebarWorkspacePages({
   canSwipe,
+  listShown,
   showsSamples,
 }: {
   canSwipe: boolean;
+  listShown: boolean;
   showsSamples: boolean;
 }): ReactElement {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -31,6 +34,7 @@ export function SidebarWorkspacePages({
           <WorkspacePage
             key={activeWorkspace.id}
             workspace={activeWorkspace}
+            listShown={listShown}
             showsSamples={showsSamples}
           />
           {preview && (
@@ -50,10 +54,12 @@ export function SidebarWorkspacePages({
 function WorkspacePage({
   workspace,
   direction,
+  listShown = false,
   showsSamples,
 }: {
   workspace: SidebarWorkspace;
   direction?: SidebarWorkspaceDirection;
+  listShown?: boolean;
   showsSamples: boolean;
 }): ReactElement {
   const preview = direction !== undefined;
@@ -70,7 +76,10 @@ function WorkspacePage({
       <ScrollArea className="h-full">
         <SidebarWorkspacePreviewContext.Provider value={preview ? workspace : null}>
           <div className="flex min-w-0 flex-col pb-2">
-            <ActiveSidebarSections showsSamples={showsSamples} />
+            {!preview && !showsSamples && <RowSwipeHint listShown={listShown} />}
+            <ActiveRowTap>
+              <ActiveSidebarSections showsSamples={showsSamples} />
+            </ActiveRowTap>
           </div>
         </SidebarWorkspacePreviewContext.Provider>
       </ScrollArea>

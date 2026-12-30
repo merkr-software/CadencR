@@ -18,7 +18,7 @@ import { THEME_SELECTOR_SEARCH_KEY } from "@/components/theme/ThemeDrawer";
 import UniversalContextMenu from "@/components/UniversalContextMenu";
 import {
   LastScreenTracker,
-  MobileDrawerRouteCloser,
+  MobileDrawerRouteSync,
   useRootLayoutController,
 } from "./useRootLayoutController";
 
@@ -95,7 +95,7 @@ function RootLayout() {
             {ROUTED_CONTENT}
           </RootAppShell>
           <RootHosts />
-          <MobileDrawerRouteCloser close={sidebar.closeMobileDrawer} />
+          {controller.isMobile && <MobileDrawerRouteSync setOpen={sidebar.setMobileDrawerOpen} />}
           <RootOverlays
             commandPaletteOpen={controller.commandPaletteOpen}
             setCommandPaletteOpen={controller.setCommandPaletteOpen}

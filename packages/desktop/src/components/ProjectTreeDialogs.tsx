@@ -12,9 +12,6 @@ const ProjectSettingsDialog = lazyChunk(() =>
 const ProjectLocationDialog = lazyChunk(() =>
   import("./ProjectLocationDialog").then((module) => module.ProjectLocationDialog),
 );
-const ImportConversationsDialog = lazyChunk(() =>
-  import("./import/ImportConversationsDialog").then((module) => module.ImportConversationsDialog),
-);
 
 /** Memoized on the tree's controller, which keeps its identity across conversation switches. */
 export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
@@ -52,22 +49,6 @@ export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
             key={`${controller.locationTarget.id}-${controller.locationTarget.mode}`}
             target={controller.locationTarget}
             onClose={() => controller.setLocationTarget(null)}
-          />
-        </LazyBoundary>
-      )}
-      {controller.importProject && (
-        <LazyBoundary
-          label={t("lazy.labels.import", "import")}
-          variant="overlay"
-          onDismiss={() => controller.setImportProject(null)}
-        >
-          <ImportConversationsDialog
-            projectId={controller.importProject.id}
-            projectName={controller.importProject.name}
-            open
-            onOpenChange={(open) => {
-              if (!open) controller.setImportProject(null);
-            }}
           />
         </LazyBoundary>
       )}

@@ -124,6 +124,19 @@ test("production and author modes require authoritative contexts and reviewed po
   f.files["plugins/release-policy.json"] = JSON.stringify(f.policy);
   f.save();
   assert.match(f.run(undefined, {}, "author-approved").stderr, /trusted main dispatch/);
+  const approvedQual = f.run();
+  assert.equal(approvedQual.status, 0, approvedQual.stderr);
+  assert.equal(
+    JSON.parse(readFileSync(join(approvedQual.output, "release.json"), "utf8")).publication,
+    "APPROVED",
+  );
+  // Production mode passes read_policy with APPROVED and proceeds to the CLI pin check.
+  assert.match(f.run(undefined, {}, false).stderr, /PENDING/);
+  f.policy.publication = "UNKNOWN";
+  f.files["plugins/release-policy.json"] = JSON.stringify(f.policy);
+  f.save();
+  assert.match(f.run().stderr, /unreviewed release policy/);
+  assert.match(f.run(undefined, {}, false).stderr, /unreviewed release policy/);
 });
 
 for (const kind of ["theme", "provider", "tab", "page"]) {

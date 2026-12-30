@@ -4,10 +4,12 @@ use std::sync::Arc;
 
 use cadencr_agents::builtin_mcp::{self, trusted::CadencrMcpTrust};
 use cadencr_agents::codex::{child_session, profiles};
+use cadencr_agents::imports::CodexHistory;
 pub use cadencr_codex::CodexAdapter;
 use cadencr_codex::{CodexHost, McpServerOptions};
 
 pub(crate) static HOST: CodexHost = CodexHost {
+    conversation_history: Some(&CodexHistory),
     child_session,
     ssh_auth_sock_parent: cadencr_base::shared::ssh_env::current_ssh_auth_sock_parent,
     private_temp_dir: cadencr_base::shared::private_temp::private_temp_dir,

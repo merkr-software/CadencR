@@ -116,7 +116,9 @@ test("reviewed CLI selection is atomic across repository consumers and bound by 
   );
   // Publication approval binds the exact selected author pin and its qualification.
   const sha256 = (path) =>
-    createHash("sha256").update(readFileSync(new URL(path, import.meta.url))).digest("hex");
+    createHash("sha256")
+      .update(readFileSync(new URL(path, import.meta.url)))
+      .digest("hex");
   assert.equal(policy.publication, "APPROVED");
   assert.equal(policy.author_cli_version, version);
   assert.equal(policy.author_cli_sha256, selected[1].split("=")[1]);

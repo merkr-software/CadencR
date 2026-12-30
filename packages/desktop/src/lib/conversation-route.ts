@@ -9,6 +9,7 @@ import {
   type Feature,
   type Project,
 } from "@/api/generated";
+import { announceConversationOpened } from "@/lib/conversation-opened";
 import { queryClient } from "@/lib/queryClient";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import type { TabKind } from "@/stores/feature-layout-schema";
@@ -116,4 +117,5 @@ export function navigateToConversation(
   // Each branch narrows the route union for the router's types.
   if (route.to === "/ws-session/$sessionId") void navigate({ ...route, ...history });
   else void navigate({ ...route, ...history });
+  announceConversationOpened(featureId);
 }

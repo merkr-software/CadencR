@@ -3,6 +3,7 @@ import { memo, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import { Markdown } from "@/components/Markdown";
+import { ThinkingLabel } from "@/components/ThinkingLabel";
 import { cn } from "@/lib/utils";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { useStreamingMarkdownReveal } from "@/hooks/useStreamingMarkdownReveal";
@@ -99,16 +100,13 @@ export const ThinkingBlock = memo(function ThinkingBlock({
         onClick={toggleExpanded}
       >
         <BrainIcon className="size-3 shrink-0 text-[var(--block-thinking-accent)]" />
-        <span
-          className={cn(
-            "shrink-0 font-medium text-[var(--block-thinking-accent)]",
-            // Glow while reasoning tokens stream in — regardless of collapse
-            // state or whether this block lives inside a subagent panel.
-            isStreaming && "thinking-glow",
-          )}
-        >
-          {t("conversation.stream.thinkingBlock.thinking", "Thinking")}
-        </span>
+        <ThinkingLabel
+          label={t("conversation.stream.thinkingBlock.thinking", "Thinking")}
+          // Regardless of collapse state or whether this block lives inside a
+          // subagent panel.
+          live={isStreaming}
+          className="shrink-0 font-medium text-[var(--block-thinking-accent)]"
+        />
         {!isExpanded && preview && (
           <span className="min-w-0 flex-1 truncate text-muted-foreground" title={preview}>
             {preview}

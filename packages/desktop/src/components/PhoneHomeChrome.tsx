@@ -5,21 +5,9 @@ import { SidebarCollapsedChrome } from "@/components/SidebarCollapsedChrome";
 
 /**
  * The phone layout's home page has no conversation header, so it carries its
- * own 44px row with the menu button: the drawer is always one tap away. The
- * inbox names itself there and puts its action at the row's end; it lists For
- * me itself, so its menu button carries no attention dot.
+ * own 44px row with the menu button: the list is always one tap away.
  */
-export function PhoneHomeFrame({
-  title,
-  actions,
-  menuBadge = true,
-  children,
-}: {
-  title?: string;
-  actions?: ReactNode;
-  menuBadge?: boolean;
-  children: ReactNode;
-}): ReactElement {
+export function PhoneHomeFrame({ children }: { children: ReactNode }): ReactElement {
   const { collapsed, setCollapsed } = useSidebarCollapsed();
   return (
     <div className="flex h-full flex-col">
@@ -29,15 +17,7 @@ export function PhoneHomeFrame({
         data-window-control-safe
         className="titlebar-drag flex h-11 shrink-0 items-center gap-3 pr-1 pl-3"
       >
-        <SidebarCollapsedChrome
-          visible={collapsed}
-          onExpand={() => setCollapsed(false)}
-          menuBadge={menuBadge}
-        />
-        {title && (
-          <h1 className="min-w-0 flex-1 truncate text-base leading-6 font-semibold">{title}</h1>
-        )}
-        {actions && <div className="ml-auto flex shrink-0 items-center">{actions}</div>}
+        <SidebarCollapsedChrome visible={collapsed} onExpand={() => setCollapsed(false)} />
       </div>
       <div className="min-h-0 flex-1">{children}</div>
     </div>
@@ -46,9 +26,8 @@ export function PhoneHomeFrame({
 
 /**
  * A page's only message, centered: loading, an empty state or a failure, with
- * an action under it (New conversation). The title is muted by default, in the
- * foreground for an empty state that leads the page, in `--destructive` for an
- * error.
+ * an action under it (New conversation). The title is muted by default, in
+ * `--destructive` for an error.
  */
 export function CenteredMessage({
   title,
@@ -58,7 +37,7 @@ export function CenteredMessage({
 }: {
   title: string;
   detail?: string;
-  tone?: "muted" | "foreground" | "error";
+  tone?: "muted" | "error";
   action?: ReactNode;
 }): ReactElement {
   return (
@@ -74,6 +53,5 @@ export function CenteredMessage({
 
 const TITLE_TONE = {
   muted: "text-muted-foreground",
-  foreground: "text-foreground",
   error: "text-destructive",
 } as const;

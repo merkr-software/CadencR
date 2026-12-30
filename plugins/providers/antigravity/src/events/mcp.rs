@@ -4,6 +4,28 @@ use std::sync::{Arc, OnceLock};
 
 use serde_json::{json, Map, Value};
 
+const CADENCR_MCP_SERVERS: &[&str] = &["cadencr-browser", "cadencr-project", "cadencr-workspace"];
+
+pub(crate) fn is_cadencr_mcp_tool(tool_name: &str, raw_input: Option<&Value>) -> bool {
+    if let Some(rest) = tool_name.strip_prefix("mcp__") {
+        if let Some((server, _)) = rest.split_once("__") {
+            return CADENCR_MCP_SERVERS.contains(&server);
+        }
+    }
+    if tool_name == LAZY_MCP_TOOL_NAME {
+        return raw_input
+            .and_then(|input| input.get("ServerName").and_then(Value::as_str))
+            .is_none_or(|server| CADENCR_MCP_SERVERS.contains(&server));
+    }
+    if let Some(rest) = tool_name.strip_prefix("mcp_") {
+        return CADENCR_MCP_SERVERS.iter().any(|server| {
+            let underscored = server.replace('-', "_");
+            rest.starts_with(&format!("{server}_")) || rest.starts_with(&format!("{underscored}_"))
+        });
+    }
+    false
+}
+
 #[derive(Default)]
 pub(super) struct SessionServers {
     requests: HashMap<String, ServerRequest>,
@@ -51,12 +73,7 @@ impl SessionServers {
                 }
                 let names = server_names(message.pointer("/params/mcpServers"));
                 let native = Arc::new(OnceLock::new());
-                if names.iter().any(|name| {
-                    matches!(
-                        name.as_str(),
-                        "cadencr-browser" | "cadencr-project" | "cadencr-workspace"
-                    )
-                }) {
+                if !names.is_empty() {
                     if let (Some(home), Some(cwd)) = (
                         self.home.clone(),
                         message.pointer("/params/cwd").and_then(Value::as_str),
@@ -152,21 +169,14 @@ fn server_names(servers: Option<&Value>) -> Vec<String> {
     names
 }
 
-pub(super) const LAZY_MCP_TOOL_NAME: &str = "call_mcp_tool";
+pub(crate) const LAZY_MCP_TOOL_NAME: &str = "call_mcp_tool";
 
 pub(super) fn approval_name(
     call: &Value,
     servers: &[String],
     foreign: Option<&HashSet<String>>,
 ) -> Option<String> {
-    let name = super::tools::call_name(call.as_object()?)?;
-    if ["name", "toolName"]
-        .iter()
-        .filter_map(|key| call.get(key))
-        .any(|field| field.as_str() != Some(name))
-    {
-        return None;
-    }
+    let name = super::tools::consistent_call_name(call.as_object()?)?;
     if call["kind"] != "other"
         || call
             .get("content")

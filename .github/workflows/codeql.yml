@@ -1,14 +1,14 @@
 name: CodeQL
 
-# Contributors target version integration branches (vX.Y.Z, see CONTRIBUTING
-# "Branching"), so PRs into those are analyzed too. CodeQL is not a required
+# Contributors target version integration branches (release/X.Y, see
+# CONTRIBUTING "Branching"), so PRs into those are analyzed too. CodeQL is not a required
 # check, so docs-only changes skip it; the weekly schedule and pushes to main
 # still analyze the whole tree.
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, "v*"]
+    branches: [main, "release/[0-9]*", "v*"]
     paths-ignore:
       - "**/*.md"
       - "docs/**"

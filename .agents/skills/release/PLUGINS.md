@@ -39,14 +39,19 @@ through the signed marketplace catalog. Follow the existing
 
 ## P2. Prepare confirmed versions
 
-- For native providers, keep the plugin's `Cargo.toml`, `package.json`,
-  `package-template.json`, `readiness.json` and root `Cargo.lock` consistent.
+- `pnpm release:prepare --plugin <id>=<version>` sets every version record of a
+  native provider (`provider-cursor`, `provider-antigravity`) or a page
+  (`page-github-issues`), then the lockfiles and page digests.
   Review the provider release notes in `scripts/native_provider_release_prepare.py`
   and run the [plugin checks](../../../plugins/README.md#separate-commands).
-  For tracked payloads, follow the runbook to update the package template and
+  For the other tracked payloads, follow the runbook to update the package template and
   its version and source bindings in the release policy. Keep minimum compatibility
   aligned with the first app that supports the package. Include these edits in
   the app release preparation commit.
+- CI prepares every theme and page of the policy the way its tag would, so a
+  green commit is ready to be tagged. On Linux x86_64,
+  `node scripts/rehearse-plugin-releases.mjs <plugin>` does it for one of them,
+  from the last commit.
 
 ## P3. Bind the source and qualify
 

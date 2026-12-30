@@ -1,6 +1,7 @@
 import { DEFAULT_THEME_ID, getTheme, parseThemeId } from "./registry";
 import { injectThemeCssVars } from "./inject";
 import { chromeOf, type ThemeChrome } from "./chrome";
+import { hasOpaqueGround } from "./opaque-ground";
 import type { ThemeDefinition, ThemeId } from "./types";
 import {
   isFollowSystemThemeEnabled,
@@ -51,6 +52,7 @@ export function applyThemeToDocument(themeId: ThemeId): void {
   document.documentElement.dataset.theme = theme.id;
   document.documentElement.dataset.appearance = theme.appearance;
   applyThemeChrome(theme);
+  applyOpaqueGround(theme);
   applyThemeColorMeta();
 }
 
@@ -65,6 +67,17 @@ export function readComputedTheme<T>(themeId: string, read: (style: CSSStyleDecl
     if (previous === undefined) delete root.dataset.theme;
     else root.dataset.theme = previous;
   }
+}
+
+/**
+ * Publishes `data-opaque-ground` when the theme's page is one opaque color,
+ * read as applied: a built-in theme's tokens live in the stylesheets. The
+ * transcript's edges then fade without a mask (stream-dissolve.css).
+ */
+function applyOpaqueGround(theme: ThemeDefinition): void {
+  const root = document.documentElement;
+  const background = getComputedStyle(root).getPropertyValue("--background");
+  root.toggleAttribute("data-opaque-ground", hasOpaqueGround(theme, background));
 }
 
 /**

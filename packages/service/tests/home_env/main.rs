@@ -7,5 +7,6 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod conversation_import;
 mod feature_worktree;
 mod git_workflow;

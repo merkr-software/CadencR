@@ -7,10 +7,21 @@ use crate::error::AppError;
 use crate::state::AgentsState;
 
 use super::models::{
-    ImportJobState, ImportJobStatus, ImportProvider, ListImportConversationsResponse, SkipReason,
-    SkippedRecord, StartImportRequest, StartImportResponse,
+    ImportJobState, ImportJobStatus, ListImportConversationsResponse, ListImportProvidersResponse,
+    SkipReason, SkippedRecord, StartImportRequest, StartImportResponse,
 };
-use super::service::{self, ImportOutcome};
+use super::service::{self, HistoryProvider, ImportOutcome, ImportRun};
+
+#[utoipa::path(
+    get,
+    path = "/api/imports/providers",
+    responses((status = 200, body = ListImportProvidersResponse))
+)]
+pub async fn list_import_providers_handler() -> Json<ListImportProvidersResponse> {
+    Json(ListImportProvidersResponse {
+        providers: service::list_import_providers().await,
+    })
+}
 
 #[utoipa::path(
     get,
@@ -22,9 +33,14 @@ pub async fn list_provider_conversations_handler(
     State(state): State<AgentsState>,
     Path((id, provider)): Path<(i64, String)>,
 ) -> Result<Json<ListImportConversationsResponse>, AppError> {
-    let provider = service::parse_import_provider(&provider)?;
-    let conversations =
-        service::list_provider_conversations(&state.read_pool, id, provider).await?;
+    let provider = HistoryProvider::require(&provider).await?;
+    let conversations = service::list_provider_conversations(
+        &state.read_pool,
+        &state.import_worktrees,
+        id,
+        &provider,
+    )
+    .await?;
     Ok(Json(ListImportConversationsResponse { conversations }))
 }
 
@@ -40,40 +56,38 @@ pub async fn start_provider_import_handler(
     Path((id, provider)): Path<(i64, String)>,
     Json(body): Json<StartImportRequest>,
 ) -> Result<Json<StartImportResponse>, AppError> {
-    let provider = service::parse_import_provider(&provider)?;
+    let provider = HistoryProvider::require(&provider).await?;
     start_import_job(state, id, provider, body).await
 }
 
 async fn start_import_job(
     state: AgentsState,
     id: i64,
-    provider: ImportProvider,
+    provider: HistoryProvider,
     body: StartImportRequest,
 ) -> Result<Json<StartImportResponse>, AppError> {
     if body.session_ids.is_empty() {
         return Err(AppError::BadRequest("session_ids must be non-empty".into()));
     }
+    let run = ImportRun::builder()
+        .read_pool(&state.read_pool)
+        .write_pool(state.write_pool.clone())
+        .project_id(id)
+        .provider(provider)
+        .seen(state.import_worktrees.clone())
+        .prepare()
+        .await?;
     let job_id = Uuid::new_v4().to_string();
     let total = body.session_ids.len() as u32;
     state.import_jobs.insert_running(job_id.clone(), total);
 
-    let project_path = service::project_path(&state.read_pool, id).await?;
-    let write_pool = state.write_pool.clone();
     let jobs = state.import_jobs.clone();
     let session_ids = body.session_ids;
     let worker_job_id = job_id.clone();
-    let worker_provider = provider;
 
     tokio::spawn(async move {
         for session_id in session_ids {
-            let outcome = service::import_provider_session_by_id(
-                &write_pool,
-                id,
-                worker_provider,
-                &project_path,
-                &session_id,
-            )
-            .await;
+            let outcome = run.import(&session_id).await;
             jobs.update(&worker_job_id, |state| {
                 state.completed += 1;
                 match outcome {
@@ -96,7 +110,7 @@ async fn start_import_job(
         jobs.update(&worker_job_id, |state| {
             state.status = ImportJobStatus::Done;
         });
-        tracing::info!(job_id = %worker_job_id, provider = %worker_provider.as_str(), "import job complete");
+        tracing::info!(job_id = %worker_job_id, "import job complete");
     });
 
     Ok(Json(StartImportResponse { job_id }))
@@ -124,6 +138,7 @@ pub async fn get_import_job_handler(
 
 pub fn imports_router() -> Router<AgentsState> {
     Router::new()
+        .route("/api/imports/providers", get(list_import_providers_handler))
         .route(
             "/api/projects/{id}/imports/{provider}/conversations",
             get(list_provider_conversations_handler),

@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.18.1 - 2026-12-30
+
+Previous release: v0.18.0 - 2026-12-28
+
+### ✨ Added
+
+- [**Desktop**] Import the conversations your agents already had, and continue them in CadencR. **Project Settings → Conversations** shows every agent on one screen and groups their conversations by project folder and Git worktree, with search, filters and multi-selection. The import runs in the background, so you can close the settings, and it says why any conversation was left out. Onboarding and the setup of a new project also offer the conversations they find, and import nothing until you ask. It covers Claude Code, Codex and OpenCode, and any provider plugin that supports importing. It replaces the import dialog of the sidebar menus — [@rle-mino](https://github.com/rle-mino).
+
+### 🔧 Changed
+
+- [**Desktop**] The conversation list is now the home screen on phones. CadencR opens on it, full screen, and returns to it when you archive or delete the open conversation; it replaces the separate **Agents** screen. A **New conversation** button sits at the top, a short tip teaches the swipe that pins or archives a conversation, and the header's **…** menu can now pin, archive, unarchive and delete. Notifications no longer cover the header's buttons — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Agent replies stream more smoothly and use less CPU. Text now glides and fades in without redrawing the whole transcript, and a long reply no longer stutters while another prompt waits under it. With the lighter working indicators, showing a streaming reply went from 93% to 52% of one CPU core in our measurements — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] CadencR uses less CPU while an agent works without writing: from 65% to 29% of one core in our measurements. The macOS notch island also pauses its animations when the screen is locked or asleep, or when a window covers it — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Archiving a conversation now keeps its worktree and branch when another conversation still works there, and CadencR asks before removing a worktree you created outside the app — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] The core of the CadencR logo now takes your theme's primary color inside the app instead of always being green — [@rle-mino](https://github.com/rle-mino).
+
+### 🐛 Fixed
+
+- [**Desktop**] The right-click menus of conversations, projects and the conversation title now show in full over the built-in browser and custom tabs, instead of being cut at their edge — [@NakileSolutions](https://github.com/NakileSolutions), [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] On phones, the composer now shows up to six lines of your prompt above the keyboard, even with files attached; it used to scroll after three — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] On phones, the worktree setup line at the start of a conversation no longer runs over its arrow or toward the edge of the screen — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] Turning animations off now really stops the looping ones. They used to keep running, as fast as the display allowed — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] In the pull request pane, the initials of reviewers without a picture are readable again in CadencR Dark, and the approvers' pictures no longer overlap — [@rle-mino](https://github.com/rle-mino).
+
+### 🔒 Security
+
+- [**dependencies**] Updated `tar` to `8.2.3` (GHSA-h4px-73qx-fmc4, GHSA-qxp6-2fh7-hvwj, GHSA-q6pp-gp3x-fc7h and related) and `minimatch` to `11.0.25` (GHSA-p9q2-3w37-w9wr). Only the tools that package the app use them — [@rle-mino](https://github.com/rle-mino).
+
 ## v0.18.0 - 2026-12-28
 
 Previous release: v0.17.3 - 2026-12-22

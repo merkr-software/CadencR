@@ -13,11 +13,11 @@ use cadencr_agent_api::adapter::catalog::{
     ProviderStatus,
 };
 use cadencr_agent_api::adapter::{
-    static_config_paths, AgentRuntimeAdapter, AgentRuntimeSession, QuotaSource,
-    ResolvedRuntimeProfile, RuntimeCapabilities, RuntimeError, RuntimeEvent, RuntimePermissionMode,
-    RuntimePermissionResponseRoute, RuntimePromptCommandPlacement, RuntimePromptCommandPolicy,
-    RuntimeSkillReferenceTrigger, RuntimeSlashCommand, RuntimeSpawnConfig,
-    RuntimeUserShellStrategy, SessionBranching,
+    static_config_paths, AgentRuntimeAdapter, AgentRuntimeSession, ConversationHistorySource,
+    QuotaSource, ResolvedRuntimeProfile, RuntimeCapabilities, RuntimeError, RuntimeEvent,
+    RuntimePermissionMode, RuntimePermissionResponseRoute, RuntimePromptCommandPlacement,
+    RuntimePromptCommandPolicy, RuntimeSkillReferenceTrigger, RuntimeSlashCommand,
+    RuntimeSpawnConfig, RuntimeUserShellStrategy, SessionBranching,
 };
 
 #[async_trait]
@@ -72,6 +72,10 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
 
     fn session_branching(&self) -> Option<&dyn SessionBranching> {
         Some(self)
+    }
+
+    fn conversation_history(&self) -> Option<&dyn ConversationHistorySource> {
+        self.host.conversation_history
     }
 
     fn quota(&self) -> Option<&dyn QuotaSource> {
@@ -226,6 +230,10 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         // `profile` lets the prompt-area selector preview a non-active profile's
         // models (Bedrock/Vertex model ids differ from Anthropic).
         let profile_env = (self.host.profile_env)(profile)?;
+        #[cfg(feature = "test-support")]
+        if STATIC_CATALOG_FOR_TEST.try_get().is_ok() {
+            return Ok(self.catalog_entry());
+        }
         if let Err(error @ claude_agent_sdk_rs::SdkError::CliNotFound { .. }) =
             claude_agent_sdk_rs::transport::find_cli(None).await
         {
@@ -313,6 +321,19 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         config: RuntimeSpawnConfig,
     ) -> Option<Result<Box<dyn AgentRuntimeSession>, RuntimeError>> {
         Some(self.start_session(None, config).await)
+    }
+}
+
+#[cfg(feature = "test-support")]
+tokio::task_local! {
+    static STATIC_CATALOG_FOR_TEST: ();
+}
+
+#[cfg(feature = "test-support")]
+impl ClaudeCodeAdapter {
+    /// Supply the built-in model catalog without probing a CLI during this test.
+    pub async fn with_static_catalog_for_test<F: std::future::Future>(test: F) -> F::Output {
+        STATIC_CATALOG_FOR_TEST.scope((), test).await
     }
 }
 

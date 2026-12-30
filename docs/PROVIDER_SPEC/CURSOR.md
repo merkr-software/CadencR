@@ -84,8 +84,9 @@ behavior lives in the connector:
   | `cursor/generate_image` | A standard tool call preserving the generated-image payload.                                                                                               |
 
 - **Host integration.** `host-integration --format cadencr-host-integration-v1`
-  declares only `worktreeConfigPaths` (`.cursor/rules`, `.cursor/commands`,
-  `.cursor/skills`, `.cursor/mcp.json`, `.cursor/cli.json`). It declares no
+  declares `worktreeConfigPaths` (`.cursor/rules`, `.cursor/commands`,
+  `.cursor/skills`, `.cursor/mcp.json`, `.cursor/cli.json`),
+  `excludeLauncherPorts`, `manualUpdateChecks` and `conversationHistory`. It declares no
   `compactCommand`: Cursor Agent 2026.10.22's ACP server has no compaction
   command (`/compress` and `/summarize` are interactive-TUI only; over ACP
   `/compress` is an ordinary prompt). It declares no `resumeCommand`: ACP
@@ -111,6 +112,15 @@ behavior lives in the connector:
   names with whitespace (listed by Cursor but not invocable) are dropped,
   duplicate names (a command and a skill called alike) keep the first entry,
   and skills get `_meta.cadencr.kind: "skill"`.
+- **Saved conversations.** `conversations list|read --format
+  cadencr-conversations-v1` reads Cursor's own files, without starting the CLI or
+  changing them: the chats of the interactive CLI (`chats/`) and the ACP sessions
+  (`acp-sessions/`) of the requested folders, without sub-agents. Cursor's
+  `session/list` knows the latter only, and so does `session/load`: when Cadencr
+  reopens a chat, the connector first copies its store to `acp-sessions/` under
+  the same id, and Cursor continues it with its context. The chat itself stays
+  as it was. See the
+  [connector's README](../../plugins/providers/cursor/README.md#saved-conversations).
 - **Sub-agents.** The connector negotiates Cursor's
   `clientCapabilities.subagents`: the child's tool calls reach Cadencr nested
   under the launching `Agent` call (`parentToolCallId`), and a background
@@ -144,6 +154,7 @@ behavior lives in the connector:
 | 15  | Command + skill list                     | ✅     | `slash-commands` rebuilds Cursor's own list from the filesystem before any session (identical to live `available_commands_update` in probes); server-side team/global commands appear after the first live session. |
 | 16  | Live follow-up prompt targeting          | ✅     | Follow-ups reuse the live ACP `sessionId`.                                                                                                                                                                          |
 | 17  | Durable session restore                  | ✅     | `session/load` when Cursor advertises `loadSession`.                                                                                                                                                                |
+| 20  | Import of saved conversations            | ✅     | `conversations` lists and reads CLI chats and ACP sessions of the project; a chat becomes loadable when it is reopened. Conversations of the Cursor editor are not covered.                                         |
 
 Legend: ✅ implemented · 🟡 partial · ❌ missing.
 
@@ -186,3 +197,6 @@ Legend: ✅ implemented · 🟡 partial · ❌ missing.
    order where Cursor uses raw directory order, and a YAML subset where Cursor
    uses js-yaml: exotic frontmatter (anchors, flow mappings) may be read
    differently.
+9. Imported messages are dated only where Cursor saved a date. Its older versions
+   dated tool calls and nothing else, and no version saves the model of a message
+   in a form the connector can map to its catalog.

@@ -10,7 +10,7 @@ import { parsePermissionMode, type PermissionMode } from "@/types/permission-mod
 import { canReplayPermissionMode, providerAcceptsMode } from "@/lib/provider-modes";
 import { workspaceProvider } from "@/lib/workspace-provider";
 import { providerAccessModeConfig } from "@/lib/provider-access-modes";
-export { buildSlashCommandsKey } from "@/lib/slash-command-key";
+export { buildSlashCommandsKey } from "@/lib/slash-command";
 
 /**
  * Build an inline error block (rendered by `ErrorBlock`). Increments the

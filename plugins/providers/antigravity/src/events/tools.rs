@@ -25,8 +25,30 @@ pub(super) fn normalize_permission(tool_call: &mut Value, servers: &[String]) {
     }
 }
 
-pub(super) fn call_name(call: &Map<String, Value>) -> Option<&str> {
+/// The name and input a saved call has in a live session.
+pub(crate) fn saved_call(name: &str, args: Value, servers: &[String]) -> (String, Value) {
+    let mut call = json!({"sessionUpdate": "tool_call", "name": name, "rawInput": args});
+    normalize_update(&mut call, servers);
+    let name = call["name"].as_str().unwrap_or(name).to_owned();
+    (name, call["rawInput"].take())
+}
+
+pub(crate) fn call_name(call: &Map<String, Value>) -> Option<&str> {
     text(call, "toolName").or_else(|| text(call, "name"))
+}
+
+/// Return the non-empty tool name only when every present `name`/`toolName`
+/// alias agrees and is a string. Conflicting or non-string aliases return `None`.
+pub(crate) fn consistent_call_name(call: &Map<String, Value>) -> Option<&str> {
+    let name = text(call, "name");
+    let tool_name = text(call, "toolName");
+    match (call.contains_key("name"), call.contains_key("toolName")) {
+        (true, true) => name.filter(|&n| tool_name == Some(n)),
+        (true, false) => name,
+        (false, true) => tool_name,
+        (false, false) => None,
+    }
+    .filter(|name| !name.is_empty())
 }
 
 pub(super) fn is_subagent_launch(name: &str) -> bool {
@@ -43,6 +65,7 @@ fn normalize_call(call: &mut Map<String, Value>, servers: &[String]) {
         "create_file" | "write_file" | "write_to_file" => "Write",
         "edit_file" | "replace_file_content" => "Edit",
         "multi_replace_file_content" => "MultiEdit",
+        "delete_file" | "remove_file" => "Delete",
         "list_directory" | "list_dir" => "LS",
         "search_directory" | "grep_search" => "Grep",
         "find_file" | "find_by_name" => "Glob",
@@ -102,7 +125,7 @@ fn normalize_input(call: &mut Map<String, Value>, name: &str) {
             );
             copy_text(&mut input, "description", &["toolSummary"]);
         }
-        "Read" | "Edit" | "Write" | "MultiEdit" => {
+        "Read" | "Edit" | "Write" | "MultiEdit" | "Delete" => {
             copy_text(
                 &mut input,
                 "file_path",

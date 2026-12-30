@@ -17,6 +17,8 @@
   /* Every instrument — text or icon, read-out or Send — shares one height,
    * and every icon-only one is that size square. */
   --composer-instrument-size: 1.75rem;
+  /* One line of the draft. */
+  --composer-line: 22px;
   /* The room each row of instruments takes besides them: a pane of the Agents
    * page counts on it (`--composer-gain`, agents-view.css). */
   --composer-top-inset: 0.5rem;
@@ -27,6 +29,46 @@
 @media (pointer: coarse) {
   :root {
     --composer-instrument-size: 2.25rem;
+  }
+}
+
+/* Typing on a phone: the keyboard leaves about half the screen, so a share of
+ * what is left is no longer a draft's worth. The card may take all of it under
+ * the 44px header, but for a sliver of the page, and the draft itself stops at
+ * six lines: a follow-up keeps some transcript in sight, and a first prompt
+ * with attachments still shows its six lines. */
+html[data-shell="phone"][data-keyboard-open] {
+  /* The floor is the one above: a phone on its side has less than that, and the
+   * frame shrinks the card to it. */
+  --composer-max-height: max(calc(var(--app-vh) - env(safe-area-inset-top, 0px) - 64px), 16rem);
+}
+html[data-shell="phone"][data-keyboard-open] [data-composer-draft] {
+  max-height: calc(6 * var(--composer-line) + 1.375rem);
+}
+/* The branch's name is a promise, not a choice: its line goes to the draft. */
+html[data-shell="phone"][data-keyboard-open] [data-launch-manifest-branch] {
+  display: none;
+}
+/* On its side a phone keeps about 190px over its keyboard: with attachments,
+ * the whole line has to go for the draft to show at all. It is back with the
+ * keyboard down. */
+@media (min-width: 600px) and (max-height: 499px) {
+  html[data-shell="phone"][data-keyboard-open] [data-launch-manifest] {
+    display: none;
+  }
+}
+/* What is left above the card would only show the tip cut in half. */
+html[data-shell="phone"][data-keyboard-open] [data-empty-conversation] {
+  container: empty-conversation / size;
+}
+@container empty-conversation (max-height: 420px) {
+  [data-session-hint-more] {
+    display: none;
+  }
+}
+@container empty-conversation (max-height: 150px) {
+  [data-session-hint] {
+    display: none;
   }
 }
 
@@ -47,11 +89,26 @@
  * track stops short of the rounded corners and fades at both ends, so the
  * reflection emerges from and melts back into the border.
  *
- * The track clips: the mask only hides the reflection's paint, while its
- * translated box still overflowed the card's right edge by over a quarter of
- * its width.
- * That made the composer's scroller wide enough to swipe the whole prompt
- * sideways, and leave it off-centre, for as long as the agent ran. */
+ * The track clips to its own 1px: nothing of the moving layer paints or
+ * scrolls outside it (an overflowing one made the composer's scroller wide
+ * enough to swipe the whole prompt sideways).
+ *
+ * What moves is not the reflection but a sheet behind the 1px slit. The sheet
+ * draws the reflection on a slant, further left on each line down, so sliding
+ * it down moves the reflection right. The fade at both ends is then part of the
+ * sheet: it only slides vertically, so a horizontal mask on it stays where it
+ * is on screen, and is painted once with it. The plain form (the reflection
+ * sliding right, under a mask on the track) renders the same line to 2% of its
+ * brightness, but a mask over a moving layer makes Chromium render and copy an
+ * offscreen surface on every frame: 14% of a core in the GPU process during the
+ * crossing at 120 frames a second, against 4.8%.
+ *
+ * With T the track's width, the reflection is 0.28T wide and goes from -0.28T
+ * to 1.008T. The sheet holds the positions up to T, so it is 1.28T wide: `to
+ * bottom right` then slants the gradient by exactly that over its height, and
+ * its 2.56T hold the reflection from T to 1.28T (39.0625% to 50%), whatever T
+ * and the height are. The height sets how far apart the slit's two device lines
+ * are. Halfway down the slit (0.5px) is where the reflection is in place. */
 .composer-sweep {
   position: absolute;
   top: -1px;
@@ -60,28 +117,45 @@
   height: 1px;
   overflow: clip;
   pointer-events: none;
-  mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 .composer-sweep::before {
+  /* The soft edge around the reflection: what a 6px glow of it leaves on 1px. */
+  --sweep-glow: color-mix(in oklab, var(--primary) 4%, transparent);
   content: "";
   position: absolute;
   top: 0;
   left: 0;
-  width: 28%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--primary), transparent);
-  box-shadow: 0 0 6px 0 color-mix(in oklab, var(--primary) 60%, transparent);
-  opacity: 0.75;
+  width: 128%;
+  height: 192px;
+  background: linear-gradient(
+    to bottom right,
+    transparent 38.85%,
+    var(--sweep-glow) 39.0625%,
+    transparent 39.0625%,
+    var(--primary) 44.53125%,
+    transparent 50%,
+    var(--sweep-glow) 50%,
+    transparent 50.2125%
+  );
+  /* The track's fades, 8% of it at each end. */
+  mask: linear-gradient(90deg, transparent, #000 6.25%, #000 71.875%, transparent 78.125%);
+  /* No motion (the app's setting or the system's): the reflection rests, faint,
+   * at the top edge's middle. The keyframes hold both while it moves. */
+  transform: translateY(calc(-50% + 0.5px));
+  opacity: 0.4;
   animation: composer-sweep 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 }
-/* The crossing takes 55% of the cycle; the rest is a pause. */
+/* The crossing takes 55% of the cycle; the rest is a pause, the sheet out of
+ * the slit: nothing is drawn. */
 @keyframes composer-sweep {
   0% {
-    transform: translateX(-100%);
+    transform: translateY(calc(-100% + 0.5px));
+    opacity: 0.75;
   }
   55%,
   100% {
-    transform: translateX(360%);
+    transform: translateY(calc(0.625% + 0.5px));
+    opacity: 0.75;
   }
 }
 
@@ -288,14 +362,14 @@
 }
 [data-shell="phone"]
   [data-composer-instruments]
-  :has(+ [data-composer-action-compact])
-  > [data-composer-action] {
+  .composer-send-slot:has(+ [data-composer-action-compact])
+  [data-composer-action] {
   --hit-left: min(0px, calc(100% - 44px));
   --hit-right: 0px;
 }
 [data-shell="phone"]
   [data-composer-instruments]
-  :has(> [data-composer-action])
+  .composer-send-slot
   + [data-composer-action-compact] {
   --hit-left: 0px;
 }
@@ -305,11 +379,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* No motion: the reflection rests, faint, at the top edge's middle. */
   .composer-sweep::before {
     animation: none;
-    left: 36%;
-    opacity: 0.4;
   }
   .composer-mode-flash,
   .composer-stop-arm {

@@ -124,6 +124,7 @@ pub struct FeatureWorktreeSettingRow {
     pub feature_id: i64,
     pub worktree_path: String,
     pub worktree_branch: Option<String>,
+    pub worktree_mode: Option<String>,
 }
 
 /// Return one row per feature in `project_id` that has a `worktree_path`
@@ -136,12 +137,15 @@ pub async fn list_feature_worktree_settings(
     let rows: Vec<FeatureWorktreeSettingRow> = sqlx::query_as(
         "SELECT f.id AS feature_id, \
                 fs_path.value AS worktree_path, \
-                fs_branch.value AS worktree_branch \
+                fs_branch.value AS worktree_branch, \
+                fs_mode.value AS worktree_mode \
          FROM features f \
          JOIN feature_settings fs_path \
            ON fs_path.feature_id = f.id AND fs_path.key = 'worktree_path' \
          LEFT JOIN feature_settings fs_branch \
            ON fs_branch.feature_id = f.id AND fs_branch.key = 'worktree_branch' \
+         LEFT JOIN feature_settings fs_mode \
+           ON fs_mode.feature_id = f.id AND fs_mode.key = 'worktree_mode' \
          WHERE f.project_id = ?",
     )
     .bind(project_id)
@@ -149,6 +153,22 @@ pub async fn list_feature_worktree_settings(
     .await?;
 
     Ok(rows)
+}
+
+/// `(id, title, worktree path)` of every conversation at work in a worktree,
+/// whatever its project.
+pub async fn list_worktree_users(
+    pool: &SqlitePool,
+) -> Result<Vec<(i64, String, String)>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT f.id, f.title, fs.value \
+         FROM feature_settings fs \
+         JOIN features f ON f.id = fs.feature_id \
+         WHERE fs.key = 'worktree_path' AND TRIM(fs.value) != '' \
+           AND f.status != 'archived'",
+    )
+    .fetch_all(pool)
+    .await?)
 }
 
 pub async fn get_worktree_feature_lookup(

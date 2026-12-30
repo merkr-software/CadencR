@@ -213,7 +213,7 @@ describe("AppShell layout flips", () => {
     expect(appShellGroupProps.at(-1)?.["data-app-shell-resize"]).toBeUndefined();
   });
 
-  it("tints the status bar like the drawer while it is open", () => {
+  it("tints the status bar like the open drawer, and takes the page under it out of reach", () => {
     const phone = (collapsed: boolean): ReactNode => (
       <AppShell
         isMobile
@@ -233,8 +233,10 @@ describe("AppShell layout flips", () => {
     const view = render(phone(true));
     const sampler = document.querySelector(".mobile-status-bar");
     expect(sampler?.hasAttribute("data-drawer-open")).toBe(false);
+    expect(screen.getByRole("main")).not.toHaveAttribute("inert");
     view.rerender(phone(false));
     expect(sampler?.hasAttribute("data-drawer-open")).toBe(true);
+    expect(document.querySelector("main")).toHaveAttribute("inert");
   });
 
   it("docks the sidebar beside the page on a wide touch screen, the rail once collapsed", () => {
@@ -258,6 +260,7 @@ describe("AppShell layout flips", () => {
     mounts = 0;
     const view = render(docked(false));
     const probe = screen.getByTestId("main-probe");
+    expect(document.querySelector("main")).not.toHaveAttribute("inert");
     expect(document.querySelector("[data-drawer-panel]")).toBeNull();
     expect(document.querySelector("[data-docked-sidebar]")).toHaveClass("w-xs");
     expect(screen.queryByTestId("sidebar-rail")).not.toBeInTheDocument();

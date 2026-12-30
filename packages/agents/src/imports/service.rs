@@ -1,21 +1,26 @@
 //! Orchestration layer: list importable conversations and persist them as
-//! `features` + `agent_sessions` + `agent_messages`. Pure DB work goes
-//! through sqlx; provider parsing is delegated to provider modules.
+//! `features` + `agent_sessions` + `agent_messages`. It knows no provider:
+//! each one's `ConversationHistorySource` reads its own history.
 
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::sync::Arc;
 
 use sqlx::SqlitePool;
+use tokio::sync::OnceCell;
 
-use crate::claude_code::config_dir as claude_config_dir;
+use crate::adapter::{ConversationHistorySource, SavedTranscript};
 use crate::error::AppError;
+use crate::providers::{provider_model_catalog_entry, runtime_adapter, ProviderAdapterHandle};
 
-use super::claude_code_jsonl::{list_session_files, parse_session_file, ImportedConversation};
-use super::codex_rollout;
-use super::models::{ImportConversationSummary, ImportProvider, SkipReason, SkippedRecord};
-use super::opencode_sqlite;
-use super::persistence::persist_imported_conversation;
+use super::listing::{self, known_session_ids, source_error, Listed, SeenWorktrees};
+use super::locations::is_available;
+use super::models::{
+    ImportConversationSummary, ImportProviderStatus, ImportSupport, SkipReason, SkippedRecord,
+};
 pub use super::persistence::ImportOutcome;
+use super::persistence::{persist_conversation, NewConversation};
+use super::types::display_title;
 
 /// Look up a project's filesystem `path`. The caller uses it to derive the
 /// provider's on-disk conversation directory.
@@ -28,399 +33,459 @@ pub async fn project_path(pool: &SqlitePool, project_id: i64) -> Result<String, 
         .ok_or_else(|| AppError::NotFound(format!("project {project_id} not found")))
 }
 
-/// Source session UUIDs already imported into a project for a given provider.
-/// The provenance lives on `agent_sessions.(runtime_provider, runtime_session_id)` —
-/// we don't shadow it onto `features`, so this is a join, not a column read.
-pub async fn already_imported_ids(
-    pool: &SqlitePool,
-    project_id: i64,
-    provider: ImportProvider,
-) -> Result<HashSet<String>, AppError> {
-    let rows: Vec<(String,)> = sqlx::query_as(
-        "SELECT DISTINCT s.runtime_session_id
-         FROM features f
-         JOIN agent_sessions s ON s.feature_id = f.id
-         WHERE f.project_id = ?
-           AND s.runtime_provider = ?
-           AND s.runtime_session_id IS NOT NULL",
-    )
-    .bind(project_id)
-    .bind(provider.as_str())
-    .fetch_all(pool)
-    .await?;
-    Ok(rows.into_iter().map(|(s,)| s).collect())
+/// A registered provider whose saved conversations can be read.
+#[derive(Clone)]
+pub struct HistoryProvider {
+    pub id: String,
+    adapter: ProviderAdapterHandle,
+}
+
+impl HistoryProvider {
+    pub fn find(provider: &str) -> Option<Self> {
+        let adapter = runtime_adapter(provider)?;
+        adapter.conversation_history()?;
+        Some(Self {
+            id: provider.to_owned(),
+            adapter,
+        })
+    }
+
+    /// An installed plugin always has a source, so it is asked whether it can
+    /// really read conversations.
+    pub async fn require(provider: &str) -> Result<Self, AppError> {
+        let unsupported =
+            || AppError::BadRequest(format!("Unsupported import provider '{provider}'"));
+        let found = Self::find(provider).ok_or_else(unsupported)?;
+        match found.source().is_supported().await {
+            Ok(true) => Ok(found),
+            Ok(false) => Err(unsupported()),
+            Err(error) => Err(source_error(error)),
+        }
+    }
+
+    pub(super) fn source(&self) -> &dyn ConversationHistorySource {
+        self.adapter
+            .conversation_history()
+            .expect("checked when the provider was found")
+    }
+}
+
+/// Every registered provider, those without import included.
+pub async fn list_import_providers() -> Vec<ImportProviderStatus> {
+    let registry = crate::providers::provider_registry();
+    let checks = registry.provider_ids().into_iter().map(|provider| async {
+        let adapter = registry.adapter(&provider);
+        let source = adapter.as_ref().and_then(|it| it.conversation_history());
+        let (support, message) = match source {
+            None => (ImportSupport::Unsupported, None),
+            Some(source) => match source.is_supported().await {
+                Ok(true) => (ImportSupport::Supported, None),
+                Ok(false) => (ImportSupport::Unsupported, None),
+                Err(error) => (ImportSupport::Error, Some(error.to_string())),
+            },
+        };
+        ImportProviderStatus {
+            provider,
+            support,
+            message,
+        }
+    });
+    futures::future::join_all(checks).await
 }
 
 pub async fn list_provider_conversations(
     pool: &SqlitePool,
+    seen: &SeenWorktrees,
     project_id: i64,
-    provider: ImportProvider,
+    provider: &HistoryProvider,
 ) -> Result<Vec<ImportConversationSummary>, AppError> {
-    let (project_path_str, imported) = tokio::try_join!(
+    let (project_path, known) = tokio::try_join!(
         project_path(pool, project_id),
-        already_imported_ids(pool, project_id, provider)
+        known_session_ids(pool, &provider.id)
     )?;
-    let parsed = list_provider_conversations_from_source(provider, &project_path_str).await?;
-    let mut out: Vec<ImportConversationSummary> = parsed
+    let listed = listing::list(provider.source(), &project_path).await?;
+    seen.remember(project_id, &provider.id, &listed);
+    Ok(listed
         .into_iter()
-        .map(|conv| ImportConversationSummary {
-            already_imported: imported.contains(&conv.source_session_id),
-            source_session_id: conv.source_session_id,
-            title: conv.title,
-            message_count: conv.messages.len() as u32,
-            modified_at: conv.modified_at,
-        })
-        .collect();
-    out.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
-    Ok(out)
+        .map(|listed| summary(listed, &known))
+        .collect())
 }
 
-pub fn parse_import_provider(provider: &str) -> Result<ImportProvider, AppError> {
-    ImportProvider::from_id(provider)
-        .ok_or_else(|| AppError::BadRequest(format!("Unsupported import provider '{provider}'")))
-}
-
-async fn list_provider_conversations_from_source(
-    provider: ImportProvider,
-    project_path_str: &str,
-) -> Result<Vec<ImportedConversation>, AppError> {
-    match provider {
-        ImportProvider::ClaudeCode => {
-            // Conversations to import become sessions of the active profile.
-            let config_dir = claude_config_dir::for_profile(None)?;
-            let project_path = project_path_str.to_string();
-            tokio::task::spawn_blocking(move || scan_claude_code_dir(&config_dir, &project_path))
-                .await
-                .map_err(|e| AppError::internal(format!("scan task panicked: {e}")))?
-        }
-        ImportProvider::CodexCli => {
-            let project_path = project_path_str.to_string();
-            tokio::task::spawn_blocking(move || {
-                codex_rollout::list_project_conversations(&project_path)
-            })
-            .await
-            .map_err(|e| AppError::internal(format!("scan task panicked: {e}")))?
-            .map_err(|e| AppError::internal(format!("scan Codex rollouts: {e}")))
-        }
-        ImportProvider::Opencode => {
-            opencode_sqlite::list_project_conversations(project_path_str).await
-        }
+fn summary(listed: Listed, known: &HashSet<String>) -> ImportConversationSummary {
+    let Listed {
+        conversation,
+        location,
+    } = listed;
+    ImportConversationSummary {
+        already_imported: known.contains(&conversation.session_id),
+        title: display_title(&conversation),
+        source_session_id: conversation.session_id,
+        message_count: None,
+        modified_at: conversation.updated_at,
+        location,
     }
 }
 
-fn scan_claude_code_dir(
-    config_dir: &Path,
-    project_path: &str,
-) -> Result<Vec<ImportedConversation>, AppError> {
-    let dir = claude_config_dir::transcripts_dir(config_dir, Path::new(project_path));
-    let files = list_session_files(&dir)
-        .map_err(|e| AppError::internal(format!("read {}: {e}", dir.display())))?;
-    let mut out = Vec::with_capacity(files.len());
-    for path in files {
-        match parse_session_file(&path) {
-            Ok(Some(c)) => out.push(c),
-            Ok(None) => {}
-            Err(err) => tracing::warn!(
-                file = %path.display(),
-                error = %err,
-                "failed to parse Claude Code JSONL — skipping"
-            ),
-        }
-    }
-    Ok(out)
-}
-
-pub(crate) enum LoadedSession {
-    Found(ImportedConversation),
-    NotFound,
-    Empty,
-}
-
-/// Load a single provider conversation from disk by `(project_path, session_id)`
-/// without persisting it. Shared by the importer (which turns it into a new
-/// feature) and the session-refresh path (which appends newer events to an
-/// existing session). Parse / IO errors bubble as `AppError` so callers can
-/// decide whether to skip the record or surface the failure to the user.
-/// `profile` is the provider profile the session runs under (none: the active
-/// one): a Claude profile may keep its transcripts in its own config dir.
-pub(crate) async fn load_provider_session(
-    provider: ImportProvider,
-    project_path: &str,
-    source_session_id: &str,
-    profile: Option<&str>,
-) -> Result<LoadedSession, AppError> {
-    let source = match provider {
-        ImportProvider::Opencode => {
-            let loaded =
-                opencode_sqlite::load_project_conversation_by_id(project_path, source_session_id)
-                    .await?;
-            return Ok(loaded.map_or(LoadedSession::NotFound, LoadedSession::Found));
-        }
-        ImportProvider::ClaudeCode => {
-            ConversationFiles::Claude(claude_config_dir::for_profile(profile)?)
-        }
-        ImportProvider::CodexCli => ConversationFiles::Codex,
-    };
-    let project_path = project_path.to_string();
-    let session_id = source_session_id.to_string();
-    tokio::task::spawn_blocking(move || {
-        load_provider_conversation(&source, &project_path, &session_id)
-    })
-    .await
-    .map_err(|e| AppError::internal(format!("load task panicked: {e}")))?
-    .map_err(|e| AppError::internal(format!("parse provider session: {e}")))
-}
-
-pub async fn import_provider_session_by_id(
-    write_pool: &SqlitePool,
+/// One import of several conversations. Where each one ran comes from a list
+/// made now by the service, never from the client.
+pub struct ImportRun {
+    read_pool: SqlitePool,
+    write_pool: SqlitePool,
     project_id: i64,
-    provider: ImportProvider,
-    project_path: &str,
-    source_session_id: &str,
-) -> Result<ImportOutcome, AppError> {
-    // An imported conversation becomes a session of the active profile.
-    let loaded = match load_provider_session(provider, project_path, source_session_id, None).await
-    {
-        Ok(loaded) => loaded,
-        Err(err) => {
-            tracing::warn!(error = %err, provider = provider.as_str(), "failed to load session for import");
-            return Ok(ImportOutcome::Skipped(SkippedRecord {
-                source_session_id: source_session_id.to_string(),
-                reason: SkipReason::ParseError,
-            }));
-        }
-    };
-    import_loaded_session(write_pool, project_id, provider, source_session_id, loaded).await
+    project_path: String,
+    provider: HistoryProvider,
+    listed: HashMap<String, Listed>,
+    seen: SeenWorktrees,
+    default_model: OnceCell<Option<String>>,
 }
 
-async fn import_loaded_session(
-    write_pool: &SqlitePool,
-    project_id: i64,
-    provider: ImportProvider,
-    source_session_id: &str,
-    loaded: LoadedSession,
-) -> Result<ImportOutcome, AppError> {
-    let skip = |reason: SkipReason| {
-        Ok(ImportOutcome::Skipped(SkippedRecord {
-            source_session_id: source_session_id.to_string(),
-            reason,
-        }))
-    };
-    match loaded {
-        LoadedSession::Found(c) => {
-            persist_imported_conversation(write_pool, project_id, provider, c).await
-        }
-        LoadedSession::NotFound => skip(SkipReason::NotFound),
-        LoadedSession::Empty => skip(SkipReason::Empty),
-    }
-}
-
-/// Where a provider keeps the conversation files a blocking load reads.
-enum ConversationFiles {
-    /// Under this Claude Code config dir.
-    Claude(PathBuf),
-    Codex,
-}
-
-fn load_provider_conversation(
-    source: &ConversationFiles,
-    project_path: &str,
-    source_session_id: &str,
-) -> std::io::Result<LoadedSession> {
-    match source {
-        ConversationFiles::Claude(config_dir) => {
-            load_claude_code_conversation(config_dir, project_path, source_session_id)
-        }
-        ConversationFiles::Codex => Ok(codex_rollout::load_project_conversation_by_id(
+#[bon::bon]
+impl ImportRun {
+    #[builder(finish_fn = prepare)]
+    pub async fn new(
+        read_pool: &SqlitePool,
+        write_pool: SqlitePool,
+        project_id: i64,
+        provider: HistoryProvider,
+        seen: SeenWorktrees,
+    ) -> Result<Arc<Self>, AppError> {
+        let project_path = project_path(read_pool, project_id).await?;
+        let listed = listing::list(provider.source(), &project_path)
+            .await?
+            .into_iter()
+            .map(|listed| (listed.conversation.session_id.clone(), listed))
+            .collect();
+        Ok(Arc::new(Self {
+            read_pool: read_pool.clone(),
+            write_pool,
+            project_id,
             project_path,
-            source_session_id,
-        )?
-        .map_or(LoadedSession::NotFound, LoadedSession::Found)),
+            provider,
+            listed,
+            seen,
+            default_model: OnceCell::new(),
+        }))
+    }
+
+    pub async fn import(&self, session_id: &str) -> Result<ImportOutcome, AppError> {
+        let skip = |reason| {
+            Ok(ImportOutcome::Skipped(SkippedRecord {
+                source_session_id: session_id.to_string(),
+                reason,
+            }))
+        };
+        let Some(Listed {
+            conversation,
+            location,
+        }) = self.listed.get(session_id)
+        else {
+            return skip(self.absence(session_id).await?);
+        };
+        // An imported conversation becomes a session of the active profile.
+        let source = self.provider.source();
+        let transcript = match source
+            .read_conversation(None, &conversation.cwd, session_id)
+            .await
+        {
+            Ok(Some(transcript)) if transcript.messages.is_empty() => {
+                return skip(SkipReason::Empty)
+            }
+            Ok(Some(transcript)) => transcript,
+            Ok(None) => return skip(SkipReason::NotFound),
+            Err(error) => {
+                let provider = &self.provider.id;
+                tracing::warn!(%error, %provider, "failed to load session for import");
+                return skip(SkipReason::ParseError);
+            }
+        };
+        // Reading may have taken a while.
+        if !is_available(&self.project_path, location).await? {
+            return skip(SkipReason::WorktreeMissing);
+        }
+        let next_model = match &transcript.conversation.model {
+            Some(model) => Some(model.as_str()),
+            None => self.default_model().await,
+        };
+        persist_conversation(
+            &self.write_pool,
+            NewConversation {
+                project_id: self.project_id,
+                provider: &self.provider.id,
+                location,
+                next_model: next_model.map(str::to_owned),
+                transcript,
+            },
+        )
+        .await
+    }
+
+    /// What continues a conversation whose history names no model: an installed
+    /// provider refuses to start without one.
+    async fn default_model(&self) -> Option<&str> {
+        let model = self.default_model.get_or_init(|| async {
+            let provider = &self.provider.id;
+            let cwd = Path::new(&self.project_path);
+            provider_model_catalog_entry(&self.read_pool, Some(cwd), provider, None, None)
+                .await
+                .inspect_err(|error| {
+                    tracing::warn!(%error, %provider, "no default model for imported conversations");
+                })
+                .ok()
+                .flatten()
+                .map(|model| model.id)
+        });
+        model.await.as_deref()
+    }
+
+    /// Why a conversation the client asked for is not in the list.
+    async fn absence(&self, session_id: &str) -> Result<SkipReason, AppError> {
+        let seen = self
+            .seen
+            .location(self.project_id, &self.provider.id, session_id);
+        Ok(match seen {
+            Some(location) if !is_available(&self.project_path, &location).await? => {
+                SkipReason::WorktreeMissing
+            }
+            _ => SkipReason::NotFound,
+        })
     }
 }
 
-#[cfg(test)]
-pub async fn import_one(
-    write_pool: &SqlitePool,
-    project_id: i64,
-    conv: ImportedConversation,
-) -> Result<ImportOutcome, AppError> {
-    persist_imported_conversation(write_pool, project_id, ImportProvider::ClaudeCode, conv).await
-}
-
-/// Load a single conversation from disk by `(project_path, session_id)`.
-/// `NotFound` means no file on disk; `Empty` signals the file existed but had
-/// no user/assistant messages. Parse / IO errors bubble so the caller can mark
-/// the session `Skipped(ParseError)`.
-fn load_claude_code_conversation(
-    config_dir: &Path,
-    project_path: &str,
-    source_session_id: &str,
-) -> std::io::Result<LoadedSession> {
-    if !is_safe_claude_session_id(source_session_id) {
-        return Ok(LoadedSession::NotFound);
-    }
-    let dir = claude_config_dir::transcripts_dir(config_dir, Path::new(project_path));
-    let file_path = dir.join(format!("{source_session_id}.jsonl"));
-    if !file_path.exists() {
-        return Ok(LoadedSession::NotFound);
-    }
-    Ok(match parse_session_file(&file_path)? {
-        Some(c) => LoadedSession::Found(c),
-        None => LoadedSession::Empty,
-    })
-}
-
-fn is_safe_claude_session_id(source_session_id: &str) -> bool {
-    !source_session_id.is_empty()
-        && source_session_id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+/// Read a conversation of `provider` that Cadencr already holds, to sync it.
+pub(super) async fn read_transcript(
+    provider: &HistoryProvider,
+    profile: Option<&str>,
+    cwd: &str,
+    session_id: &str,
+) -> Result<Option<SavedTranscript>, AppError> {
+    provider
+        .source()
+        .read_conversation(profile, Path::new(cwd), session_id)
+        .await
+        .map_err(source_error)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
+    use async_trait::async_trait;
+
+    use super::super::listing::fake::{transcript, FakeSource};
+    use super::super::models::ImportLocationKind;
     use super::*;
-    use crate::imports::claude_code_jsonl::ImportedMessage;
-    use sqlx::sqlite::SqlitePoolOptions;
+    use crate::adapter::catalog::ProviderCatalogEntry;
+    use crate::adapter::{
+        AgentRuntimeAdapter, AgentRuntimeSession, RuntimeError, RuntimeSpawnConfig,
+    };
+    use crate::shared::git_cli::run_git;
 
-    async fn setup_pool() -> SqlitePool {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        for sql in [
-            "CREATE TABLE projects (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, path TEXT NOT NULL)",
-            "CREATE TABLE features (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))), project_id INTEGER NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', type TEXT NOT NULL DEFAULT 'ws-session', model_session TEXT, agent_runtime_session TEXT)",
-            "CREATE TABLE agent_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))), feature_id INTEGER NOT NULL, agent_type TEXT NOT NULL, runtime_provider TEXT, runtime_session_id TEXT, status TEXT NOT NULL DEFAULT 'pending', started_at TEXT, ended_at TEXT, model TEXT, profile TEXT)",
-            "CREATE TABLE agent_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, message_type TEXT NOT NULL DEFAULT 'text', tool_name TEXT, tool_use_id TEXT, parent_tool_use_id TEXT, model TEXT, message_uuid TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
-        ] {
-            sqlx::query(sql).execute(&pool).await.unwrap();
+    const PROVIDER: &str = "some-plugin";
+
+    /// An installed provider the service knows nothing of but its history.
+    struct FakeAdapter(FakeSource);
+
+    #[async_trait]
+    impl AgentRuntimeAdapter for FakeAdapter {
+        fn catalog_entry(&self) -> ProviderCatalogEntry {
+            unreachable!("an import reads no catalog")
         }
-        sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p')")
-            .execute(&pool)
-            .await
-            .unwrap();
-        pool
-    }
 
-    fn sample_conv(id: &str) -> ImportedConversation {
-        ImportedConversation {
-            source_session_id: id.to_string(),
-            title: "Hello".to_string(),
-            model: Some("claude".to_string()),
-            started_at: Some("2026-05-26T00:00:00Z".to_string()),
-            modified_at: Some("2026-05-27T00:00:00Z".to_string()),
-            messages: vec![
-                ImportedMessage {
-                    role: "user".into(),
-                    content: "hi".into(),
-                    message_type: "text".into(),
-                    tool_name: None,
-                    tool_use_id: None,
-                    model: None,
-                    created_at: None,
-                },
-                ImportedMessage {
-                    role: "assistant".into(),
-                    content: "hello".into(),
-                    message_type: "text".into(),
-                    tool_name: None,
-                    tool_use_id: None,
-                    model: Some("claude".into()),
-                    created_at: None,
-                },
-            ],
+        async fn spawn(
+            &self,
+            _content: serde_json::Value,
+            _config: RuntimeSpawnConfig,
+        ) -> Result<Box<dyn AgentRuntimeSession>, RuntimeError> {
+            unreachable!("an import runs no agent")
+        }
+
+        fn conversation_history(&self) -> Option<&dyn ConversationHistorySource> {
+            Some(&self.0)
         }
     }
 
-    #[tokio::test]
-    async fn import_one_creates_feature_session_and_messages() {
-        let pool = setup_pool().await;
-        let out = import_one(&pool, 1, sample_conv("s1")).await.unwrap();
-        match out {
-            ImportOutcome::Imported(r) => assert_eq!(r.source_session_id, "s1"),
-            ImportOutcome::Skipped(_) => panic!("expected import"),
-        }
-        let count: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM agent_messages WHERE session_id = 1")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(count, 2);
-        let (started, ended): (String, String) =
-            sqlx::query_as("SELECT started_at, ended_at FROM agent_sessions WHERE id = 1")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(started, "2026-05-26T00:00:00Z");
-        assert_eq!(ended, "2026-05-27T00:00:00Z");
+    struct Fixture {
+        _root: tempfile::TempDir,
+        project: PathBuf,
+        worktree: PathBuf,
+        pool: SqlitePool,
+        seen: SeenWorktrees,
     }
 
-    #[tokio::test]
-    async fn import_one_skips_duplicate_session() {
-        let pool = setup_pool().await;
-        import_one(&pool, 1, sample_conv("s1")).await.unwrap();
-        let out = import_one(&pool, 1, sample_conv("s1")).await.unwrap();
-        match out {
-            ImportOutcome::Skipped(s) => {
-                assert!(matches!(s.reason, SkipReason::AlreadyImported));
+    impl Fixture {
+        /// A project (id 1) whose repository has one linked worktree.
+        async fn new() -> Self {
+            let root = tempfile::tempdir().unwrap();
+            let project = cadencr_git::commands::canonical_dir(root.path()).join("repo");
+            let worktree = project.with_file_name("wt");
+            std::fs::create_dir(&project).unwrap();
+            let commit = [
+                "-c",
+                "user.name=T",
+                "-c",
+                "user.email=t@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "--allow-empty",
+                "-qm",
+                "init",
+            ];
+            let add = [
+                "worktree",
+                "add",
+                "-qb",
+                "feat/a",
+                worktree.to_str().unwrap(),
+            ];
+            for args in [["init", "-q"].as_slice(), &commit, &add] {
+                run_git(args, &project).await.unwrap();
             }
-            ImportOutcome::Imported(_) => panic!("expected skip"),
-        }
-    }
-
-    #[tokio::test]
-    async fn already_imported_ids_returns_inserted_session() {
-        let pool = setup_pool().await;
-        import_one(&pool, 1, sample_conv("s1")).await.unwrap();
-        let ids = already_imported_ids(&pool, 1, ImportProvider::ClaudeCode)
-            .await
-            .unwrap();
-        assert!(ids.contains("s1"));
-    }
-
-    #[test]
-    fn claude_session_ids_must_stay_file_stems() {
-        assert!(is_safe_claude_session_id(
-            "00000000-0000-4000-8000-000000000000"
-        ));
-        for unsafe_id in ["../outside", "nested/session", ""] {
-            assert!(!is_safe_claude_session_id(unsafe_id));
-        }
-    }
-
-    /// The CLI sync re-reads a session's transcript where its profile keeps it.
-    #[tokio::test]
-    async fn a_claude_transcript_loads_from_the_profile_config_dir() {
-        use crate::shared::test_env::{async_env_lock, EnvVarGuard};
-        let _env = async_env_lock().lock().await;
-        let home = tempfile::tempdir().unwrap();
-        let _home = EnvVarGuard::set("HOME", home.path().to_str().unwrap());
-        let _unset = EnvVarGuard::remove("CLAUDE_CONFIG_DIR");
-        let config = tempfile::tempdir().unwrap();
-        let env = std::collections::HashMap::from([(
-            "CLAUDE_CONFIG_DIR".to_string(),
-            config.path().to_str().unwrap().to_string(),
-        )]);
-        crate::claude_code::profiles::upsert_profile("work", &env)
-            .await
-            .unwrap();
-        let project = "/Users/test/profiled";
-        let dir = claude_config_dir::transcripts_dir(config.path(), Path::new(project));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            dir.join("sid.jsonl"),
-            r#"{"type":"user","uuid":"u1","sessionId":"sid","timestamp":"2026-01-01T00:00:00Z","message":{"role":"user","content":"hello"}}"#,
-        )
-        .unwrap();
-
-        let loaded =
-            load_provider_session(ImportProvider::ClaudeCode, project, "sid", Some("work"))
+            let pool = crate::shared::test_db::single_connection_pool().await;
+            sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'p', ?)")
+                .bind(project.to_str().unwrap())
+                .execute(&pool)
                 .await
                 .unwrap();
+            Self {
+                _root: root,
+                project,
+                worktree,
+                pool,
+                seen: SeenWorktrees::default(),
+            }
+        }
 
-        assert!(matches!(loaded, LoadedSession::Found(_)));
+        fn provider(&self) -> HistoryProvider {
+            let at = "2026-01-01T00:00:00Z";
+            let mut empty = transcript("empty", &self.project, "empty", at);
+            empty.messages.clear();
+            let saved: Vec<SavedTranscript> = vec![
+                transcript("here", &self.project, "In the project", at),
+                transcript("there", &self.worktree, "In the worktree", at),
+                transcript("elsewhere", Path::new("/other"), "Another project", at),
+                empty,
+            ];
+            HistoryProvider {
+                id: PROVIDER.into(),
+                adapter: ProviderAdapterHandle::owned(FakeAdapter(FakeSource(saved))),
+            }
+        }
+
+        async fn list(&self) -> Vec<ImportConversationSummary> {
+            let mut rows = list_provider_conversations(&self.pool, &self.seen, 1, &self.provider())
+                .await
+                .unwrap();
+            rows.sort_by(|a, b| a.source_session_id.cmp(&b.source_session_id));
+            rows
+        }
+
+        async fn prepare(&self) -> Arc<ImportRun> {
+            ImportRun::builder()
+                .read_pool(&self.pool)
+                .write_pool(self.pool.clone())
+                .project_id(1)
+                .provider(self.provider())
+                .seen(self.seen.clone())
+                .prepare()
+                .await
+                .unwrap()
+        }
+
+        async fn remove_worktree(&self) {
+            let path = self.worktree.to_str().unwrap();
+            run_git(&["worktree", "remove", path], &self.project)
+                .await
+                .unwrap();
+        }
+    }
+
+    async fn skipped(run: &ImportRun, id: &str) -> SkipReason {
+        match run.import(id).await.unwrap() {
+            ImportOutcome::Skipped(record) => record.reason,
+            ImportOutcome::Imported(_) => panic!("{id} was imported"),
+        }
+    }
+
+    #[tokio::test]
+    async fn any_provider_with_a_history_lists_and_imports_where_it_ran() {
+        let fixture = Fixture::new().await;
+        let rows = fixture.list().await;
+        let ids: Vec<_> = rows
+            .iter()
+            .map(|row| row.source_session_id.as_str())
+            .collect();
+        assert_eq!(ids, ["empty", "here", "there"]);
+        assert_eq!(rows[1].location.kind, ImportLocationKind::Project);
+        assert_eq!(rows[2].location.kind, ImportLocationKind::Worktree);
+        assert_eq!(rows[2].location.branch.as_deref(), Some("feat/a"));
+        assert_eq!(rows[2].title, "In the worktree");
+
+        let run = fixture.prepare().await;
+        for id in ["here", "there"] {
+            let outcome = run.import(id).await.unwrap();
+            assert!(matches!(outcome, ImportOutcome::Imported(_)), "{id}");
+        }
+        let paths: Vec<String> =
+            sqlx::query_scalar("SELECT value FROM feature_settings WHERE key = 'worktree_path'")
+                .fetch_all(&fixture.pool)
+                .await
+                .unwrap();
+        assert_eq!(paths, [fixture.worktree.to_str().unwrap()]);
+
+        let known: Vec<_> = fixture
+            .list()
+            .await
+            .iter()
+            .map(|row| row.already_imported)
+            .collect();
+        assert_eq!(known, [false, true, true]);
+        assert!(matches!(
+            skipped(&run, "here").await,
+            SkipReason::AlreadyImported
+        ));
+        assert!(matches!(skipped(&run, "empty").await, SkipReason::Empty));
+        // Neither an unknown id nor one of another project says where it is.
+        for id in ["elsewhere", "unknown"] {
+            assert!(matches!(skipped(&run, id).await, SkipReason::NotFound));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_worktree_removed_since_the_list_is_said_to_be_missing() {
+        let fixture = Fixture::new().await;
+        fixture.list().await;
+        let prepared_before = fixture.prepare().await;
+        fixture.remove_worktree().await;
+        let prepared_after = fixture.prepare().await;
+        for run in [prepared_before, prepared_after] {
+            assert!(matches!(
+                skipped(&run, "there").await,
+                SkipReason::WorktreeMissing
+            ));
+        }
+        let ids: Vec<_> = fixture
+            .list()
+            .await
+            .into_iter()
+            .map(|row| row.source_session_id)
+            .collect();
+        assert_eq!(ids, ["empty", "here"], "its conversations are not listed");
+    }
+
+    #[tokio::test]
+    async fn every_registered_provider_has_an_import_status() {
+        let statuses = list_import_providers().await;
+        let ids: Vec<_> = statuses
+            .iter()
+            .map(|status| status.provider.clone())
+            .collect();
+        assert_eq!(ids, crate::providers::provider_registry().provider_ids());
+        for builtin in ["claude_code", "codex_cli", "opencode"] {
+            let status = statuses.iter().find(|status| status.provider == builtin);
+            assert_eq!(status.unwrap().support, ImportSupport::Supported);
+            assert!(HistoryProvider::find(builtin).is_some());
+        }
+        assert!(HistoryProvider::require("no-such-provider").await.is_err());
     }
 }

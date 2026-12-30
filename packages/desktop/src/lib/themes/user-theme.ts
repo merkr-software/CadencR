@@ -52,8 +52,9 @@ export function toThemeDefinition(
     id: userThemeId(id),
     label: document.label,
     appearance: document.appearance,
-    // A theme carries colors, not brand assets: the logo follows its
-    // light/dark classification, exactly as the first-party themes do.
+    // A theme carries colors, not brand assets: the logo's ring follows its
+    // light/dark classification, as in the first-party themes, and the core
+    // takes its `--primary`.
     logo: CADENCR_THEME_LOGOS[document.appearance],
     cssVars: document.cssVars as ThemeCssVars,
     chrome: toThemeChrome(document.chrome),

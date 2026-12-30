@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       cli_mode:
-        description: CLI provenance (released requires the checked-in 0.15.11 qualification pin)
+        description: CLI provenance (released requires the checked-in 0.15.12 qualification pin)
         type: choice
         options: [source, released]
         default: source
@@ -74,7 +74,7 @@ jobs:
         if: ${{ env.CLI_MODE == 'source' }}
         with:
           prefix-key: lsp-catalog-cli-v1
-          shared-key: linux-canonical-cli-01511
+          shared-key: linux-canonical-cli-01512
           save-if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
       - name: Test candidate boundaries
         run: |

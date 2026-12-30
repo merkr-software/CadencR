@@ -23,7 +23,8 @@ const mock = vi.hoisted(() => {
     setAlwaysOnTop = vi.fn();
     setIgnoreMouseEvents = vi.fn();
     once = vi.fn();
-    on = vi.fn();
+    readonly handlers = new Map<string, () => void>();
+    on = vi.fn((name: string, handler: () => void) => this.handlers.set(name, handler));
     loadURL = vi.fn(() => Promise.resolve());
     showInactive = vi.fn();
     destroy = vi.fn(() => {
@@ -36,6 +37,8 @@ const mock = vi.hoisted(() => {
     displays: [] as Display[],
     primary: null as Display | null,
     listeners: new Map<string, (...args: unknown[]) => void>(),
+    power: new Map<string, () => void>(),
+    idleState: vi.fn(() => "active"),
     cursor: { x: -1000, y: -1000 },
     probe: vi.fn<() => Promise<null>>(() => Promise.resolve(null)),
     preventAppActivation: vi.fn<(win: MockWindow) => void>(),
@@ -45,6 +48,11 @@ const mock = vi.hoisted(() => {
 vi.mock("electron", () => ({
   app: {},
   BrowserWindow: mock.MockWindow,
+  powerMonitor: {
+    getSystemIdleState: mock.idleState,
+    on: (name: string, callback: () => void) => mock.power.set(name, callback),
+    off: (name: string) => mock.power.delete(name),
+  },
   screen: {
     getAllDisplays: () => mock.displays,
     getPrimaryDisplay: () => mock.primary,
@@ -262,6 +270,58 @@ describe("NotchController display lifecycle", () => {
       controller.markReady(win.webContents.id);
       expect(win.webContents.send).toHaveBeenCalledWith("notch:notification", notification);
     }
+  });
+
+  it("tells the islands when nobody can see a screen, without losing the news sent meanwhile", async () => {
+    await configure("primary");
+    const win = mock.windows[0];
+    expect(controller.markReady(win.webContents.id).visible).toBe(true);
+    mock.power.get("lock-screen")?.();
+    expect(win.webContents.send).toHaveBeenLastCalledWith("notch:visible", false);
+    controller.pushNotification(notification);
+    expect(win.webContents.send).toHaveBeenLastCalledWith("notch:notification", notification);
+    // The display sleeps behind the lock screen, then both end: one change, once all is back.
+    win.handlers.get("hide")?.();
+    await vi.advanceTimersByTimeAsync(1000);
+    mock.power.get("unlock-screen")?.();
+    expect(win.webContents.send).not.toHaveBeenCalledWith("notch:visible", true);
+    win.handlers.get("show")?.();
+    expect(win.webContents.send).toHaveBeenLastCalledWith("notch:visible", true);
+  });
+
+  it.each([
+    ["lock-screen", "unlock-screen"],
+    ["suspend", "resume"],
+    ["user-did-resign-active", "user-did-become-active"],
+  ])("rests from %s to %s, the pointer no longer followed", async (away, back) => {
+    await configure("primary");
+    const win = mock.windows[0];
+    controller.markReady(win.webContents.id);
+    mock.power.get(away)?.();
+    expect(win.webContents.send).toHaveBeenLastCalledWith("notch:visible", false);
+    expect(vi.getTimerCount()).toBe(0);
+    mock.power.get(back)?.();
+    expect(win.webContents.send).toHaveBeenLastCalledWith("notch:visible", true);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it("ignores a cover that lasts less than a second, such as a Space change", async () => {
+    await configure("primary");
+    const win = mock.windows[0];
+    controller.markReady(win.webContents.id);
+    win.handlers.get("hide")?.();
+    await vi.advanceTimersByTimeAsync(500);
+    win.handlers.get("show")?.();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(win.webContents.send).not.toHaveBeenCalledWith("notch:visible", false);
+  });
+
+  it("starts an island hidden when it opens on a locked screen, and stops listening once off", async () => {
+    mock.idleState.mockReturnValueOnce("locked");
+    await configure("primary");
+    expect(controller.markReady(mock.windows[0].webContents.id).visible).toBe(false);
+    await controller.setEnabled(false);
+    expect(mock.power.size).toBe(0);
   });
 
   it("reconciles a removed display and destroys all windows on disable", async () => {

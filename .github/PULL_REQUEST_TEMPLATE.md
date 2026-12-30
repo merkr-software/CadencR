@@ -75,5 +75,5 @@ Manual flows verified:
 ## Checklist
 
 - [ ] Commits follow the [Conventional Commits](https://www.conventionalcommits.org/) style.
-- [ ] Rebased onto the target version branch (`vX.Y.Z`).
+- [ ] Rebased onto the target version branch (`release/X.Y`).
 - [ ] Docs (README, CONTRIBUTING, etc.) updated for any user-visible change.

@@ -83,7 +83,6 @@ function useProjectTreeController(props: ProjectTreeProps) {
   const expansion = useProjectExpansion(revealActive === "off" ? null : props.activeProjectId);
   const { setExpanded: setProjectExpanded } = expansion;
   const [settingsProject, setSettingsProject] = useState<ProjectDialogTarget | null>(null);
-  const [importProject, setImportProject] = useState<ProjectDialogTarget | null>(null);
   const [deleteProject, setDeleteProject] = useState<ProjectDialogTarget | null>(null);
   const [archiveSessionsProject, setArchiveSessionsProject] = useState<ProjectDialogTarget | null>(
     null,
@@ -115,14 +114,12 @@ function useProjectTreeController(props: ProjectTreeProps) {
       archiveSessionsProject,
       deleteProject,
       expansion,
-      importProject,
       isAddingProject,
       locationTarget,
       mutations,
       ordered,
       setArchiveSessionsProject,
       setDeleteProject,
-      setImportProject,
       setLocationTarget,
       setSettingsProject,
       settingsProject,
@@ -133,7 +130,6 @@ function useProjectTreeController(props: ProjectTreeProps) {
       archiveSessionsProject,
       deleteProject,
       expansion,
-      importProject,
       isAddingProject,
       locationTarget,
       mutations,

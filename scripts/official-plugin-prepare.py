@@ -38,8 +38,8 @@ def source(repo, commit, path, expected_mode="100644"):
 
 def read_policy(repo, commit, tag, mode):
     policy = parse_json(source(repo, commit, "plugins/release-policy.json"))
-    publication = "APPROVED" if mode == "author-approved" else "PENDING"
-    if policy.get("schema_version") != 2 or policy.get("publication") != publication:
+    allowed = ("APPROVED",) if mode == "author-approved" else ("PENDING", "APPROVED")
+    if policy.get("schema_version") != 2 or policy.get("publication") not in allowed:
         fail("unreviewed release policy")
     plugin, version = release_tag(tag, policy)
     entry = policy.get("plugins", {}).get(plugin)

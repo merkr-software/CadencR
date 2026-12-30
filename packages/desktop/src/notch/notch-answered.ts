@@ -3,6 +3,7 @@ import type { NotchNotification, NotchSnapshot } from "@/shared/notch";
 /*
  * A permission or question peek only matters while its agent waits on the
  * user. Once they answer it — in the app, or anywhere else — it leaves.
+ * News kept for a user who was away can also be overtaken before they are back.
  */
 
 /**
@@ -42,4 +43,16 @@ export function withoutAnsweredPeeks(
   if (answered.size === 0) return queue;
   const kept = queue.filter((notification) => !isAnsweredPeek(notification, answered));
   return kept.length === queue.length ? queue : kept;
+}
+
+/** The queue without the "done" and "failed" peeks of agents at work again. */
+export function withoutOvertakenPeeks(
+  queue: NotchNotification[],
+  { agents }: NotchSnapshot,
+): NotchNotification[] {
+  const running = new Set<number | null>();
+  for (const agent of agents) if (agent.status === "running") running.add(agent.featureId);
+  return queue.filter(
+    ({ status, featureId }) => status === "needs_input" || !running.has(featureId),
+  );
 }

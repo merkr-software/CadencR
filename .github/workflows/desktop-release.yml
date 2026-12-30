@@ -31,8 +31,9 @@ jobs:
     # retired on 2026-11-02.
     runs-on: macos-15
     timeout-minutes: 90
+    outputs:
+      published: ${{ steps.publish.outcome == 'success' }}
     env:
-      CADENCR_SENTRY_UPLOAD_CONFIGURED: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
       # Public host-owned trust only; empty repository variables keep acquisition
       # disabled. The build wrapper removes empty values before Rust option_env!.
       CADENCR_REGISTRY_TRUST_MANIFEST_JSON: ${{ vars.CADENCR_REGISTRY_TRUST_MANIFEST_JSON }}
@@ -166,25 +167,6 @@ jobs:
 
       - name: Archive exact renderer bundles and source maps
         run: node packages/desktop/scripts/archive-renderer-diagnostics.mjs
-
-      - name: Load Sentry uploader from workflow commit
-        if: env.CADENCR_SENTRY_UPLOAD_CONFIGURED == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/upload-sentry-renderer-maps.mjs?ref=$GITHUB_SHA" --jq .content \
-            | node -e 'const fs=require("node:fs"); fs.writeFileSync(process.argv[1], Buffer.from(fs.readFileSync(0,"utf8"),"base64"));' "$RUNNER_TEMP/cadencr-sentry-uploader.mjs"
-          test -s "$RUNNER_TEMP/cadencr-sentry-uploader.mjs"
-
-      - name: Upload optional Sentry renderer source maps
-        if: env.CADENCR_SENTRY_UPLOAD_CONFIGURED == 'true'
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
-          SENTRY_URL: ${{ vars.SENTRY_URL }}
-        run: node "$RUNNER_TEMP/cadencr-sentry-uploader.mjs"
 
       - name: Build Rust service sidecars (arm64 + x64)
         run: node scripts/validate-marketplace-build-env.mjs -- pnpm --filter @cadencr/service build:macos-sidecars
@@ -387,6 +369,7 @@ jobs:
           done
 
       - name: Publish GitHub release
+        id: publish
         if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         run: |
           gh release edit "$RELEASE_TAG" \
@@ -401,3 +384,44 @@ jobs:
         # is configured.
         if: (startsWith(github.ref, 'refs/tags/') || inputs.release_tag != '') && env.HOMEBREW_TAP_TOKEN != ''
         run: scripts/update-homebrew-cask.sh "$RELEASE_TAG"
+
+  # After the publication, from the archive it published: a Sentry outage used to
+  # stop the release of a tag already pushed. Rerun this job alone if it fails.
+  sentry:
+    name: Upload renderer source maps to Sentry
+    needs: release
+    # Published is enough: the Homebrew step after it may fail on its own.
+    if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # The uploader of the workflow commit, not of the released tag.
+      # actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      # actions/setup-node@v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Download the published renderer diagnostics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP" \
+            --pattern "Cadencr-${RELEASE_TAG#v}-darwin-renderer-diagnostics.tar.gz"
+
+      # Does nothing when the token is not configured.
+      - name: Upload Sentry renderer source maps
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_URL: ${{ vars.SENTRY_URL }}
+        run: node scripts/upload-sentry-renderer-maps.mjs "$RUNNER_TEMP/Cadencr-${RELEASE_TAG#v}-darwin-renderer-diagnostics.tar.gz"

@@ -64,7 +64,8 @@ export type ThemeAppearance = "light" | "dark";
 export type ThemeLogoVariant = "light" | "dark";
 
 export interface ThemeLogo {
-  src: string;
+  /** Color of the ring's dots; the core takes `--primary`. */
+  ink: string;
   alt: string;
   variant: ThemeLogoVariant;
   displayScale: number;

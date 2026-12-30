@@ -30,10 +30,8 @@ import { MarketplaceSidebarLink } from "@/components/MarketplaceSidebarLink";
 import { PluginPageSidebarLinks } from "@/components/plugin-pages/PluginPageSidebarLinks";
 import { SchedulesSidebarLink } from "@/components/SchedulesSidebarLink";
 import { SidebarQuotas } from "@/components/quota/SidebarQuotas";
-import {
-  PhoneInboxSidebarLink,
-  UnifiedAgentsSidebarLink,
-} from "@/components/UnifiedAgentsSidebarLink";
+import { UnifiedAgentsSidebarLink } from "@/components/UnifiedAgentsSidebarLink";
+import { SidebarNewConversationButton } from "@/components/NewConversationButton";
 import { ConnectionStatusIndicator } from "@/components/ConnectionStatusIndicator";
 import { InternetStatusIndicator } from "@/components/InternetStatusIndicator";
 import { SidebarUpdateButton } from "@/components/SidebarUpdateButton";
@@ -106,7 +104,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
               !isMobile && collapsed && "pointer-events-none -translate-x-2 opacity-0",
             )}
           >
-            <SidebarHeader onCollapse={() => setCollapsed(true)} />
+            <SidebarHeader isMobile={isMobile} onCollapse={() => setCollapsed(true)} />
             {/* Flex column so the scroller gets the *remaining* height (not 100%, which
           overflows past the search bar and clips the scroll area's bottom). */}
             <SidebarDisplayOptionsHost collapsed={!isMobile && collapsed}>
@@ -116,10 +114,8 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                     <SidebarSearchButton onSearch={onSearch} />
                   </div>
                   <SidebarWorkspaceSwitcher />
-                  {/* The unified agents grid is desktop-only: a phone's "Agents" is the
-            inbox on the home page, first. Schedules is a plain list, so it works everywhere. */}
+                  {/* The unified agents grid is desktop-only: a phone has this list. */}
                   <div data-sidebar-nav-links className="mb-2 flex shrink-0 flex-col gap-0.5 px-1">
-                    {isMobile && <PhoneInboxSidebarLink />}
                     <MarketplaceSidebarLink />
                     {!isMobile && <UnifiedAgentsSidebarLink />}
                     <SchedulesSidebarLink />
@@ -131,6 +127,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                     <SidebarRowActionsProvider>
                       <SidebarWorkspacePages
                         canSwipe={!collapsed && !isMobile}
+                        listShown={!collapsed}
                         showsSamples={showsSamples}
                       />
                     </SidebarRowActionsProvider>
@@ -138,7 +135,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                 </div>
               </SidebarSampleProvider>
             </SidebarDisplayOptionsHost>
-            <SidebarFooter anchorsToasts={!isMobile && !collapsed} />
+            <SidebarFooter anchorsToasts={!collapsed} />
             <SidebarRenameDialog />
             <ActivePendingGateHost />
           </aside>
@@ -206,7 +203,13 @@ function useIsTerminalFocusActive(): boolean {
   return terminalFocused;
 }
 
-function SidebarHeader({ onCollapse }: { onCollapse: () => void }): ReactElement {
+function SidebarHeader({
+  isMobile,
+  onCollapse,
+}: {
+  isMobile: boolean;
+  onCollapse: () => void;
+}): ReactElement {
   const { t } = useUiTranslation();
   const toggleSidebarCombo = useShortcutLabel("toggle-sidebar");
   // Reserve a dedicated strip for the macOS traffic-light buttons (they sit
@@ -220,12 +223,17 @@ function SidebarHeader({ onCollapse }: { onCollapse: () => void }): ReactElement
     >
       {HAS_MAC_WINDOW_CONTROLS && <div className="h-8 shrink-0" />}
       <div className="relative flex flex-1 items-center justify-center">
+        {isMobile && (
+          <div className="absolute inset-y-0 left-3 flex items-center">
+            <SidebarNewConversationButton />
+          </div>
+        )}
         <CadencrLogo className="mr-2 size-9 shrink-0 -translate-y-px" />
         <span className="font-brand text-xl font-extrabold uppercase tracking-widest leading-none">
           Cadencr
         </span>
         <AppEnvironmentBadge className="ml-2 -translate-y-2" environment={APP_ENVIRONMENT} />
-        <div className="absolute right-4 inset-y-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="absolute right-4 phone:right-3 inset-y-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
           <Button
             variant="ghost"
             size="icon"

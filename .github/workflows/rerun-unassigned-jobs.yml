@@ -1,0 +1,56 @@
+name: Rerun jobs left without a runner
+
+# macOS runners run short: GitHub then cancels a job after 15 minutes in the
+# queue, before its first step. This reruns those jobs, and only those, up to a
+# bounded number of attempts (scripts/rerun-unassigned-jobs.mjs).
+#
+# `workflow_run` always takes this file and the script from the default branch:
+# nothing of the finished run, which may come from a fork, is checked out here.
+on:
+  workflow_run:
+    # Every workflow with a macOS job, by name.
+    workflows:
+      - CI
+      - Release desktop app
+      - Build and qualify native provider release artifacts
+      - Qualify held LSP catalog candidates
+      - Warm release Rust dependencies
+    types: [completed]
+
+permissions:
+  contents: read
+
+# One follower per run: a second one would rerun what the first is waiting for.
+concurrency:
+  group: rerun-unassigned-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: Rerun
+    if: contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    # Each attempt waits up to 15 minutes for a runner, then may run for an hour.
+    timeout-minutes: 350
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      # actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      # actions/setup-node@v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Rerun the jobs that never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node scripts/rerun-unassigned-jobs.mjs "$RUN_ID"

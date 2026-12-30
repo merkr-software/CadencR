@@ -338,6 +338,13 @@ mod tests {
 
     #[tokio::test]
     async fn auto_keeps_the_selection_it_placed_when_the_project_moves() {
+        cadencr_claude_code::ClaudeCodeAdapter::with_static_catalog_for_test(
+            check_auto_selection_after_project_move(),
+        )
+        .await;
+    }
+
+    async fn check_auto_selection_after_project_move() {
         use cadencr_agents::claude_code::profiles::upsert_profile;
         use cadencr_base::settings_store::global_set;
 
@@ -371,6 +378,9 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(selection.provider, "claude_code");
+        let placed = selection.inherited.as_ref().unwrap();
+        assert_eq!(placed.model_id, "haiku");
+        assert_eq!(placed.model_origin, SelectionOrigin::Project);
 
         global_set("sidebar_workspaces", &config(serde_json::json!({})))
             .await
@@ -378,7 +388,9 @@ mod tests {
         let fresh = select(&pool, project_id, PROJECT_PATH, &target)
             .await
             .unwrap();
-        assert_eq!(fresh.inherited.as_ref().unwrap().model_id, "sonnet");
+        let fresh = fresh.inherited.unwrap();
+        assert_eq!(fresh.model_id, "sonnet");
+        assert_eq!(fresh.model_origin, SelectionOrigin::Project);
         let runtime = resolve(&pool, project_id, PROJECT_PATH, &target, Some(selection))
             .await
             .unwrap();

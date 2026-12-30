@@ -1,15 +1,26 @@
 /*
  * Per-word reveal of streamed text (`STREAM_ANIMATION` in Markdown.tsx).
  *
- * A word fades in through its text color rather than its opacity. An opacity
- * animation gives every word in flight its own compositor layer, and with a
- * few live streams the browser re-layerized ~120 of them on every frame, which
- * starved typing in the composer. The keyframe has no `to`: a word always ends
- * on its own computed color (link, inline code, heading, muted text, any
- * theme), whatever that color is.
+ * A word fades in through its opacity (`data-reveal-layer`), which the
+ * compositor runs alone. A fade through the text color needs a restyle and a
+ * repaint on every frame, and with a chunk every 100ms and a fade of 120ms that
+ * was every frame of a reply. For plain glyphs the two are the same pixels, a
+ * ramp of their alpha.
  *
- * `backwards` instead of Streamdown's `both`: a finished reveal stops applying,
- * so the words already shown are not kept in effect by every style recalc.
+ * `stream-reveal.ts` leaves to the color:
+ *  - a word with a line under or through it (a link's underline), which shows
+ *    at once, as does a task's checkbox. An inline code's background is on its
+ *    element, around the word, and needs nothing;
+ *  - the words of a burst: each one fading is a compositor layer, and hundreds
+ *    of them cost more than the repaints.
+ * A `::marker` takes no opacity either.
+ *
+ * Few layers are cheap as long as nothing else asks for a frame of the main
+ * thread meanwhile, such as a glide of the rows it would run (`TailGlide`): all
+ * of them would be layered again on every frame, and typing would starve.
+ *
+ * Neither keyframe has a `to`: a word always ends on its own computed color
+ * (link, inline code, heading, muted text, any theme) and out of its layer.
  */
 @keyframes sd-cadencr-reveal {
   from {
@@ -17,6 +28,26 @@
   }
 }
 
+@keyframes stream-reveal-opacity {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * The shadow is never seen: WebKit cuts a word's layer at its box, and with it
+ * what glyphs draw past it (the tail of a "j", an italic's last stem), until the
+ * word is out of its layer. A shadow, even transparent, widens what it keeps.
+ */
+.stream-reveal [data-reveal-layer] {
+  animation-name: stream-reveal-opacity;
+  box-shadow: 0 0 0 0.25em transparent;
+}
+
+/*
+ * `backwards` instead of Streamdown's `both`: a finished reveal stops applying,
+ * so the words already shown are not kept in effect by every style recalc.
+ */
 .stream-reveal [data-sd-animate],
 .stream-reveal [data-sd-animate-marker]::marker {
   animation-fill-mode: backwards;

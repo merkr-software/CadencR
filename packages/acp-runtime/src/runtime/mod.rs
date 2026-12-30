@@ -38,6 +38,7 @@ mod prompt_reply;
 mod prompt_settlement;
 mod prompt_stall;
 mod prompt_turn_lock;
+pub mod replay;
 pub mod schema_bridge;
 #[cfg(test)]
 mod server_request_event_loop_tests;

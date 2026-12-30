@@ -103,8 +103,6 @@ jobs:
     # (2.35), so this build also runs on Debian 12 and Ubuntu 22.04.
     runs-on: ubuntu-22.04
     timeout-minutes: 90
-    env:
-      CADENCR_SENTRY_UPLOAD_CONFIGURED: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
     steps:
       - name: Validate release tag
         run: |
@@ -189,25 +187,6 @@ jobs:
       - name: Archive exact renderer bundles and source maps
         run: node packages/desktop/scripts/archive-renderer-diagnostics.mjs
 
-      - name: Load Sentry uploader from workflow commit
-        if: env.CADENCR_SENTRY_UPLOAD_CONFIGURED == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/upload-sentry-renderer-maps.mjs?ref=$GITHUB_SHA" --jq .content \
-            | node -e 'const fs=require("node:fs"); fs.writeFileSync(process.argv[1], Buffer.from(fs.readFileSync(0,"utf8"),"base64"));' "$RUNNER_TEMP/cadencr-sentry-uploader.mjs"
-          test -s "$RUNNER_TEMP/cadencr-sentry-uploader.mjs"
-
-      - name: Upload optional Sentry renderer source maps
-        if: env.CADENCR_SENTRY_UPLOAD_CONFIGURED == 'true'
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
-          SENTRY_URL: ${{ vars.SENTRY_URL }}
-        run: node "$RUNNER_TEMP/cadencr-sentry-uploader.mjs"
-
       - name: Build Rust service sidecar (x64)
         run: node scripts/validate-marketplace-build-env.mjs -- pnpm --filter @cadencr/service build:sidecars
 
@@ -280,6 +259,15 @@ jobs:
             packages/desktop/dist-electron/linux-alpha-linux.yml
             packages/desktop/dist-electron/*-renderer-diagnostics.tar.gz
             packages/desktop/dist-electron/cadencr-server-*
+
+      # On their own for the Sentry job, which needs none of the packages.
+      # actions/upload-artifact@v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: renderer-diagnostics
+          if-no-files-found: error
+          retention-days: 7
+          path: packages/desktop/dist-electron/*-renderer-diagnostics.tar.gz
 
   publish:
     needs: build
@@ -454,3 +442,38 @@ jobs:
           Linux support is an **alpha**: expect rough edges, and please report what breaks in [GitHub issues](https://github.com/merkr-software/CadencR/issues).
           MD
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"
+
+  # Beside the publication, never before it. Rerun this job alone if it fails.
+  sentry:
+    name: Upload renderer source maps to Sentry
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The uploader of the workflow commit, not of the released tag.
+      # actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      # actions/setup-node@v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: renderer-diagnostics
+          path: dist
+
+      # Does nothing when the token is not configured.
+      - name: Upload Sentry renderer source maps
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_URL: ${{ vars.SENTRY_URL }}
+        run: node scripts/upload-sentry-renderer-maps.mjs "dist/Cadencr-${RELEASE_TAG#v}-linux-renderer-diagnostics.tar.gz"

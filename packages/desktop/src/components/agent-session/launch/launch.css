@@ -217,11 +217,6 @@ html:not([data-animations="off"]) .launch-graph[data-motion] .launch-comet {
   animation: launch-comet 1.5s cubic-bezier(0.45, 0, 0.35, 1) 800ms infinite backwards;
 }
 
-/* The kill-switch only shortens animations: a loop would keep running. */
-html[data-animations="off"] :is(.launch-ring, .launch-comet::before) {
-  animation: none;
-}
-
 /* A little past the path's length: at exactly 1, a dot of the line shows early. */
 @keyframes launch-draw {
   from {
@@ -306,7 +301,8 @@ html:not([data-animations="off"]) .launch-record-place[data-entering] {
   .launch-record-place-label {
     animation: launch-record-label 480ms var(--ease-fluid) both;
   }
-  .launch-record-rest {
+  .launch-record-rest,
+  .launch-record-setup > * {
     animation: fade-in 240ms var(--ease-fluid) 120ms both;
   }
 }

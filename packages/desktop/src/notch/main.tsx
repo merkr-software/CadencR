@@ -2,6 +2,7 @@ import { StrictMode, useLayoutEffect } from "react";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { createRoot } from "react-dom/client";
 import { NotchIsland } from "./NotchIsland";
+import { ignoreAnimationIterations } from "./ignore-animation-iterations";
 import "./notch.css";
 import "./notch-panel.css";
 import "./notch-snooze.css";
@@ -18,6 +19,7 @@ function NotchRenderer() {
 
 const root = document.getElementById("notch-root");
 if (!root) throw new Error("Missing #notch-root");
+ignoreAnimationIterations(root);
 createRoot(root).render(
   <StrictMode>
     <NotchRenderer />

@@ -14,6 +14,11 @@ interface MobileDrawerProps {
    * on the panel is always on either way.
    */
   onOpen?: () => void;
+  /**
+   * `full`: over the whole phone, as a page (the app's list, the phone's home).
+   * `panel` (default): part of the screen, the page still showing beside it.
+   */
+  size?: "panel" | "full";
   /** Accessible label for the backdrop dismiss button. */
   closeLabel: string;
   /** Drawer contents (the sidebar/tree). */
@@ -21,8 +26,8 @@ interface MobileDrawerProps {
 }
 
 /**
- * Off-canvas left drawer for mobile sidebars: a dimmed backdrop plus an 85vw
- * panel that slides in from the left. Render it as the last children of a
+ * Off-canvas left drawer for mobile sidebars: a dimmed backdrop plus a panel
+ * that slides in from the left. Render it as the last children of a
  * `relative` container — it positions `absolute` within that container (not
  * `fixed`) so it tracks the shell height on iOS standalone, where a `fixed` box
  * resolves to the short top-anchored viewport and would clip the bottom.
@@ -35,6 +40,7 @@ export function MobileDrawer({
   collapsed,
   onClose,
   onOpen,
+  size = "panel",
   closeLabel,
   children,
 }: MobileDrawerProps): ReactElement {
@@ -78,8 +84,11 @@ export function MobileDrawer({
       <div
         ref={panelRef}
         data-drawer-panel
+        inert={collapsed}
         className={cn(
-          "absolute inset-y-0 left-0 z-50 w-[85vw] max-w-xs transform shadow-xl transition-transform duration-200 ease-out",
+          "absolute inset-y-0 left-0 z-50 transform shadow-xl transition-transform duration-200 ease-out",
+          // Capped on a wide phone layout (an unfolded foldable): lines stay readable.
+          size === "full" ? "w-full max-w-md" : "w-[85vw] max-w-xs",
           collapsed ? "-translate-x-full" : "translate-x-0",
         )}
       >

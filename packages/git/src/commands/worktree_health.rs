@@ -110,6 +110,18 @@ impl WorktreeRoots {
             .unwrap_or_default()
     }
 
+    /// Every checked-out worktree with its copy of the project: its canonical
+    /// root joined with `subpath`. A copy may be missing on disk.
+    pub fn copies<'a>(
+        &'a self,
+        subpath: &'a Path,
+    ) -> impl Iterator<Item = (&'a WorktreeInfo, PathBuf)> {
+        self.entries
+            .iter()
+            .filter(|(worktree, _)| !worktree.is_bare)
+            .map(move |(worktree, root)| (worktree, root.join(subpath)))
+    }
+
     /// The worktree whose root joined with `subpath` is `path`.
     pub fn find_copy(&self, path: &Path, subpath: &Path) -> Option<&WorktreeInfo> {
         self.find_copy_canonical(&canonical_dir(path), subpath)

@@ -1,7 +1,11 @@
 import { useRef, type ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import type { Feature } from "@/api/generated";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
+import {
+  clearDesktopBridgeOverrideForTests,
+  setDesktopBridgeOverrideForTests,
+} from "@/lib/desktop-bridge";
 import {
   takeFocusBeforeUserOpen,
   usePendingGatePopoverStore,
@@ -226,5 +230,21 @@ describe("ConversationRowSurface on a phone", () => {
     await elapse(0);
     expect(screen.getByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
     expect(sheet()).toBeNull();
+  });
+
+  it("hides native views, which would cover the menu, until it closes", async () => {
+    mocks.mobile = false;
+    const setBrowserSuppressed = vi.fn(async () => undefined);
+    setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });
+    onTestFinished(clearDesktopBridgeOverrideForTests);
+    render(<Surface />);
+    expect(setBrowserSuppressed).not.toHaveBeenCalled();
+    fireEvent.contextMenu(row());
+    await elapse(0);
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(true);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await elapse(500);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
   });
 });

@@ -4,6 +4,7 @@ import { useToastAnchorStore } from "@/stores/toast-anchor-store";
 
 /** Breathing room between the toast stack and the footer's top edge. */
 const FOOTER_GAP = 4;
+const SLIDE_PROPERTIES: ReadonlySet<string> = new Set(["transform", "translate"]);
 
 /**
  * While `enabled`, anchors toasts to the sidebar footer: stacked above the
@@ -12,9 +13,11 @@ const FOOTER_GAP = 4;
  * shares its width with. The row's parent must be the footer.
  *
  * Re-measures when the footer resizes (an update pill appears, a sidebar drag),
- * when the sidebar resizes (window height) and when its slide-in settles. Below
- * the sidebar's minimum width the panel is mid collapse/expand animation, so
- * nothing is published and toasts keep their fallback placement.
+ * when the sidebar resizes (window height) and when its slide-in, or that of
+ * the phone's drawer around it, settles. Below the sidebar's minimum width the
+ * panel is mid collapse/expand animation, and left of the screen's edge the
+ * drawer is still sliding in: nothing is published then, and toasts keep their
+ * fallback placement.
  */
 export function useToastAnchor(rowRef: RefObject<HTMLElement | null>, enabled: boolean): void {
   useLayoutEffect(() => {
@@ -24,8 +27,11 @@ export function useToastAnchor(rowRef: RefObject<HTMLElement | null>, enabled: b
     if (!enabled || !row || !footer || !sidebar) return;
     const { setAnchor } = useToastAnchorStore.getState();
 
+    const sliding = sidebar.closest<HTMLElement>("[data-drawer-panel]") ?? sidebar;
+
     const measure = (): void => {
-      if (sidebar.getBoundingClientRect().width < SIDEBAR_MIN_WIDTH) {
+      const { left, width } = sidebar.getBoundingClientRect();
+      if (width < SIDEBAR_MIN_WIDTH || (sliding !== sidebar && left < 0)) {
         setAnchor(null);
         return;
       }
@@ -36,18 +42,19 @@ export function useToastAnchor(rowRef: RefObject<HTMLElement | null>, enabled: b
         width: Math.round(rowRect.width),
       });
     };
-    // The slide-in is a transform, which no ResizeObserver sees.
+    // The slide-in moves the box without resizing it, which no ResizeObserver
+    // sees. Tailwind's `translate-*` animates `translate`, not `transform`.
     const onTransitionEnd = (event: TransitionEvent): void => {
-      if (event.target === sidebar && event.propertyName === "transform") measure();
+      if (event.target === sliding && SLIDE_PROPERTIES.has(event.propertyName)) measure();
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(footer);
     observer.observe(sidebar);
-    sidebar.addEventListener("transitionend", onTransitionEnd);
+    sliding.addEventListener("transitionend", onTransitionEnd);
     return () => {
       observer.disconnect();
-      sidebar.removeEventListener("transitionend", onTransitionEnd);
+      sliding.removeEventListener("transitionend", onTransitionEnd);
       setAnchor(null);
     };
   }, [rowRef, enabled]);

@@ -3,7 +3,7 @@ name: release
 description: Prepare and publish a Cadencr release from a version tag such as v0.2.0, and propose independent releases for updated tools and official marketplace plugins. Use --tools to release only tools.
 argument-hint: vX.Y.Z | --tools [cadencr-tab-backend|cadencr-provider-sdk|tab-sdk|tab-kit|cli ...]
 user-invocable: true
-allowed-tools: Bash(git *) Bash(gh *) Bash(pnpm *) Bash(cargo *) Bash(./scripts/release.sh *) Bash(scripts/release.sh *) Bash(node scripts/release-tools.mjs *) Bash(npm view *) Bash(curl -s *) Read Grep Glob Edit Write Agent
+allowed-tools: Bash(git *) Bash(gh *) Bash(pnpm *) Bash(cargo *) Bash(./scripts/release.sh *) Bash(scripts/release.sh *) Bash(node scripts/release-tools.mjs *) Bash(node scripts/release-ci-status.mjs *) Bash(node scripts/scan-secrets.mjs *) Bash(npm view *) Bash(curl -s *) Read Grep Glob Edit Write Agent
 ---
 
 # Release Command
@@ -110,13 +110,11 @@ Never dispatch a tool workflow with `dry_run=false` without the developer's expl
    - Stop after `CHANGELOG.md` and any requested landing news post are modified. Ask the developer to confirm the drafted changelog, the landing news or changelog-only status, the tools plan and the plugin plan, including which plugin ids and versions to release or defer.
    - Wait for explicit developer confirmation before continuing to version bumps, security review, CI checks, release preparation commit, preflight, tagging, pushing, or asset polling. The plugin selection authorizes preparation. Publication requires confirmation of each inspected request in P4.
 
-6. **Update every application version**
-   - Update package versions in package manifests under `packages/*/package.json` that already have a version field.
-   - Update Rust package versions in `packages/*/Cargo.toml` that already have a package version.
-   - Except the tools (see [Modes](#modes)): never set them to the app version. Bump only those the developer confirmed at step 5, each to its own confirmed version, as in step T3. The app release no longer builds or attaches a CLI.
-   - Apply any confirmed plugin version and metadata updates through P2. Each plugin keeps its own version.
-   - Update lockfiles when the package manager requires it.
-   - Do not change unrelated dependency versions.
+6. **Update every version**
+   - Run `pnpm release:prepare "$TAG"`, with one `--tool <id>=<version>` per tool and one `--plugin <id>=<version>` per native provider or page the developer confirmed at step 5. For example: `pnpm release:prepare v0.19.0 --tool cli=0.16.0 --plugin provider-cursor=0.1.7`.
+   - It finds every version record in the tree, refreshes the root and port monitor lockfiles, and rebuilds the official pages to record their digests. Never edit those by hand: a forgotten record is what broke several releases.
+   - It fails when a released page changed without its own bump, for example because the tab SDK moved. Add the `--plugin page-…` it names, tell the developer, and rerun it: it is safe to repeat.
+   - A tool never takes the app version. Its written requirement in docs and examples stays by hand (step T3), and so do the themes, the language servers and the provider release notes (P2).
    - Verify the landing page displays the new version from `packages/landing/package.json` rather than a hardcoded version string.
    - If the landing source still contains hardcoded version labels for the navbar, footer, hero, download blocks, or release CTAs, replace them with the shared landing version source and include that in the release preparation commit.
 
@@ -126,39 +124,28 @@ Never dispatch a tool workflow with `dry_run=false` without the developer's expl
    - If subagents are unavailable, perform the same review yourself and document the result.
    - Fix or explicitly escalate every serious finding before continuing.
 
-8. **Check the latest main CI status**
-   - The release workflow itself should not introduce application code changes, and pre-commit hooks will catch broken release-prep edits.
-   - Instead of rerunning the full local test suite, verify that the latest `main` commit is green before releasing:
-
-```bash
-git fetch origin main
-MAIN_SHA="$(git rev-parse origin/main)"
-gh api "repos/{owner}/{repo}/commits/$MAIN_SHA/check-runs" \
-  --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'
-gh api "repos/{owner}/{repo}/commits/$MAIN_SHA/status" \
-  --jq '{state: .state, statuses: [.statuses[] | {context, state}]}'
-```
-
-- Continue only if the latest `origin/main` checks are completed and successful, or if the developer explicitly accepts releasing from a non-green main.
-
-9. **Create the release preparation commit**
+8. **Create the release preparation commit and land it on `main`**
    - Review the final diff and ensure it contains only release preparation changes.
-   - Commit the changelog, optional landing news, confirmed app, tool and plugin version updates, and lockfile updates before tagging.
+   - Commit the changelog, optional landing news, confirmed app, tool and plugin version updates, lockfiles and page digests.
    - Use a concise commit message such as `chore: prepare release vX.Y.Z`.
-   - The helper script requires a clean worktree so the local tag points at the committed release state.
+   - Ask for the developer's go, then push it to `main`. Its CI is the last full test of what the tag will ship, so never tag before it ends.
+
+9. **Wait for the CI of that commit**
+   - `node scripts/release-ci-status.mjs` reports CI, CodeQL and Dependency audit for `HEAD`: exit 0 when all are green, 3 with the reason otherwise. Follow a running one with `gh run watch <id>`.
+   - A macOS job GitHub gave no runner is rerun by `rerun-unassigned-jobs.yml`: wait for it.
+   - Any other failure is fixed on `main`, or the developer explicitly accepts it. Do not rerun a failed test to get past it.
 
 10. **Run the automated release preflight**
-
-- Run: `scripts/release.sh "$TAG"`.
-- This checks that the changelog section can be extracted for GitHub release notes, plus optional news/version files, tag and release availability, and trufflehog results.
-- It creates the local annotated tag when all checks pass.
-- If it fails, fix the reported issue and rerun it.
+    - Run: `scripts/release.sh "$TAG"`.
+    - It checks the changelog section, the version records, that no branch is named like the tag, that the tag and release are free, the CI state of step 9 and the secret scan. It creates the local annotated tag when all of them pass.
+    - Add `--accept-red-ci` only on the developer's explicit decision for this release.
+    - If it fails, fix the reported issue and rerun it. A secret scan finding that is no secret goes in `scripts/trufflehog-allowlist.txt` with the fingerprint it prints and a comment that does not quote the value.
 
 11. **Push the tag manually**
 
 - Complete P3–P5 first for any plugin the app release requires at launch, such as a marketplace package replacing a built-in provider. If it is blocked, report the blocker before pushing the app tag.
 - Show the critical safety rule again.
-- Run: `git push origin "$TAG"`.
+- Run: `git push origin "refs/tags/$TAG"`.
 - The script must not do this step.
 
 12. **Poll GitHub for release assets**
@@ -175,6 +162,7 @@ done
 
     - Report the final release URL and asset count.
     - If assets do not appear before the timeout, inspect the GitHub Actions run and report the failure.
+    - The `sentry` job runs after the publication. When it fails, the release is out and complete: rerun that job alone.
 
 13. **Release the confirmed tools**
     - Skip this step when the developer confirmed no tool at step 5.
@@ -215,11 +203,7 @@ Used on its own by `--tools`, and by step 13 of an app release (from step T4).
 
 ### T3. Bump
 
-- Change only the version records of the confirmed tools (see [Modes](#modes)):
-  - A crate: its `Cargo.toml` `[package]` version, then refresh `Cargo.lock` with `pnpm rust -- metadata --format-version 1 > /dev/null`.
-  - `tab-sdk`: `packages/tab-sdk/package.json` and `SDK_VERSION` in `packages/tab-sdk/src/version.ts`, kept equal.
-  - `tab-kit`: `packages/tab-kit/package.json`.
-  - `cli`: `packages/cli/Cargo.toml` and `packages/cli/package.json`, then `Cargo.lock` as for a crate.
+- Run `pnpm release:prepare --tool <id>=<version>` with one `--tool` per confirmed tool (in an app release, step 6 has done it). It changes only their version records (see [Modes](#modes)), then refreshes the lockfiles and the digests of the official pages, which bundle the tab SDK and kit.
 - When a bump leaves the requirement written in the docs and examples, update those too (for example `0.1` to `0.2`). Find them with `git grep -nE 'cadencr-tab-backend|cadencr-provider-sdk|@cadencr/tab-(sdk|kit)' -- docs examples packages/*/README.md`.
   - `docs/CUSTOM_TABS_GUIDE.md`.
   - `examples/custom-tabs/port-monitor/backend/Cargo.toml`.
@@ -232,8 +216,8 @@ Used on its own by `--tools`, and by step 13 of an app release (from step T4).
   - Commit the bump on a new branch from `origin/main` with `chore(release): release <tool> X.Y.Z[, <tool> X.Y.Z…]`.
   - Push the branch and open a PR listing the planned versions and the T2 reasons.
   - Never merge it: wait for the developer to merge it.
-- App release: the bump is already in the release preparation commit (step 9).
-- Then wait until the commit is on `origin/main` and the checks of the current `origin/main` tip are completed and successful (the commands of step 8). The CLI workflow refuses any `source_commit` that is not the `main` tip with successful CI.
+- App release: the bump is already in the release preparation commit (step 8).
+- Then wait until the commit is on `origin/main` and `node scripts/release-ci-status.mjs origin/main` reports a green tip. The CLI workflow refuses any `source_commit` that is not the `main` tip with successful CI.
 
 ### T5. Dry-run each tool
 

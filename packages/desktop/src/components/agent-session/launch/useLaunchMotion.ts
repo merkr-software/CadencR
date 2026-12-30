@@ -38,8 +38,9 @@ export function useFirstRowEntrance(launch: RefObject<HTMLElement | null>, live:
     wasLive.current = live;
     if (!folds || animationsDisabled()) return;
     const row = launch.current?.closest("[data-row-key]");
-    // The transcript's footer follows the list its rows are in.
-    const arriving = [row?.nextElementSibling, row?.parentElement?.nextElementSibling];
+    // The transcript's footer follows the box its rows are in.
+    const rows = row?.closest(".transcript-rows-clip");
+    const arriving = [row?.nextElementSibling, rows?.nextElementSibling];
     for (const element of arriving) {
       element?.animate?.([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], {
         duration: 360,

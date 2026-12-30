@@ -139,6 +139,7 @@ function bridge(): CadencrBrowserBridge {
     dismissBrowserPopup: vi.fn(() => Promise.resolve()),
     setBrowserBounds: vi.fn(() => Promise.resolve(state)),
     setBrowserSuppressed: vi.fn(() => Promise.resolve()),
+    setNativeViewOcclusions: vi.fn(() => Promise.resolve()),
     getBrowserSiteInfo: vi.fn(() =>
       Promise.resolve({
         tabId: "tab-1",

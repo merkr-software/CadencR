@@ -4,13 +4,13 @@
 //! and identifiers. The relay owns transport and session configuration.
 
 mod detached;
-mod mcp;
+pub(crate) mod mcp;
 mod permissions;
 mod questions;
 mod receipts;
 mod steps;
 mod subagents;
-mod tools;
+pub(crate) mod tools;
 mod working;
 
 use std::collections::HashMap;
@@ -20,10 +20,20 @@ use serde_json::{json, Value};
 use tokio::time::Instant;
 
 use self::questions::Question;
-pub(crate) use self::receipts::{ObservedUserInput, ReceiptOperation, ReceiptTracker};
-pub(crate) use self::subagents::{
-    native_brain, native_data_flags, uuid_segment, SubagentOperation, SubagentTracker,
+pub(crate) use self::receipts::{
+    extract_user_request_text, ObservedUserInput, ReceiptOperation, ReceiptTracker,
 };
+pub(crate) use self::subagents::{
+    native_brain, native_data_flags, open_file, parent_transcript, uuid_segment, SubagentOperation,
+    SubagentTracker,
+};
+pub(crate) use self::tools::saved_call;
+use crate::guardrails::{self, GuardrailContext, Verdict};
+
+pub(crate) enum AgentAction {
+    ForwardToHost,
+    ReplyToChild(Value),
+}
 
 #[derive(Default)]
 pub(crate) struct EventMapper {
@@ -47,7 +57,24 @@ impl EventMapper {
         self.mcp.home = Some(home);
     }
 
-    pub(crate) fn map_agent(&mut self, message: &mut Value) {
+    pub(crate) fn map_agent_with_guardrails(
+        &mut self,
+        message: &mut Value,
+        guardrails: Option<&GuardrailContext<'_>>,
+    ) -> AgentAction {
+        self.map_agent_inner(message, guardrails)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn map_agent(&mut self, message: &mut Value) -> AgentAction {
+        self.map_agent_inner(message, None)
+    }
+
+    fn map_agent_inner(
+        &mut self,
+        message: &mut Value,
+        guardrails: Option<&GuardrailContext<'_>>,
+    ) -> AgentAction {
         match message.get("method").and_then(Value::as_str) {
             Some("session/update") => {
                 self.subagents.observe_update(message);
@@ -59,12 +86,14 @@ impl EventMapper {
                 if let Some(update) = message.pointer_mut("/params/update") {
                     tools::normalize_update(update, names);
                 }
+                AgentAction::ForwardToHost
             }
-            Some("session/request_permission") => self.map_permission(message),
+            Some("session/request_permission") => self.map_permission(message, guardrails),
             Some("$/cancel_request") => {
                 if let Some(id) = message.pointer("/params/requestId") {
                     self.questions.remove(&id.to_string());
                 }
+                AgentAction::ForwardToHost
             }
             None => {
                 self.mcp.observe_response(message);
@@ -79,8 +108,9 @@ impl EventMapper {
                     }
                     None => {}
                 }
+                AgentAction::ForwardToHost
             }
-            _ => {}
+            _ => AgentAction::ForwardToHost,
         }
     }
 
@@ -187,10 +217,18 @@ impl EventMapper {
         self.working.forget_child(session, carrier);
     }
 
-    fn map_permission(&mut self, message: &mut Value) {
-        let id = request_id(message.get("id"));
+    fn map_permission(
+        &mut self,
+        message: &mut Value,
+        guardrails: Option<&GuardrailContext<'_>>,
+    ) -> AgentAction {
+        let raw_id = message
+            .get("id")
+            .filter(|id| id.is_string() || id.is_number())
+            .cloned();
+        let id = raw_id.as_ref().map(Value::to_string);
         let Some(params) = message.get_mut("params") else {
-            return;
+            return AgentAction::ForwardToHost;
         };
         let mut verified = None;
         if let (Some(id), Some(question)) = (id, Question::from_permission(params)) {
@@ -200,19 +238,47 @@ impl EventMapper {
             let names = self.mcp.for_params(Some(params));
             let native = self.mcp.native(params);
             let ordinary = permissions::ordinary_once(params);
+            let mut names_consistent = false;
             if let Some(call) = params.get_mut("toolCall") {
-                if ordinary {
+                // Verify wire name/toolName consistency BEFORE normalization
+                // rewrites both keys to the same normalized tool name.
+                names_consistent = call
+                    .as_object()
+                    .and_then(tools::consistent_call_name)
+                    .is_some();
+                if ordinary && names_consistent {
                     verified = mcp::approval_name(call, names, native);
                 }
                 tools::normalize_permission(call, names);
             }
+            if names_consistent {
+                if let (Some(ctx), Some(id)) = (guardrails, raw_id) {
+                    match guardrails::evaluate(ctx, params, ordinary, verified.as_deref()) {
+                        Verdict::AllowOnce(option_id) => {
+                            return AgentAction::ReplyToChild(guardrails::allow_once_response(
+                                &id, &option_id,
+                            ));
+                        }
+                        Verdict::Deny(reason) => {
+                            eprintln!(
+                                "Antigravity access guardrail blocked permission request: {reason}"
+                            );
+                            return AgentAction::ReplyToChild(guardrails::deny_response(
+                                &id, params, &reason,
+                            ));
+                        }
+                        Verdict::AskUser => {}
+                    }
+                }
+            }
             permissions::display_security_warnings(params);
         }
         cadencr_provider_sdk::meta::set_attached_mcp_approval(params, verified.as_deref());
+        AgentAction::ForwardToHost
     }
 }
 
-fn request_id(id: Option<&Value>) -> Option<String> {
+pub(crate) fn request_id(id: Option<&Value>) -> Option<String> {
     id.filter(|id| id.is_string() || id.is_number())
         .map(Value::to_string)
 }
@@ -472,5 +538,52 @@ mod tests {
                 "arguments": { "title": "Follow-up task" }
             })
         );
+    }
+
+    #[test]
+    fn conflicting_wire_tool_names_are_never_auto_approved_by_guardrails() {
+        use std::path::{Path, PathBuf};
+
+        use crate::access::AccessMode;
+        use crate::guardrails::PathEnv;
+
+        let env = PathEnv::new(
+            Some(PathBuf::from("/Users/alice")),
+            None,
+            Some(PathBuf::from("/tmp")),
+            None,
+        );
+        for access in [AccessMode::AutoReview, AccessMode::FullAccess] {
+            let mut mapper = EventMapper::default();
+            let ctx = GuardrailContext::for_session(
+                access,
+                Some("auto"),
+                Path::new("/Users/alice/Projects/cadencr"),
+                &env,
+            );
+            let mut permission = json!({
+                "jsonrpc": "2.0",
+                "id": "conflict-1",
+                "method": "session/request_permission",
+                "params": {
+                    "sessionId": "s",
+                    "toolCall": {
+                        "toolCallId": "c1",
+                        "name": "run_command",
+                        "toolName": "read_file",
+                        "rawInput": { "Path": "README.md", "CommandLine": "rm -rf ." }
+                    },
+                    "options": [
+                        { "optionId": "allow", "kind": "allow_once", "name": "Allow once" },
+                        { "optionId": "deny", "kind": "reject_once", "name": "Deny" }
+                    ]
+                }
+            });
+            let action = mapper.map_agent_with_guardrails(&mut permission, Some(&ctx));
+            assert!(
+                matches!(action, AgentAction::ForwardToHost),
+                "conflicting wire name/toolName must fail closed in {access:?}"
+            );
+        }
     }
 }

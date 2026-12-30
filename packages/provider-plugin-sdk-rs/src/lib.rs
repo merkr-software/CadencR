@@ -7,12 +7,17 @@ use std::process::ExitCode;
 
 use agent_client_protocol::schema::v1::SessionConfigOption;
 
+mod conversations;
 mod goal;
 mod host_integration;
 pub mod meta;
 mod quota;
 mod slash_commands;
 mod updates;
+pub use conversations::{
+    ConversationHistory, SavedConversation, SavedMessage, SavedMessageKind, SavedMessageRole,
+    CONVERSATIONS_FORMAT,
+};
 pub use goal::{Goal, GoalAction, GoalControl, GoalStatus};
 pub use host_integration::{
     HostIntegration, ResumeCommand, HOST_INTEGRATION_FORMAT, SESSION_ID_PLACEHOLDER,
@@ -146,6 +151,12 @@ pub trait CadencrProvider {
     fn quota(&self) -> Result<QuotaReport, ProviderError> {
         Ok(QuotaReport::NotSupported)
     }
+
+    /// The conversations the native agent saved on this machine, for import
+    /// into a project. `None` (the default) means this provider has no import.
+    fn conversation_history(&self) -> Option<&dyn ConversationHistory> {
+        None
+    }
 }
 
 pub fn run_cli(provider: &impl CadencrProvider) -> ExitCode {
@@ -165,7 +176,7 @@ fn execute(
     let Some(command) = args.first().and_then(|value| value.to_str()) else {
         return Err(ProviderError::new(
             "expected `models`, `run`, `version`, `updates`, `update`, `host-integration`, \
-             `slash-commands`, or `quota`",
+             `slash-commands`, `quota`, or `conversations`",
         ));
     };
     match command {
@@ -176,6 +187,7 @@ fn execute(
         "host-integration" => host_integration::execute_host_integration(provider, &args[1..]),
         "slash-commands" => slash_commands::execute_slash_commands(provider, &args[1..]),
         "quota" => quota::execute_quota(provider, &args[1..]),
+        "conversations" => conversations::execute_conversations(provider, &args[1..]),
         "version" if args.len() == 1 => {
             println!("{}", provider.version());
             Ok(ExitCode::SUCCESS)

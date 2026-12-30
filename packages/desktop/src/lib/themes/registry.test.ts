@@ -1,12 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DEFAULT_THEME_ID, THEME_LIST, getTheme, isThemeId, parseThemeId } from "./registry";
-
-vi.mock("../../../assets/cadencr-mark-dark.svg", () => ({ default: "cadencr-mark-dark.svg" }));
-vi.mock("../../../assets/cadencr-mark-light.svg", () => ({
-  default: "cadencr-mark-light.svg",
-}));
 
 describe("theme registry", () => {
   it("ships the cadencr pair, dracula, aurora, one-dark, one-light, monokai, monokai-light, and the frost pair", () => {
@@ -95,7 +90,7 @@ describe("theme registry", () => {
     expect(dark.label).toBe("CadencR Dark");
     expect(dark.appearance).toBe("dark");
     expect(dark.logo.variant).toBe("dark");
-    expect(dark.logo.src).toContain("cadencr-mark-dark.svg");
+    expect(dark.logo.ink).toBe("#eff0f2");
     expect(dark.swatch.background).toBe("#131416");
     expect(dark.swatch.primary).toBe("#2db47d");
     expect(dark.xterm.background).toMatch(/^#[0-9a-fA-F]{6}$/);
@@ -104,7 +99,7 @@ describe("theme registry", () => {
     expect(light.label).toBe("CadencR Light");
     expect(light.appearance).toBe("light");
     expect(light.logo.variant).toBe("light");
-    expect(light.logo.src).toContain("cadencr-mark-light.svg");
+    expect(light.logo.ink).toBe("#222429");
     expect(light.swatch.background).toBe("#fafafb");
     expect(light.swatch.primary).toBe("#087653");
     expect(light.xterm.background).toMatch(/^#[0-9a-fA-F]{6}$/);
@@ -130,12 +125,12 @@ describe("theme registry", () => {
 
     expect(dracula.appearance).toBe("dark");
     expect(dracula.logo.variant).toBe("dark");
-    expect(dracula.logo.src).toContain("cadencr-mark-dark.svg");
+    expect(dracula.logo.ink).toBe(getTheme("cadencr-dark").logo.ink);
     expect(dracula.logo.displayScale).toBeCloseTo(1.1);
 
     expect(aurora.appearance).toBe("light");
     expect(aurora.logo.variant).toBe("light");
-    expect(aurora.logo.src).toContain("cadencr-mark-light.svg");
+    expect(aurora.logo.ink).toBe(getTheme("cadencr-light").logo.ink);
     expect(aurora.logo.displayScale).toBe(dracula.logo.displayScale);
 
     expect(oneDark.appearance).toBe("dark");

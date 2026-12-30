@@ -1,12 +1,15 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { useCallback, useEffect, useMemo, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useListProjects, useListFeatures, type Project } from "../api/generated";
 import { CenteredMessage, PhoneHomeFrame } from "@/components/PhoneHomeChrome";
 import { useStageLanding } from "@/components/app-stage/stage-landing";
-import { NewConversation } from "@/components/phone-inbox/PhoneInboxNewConversation";
-import { PhoneInbox } from "@/components/phone-inbox/PhoneInbox";
+import { NewConversationButton } from "@/components/NewConversationButton";
+import { PhoneListHome } from "@/components/PhoneListHome";
+import { useSidebarCollapsed } from "@/components/SidebarContext";
+import { useDockedSidebar } from "@/hooks/useDockedSidebar";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useIsHomeRoute, useRouteProjectId } from "@/hooks/useRouteFeatureIds";
 import { navigateToConversation } from "@/lib/conversation-route";
 import { isRestorableFeature, readSavedFeature } from "@/lib/saved-feature";
 
@@ -60,7 +63,10 @@ function HomePageStatus(props: HomePageStatusProps): ReactElement {
         <CenteredMessage
           title={t("home.emptyProject.phoneTitle", "No conversations in this project yet")}
           action={
-            <NewConversation projects={targetProject ? [targetProject] : []} variant="button" />
+            <NewConversationButton
+              projects={targetProject ? [targetProject] : []}
+              variant="button"
+            />
           }
         />
       );
@@ -104,16 +110,31 @@ function HomePageStatus(props: HomePageStatusProps): ReactElement {
 }
 
 /**
- * `#/`. The desktop layout opens the conversation last opened on this device
- * (else the project's first); the phone layout shows the "Agents" inbox
- * instead, unless a project is asked for (`?projectId=`), which opens as on
- * desktop. A link to a conversation opens it in either layout.
+ * `#/`. The desktop layout, and a phone whose sidebar is docked, open the
+ * conversation last opened on this device (else the project's first). On a
+ * phone the page is the list: `#/` opens the drawer (`MobileDrawerRouteSync`)
+ * and nothing under it, so no conversation is read before one is picked;
+ * closing the drawer without a pick goes back to the last conversation. A
+ * project asked for (`?projectId=`) opens in every layout.
  */
 function HomePage(): ReactElement {
   const isMobile = useIsMobile();
+  const docked = useDockedSidebar();
+  const { collapsed } = useSidebarCollapsed();
   const { projectId: searchProjectId } = Route.useSearch();
-  if (isMobile && searchProjectId == null) {
-    return <PhoneInbox />;
+  // The page stays matched while the next one's chunk loads, but the location
+  // has moved and closed the drawer: the user left, they did not close the list.
+  const isHome = useIsHomeRoute();
+  const routeProjectId = useRouteProjectId() ?? undefined;
+  const isLeaving = !isHome || routeProjectId !== searchProjectId;
+  const listOpen = isMobile && !docked && !collapsed;
+  // The drawer opens one commit after the page, or after a Back before the next
+  // one loaded: until it did, the user has not turned the list down.
+  const [wasListShown, setListShown] = useState(listOpen || docked);
+  const listShown = !isLeaving && (listOpen || docked || wasListShown);
+  if (listShown !== wasListShown) setListShown(listShown);
+  if (isMobile && !docked && searchProjectId == null && (listOpen || !listShown)) {
+    return <PhoneListHome />;
   }
   return <RestoreConversation phone={isMobile} searchProjectId={searchProjectId} />;
 }

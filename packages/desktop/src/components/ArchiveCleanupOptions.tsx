@@ -35,6 +35,9 @@ interface ArchiveCleanupOptionsProps {
   targetBranch: string;
   forceBranchDelete: boolean;
   forceWorktreeDelete: boolean;
+  worktreeIsDirty: boolean;
+  externalWorktree: boolean;
+  worktreeInUse: boolean;
   hasResidualWorktreeDirectory: boolean;
   isCheckingWorktree: boolean;
   isCheckingBranch: boolean;
@@ -51,7 +54,7 @@ export function ArchiveCleanupOptions(props: ArchiveCleanupOptionsProps): ReactE
       {props.showWorktreeRemoval && (
         <CleanupOption
           checked={props.removeWorktree}
-          disabled={props.removeBranch && props.hasLiveWorktree}
+          disabled={props.worktreeInUse || (props.removeBranch && props.hasLiveWorktree)}
           icon={<Trash2Icon className="size-4" />}
           label={t("conversation.archiveCleanupOptions.removeWorktree", "Remove worktree")}
           shortcut="W"
@@ -99,6 +102,14 @@ function ArchiveCleanupMessages(props: ArchiveCleanupOptionsProps): ReactElement
   const { t } = useUiTranslation();
   return (
     <>
+      {props.showWorktreeRemoval && props.worktreeInUse && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "conversation.archiveCleanupOptions.anotherConversationUsesThisWorktree",
+            "Another conversation still uses this worktree, so the worktree and its branch are kept.",
+          )}
+        </p>
+      )}
       {props.isCheckingBranchRemovalSafety && (
         <p className="text-xs text-muted-foreground">
           {t(
@@ -159,7 +170,15 @@ function ArchiveCleanupMessages(props: ArchiveCleanupOptionsProps): ReactElement
           )}
         </DangerMessage>
       )}
-      {props.forceWorktreeDelete && !props.hasResidualWorktreeDirectory && (
+      {props.removeWorktree && props.externalWorktree && (
+        <DangerMessage>
+          {t(
+            "conversation.archiveCleanupOptions.thisWorktreeWasCreatedOutsideCadencr",
+            "This worktree was created outside Cadencr. Confirming will remove it, even though Cadencr did not make it.",
+          )}
+        </DangerMessage>
+      )}
+      {props.worktreeIsDirty && !props.hasResidualWorktreeDirectory && (
         <DangerMessage>
           {t(
             "conversation.archiveCleanupOptions.thisWorktreeHasUncommittedOrUntrackedFiles",

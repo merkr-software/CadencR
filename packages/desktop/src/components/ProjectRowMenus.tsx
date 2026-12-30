@@ -1,7 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import {
   Archive,
-  Download,
   Ellipsis,
   FolderInput,
   FolderSearch,
@@ -22,6 +21,7 @@ import { ContextMenuContent, ContextMenuSeparator } from "@/components/ui/contex
 import { useOpenProjectGrid } from "@/components/agents-view/OpenInGridMenu";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
 import { ProjectWorkspaceMenu } from "@/components/ProjectWorkspaceMenu";
+import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
 import type { ProjectTreeController } from "./ProjectTree";
 
 type ProjectSummary = ProjectTreeController["ordered"]["projects"][number];
@@ -168,15 +168,6 @@ function ProjectDropdownItems({
       <DropdownMenuItem
         onClick={(event) => {
           event.stopPropagation();
-          controller.setImportProject(target);
-        }}
-      >
-        <Download className="size-4" />{" "}
-        {t("project.rowMenus.importExistingSessions", "Import existing sessions")}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        onClick={(event) => {
-          event.stopPropagation();
           controller.setArchiveSessionsProject(target);
         }}
       >
@@ -212,6 +203,8 @@ export function ProjectRowContextMenu({
   };
   return (
     <ContextMenuContent>
+      {/* The menu can open over a pane, where a native view would cover it. */}
+      <SuppressBrowserViewWhileOpen />
       <ContextMenuActionItem icon={PlusIcon} onSelect={() => controller.startSession(project.id)}>
         {t("project.rowMenus.newSession", "New Session")}
       </ContextMenuActionItem>
@@ -230,9 +223,6 @@ export function ProjectRowContextMenu({
         </ContextMenuActionItem>
       ))}
       <ProjectWorkspaceMenu projectId={project.id} menu="context" />
-      <ContextMenuActionItem icon={Download} onSelect={() => controller.setImportProject(target)}>
-        {t("project.rowMenus.importExistingSessions", "Import existing sessions")}
-      </ContextMenuActionItem>
       <ContextMenuActionItem
         icon={Archive}
         onSelect={() => controller.setArchiveSessionsProject(target)}

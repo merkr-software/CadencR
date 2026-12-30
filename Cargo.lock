@@ -645,7 +645,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-acp"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "agent-client-protocol",
  "async-trait",
@@ -667,7 +667,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-acp-runtime"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "agent-client-protocol",
  "async-trait",
@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-agent-api"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-agents"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
@@ -721,6 +721,7 @@ dependencies = [
  "cadencr-base",
  "cadencr-claude-code",
  "cadencr-codex",
+ "cadencr-git",
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
@@ -752,11 +753,12 @@ dependencies = [
  "utoipa",
  "uuid",
  "zip",
+ "zstd",
 ]
 
 [[package]]
 name = "cadencr-app-paths"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "dirs",
  "tempfile",
@@ -764,7 +766,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-base"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -805,7 +807,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-claude-code"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "async-trait",
  "cadencr-agent-api",
@@ -848,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-codex"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -867,7 +869,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-conversations"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -910,7 +912,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-editor"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -955,7 +957,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-git"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -983,7 +985,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-host"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1036,7 +1038,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-mcp"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1072,7 +1074,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-mesh"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1113,7 +1115,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-opencode"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -1134,7 +1136,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-plugin-core"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "libc",
  "regex-lite",
@@ -1150,7 +1152,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-plugin-provider-antigravity"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "agent-client-protocol",
  "cadencr-provider-sdk",
@@ -1162,27 +1164,32 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "sha2 0.11.0",
+ "sqlx",
  "tempfile",
  "tokio",
 ]
 
 [[package]]
 name = "cadencr-plugin-provider-cursor"
-version = "0.1.6"
+version = "0.1.8"
 dependencies = [
  "agent-client-protocol",
  "bon",
  "cadencr-provider-sdk",
+ "chrono",
+ "futures-util",
  "libc",
+ "md-5",
  "regex-lite",
  "serde_json",
+ "sqlx",
  "tempfile",
  "tokio",
 ]
 
 [[package]]
 name = "cadencr-plugins"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1231,7 +1238,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-process"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "cli-discovery",
  "futures",
@@ -1247,7 +1254,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-projects"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -1292,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-provider-sdk"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "agent-client-protocol",
  "bon",
@@ -1302,7 +1309,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-registry-core"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "base64 0.23.1",
  "bon",
@@ -1325,7 +1332,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-registry-publisher"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1349,7 +1356,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-schedules"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -1379,7 +1386,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-service"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1447,7 +1454,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-terminal"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1597,7 +1604,7 @@ checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
 name = "claude-agent-sdk-rs"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "async-trait",
  "bon",
@@ -1616,7 +1623,7 @@ dependencies = [
 
 [[package]]
 name = "cli-discovery"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "bon",
  "futures",
@@ -1656,7 +1663,7 @@ dependencies = [
 
 [[package]]
 name = "codex-app-server-sdk-rs"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "bon",
  "cli-discovery",
@@ -3876,7 +3883,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "opencode-sdk-rs"
-version = "0.18.0"
+version = "0.18.1"
 dependencies = [
  "axum",
  "bon",
@@ -6854,4 +6861,32 @@ dependencies = [
  "crc32fast",
  "log",
  "simd-adler32",
+]
+
+[[package]]
+name = "zstd"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b04655dc7bf4abd8ebe23dac6bef20fceea52a29ad19e37a4101b3951d7e8b45"
+dependencies = [
+ "zstd-safe",
+]
+
+[[package]]
+name = "zstd-safe"
+version = "7.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df2575690b2a3eccad509fe7898cdde32a5afca06a06449ff4dcfb318c7b7281"
+dependencies = [
+ "zstd-sys",
+]
+
+[[package]]
+name = "zstd-sys"
+version = "2.2.1+zstd.1.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2942abde77c8e89708627091e1001f664c8f50e4979ca99d0d30a4ee5f40127"
+dependencies = [
+ "cc",
+ "pkg-config",
 ]

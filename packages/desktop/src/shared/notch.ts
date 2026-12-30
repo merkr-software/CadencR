@@ -160,6 +160,8 @@ export interface NotchReadyPayload {
   snapshot: NotchSnapshot;
   prefs: NotchPrefs;
   locale: string;
+  /** False while nobody can see the island: screen locked or asleep, window covered. */
+  visible: boolean;
   /** Epoch ms the island stays muted until; `null` when it isn't snoozed. */
   snoozedUntil: number | null;
 }
@@ -179,6 +181,7 @@ export interface NotchBridge {
   onGeometry: (cb: (geometry: NotchGeometry | null) => void) => () => void;
   onPrefs: (cb: (prefs: NotchPrefs) => void) => () => void;
   onLocale: (cb: (locale: string) => void) => () => void;
+  onVisible: (cb: (visible: boolean) => void) => () => void;
   onSnooze: (cb: (snoozedUntil: number | null) => void) => () => void;
 }
 

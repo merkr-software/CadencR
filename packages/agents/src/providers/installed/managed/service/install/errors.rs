@@ -134,6 +134,7 @@ pub(super) fn conformance_code(code: ManagedConformanceErrorCode) -> &'static st
         ManagedConformanceErrorCode::ConfigurationFailed => "MANAGED_CONFIGURATION_FAILED",
         ManagedConformanceErrorCode::RestoreFailed => "MANAGED_RESTORE_FAILED",
         ManagedConformanceErrorCode::CleanupFailed => "MANAGED_CLEANUP_FAILED",
+        ManagedConformanceErrorCode::ConversationsFailed => "MANAGED_CONVERSATIONS_PROBE_FAILED",
         ManagedConformanceErrorCode::TimedOut => "MANAGED_CONFORMANCE_TIMED_OUT",
     }
 }

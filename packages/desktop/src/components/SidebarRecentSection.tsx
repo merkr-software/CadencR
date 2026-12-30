@@ -68,11 +68,9 @@ function RecentBlock({ activeFeatureId, onSelectFeature }: SectionProps): ReactE
 }
 
 /**
- * The conversations touched last, newest first (one cached list for every
- * surface that shows them: the sidebar's Recent, the phone inbox), refetched
- * when a turn starts.
+ * The conversations touched last, newest first, refetched when a turn starts.
  */
-export function useRecentFeatures(enabled: boolean) {
+function useRecentFeatures(enabled: boolean) {
   const query = useListRecentFeatures({ limit: RECENT_FETCH_LIMIT }, { query: { enabled } });
   useRefetchOnNewTurn(query.refetch, enabled);
   return query;

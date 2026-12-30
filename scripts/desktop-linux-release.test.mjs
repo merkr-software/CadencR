@@ -160,8 +160,14 @@ test("the Linux alpha only runs by hand, for an explicit tag, with least-privile
   assert.deepEqual(workflow.jobs.publish.permissions, { contents: "write" });
   assert.match(workflow.concurrency.group, /inputs\.release_tag/);
   assert.equal(workflow.concurrency["cancel-in-progress"], false);
-  assert.deepEqual(Object.keys(workflow.jobs), ["preflight", "build", "publish"]);
+  assert.deepEqual(Object.keys(workflow.jobs), ["preflight", "build", "publish", "sentry"]);
   assert.equal(workflow.jobs.build.needs, "preflight");
+  const artifact = ({ steps }, action) =>
+    steps.filter(({ uses }) => uses?.includes(action)).at(-1).with.name;
+  assert.equal(
+    artifact(workflow.jobs.sentry, "download-artifact"),
+    artifact(workflow.jobs.build, "upload-artifact"),
+  );
   assert.equal(workflow.jobs.publish.needs, "build");
   assert.equal(workflow.jobs.publish.if, "${{ !inputs.build_only }}");
 });

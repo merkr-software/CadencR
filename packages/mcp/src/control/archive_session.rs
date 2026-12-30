@@ -140,6 +140,7 @@ fn with_force_hints(mut report: CleanupReport) -> CleanupReport {
         }
         let hint = match outcome.reason.as_deref() {
             Some(worktree_lifecycle::DIRTY_WORKTREE) => "Retry with force_remove_worktree=true to discard those changes, after checking they are not needed",
+            Some(worktree_lifecycle::EXTERNAL_WORKTREE) => "Ask the user before removing a worktree they made themselves; once they agree, retry with force_remove_worktree=true, which also discards its uncommitted changes",
             Some("unmerged_branch") => "Retry with force_remove_branch=true to delete it anyway, after checking its commits are not needed",
             // Only commands in a step of their own can be gone past; a plan
             // made before they existed runs them with the removal.
