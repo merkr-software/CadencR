@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { CHECK_INPUTS } from "./pre-commit-inputs.mjs";
+import { rustJobKey } from "./rust-job-key.mjs";
 
 const require = createRequire(new URL("../package.json", import.meta.url));
 const { parse } = require("yaml");
@@ -74,6 +76,57 @@ test("the Rust job runs fmt, clippy and streamed tests under a step timeout", ()
   assert.match(scripts["format:check"], /cargo fmt --all\b/);
   assert.match(scripts.lint, /cargo clippy --workspace --all-targets\b/);
   assert.equal(scripts.test, "node ../../scripts/rust-tests.mjs");
+});
+
+test("the Rust job skips its checks only when all of them passed on the same inputs", () => {
+  const { steps, if: condition } = ci.jobs.rust;
+  assert.equal(condition, undefined, "path-skipping a job would fail the required aggregate");
+  const lookup = steps.findIndex((step) => step.id === "passed");
+  assert.equal(steps[lookup].with["lookup-only"], true);
+  assert.equal(steps[lookup].with["restore-keys"], undefined, "only the exact inputs count");
+  for (const step of steps.slice(0, lookup)) assert.equal(step.if, undefined);
+  for (const step of steps.slice(lookup + 1)) {
+    // No status function: GitHub then also requires every earlier step to have succeeded.
+    assert.equal(step.if, "steps.passed.outputs.cache-hit != 'true'", step.name ?? step.uses);
+    assert.equal(step["continue-on-error"], undefined, step.name ?? step.uses);
+  }
+  const save = steps.at(-1);
+  assert.match(save.uses, /^actions\/cache\/save@/);
+  for (const input of ["path", "key"]) assert.equal(save.with[input], steps[lookup].with[input]);
+});
+
+test("the Rust job's key covers the files its steps name, and the runner image", () => {
+  const { rustJob: reads } = CHECK_INPUTS;
+  const runs = ci.jobs.rust.steps.map((step) => `${step.run ?? ""}\n${step.env?.MANIFEST ?? ""}`);
+  const named = [...runs.join("\n").matchAll(/\b(?:scripts|examples)\/[\w./-]+/g)].map(
+    ([path]) => path,
+  );
+  assert.ok(named.length > 5);
+  for (const path of [
+    ...named,
+    ".github/workflows/ci.yml",
+    "packages/service/src/host.rs",
+    "packages/tab-kit/src/index.ts",
+    "packages/desktop/src/components/ui/button.tsx",
+    "plugins/release-policy.json",
+    "docs/TELEMETRY.md",
+    "pnpm-lock.yaml",
+    "packages/desktop/package.json",
+    "packages/landing/package.json",
+  ])
+    assert.ok(reads(path), path);
+  for (const path of ["packages/desktop/src/App.tsx", "docs/ARCHITECTURE.md", "README.md"])
+    assert.ok(!reads(path), path);
+
+  const files = new Map([
+    ["Cargo.lock", "100644 a"],
+    ["README.md", "100644 b"],
+  ]);
+  const image = { ImageOS: "ubuntu24", ImageVersion: "20261215.1" };
+  const key = rustJobKey(files, image);
+  assert.equal(rustJobKey(new Map(files).set("README.md", "100644 c"), image), key);
+  assert.notEqual(rustJobKey(new Map(files).set("Cargo.lock", "100644 c"), image), key);
+  assert.notEqual(rustJobKey(files, { ...image, ImageVersion: "20261222.1" }), key);
 });
 
 test("the Web job excludes packages whose checks belong to the Rust workspace", () => {

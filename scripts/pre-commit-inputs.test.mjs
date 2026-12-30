@@ -157,6 +157,7 @@ test("the checks of the tab kit follow every desktop file it compiles", () => {
   const read = [...desktop, "packages/desktop/tsconfig.json"];
   const missed = read.flatMap((path) => [
     ...(isReadByTabKit(path) ? [] : [`isReadByTabKit: ${path}`]),
+    ...(CHECK_INPUTS.rustJob(path) ? [] : [`rustJob: ${path}`]),
     ...["build", "test", "ts-check", "knip"]
       .filter((task) => !inputs(task).some(matches(path)))
       .map((task) => `turbo.json ${task}: ${path}`),

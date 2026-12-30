@@ -532,8 +532,11 @@ CADENCR_PRECOMMIT_FULL=1 git commit
 Most checks run against your working tree, so unstaged edits in the same files
 are checked too. The complexity check inspects the staged index (`--staged
 --base HEAD`), so unstaged edits neither mask nor falsely trigger complexity
-regressions. CI always runs everything, so a scoped pass locally is not a
-guarantee.
+regressions. CI runs everything, so a scoped pass locally is not a guarantee. Its
+one shortcut is the `rust` job, which skips its steps when they all passed before
+on the same files and runner image (`rustJob` in
+[`pre-commit-inputs.mjs`](scripts/pre-commit-inputs.mjs), key in
+[`rust-job-key.mjs`](scripts/rust-job-key.mjs)).
 
 ### Checks that already passed
 

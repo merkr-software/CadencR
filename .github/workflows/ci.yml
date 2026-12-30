@@ -51,9 +51,25 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
+      # Every step below is skipped when they all passed before on the same files
+      # and runner image (scripts/rust-job-key.mjs): a change of the frontend or the
+      # docs. Steps rather than the job, which the required check expects to succeed.
+      - name: Identify what this job reads
+        id: inputs
+        run: node scripts/rust-job-key.mjs >> "$GITHUB_OUTPUT"
+
+      # actions/cache/restore@v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: passed
+        with:
+          path: ${{ runner.temp }}/rust-job-passed
+          key: ${{ steps.inputs.outputs.key }}
+          lookup-only: true
+
       # The service embeds both packages (packages/plugins/build.rs). No pnpm cache:
       # under the key the other jobs share, this partial store would replace theirs.
       - name: Build the tab SDK and kit archives
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: |
           pnpm install --frozen-lockfile --filter @cadencr/tab-sdk --filter @cadencr/tab-kit
@@ -62,6 +78,7 @@ jobs:
       # With no argument, rustup installs the toolchain and components pinned
       # by rust-toolchain.toml.
       - name: Install Rust toolchain from rust-toolchain.toml
+        if: steps.passed.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install
           rustc --version
@@ -70,20 +87,24 @@ jobs:
 
       # Swatinem/rust-cache@v2.9.3
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: steps.passed.outputs.cache-hit != 'true'
         with:
           # PRs restore the cache of their base branch; only branch pushes
           # write one, so PR runs cannot evict the branches' entries.
           save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Rust format check
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: pnpm --filter @cadencr/service run format:check
 
       - name: Cargo features shared by crate and workspace builds
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: node scripts/check-cargo-features.mjs
 
       - name: Clippy
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 20
         run: pnpm --filter @cadencr/service run lint
 
@@ -91,6 +112,7 @@ jobs:
       # hanging test names itself in the log; the step timeout fails fast instead
       # of burning the job limit.
       - name: Rust tests
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 20
         run: pnpm --filter @cadencr/service run test -- --nocapture
 
@@ -98,6 +120,7 @@ jobs:
       # `conformance` features — and the conformance test, which requires the
       # latter — need their own run.
       - name: cadencr-tab-backend with all features
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 10
         run: |
           pnpm rust -- clippy -p cadencr-tab-backend --all-features --all-targets -- -D warnings
@@ -107,6 +130,7 @@ jobs:
       # the --workspace steps skip it. The tests include the conformance check
       # of the built binary and a live `ports`/`stop` run on this runner.
       - name: Port monitor example backend
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 10
         env:
           MANIFEST: examples/custom-tabs/port-monitor/backend/Cargo.toml
@@ -118,6 +142,7 @@ jobs:
       # Same, but built against the crates.io release of cadencr-tab-backend
       # its Cargo.lock pins, as in an author's repository.
       - name: Native starter template backend
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 10
         env:
           MANIFEST: examples/custom-tabs/native-starter/backend/Cargo.toml
@@ -127,12 +152,25 @@ jobs:
           pnpm rust -- test --locked --manifest-path "$MANIFEST" -- --nocapture
 
       - name: Official release orchestration against the current Rust CLI
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: |
           pnpm rust -- build -p cadencr-cli
           CADENCR_OFFICIAL_PLUGIN_TEST_CLI="$GITHUB_WORKSPACE/target/debug/cadencr" \
           CADENCR_DEVELOPMENT_FIXTURE_CLI="$GITHUB_WORKSPACE/target/debug/cadencr" \
             node --test scripts/official-plugin-release.test.mjs scripts/official-plugin-native-tab.test.mjs scripts/qualify-author-cli.test.mjs
+
+      # Pull requests save it too: a few bytes, that only their own next runs can read.
+      - name: Record that everything above passed
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: echo "$GITHUB_SHA" > "$RUNNER_TEMP/rust-job-passed"
+
+      # actions/cache/save@v6.1.0
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.passed.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/rust-job-passed
+          key: ${{ steps.inputs.outputs.key }}
 
   web:
     name: Web (format, lint, types, knip)
