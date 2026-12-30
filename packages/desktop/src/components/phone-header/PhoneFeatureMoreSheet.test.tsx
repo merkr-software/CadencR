@@ -42,6 +42,14 @@ vi.mock("@/components/git-actions/useGitUpdateRecoveryActions", () => ({
   }),
 }));
 
+vi.mock("./PhoneConversationActions", () => ({
+  PhoneConversationActions: ({ onHandOff }: { onHandOff: () => void }) => (
+    <button type="button" onClick={onHandOff}>
+      Archive…
+    </button>
+  ),
+}));
+
 const STATE: GitActionState = {
   primary: "commit",
   label: "Commit",
@@ -140,6 +148,14 @@ describe("PhoneFeatureMoreSheet", () => {
     await settle();
     expect(runAction).toHaveBeenLastCalledWith("stash");
     expect(trigger).toHaveFocus();
+  });
+
+  it("closes for the archive dialog without taking focus back under it", async () => {
+    render(<Harness runAction={vi.fn()} />);
+    fireEvent.click(within(openSheet()).getByRole("button", { name: "Archive…" }));
+    await act(() => new Promise<void>((done) => setTimeout(done, 0)));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Conversation actions/ })).not.toHaveFocus();
   });
 
   it("shows the conversation's label", () => {

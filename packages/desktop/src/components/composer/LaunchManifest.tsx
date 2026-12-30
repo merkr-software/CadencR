@@ -62,7 +62,7 @@ export const LaunchManifest = memo(function LaunchManifest(
           variant="manifest"
         />
         {createsBranch(worktreeMode) && (
-          <span className="inline-flex min-w-0 items-center gap-1">
+          <span data-launch-manifest-branch className="inline-flex min-w-0 items-center gap-1">
             <span aria-hidden>·</span>
             <UiTrans
               i18nKey="conversation.composer.launchManifest.branch"

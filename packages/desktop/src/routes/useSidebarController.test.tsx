@@ -150,7 +150,7 @@ describe("useSidebarController with a docked phone sidebar", () => {
     act(() => view.result.current.setCollapsed(true));
     expect(view.result.current.collapsed).toBe(true);
     // A navigation closes the drawer, never a docked sidebar.
-    act(() => view.result.current.closeMobileDrawer());
+    act(() => view.result.current.setMobileDrawerOpen(false));
     expect(view.result.current.collapsed).toBe(true);
     act(() => view.result.current.setCollapsed(false));
     expect(view.result.current.collapsed).toBe(false);

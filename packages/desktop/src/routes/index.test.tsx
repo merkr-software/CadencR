@@ -13,7 +13,14 @@ const mocks = vi.hoisted(() => {
   }
 
   const mockNavigate = vi.fn();
-  const phone = { isMobile: false, start: vi.fn(), isPending: false };
+  const location = { pathname: "/", search: {} as Record<string, unknown> };
+  const phone = {
+    isMobile: false,
+    docked: false,
+    collapsed: true,
+    start: vi.fn(),
+    isPending: false,
+  };
   const mockUseSearch = vi.fn(() => ({}));
   const mockProjectsListQuery = vi.fn<() => MockQueryResult<unknown[]>>(() => ({
     data: [],
@@ -27,6 +34,7 @@ const mocks = vi.hoisted(() => {
   }));
   return {
     phone,
+    location,
     mockNavigate,
     mockUseSearch,
     mockProjectsListQuery,
@@ -46,7 +54,9 @@ vi.mock("@tanstack/react-router", () => ({
       location: { pathname: string; search?: Record<string, unknown> };
     }) => unknown;
   }) => {
-    const state = { location: { pathname: "/" } };
+    // A hook of its own, as in the real one: React reports a call that is skipped.
+    React.useRef(null);
+    const state = { location: mocks.location };
     return options?.select ? options.select(state) : state;
   },
   Outlet: () => <div data-testid="outlet" />,
@@ -69,11 +79,12 @@ vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => mocks.phone.isMobile 
 vi.mock("@/hooks/useStartConversation", () => ({
   useStartConversation: () => ({ start: mocks.phone.start, isPending: mocks.phone.isPending }),
 }));
-vi.mock("@/components/phone-inbox/PhoneInbox", () => ({
-  PhoneInbox: () => <div data-testid="phone-inbox" />,
+vi.mock("@/hooks/useDockedSidebar", () => ({ useDockedSidebar: () => mocks.phone.docked }));
+vi.mock("@/components/PhoneListHome", () => ({
+  PhoneListHome: () => <div data-testid="phone-list" />,
 }));
 vi.mock("@/components/SidebarContext", () => ({
-  useSidebarCollapsed: () => ({ collapsed: true, setCollapsed: vi.fn() }),
+  useSidebarCollapsed: () => ({ collapsed: mocks.phone.collapsed, setCollapsed: vi.fn() }),
 }));
 
 import { Route } from "./index";
@@ -91,11 +102,20 @@ function HomePage() {
   return <Component />;
 }
 
+/** `#/?projectId=`: the location and the page's own search say the same. */
+function askForProject(projectId: number): void {
+  mocks.mockUseSearch.mockReturnValue({ projectId });
+  mocks.location.search = { projectId };
+}
+
 describe("HomePage route", () => {
   beforeEach(() => {
     window.localStorage.clear();
     mocks.mockNavigate.mockClear();
+    Object.assign(mocks.location, { pathname: "/", search: {} });
     mocks.phone.isMobile = false;
+    mocks.phone.docked = false;
+    mocks.phone.collapsed = true;
     mocks.phone.isPending = false;
     mocks.phone.start.mockClear();
     mocks.mockUseSearch.mockReturnValue({});
@@ -135,7 +155,7 @@ describe("HomePage route", () => {
     expect(screen.getByText("No features in this project yet")).toBeInTheDocument();
   });
 
-  it("shows the Agents inbox on a phone instead of reopening the last conversation", () => {
+  it("shows the list on a phone, and the last conversation once it is closed without a pick", () => {
     mocks.phone.isMobile = true;
     seedSavedFeature({ projectId: 1, featureId: 5 });
     mocks.mockProjectsListQuery.mockReturnValue({
@@ -148,14 +168,55 @@ describe("HomePage route", () => {
       isSuccess: true,
       error: null,
     });
-    render(<HomePage />);
-    expect(screen.getByTestId("phone-inbox")).toBeInTheDocument();
+    const { rerender } = render(<HomePage />);
+    // The drawer opens one commit after the page.
+    expect(screen.getByTestId("phone-list")).toBeInTheDocument();
+    mocks.phone.collapsed = false;
+    rerender(<HomePage />);
+    expect(screen.getByTestId("phone-list")).toBeInTheDocument();
+    expect(mocks.mockNavigate).not.toHaveBeenCalled();
+
+    mocks.phone.collapsed = true;
+    rerender(<HomePage />);
+    expect(mocks.mockNavigate).toHaveBeenCalledWith(
+      expect.objectContaining({ params: { sessionId: "ws-feature-5" } }),
+    );
+  });
+
+  it.each([
+    ["another page", { pathname: "/settings", search: {} }],
+    ["a project asked for", { pathname: "/", search: { projectId: 2 } }],
+  ])("opens no conversation while the way to %s loads", (_, destination) => {
+    mocks.phone.isMobile = true;
+    mocks.phone.collapsed = false;
+    mocks.mockProjectsListQuery.mockReturnValue({
+      data: [{ id: 1, name: "Test", path: "/test" }],
+      isSuccess: true,
+      error: null,
+    });
+    mocks.mockFeaturesListQuery.mockReturnValue({
+      data: [{ id: 5, title: "Feature 1" }],
+      isSuccess: true,
+      error: null,
+    });
+    const { rerender } = render(<HomePage />);
+    // The location moves first and closes the drawer; this page is still matched.
+    Object.assign(mocks.location, destination);
+    mocks.phone.collapsed = true;
+    rerender(<HomePage />);
+    expect(screen.getByTestId("phone-list")).toBeInTheDocument();
+    expect(mocks.mockNavigate).not.toHaveBeenCalled();
+
+    // Back before it loaded: the drawer opens again one commit later.
+    Object.assign(mocks.location, { pathname: "/", search: {} });
+    rerender(<HomePage />);
+    expect(screen.getByTestId("phone-list")).toBeInTheDocument();
     expect(mocks.mockNavigate).not.toHaveBeenCalled();
   });
 
-  it("opens an asked-for project on a phone as on desktop", () => {
+  it("opens the last conversation beside a docked phone sidebar, as on desktop", () => {
     mocks.phone.isMobile = true;
-    mocks.mockUseSearch.mockReturnValue({ projectId: 1 });
+    mocks.phone.docked = true;
     mocks.mockProjectsListQuery.mockReturnValue({
       data: [{ id: 1, name: "Test", path: "/test" }],
       isSuccess: true,
@@ -167,7 +228,25 @@ describe("HomePage route", () => {
       error: null,
     });
     render(<HomePage />);
-    expect(screen.queryByTestId("phone-inbox")).toBeNull();
+    expect(screen.queryByTestId("phone-list")).toBeNull();
+    expect(mocks.mockNavigate).toHaveBeenCalled();
+  });
+
+  it("opens an asked-for project on a phone as on desktop", () => {
+    mocks.phone.isMobile = true;
+    askForProject(1);
+    mocks.mockProjectsListQuery.mockReturnValue({
+      data: [{ id: 1, name: "Test", path: "/test" }],
+      isSuccess: true,
+      error: null,
+    });
+    mocks.mockFeaturesListQuery.mockReturnValue({
+      data: [{ id: 5, title: "Feature 1" }],
+      isSuccess: true,
+      error: null,
+    });
+    render(<HomePage />);
+    expect(screen.queryByTestId("phone-list")).toBeNull();
     expect(mocks.mockNavigate).toHaveBeenCalledWith(
       expect.objectContaining({ params: { sessionId: "ws-feature-5" } }),
     );
@@ -175,7 +254,7 @@ describe("HomePage route", () => {
 
   it("offers a New conversation button and a menu for an asked-for empty project on a phone", async () => {
     mocks.phone.isMobile = true;
-    mocks.mockUseSearch.mockReturnValue({ projectId: 1 });
+    askForProject(1);
     mocks.mockProjectsListQuery.mockReturnValue({
       data: [{ id: 1, name: "Test", path: "/test" }],
       isSuccess: true,
@@ -193,7 +272,7 @@ describe("HomePage route", () => {
   it("disables New conversation while it is being created", () => {
     mocks.phone.isMobile = true;
     mocks.phone.isPending = true;
-    mocks.mockUseSearch.mockReturnValue({ projectId: 1 });
+    askForProject(1);
     mocks.mockProjectsListQuery.mockReturnValue({
       data: [{ id: 1, name: "Test", path: "/test" }],
       isSuccess: true,

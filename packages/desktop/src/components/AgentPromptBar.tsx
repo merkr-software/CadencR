@@ -186,8 +186,10 @@ function PromptSurface({
   // first prompt). With the phone keyboard up, 40% of the visible height is
   // less than that, so the editor got 0px and typed text was invisible. The
   // rem floor keeps a few lines for the editor (in desktop windows under 640px
-  // tall too, which had the same squeeze); the composer's `min-h-0` chain still
-  // shrinks it to fit the frame.
+  // tall too, which had the same squeeze); with the phone keyboard up the card
+  // takes what the header leaves and the draft stops at six lines instead
+  // (`composer.css`). The composer's `min-h-0` chain still shrinks it to fit
+  // the frame.
   return (
     <div
       data-composer-card
@@ -236,7 +238,7 @@ function PromptSurface({
           onArrowDown={editorActions.handleArrowDown}
           isBrowsingHistory={editorActions.isBrowsingHistory}
           placeholder={promptPlaceholder(props, controller, { citesKeys, queueCombo }, t)}
-          className="min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-0 py-0 text-sm leading-[22px] shadow-none focus:border-0 focus:ring-0"
+          className="min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-0 py-0 text-sm leading-(--composer-line) shadow-none focus:border-0 focus:ring-0"
           localReferences={props.localReferences}
           mentionProjectId={props.projectId}
           mentionFeatureId={props.featureId}

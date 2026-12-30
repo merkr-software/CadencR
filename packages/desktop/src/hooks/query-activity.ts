@@ -63,3 +63,18 @@ export function useMutationPending(filters: Omit<MutationFilters, "status">): bo
     cache.find({ exact: false, ...filters, status: "pending" }) !== undefined;
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
+
+/** Whether a write of this kind (variables `{ id }`) to this conversation waits for the backend. */
+export function useFeatureWritePending(
+  mutationKey: readonly unknown[],
+  featureId: number,
+): boolean {
+  return useMutationPending({
+    mutationKey,
+    predicate: ({ state: { variables } }) =>
+      typeof variables === "object" &&
+      variables !== null &&
+      "id" in variables &&
+      variables.id === featureId,
+  });
+}

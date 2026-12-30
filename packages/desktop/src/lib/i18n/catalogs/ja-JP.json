@@ -10802,16 +10802,19 @@
         "hideSetup": "セットアップを隠す",
         "setupDetails": "セットアップの詳細",
         "actions": "会話のアクション",
-        "actionsDescription": "この会話のブランチ、ワークツリー、Git、カスタムアクションです。",
         "customActionsLoadFailed": "カスタムアクションを読み込めませんでした。",
         "actionsFailed": "会話のアクション、失敗した処理があります",
-        "actionsRunning": "会話のアクション、実行中の処理があります"
+        "actionsRunning": "会話のアクション、実行中の処理があります",
+        "conversation": "会話",
+        "archive": "アーカイブ…",
+        "delete": "削除…",
+        "allActionsDescription": "この会話のピン留め、アーカイブ、ブランチ、ワークツリー、Git、カスタムアクション。",
+        "noGitActionsDescription": "この会話のピン留め、アーカイブ、カスタムアクション。"
       },
-      "inbox": {
-        "noConversationsDetail": "会話を始めましょう。エージェントからの質問、作業中の内容、完了した作業がここに表示されます。",
-        "recentEmpty": "最近の項目はほかにありません",
-        "newConversationIn": "新しい会話の作成先",
-        "projectsLoadFailed": "プロジェクトを読み込めませんでした"
+      "newConversationIn": "新しい会話の作成先",
+      "swipeHint": {
+        "text": "会話を左にスワイプすると、ピン留めやアーカイブができます。長押しでその他の操作を表示します。",
+        "close": "このヒントを閉じる"
       }
     },
     "markdown": {

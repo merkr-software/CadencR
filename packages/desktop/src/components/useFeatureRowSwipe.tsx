@@ -1,4 +1,4 @@
-import { useContext, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, type ReactNode, type RefObject } from "react";
 import type { Feature } from "@/api/generated";
 import { SidebarRowSwipeTray, rowSwipeTrayWidth } from "@/components/SidebarRowSwipeTray";
 import { featureSwipeActions } from "@/components/sidebar-row-swipe-actions";
@@ -8,6 +8,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { useIsTouchDevice } from "@/hooks/useIsTouchDevice";
 import { useRowSwipe } from "@/hooks/useRowSwipe";
 import type { NextActionKind } from "@/lib/next-actions";
+import { useRowSwipeHintStore } from "@/stores/row-swipe-hint-store";
 
 type FeatureSwipeInput = Parameters<typeof featureSwipeActions>[0];
 
@@ -41,6 +42,13 @@ export function useFeatureRowSwipe(
     enabled: actions !== null,
     trayWidth: actions ? rowSwipeTrayWidth(actions) : 0,
   });
+  const swipes = actions !== null;
+  useEffect(() => {
+    return swipes ? useRowSwipeHintStore.getState().addRow() : undefined;
+  }, [swipes]);
+  useEffect(() => {
+    if (swipe.open) useRowSwipeHintStore.getState().learn();
+  }, [swipe.open]);
   if (!actions || !input) return { swipes: false, rowProps: {}, tray: null };
   return {
     swipes: true,
@@ -51,7 +59,7 @@ export function useFeatureRowSwipe(
 
 /**
  * The swipe actions of a conversation shown outside its project (the
- * sidebar's cross-project rows, the phone inbox's cards): Mark done first on a
+ * sidebar's cross-project rows): Mark done first on a
  * For me entry whose action can be marked (not a request, which is answered),
  * then Pin and Archive. None without a `SidebarRowActionsProvider` above.
  */

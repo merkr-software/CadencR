@@ -158,7 +158,7 @@ export interface NextActionView {
  * CI", "Address review", "Review", "Merge") and the pull request it is about.
  * Pure: a row that waits on nothing subscribes to nothing.
  */
-export function actionView(
+function actionView(
   kind: Exclude<NextActionKind, "waiting">,
   prStatus: PrStatusSnapshot | undefined,
 ): NextActionView {

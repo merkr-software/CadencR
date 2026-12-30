@@ -8,7 +8,7 @@ import {
   archiveFeaturesInCachedLists,
   closeFeatureSession,
   isArchivedInCachedLists,
-  navigateToFeatureOrHome,
+  leaveConversation,
 } from "@/components/project-feature-navigation";
 import {
   failArchiveProgress,
@@ -82,7 +82,7 @@ export function useArchiveFeatureAction({
           archivedIds,
         );
         if (target === undefined) return;
-        navigateToFeatureOrHome(navigate, context.projectId, target ?? undefined);
+        leaveConversation(navigate, context.projectId, target?.id);
       },
       // A request that got no answer after `app/archive_cleanup` marked the
       // archive in the cached lists (it commits before any cleanup step) lost

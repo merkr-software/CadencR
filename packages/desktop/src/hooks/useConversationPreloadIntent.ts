@@ -27,10 +27,9 @@ export const PRESS_SNAPSHOT_REFRESH_MS = 1_000;
 /**
  * A press about to open a conversation: its snapshot is refreshed when older
  * than `PRESS_SNAPSHOT_REFRESH_MS`, and the conversation view's chunk is
- * fetched (the phone layout boots without it). For the sidebar rows here and
- * the phone inbox's cards.
+ * fetched (the phone layout boots without it).
  */
-export function preloadPressedConversation(featureId: number): void {
+function preloadPressedConversation(featureId: number): void {
   void prefetchAgentSession();
   void preloadConversation(featureId, PRESS_SNAPSHOT_REFRESH_MS);
 }
