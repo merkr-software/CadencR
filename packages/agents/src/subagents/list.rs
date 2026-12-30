@@ -2,7 +2,9 @@
 //!
 //! The transcript's carriers are the anchor: a run whose carrier a rewind
 //! removed disappears with it, and a carrier persisted before the registry
-//! existed still lists, its status derived from the carrier's result.
+//! existed still lists, its status derived from the carrier's result. A call
+//! is a carrier by its tool name or because the registry has a run for it (a
+//! skill that ran in a sub-agent keeps its own name).
 
 use serde_json::Value;
 use sqlx::{Row, SqlitePool};
@@ -16,15 +18,30 @@ const MAX_RUNS: i64 = 500;
 
 /// Carriers first, sought per session of the feature on their tool name (the
 /// `+` keeps the planner off the `tool_use_id` index, which would walk every
-/// tool row), then each one's registry row and
-/// transcript counts. Content and last activity are only read for untracked,
-/// pre-registry runs; the observed model only while none is resolved.
-const LIST_SQL: &str = "WITH carriers AS (
+/// tool row), plus the calls the registry alone knows as carriers. Those are
+/// sought from its rows, leaving out the ones `named` already found: their
+/// prompts and reports would be read for nothing. Then each one's registry row
+/// and transcript counts. Content and last activity are only read for
+/// untracked, pre-registry runs; the observed model only while none is
+/// resolved.
+const LIST_SQL: &str = "WITH named AS MATERIALIZED (
             SELECT m.session_id, m.tool_use_id, MIN(m.id) AS first_id, MAX(m.id) AS last_id
             FROM agent_messages m
             JOIN agent_sessions s ON s.id = m.session_id
             WHERE s.feature_id = ? AND m.message_type = 'tool_call'
               AND m.tool_name IN ('Task', 'Agent') AND +m.tool_use_id IS NOT NULL
+            GROUP BY m.session_id, m.tool_use_id
+         ), carriers AS (
+            SELECT * FROM named
+            UNION ALL
+            SELECT m.session_id, m.tool_use_id, MIN(m.id) AS first_id, MAX(m.id) AS last_id
+            FROM agent_sessions s
+            CROSS JOIN agent_subagent_runs known ON known.session_id = s.id
+            CROSS JOIN agent_messages m
+              ON m.session_id = known.session_id AND m.tool_use_id = known.tool_use_id
+            WHERE s.feature_id = ? AND m.message_type = 'tool_call'
+              AND (known.session_id, known.tool_use_id)
+                NOT IN (SELECT session_id, tool_use_id FROM named)
             GROUP BY m.session_id, m.tool_use_id
             ORDER BY first_id DESC
             LIMIT ?
@@ -69,6 +86,7 @@ pub async fn list_for_feature(
     feature_id: i64,
 ) -> Result<Vec<SubagentRun>, sqlx::Error> {
     let rows = sqlx::query(LIST_SQL)
+        .bind(feature_id)
         .bind(feature_id)
         .bind(MAX_RUNS)
         .fetch_all(pool)
@@ -253,6 +271,54 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn lists_a_call_only_the_registry_knows_as_a_carrier() {
+        let pool = test_support::migrated_pool().await;
+        let (feature_id, session_id) = test_support::seeded_session(&pool).await;
+        for id in ["forked", "inline"] {
+            insert_message()
+                .pool(&pool)
+                .session_id(session_id)
+                .message_type("tool_call")
+                .tool_name("Skill")
+                .tool_use_id(id)
+                .content(r#"{"skill":"audit"}"#)
+                .call()
+                .await;
+        }
+        insert_message()
+            .pool(&pool)
+            .session_id(session_id)
+            .message_type("tool_call")
+            .tool_name("Read")
+            .tool_use_id("r1")
+            .parent("forked")
+            .content("{}")
+            .call()
+            .await;
+        apply_change(
+            &pool,
+            session_id,
+            &SubagentChange {
+                tool_use_id: "forked".into(),
+                parent_tool_use_id: None,
+                patch: RuntimeSubagentPatch {
+                    status: Some(RuntimeSubagentStatus::Running),
+                    agent_name: Some("audit".into()),
+                    ..RuntimeSubagentPatch::default()
+                },
+            },
+        )
+        .await
+        .unwrap();
+
+        let runs = list_for_feature(&pool, feature_id).await.unwrap();
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].tool_use_id, "forked");
+        assert_eq!(runs[0].agent_name.as_deref(), Some("audit"));
+        assert_eq!(runs[0].action_count, Some(1));
+    }
+
+    #[tokio::test]
     async fn legacy_carrier_without_result_completes_at_its_last_activity() {
         let pool = test_support::migrated_pool().await;
         let (feature_id, session_id) = test_support::seeded_session(&pool).await;
@@ -307,6 +373,7 @@ mod tests {
             "EXPLAIN QUERY PLAN {LIST_SQL}"
         )))
         .bind(1_i64)
+        .bind(1_i64)
         .bind(MAX_RUNS)
         .fetch_all(&pool)
         .await
@@ -323,6 +390,13 @@ mod tests {
                 ),
             "carriers must come from an exact tool-name seek:\n{plan}"
         );
-        crate::shared::test_query_plan::assert_no_full_scan(&plan, &["c"]);
+        assert!(
+            plan.contains("SEARCH known USING INDEX sqlite_autoindex_agent_subagent_runs_1")
+                || plan.contains(
+                    "SEARCH known USING COVERING INDEX sqlite_autoindex_agent_subagent_runs_1"
+                ),
+            "registry carriers must come from the session's runs:\n{plan}"
+        );
+        crate::shared::test_query_plan::assert_no_full_scan(&plan, &["c", "named"]);
     }
 }

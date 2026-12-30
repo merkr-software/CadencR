@@ -13,9 +13,11 @@
 //! - foreground completion: `{status: "completed", prompt, agentId, agentType,
 //!   content: [{type: "text", text}], resolvedModel, modelsUsed?,
 //!   totalDurationMs, totalTokens, totalToolUseCount, usage, toolStats}`.
+//! - a skill's fork, see [`super::skills`].
 
 use serde_json::Value;
 
+use super::skills::{is_background, is_fork_result};
 use cadencr_agent_api::adapter::{
     non_empty_str, subagent_result_text, summarize_subagent_result, RuntimeSubagentPatch,
     RuntimeSubagentStatus,
@@ -32,6 +34,9 @@ pub(super) enum AgentToolResult {
 }
 
 pub(super) fn parse_agent_tool_result(value: &Value) -> AgentToolResult {
+    if is_fork_result(value) {
+        return parse_fork_result(value);
+    }
     match value.get("status").and_then(Value::as_str) {
         Some("async_launched") => AgentToolResult::Launched(RuntimeSubagentPatch {
             child_session_id: text(value, "agentId"),
@@ -54,6 +59,24 @@ pub(super) fn parse_agent_tool_result(value: &Value) -> AgentToolResult {
         }),
         _ => AgentToolResult::Other,
     }
+}
+
+/// Unlike an Agent's, a fork's result can be the first sign of it, so it says
+/// the run completed; the caller drops that when the task queue spoke first.
+fn parse_fork_result(value: &Value) -> AgentToolResult {
+    let child_session_id = text(value, "agentId");
+    if is_background(value) {
+        return AgentToolResult::Launched(RuntimeSubagentPatch {
+            child_session_id,
+            ..launched_patch(None)
+        });
+    }
+    AgentToolResult::Completed(RuntimeSubagentPatch {
+        status: Some(RuntimeSubagentStatus::Completed),
+        child_session_id,
+        result_summary: summarize_subagent_result(&report_text(value.get("result"))),
+        ..RuntimeSubagentPatch::default()
+    })
 }
 
 /// A launch ack is not a completion: the agent runs on in the background.

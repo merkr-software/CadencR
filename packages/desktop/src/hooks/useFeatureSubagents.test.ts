@@ -117,7 +117,7 @@ describe("sub-agent list pushes", () => {
   });
 
   it("rejects an invalid payload", () => {
-    expect(applySubagentRunPush(9, { toolUseId: "x" })).toBe(false);
+    expect(applySubagentRunPush(9, { toolUseId: "x" })).toBeNull();
   });
 });
 

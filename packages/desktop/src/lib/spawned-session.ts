@@ -26,7 +26,9 @@ export function isSpawnedSessionCarrier(block: Pick<AgentBlockData, "type" | "to
  * provider sub-agent or a spawned Cadencr conversation. Such cards never fold
  * into a compact run or a Summary recap.
  */
-export function isAgentCardCarrier(block: Pick<AgentBlockData, "type" | "toolName">): boolean {
+export function isAgentCardCarrier(
+  block: Pick<AgentBlockData, "type" | "toolName" | "subagent">,
+): boolean {
   return isSubagentCarrier(block) || isSpawnedSessionCarrier(block);
 }
 

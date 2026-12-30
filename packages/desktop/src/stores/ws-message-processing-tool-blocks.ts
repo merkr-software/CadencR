@@ -1,7 +1,7 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import { MCP_PREFIX } from "@/lib/mcp-tool-parser";
 import { isFileChangeTool, isTaskTodoTool, normalizeToolName } from "@/lib/tool-adapter";
-import { isSubagentToolName } from "@/lib/tool-display-policy";
+import { isSubagentCarrier } from "@/lib/tool-display-policy";
 
 interface ToolBlockState {
   toolUseIdToBlock: Map<string, AgentBlockData>;
@@ -31,7 +31,7 @@ export function createToolUseBlock(
     parentToolUseId,
     createdAt,
     ...(messageDbId !== undefined ? { messageDbId } : {}),
-    ...(isSubagentToolName(toolName) ? { childBlocks: [] } : {}),
+    ...(isSubagentCarrier({ type: "tool_call", toolName }) ? { childBlocks: [] } : {}),
   };
   if (!state.toolUseIdToBlock.has(toolUseId)) {
     state.toolUseIdToBlock.set(toolUseId, block);

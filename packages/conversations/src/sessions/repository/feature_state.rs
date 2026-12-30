@@ -9,6 +9,7 @@ use super::feature_state_fetch::{
 use super::incremental_fetch::{fetch_incremental_data, IncrementalData};
 use super::latest_todos::fetch_latest_todos;
 use super::origins::attach_message_origins;
+use super::subagent_calls::mark_subagent_calls;
 use super::SESSION_SELECT;
 use crate::error::AppError;
 use sqlx::{AssertSqlSafe, SqlitePool};
@@ -141,6 +142,8 @@ pub async fn load_feature_agent_state(
     } = incremental_result;
     attach_message_origins(pool, &mut full_messages).await?;
     attach_message_origins(pool, &mut incremental_messages).await?;
+    mark_subagent_calls(pool, &mut full_messages).await?;
+    mark_subagent_calls(pool, &mut incremental_messages).await?;
     let mut todos_by_session = if limit.is_none() && before_map.is_empty() {
         todos_from_full_messages(&full_messages)
     } else {

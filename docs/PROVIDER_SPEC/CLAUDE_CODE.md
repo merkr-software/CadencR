@@ -26,7 +26,7 @@ JSON on the CLI's stdio (`--output-format stream-json
 | 3 | Partial / streaming messages | ✅ | `StreamEventData::ContentBlockStart/Delta/Stop` + `Result` turn-complete. Indexes assigned by the CLI. |
 | 4 | Bash tool calls + outputs | ✅ | `Bash` is a native CLI tool; results flow back as `ToolResult` user-messages. |
 | 5 | Edits / Writes / Patch | ✅ | `Write`, `Edit`, `MultiEdit` are native; canonical names are preserved. `ApplyPatch` not used (Claude does not emit it). |
-| 6 | Sub-agents | ✅ | `Agent` tool (`Task` on older CLIs) + `parent_tool_use_id` on every child message; preserved verbatim. |
+| 6 | Sub-agents | ✅ | `Agent` tool (`Task` on older CLIs) or a `Skill` that forks, + `parent_tool_use_id` on every child message; preserved verbatim. |
 | 7 | Todo | ✅ | Native `TaskCreate` / `TaskUpdate` tools (`TodoWrite` on older CLIs), switched on at every spawn: recent models ship without them. |
 | 8 | Thinking level changes | ✅ | `CLAUDE_CODE_EFFORT_LEVEL` env + `--effort` at spawn; effort changes re-spawn the session transparently for the user. |
 | 9 | Model selection changes | ✅ | The next turn uses the selected model. The host can resume the conversation or switch a live runtime with `set_model`. |
@@ -158,6 +158,21 @@ The [adapter](../../packages/claude-code/src/subagents.rs) also correlates
 task lifecycle events with tool results so background launches and
 completions remain distinct. The UI uses `parent_tool_use_id` to render
 the child block under its parent.
+
+A skill declared with `context: fork` runs in a sub-agent as well, behind an
+ordinary `Skill` call that nothing in its arguments tells apart from a skill
+loaded into the conversation. The adapter
+([`skills.rs`](../../packages/claude-code/src/subagents/skills.rs)) therefore
+remembers every `Skill` call and reports it as a sub-agent on the first proof: a
+`task_started` naming a `subagent_type`, a child message, or a result with
+`status: "forked"`. Two details of that result matter: it says `success: true`
+even when the fork failed, so the outcome comes from the `task_notification`
+that precedes it, and its text wraps the report in a preamble the adapter
+removes.
+
+Past the adapter, nothing guesses from the name `Skill`: the service marks the
+block (`AgentBlock.subagent`) from its registry, `agent_subagent_runs`, and
+pushes `session.subagent_updated` for a live one.
 
 ### 7. Todo
 

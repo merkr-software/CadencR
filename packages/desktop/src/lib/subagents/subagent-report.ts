@@ -2,7 +2,7 @@ import type { AgentBlockData } from "@/types/agent-block";
 import type { SubagentView } from "@/lib/subagents/subagent-presentation";
 import { extractTaskOutput } from "@/lib/tool-adapter";
 import { parseToolArgsObject, stringArg } from "@/lib/tool-args";
-import { isSubagentToolName, SUBAGENT_HANDBACK_TOOL_NAMES } from "@/lib/tool-display-policy";
+import { isSubagentResult, SUBAGENT_HANDBACK_TOOL_NAMES } from "@/lib/tool-display-policy";
 
 const NO_CHILDREN: AgentBlockData[] = [];
 
@@ -31,11 +31,14 @@ export function subagentReportFor(
 
 /**
  * Claude answers a background launch with a fixed acknowledgement, not the
- * sub-agent's report. Two stable phrases keep a real report that mentions
- * "background" from matching.
+ * sub-agent's report: one for an agent, one for a skill's fork. Two stable
+ * phrases keep a real report that mentions "background" from matching.
  */
 export function isBackgroundLaunchAck(content: string): boolean {
-  return content.includes("Async agent launched") && content.includes("in the background");
+  return (
+    content.includes("in the background") &&
+    (content.includes("Async agent launched") || content.includes("launched (forked execution"))
+  );
 }
 
 /**
@@ -49,8 +52,7 @@ export function subagentReport(children: readonly AgentBlockData[]): string | nu
   if (handedBack) return handedBack;
   for (let index = children.length - 1; index >= 0; index -= 1) {
     const child = children[index];
-    if (child.type !== "tool_result") continue;
-    if (!isSubagentToolName(child.sourceToolName)) continue;
+    if (!isSubagentResult(child)) continue;
     const text = subagentResultText(child.content);
     if (text && !isBackgroundLaunchAck(text) && !isHandbackPointer(text)) return text;
   }

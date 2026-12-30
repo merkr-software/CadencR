@@ -172,7 +172,7 @@ export function drawsVisualInFull(block: AgentBlockData, index: VisualCarrierInd
  * made no version (`visuals` says which) is an ordinary tool call.
  */
 export function isOwnCardCarrier(
-  block: Pick<AgentBlockData, "type" | "toolName" | "toolUseId">,
+  block: Pick<AgentBlockData, "type" | "toolName" | "toolUseId" | "subagent">,
   visuals: VisualCarrierIndex,
 ): boolean {
   if (isAgentCardCarrier(block)) return true;

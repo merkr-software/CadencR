@@ -413,7 +413,7 @@ export type AgentBlockChildBlocksItem = { [key: string]: unknown };
 
 export interface AgentBlock {
   /**
-   * Nested child blocks (for Task/Agent tool calls)
+   * Nested child blocks (for calls that launched a sub-agent)
    * @nullable
    */
   childBlocks?: AgentBlockChildBlocksItem[] | null;
@@ -440,6 +440,12 @@ export interface AgentBlock {
   promptDeliveryState?: null | UserMessageDeliveryState;
   /** @nullable */
   sourceToolName?: string | null;
+  /**
+   * `true` on a tool call the sub-agent registry has a run for, and on its
+   * result: the call launched a sub-agent, whatever its tool is named.
+   * @nullable
+   */
+  subagent?: boolean | null;
   /** @nullable */
   toolArgs?: string | null;
   /** @nullable */

@@ -1,6 +1,6 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import { canRenderBashPreview } from "@/lib/bash-content-preview";
-import { isSubagentToolName, shouldHideToolCall } from "@/lib/tool-display-policy";
+import { isSubagentResult, shouldHideToolCall } from "@/lib/tool-display-policy";
 import { isTodoTool } from "@/lib/tool-adapter";
 import { isVisualArtifactCarrier } from "@/lib/visual-artifact";
 
@@ -11,7 +11,7 @@ import { isVisualArtifactCarrier } from "@/lib/visual-artifact";
  */
 export function rendersStandaloneToolResult(block: AgentBlockData): boolean {
   if (block.isError && shouldHideToolCall(block.sourceToolName)) return true;
-  return isSubagentToolName(block.sourceToolName);
+  return isSubagentResult(block);
 }
 
 /**

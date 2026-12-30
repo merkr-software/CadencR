@@ -40,6 +40,7 @@ pub(super) fn convert_block(idx: usize, all: &[MutableBlock]) -> AgentBlock {
         is_error: b.is_error,
         tool_use_id: b.tool_use_id.clone(),
         parent_tool_use_id: b.parent_tool_use_id.clone(),
+        subagent: b.subagent.then_some(true),
         child_blocks,
         source_tool_name: b.source_tool_name.clone(),
         created_at: b.created_at.clone(),

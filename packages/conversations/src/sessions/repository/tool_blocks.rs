@@ -14,6 +14,7 @@ use super::blocks::MutableBlock;
 use super::truncation::{
     is_bash_tool_name, is_file_change_tool_name, truncate_bash_output, BASH_OUTPUT_MAX_LINES,
 };
+use cadencr_agents::adapter::is_subagent_tool_name;
 use cadencr_agents::mcp_wrapper::{
     is_canonical_mcp_tool_name, is_mcp_placeholder_tool_name, unwrap_mcp_placeholder_json,
 };
@@ -69,7 +70,8 @@ pub(super) fn handle_tool_call(
         }
     }
 
-    let is_task = resolved_name == Some("Task") || resolved_name == Some("Agent");
+    // The name alone for calls that predate the registry.
+    let is_subagent = msg.subagent || resolved_name.is_some_and(is_subagent_tool_name);
     // Defensive truncation for Bash tool_calls. The dedup gate
     // above prevents *new* rows from poisoning the tool_call with
     // command output, but historical rows in the DB already carry
@@ -108,7 +110,8 @@ pub(super) fn handle_tool_call(
         created_at: msg.created_at.clone(),
         model: None,
         origin: msg.origin.clone(),
-        has_child_slots: is_task,
+        subagent: msg.subagent,
+        has_child_slots: is_subagent,
         child_indices: Vec::new(),
         truncated_content: if call_truncated { Some(true) } else { None },
         last_message_id: None,
@@ -187,13 +190,14 @@ pub(super) fn handle_tool_result(
         created_at: msg.created_at.clone(),
         model: None,
         origin: msg.origin.clone(),
+        subagent: msg.subagent,
         has_child_slots: false,
         child_indices: Vec::new(),
         truncated_content: if was_truncated { Some(true) } else { None },
         last_message_id: None,
     });
     // Nest under parent_tool_use_id if available, otherwise under the
-    // matching Agent/Task tool_call (tool_result shares tool_use_id).
+    // matching sub-agent tool_call (tool_result shares tool_use_id).
     let nest_idx = parent_idx.or_else(|| {
         msg.tool_use_id
             .as_deref()

@@ -24,7 +24,9 @@ pub(super) struct MutableBlock {
     pub(super) created_at: Option<String>,
     pub(super) model: Option<String>,
     pub(super) origin: Option<AgentMessageOrigin>,
-    pub(super) has_child_slots: bool, // Task/Agent get child slots
+    /// The registry has a run for this row's call (`AgentBlock::subagent`).
+    pub(super) subagent: bool,
+    pub(super) has_child_slots: bool, // sub-agent carriers get child slots
     pub(super) child_indices: Vec<usize>,
     pub(super) truncated_content: Option<bool>,
     /// The last row joined into this one (`AgentBlock::last_message_id`).
@@ -104,6 +106,7 @@ fn push_or_merge_streaming(
                 None
             },
             origin: msg.origin.clone(),
+            subagent: false,
             has_child_slots: false,
             child_indices: Vec::new(),
             truncated_content: None,
@@ -146,6 +149,7 @@ fn make_simple_block(
         },
         model: None,
         origin: msg.origin.clone(),
+        subagent: false,
         has_child_slots: false,
         child_indices: Vec::new(),
         truncated_content: None,

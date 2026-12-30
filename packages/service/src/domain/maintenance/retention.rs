@@ -78,7 +78,10 @@ mod tests {
     use super::*;
     use cadencr_projects::host::test_support::QuietHost;
 
-    const BASH_OUTPUT: compaction::ToolRow = compaction::ToolRow::Output { keep_diff: false };
+    const BASH_OUTPUT: compaction::ToolRow = compaction::ToolRow::Output {
+        keep_diff: false,
+        subagent: false,
+    };
 
     static POLICY_CHECKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -620,6 +623,27 @@ mod tests {
         assert_eq!(content_of(&pool, 2).await, result);
         assert!(content_of(&pool, 4).await.len() < compaction::TEXT_LIMIT);
         assert_eq!(content_of(&pool, 3).await, with_own_patch);
+    }
+
+    /// A forked skill keeps its tool's name: only the registry tells its report
+    /// from the output of a skill that ran in the conversation.
+    #[tokio::test]
+    async fn a_registered_call_keeps_its_report() {
+        let pool = test_pool().await;
+        archived_feature(&pool, 1, 60).await;
+        let long = "a finding of the audit\n".repeat(20_000);
+        for call_id in [1, 3] {
+            insert_tool_exchange(&pool, call_id, "Skill", "{}", &long).await;
+        }
+        sqlx::query("INSERT INTO agent_subagent_runs VALUES (1, 'call-1')")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        run_without_events(&pool).await;
+
+        assert_eq!(content_of(&pool, 2).await, long);
+        assert!(content_of(&pool, 4).await.len() < long.len());
     }
 
     /// On the real schema: the API keeps reporting a compacted conversation

@@ -23,13 +23,28 @@ export function displayToolName(
 export const SUBAGENT_HANDBACK_TOOL_NAMES: ReadonlySet<string> = new Set(["SubagentHandback"]);
 
 /** A dispatch tool that launches a sub-agent; adapters map every provider onto these. */
-export function isSubagentToolName(name: string | undefined): boolean {
+function isSubagentToolName(name: string | undefined): boolean {
   return name === "Task" || name === "Agent";
 }
 
-/** A tool call that launched a sub-agent (its carrier), whichever provider. */
-export function isSubagentCarrier(block: Pick<AgentBlockData, "type" | "toolName">): boolean {
-  return block.type === "tool_call" && isSubagentToolName(block.toolName);
+/**
+ * A tool call that launched a sub-agent (its carrier), whichever provider: by
+ * its dispatch tool, known as soon as it is called, or because the backend's
+ * registry says so.
+ */
+export function isSubagentCarrier(
+  block: Pick<AgentBlockData, "type" | "toolName" | "subagent">,
+): boolean {
+  return block.type === "tool_call" && (!!block.subagent || isSubagentToolName(block.toolName));
+}
+
+/** What a sub-agent's carrier returned: its report, or why it has none. */
+export function isSubagentResult(
+  block: Pick<AgentBlockData, "type" | "sourceToolName" | "subagent">,
+): boolean {
+  return (
+    block.type === "tool_result" && (!!block.subagent || isSubagentToolName(block.sourceToolName))
+  );
 }
 
 const INTERNAL_TOOL_NAMES = new Set([

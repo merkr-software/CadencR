@@ -83,18 +83,19 @@ function useSubagentListError(featureId: number | null, error: unknown): void {
  * Apply a pushed run to the feature's cached list. A fetch already in flight
  * may have read the registry before this change: the run is held and laid
  * over its answer when it lands. Restarting the fetch instead could keep the
- * list from ever loading, as running sub-agents push every second.
+ * list from ever loading, as running sub-agents push every second. Returns the
+ * run, or null for a payload it cannot read.
  */
-export function applySubagentRunPush(featureId: number, payload: unknown): boolean {
+export function applySubagentRunPush(featureId: number, payload: unknown): SubagentRun | null {
   const run = parseSubagentRun(payload);
-  if (!run) return false;
+  if (!run) return null;
   const key = getListFeatureSubagentsQueryKey(featureId);
   pushedSinceRefetch.add(featureId);
   if (queryClient.getQueryData<SubagentRun[]>(key) !== undefined) {
     queryClient.setQueryData<SubagentRun[]>(key, (runs) => upsertSubagentRun(runs ?? [], run));
   }
   if (queryClient.isFetching({ queryKey: key }) > 0) holdUntilFetched(featureId, run);
-  return true;
+  return run;
 }
 
 function holdUntilFetched(featureId: number, run: SubagentRun): void {

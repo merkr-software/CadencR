@@ -24,6 +24,7 @@ import {
   withoutReconnectNotices,
 } from "./ws-session-history-recovery";
 import { drainResyncPages, type DrainedResyncPages } from "./ws-history-pages";
+import { adoptSubagentCarriers } from "@/lib/subagents/subagent-carriers";
 import { serverBlocksToAgentBlocks, applyToolCallUpdates } from "@/lib/agent-state-blocks";
 import type { AgentBlockData } from "@/types/agent-block";
 import { blocksPatchWithDerived, type StreamingState } from "./ws-message-processing";
@@ -283,11 +284,12 @@ export async function repairPersistedBlocksAfterTurn(
   const serverById = new Map<string, AgentBlockData>();
   collectBlockTree(fetched, serverById);
 
-  let changed = false;
+  const held = adoptSubagentCarriers(current.blocks, fetched);
+  let changed = held !== current.blocks;
   const markChanged = () => {
     changed = true;
   };
-  const repaired = current.blocks.map((block) => repairBlockTree(block, serverById, markChanged));
+  const repaired = held.map((block) => repairBlockTree(block, serverById, markChanged));
 
   const merged = mergeCanonicalBlocks(repaired, fetched, current.promptReceiptsAtSubmission);
   const appended = merged.length - repaired.length;
