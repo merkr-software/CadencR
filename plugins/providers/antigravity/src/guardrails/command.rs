@@ -5,23 +5,49 @@
 //! evaluation, piped execution analysis, hard-deny delegation, and `AutoReview`
 //! escalation rules.
 
-mod nested;
+mod argv;
+mod assignments;
+mod awk;
+#[cfg(test)]
+mod bypass_tests;
+mod code;
+mod database;
+mod find;
+mod flows;
+mod launch;
+mod projects;
+mod sinks;
 
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use crate::access::AccessMode;
 
+use self::flows::Flows;
 use super::cwd::CwdTracker;
-use super::destructive::{
-    args_mention_admin_privileges, basename, evaluate_mutations, is_disk_wipe_command,
-    positional_args,
-};
-use super::paths::{EvalVerdict, PathContext};
-use super::scripts::{is_fork_bomb, raw_fallback_hard_deny, PRIV_ESC_BINS};
-use super::shell::{parse_command_line, Pipeline, Segment};
-use super::wrappers::{requires_review_in_auto_mode, unwrap_command, Unwrapped};
+use super::names::is_known_command;
+use super::paths::{is_sensitive_read_path, EvalVerdict, PathContext};
+use super::scripts::raw_fallback_hard_deny;
+use super::shell::{parse_with_variables, ParsedLine, Pipeline, Segment, Variables};
 
 const MAX_NESTING_DEPTH: usize = 6;
+
+/// Commands one request may make the evaluator look at, nested ones included.
+const MAX_EVALUATIONS: u32 = 1_500;
+
+/// Longer commands are asked about without being read.
+const MAX_COMMAND_BYTES: usize = 256 * 1024;
+
+/// Arguments of one command.
+const MAX_ARGUMENTS: usize = 4_096;
+
+/// Segments of one pipeline.
+const MAX_SEGMENTS: usize = 32;
+
+/// A command that takes longer to judge is asked about.
+const MAX_DURATION: Duration = Duration::from_secs(1);
 
 pub(crate) fn evaluate_shell_command(
     command: &str,
@@ -30,7 +56,17 @@ pub(crate) fn evaluate_shell_command(
     initial_unknown: bool,
     ctx: &PathContext<'_>,
 ) -> EvalVerdict {
-    let evaluator = ShellEvaluator { access, ctx };
+    if command.len() > MAX_COMMAND_BYTES {
+        return EvalVerdict::AskUser;
+    }
+    let evaluator = ShellEvaluator {
+        access,
+        ctx,
+        budget: Cell::new(MAX_EVALUATIONS),
+        deadline: Instant::now() + MAX_DURATION,
+        functions: RefCell::default(),
+        flows: Flows::default(),
+    };
     let mut tracker = CwdTracker::new(initial_cwd, initial_unknown);
     evaluator.evaluate_script(command, &mut tracker, 0)
 }
@@ -41,6 +77,8 @@ pub(super) struct EvalFrame<'a> {
     pub(super) prev_cwd: &'a Path,
     pub(super) unknown: bool,
     pub(super) depth: usize,
+    /// The command reads the output of another one, judged with the pipeline.
+    pub(super) piped: bool,
 }
 
 impl<'a> EvalFrame<'a> {
@@ -65,34 +103,71 @@ pub(super) enum CwdEffect {
 struct ShellEvaluator<'a> {
     pub(super) access: AccessMode,
     pub(super) ctx: &'a PathContext<'a>,
+    budget: Cell<u32>,
+    deadline: Instant,
+    /// Functions the command defines.
+    functions: RefCell<HashSet<String>>,
+    flows: Flows,
 }
 
 impl ShellEvaluator<'_> {
+    /// Take one unit of the work allowed for this command.
+    pub(super) fn spend(&self) -> bool {
+        match self.budget.get().checked_sub(1) {
+            Some(left) if Instant::now() < self.deadline => {
+                self.budget.set(left);
+                true
+            }
+            _ => {
+                self.budget.set(0);
+                false
+            }
+        }
+    }
+
     pub(super) fn evaluate_script(
         &self,
         script: &str,
         tracker: &mut CwdTracker,
         depth: usize,
     ) -> EvalVerdict {
-        if is_fork_bomb(script) {
+        self.evaluate_script_with(script, &Variables::default(), tracker, depth)
+    }
+
+    fn evaluate_script_with(
+        &self,
+        script: &str,
+        variables: &Variables,
+        tracker: &mut CwdTracker,
+        depth: usize,
+    ) -> EvalVerdict {
+        let parsed = parse_with_variables(script, variables);
+        if parsed.fork_bomb {
             return EvalVerdict::Deny("fork bomb pattern is forbidden".to_owned());
         }
-        let parsed = parse_command_line(script);
         // Incomplete quotes/substitutions/heredocs always fail closed in BOTH
         // AutoReview and FullAccess (after checking hard-deny rules).
-        let mut ask_user = !parsed.complete;
+        let mut ask_user = !parsed.complete || functions_change_meaning(&parsed);
         if !parsed.complete {
             if let Some(reason) = raw_fallback_hard_deny(script) {
                 return EvalVerdict::Deny(reason);
             }
         }
+        self.functions
+            .borrow_mut()
+            .extend(parsed.functions.iter().cloned());
         for pipeline in &parsed.pipelines {
+            if self.budget.get() == 0 {
+                return EvalVerdict::AskUser;
+            }
+            let before = self.flows.enter();
             if let Some(denied) = self
                 .evaluate_pipeline(pipeline, tracker, depth)
                 .fold(&mut ask_user)
             {
                 return denied;
             }
+            ask_user |= self.flows.leave(before, depth > 0);
             tracker.advance(pipeline.next_op);
         }
         EvalVerdict::from_ask(ask_user)
@@ -104,11 +179,21 @@ impl ShellEvaluator<'_> {
         tracker: &CwdTracker,
         depth: usize,
     ) -> EvalVerdict {
+        self.eval_nested_with(script, &Variables::default(), tracker, depth)
+    }
+
+    fn eval_nested_with(
+        &self,
+        script: &str,
+        variables: &Variables,
+        tracker: &CwdTracker,
+        depth: usize,
+    ) -> EvalVerdict {
         if depth >= MAX_NESTING_DEPTH {
             return EvalVerdict::AskUser;
         }
         let mut sub = tracker.snapshot_subshell();
-        self.evaluate_script(script, &mut sub, depth + 1)
+        self.evaluate_script_with(script, variables, &mut sub, depth + 1)
     }
 
     fn evaluate_pipeline(
@@ -117,7 +202,10 @@ impl ShellEvaluator<'_> {
         tracker: &mut CwdTracker,
         depth: usize,
     ) -> EvalVerdict {
-        let mut ask_user = false;
+        if pipeline.segments.len() > MAX_SEGMENTS {
+            return EvalVerdict::AskUser;
+        }
+        let mut ask_user = self.reads_secret_input(pipeline, tracker);
         if let Some(denied) = self
             .evaluate_pipeline_sinks(pipeline, tracker, depth)
             .fold(&mut ask_user)
@@ -126,15 +214,21 @@ impl ShellEvaluator<'_> {
         }
 
         let in_pipeline = pipeline.segments.len() > 1;
-        for segment in &pipeline.segments {
+        for (index, segment) in pipeline.segments.iter().enumerate() {
             tracker.observe_leading_keywords(&segment.words);
             for embedded in &segment.embedded_scripts {
                 if let Some(denied) = self
-                    .eval_nested(embedded, tracker, depth)
+                    .eval_nested_with(embedded, &segment.variables, tracker, depth)
                     .fold(&mut ask_user)
                 {
                     return denied;
                 }
+            }
+            if let Some(denied) = self
+                .evaluate_assignments(segment, tracker, depth)
+                .fold(&mut ask_user)
+            {
+                return denied;
             }
             if segment.words.is_empty() && segment.write_redirects.is_empty() {
                 if !segment.embedded_scripts.is_empty() {
@@ -143,7 +237,7 @@ impl ShellEvaluator<'_> {
                 continue;
             }
             if let Some(denied) = self
-                .evaluate_segment(segment, tracker, in_pipeline, depth)
+                .evaluate_segment(segment, tracker, in_pipeline.then_some(index), depth)
                 .fold(&mut ask_user)
             {
                 return denied;
@@ -152,14 +246,33 @@ impl ShellEvaluator<'_> {
         EvalVerdict::from_ask(ask_user)
     }
 
+    /// `$(<~/.ssh/id_rsa)`, `(cat) < ~/.ssh/id_rsa`.
+    fn reads_secret_input(&self, pipeline: &Pipeline, tracker: &CwdTracker) -> bool {
+        let reads = pipeline
+            .segments
+            .iter()
+            .flat_map(|segment| &segment.read_redirects)
+            .any(|file| {
+                tracker
+                    .unique_cwds()
+                    .into_iter()
+                    .any(|cwd| is_sensitive_read_path(file, cwd, self.ctx))
+            });
+        if reads {
+            self.flows.note_secret();
+        }
+        reads && self.access == AccessMode::AutoReview
+    }
+
     fn evaluate_segment(
         &self,
         segment: &Segment,
         tracker: &mut CwdTracker,
-        in_pipeline: bool,
+        pipeline_index: Option<usize>,
         depth: usize,
     ) -> EvalVerdict {
         let mut ask_user = false;
+        let in_pipeline = pipeline_index.is_some();
         let mut cwd_effect = CwdEffect::None;
         let unknown = tracker.is_unknown();
         for (cwd, prev_cwd) in tracker.states() {
@@ -168,6 +281,7 @@ impl ShellEvaluator<'_> {
                 prev_cwd,
                 unknown,
                 depth,
+                piped: pipeline_index.is_some_and(|index| index > 0),
             };
             let (verdict, effect) = self.evaluate_argv(&segment.words, Some(segment), frame);
             if let Some(denied) = verdict.fold(&mut ask_user) {
@@ -188,163 +302,20 @@ impl ShellEvaluator<'_> {
         }
         EvalVerdict::from_ask(ask_user)
     }
-
-    pub(super) fn evaluate_argv(
-        &self,
-        words: &[String],
-        segment: Option<&Segment>,
-        frame: EvalFrame<'_>,
-    ) -> (EvalVerdict, CwdEffect) {
-        let redirects = segment.map_or(&[][..], |s| s.write_redirects.as_slice());
-        if words.is_empty() {
-            return (
-                self.check_redirect_only(redirects, frame.cwd, frame.unknown),
-                CwdEffect::None,
-            );
-        }
-        let mut seg_cwd = frame.cwd.to_path_buf();
-        let mut seg_unknown = frame.unknown;
-        let Some(unwrapped) = unwrap_command(
-            words,
-            &mut seg_cwd,
-            frame.prev_cwd,
-            &mut seg_unknown,
-            self.ctx.env,
-        ) else {
-            return (
-                self.check_redirect_only(redirects, &seg_cwd, seg_unknown),
-                CwdEffect::None,
-            );
-        };
-        let seg_frame = EvalFrame {
-            cwd: &seg_cwd,
-            prev_cwd: frame.prev_cwd,
-            unknown: seg_unknown,
-            depth: frame.depth,
-        };
-        match unwrapped {
-            Unwrapped::Command(bin, args) => {
-                self.evaluate_unwrapped_command(bin, args, segment, seg_frame)
-            }
-            Unwrapped::OwnedCommand(owned) => {
-                if frame.depth >= MAX_NESTING_DEPTH {
-                    return (EvalVerdict::AskUser, CwdEffect::None);
-                }
-                self.evaluate_argv(&owned, segment, seg_frame.deeper())
-            }
-            Unwrapped::Introspection => (
-                self.check_redirect_only(redirects, &seg_cwd, seg_unknown),
-                CwdEffect::None,
-            ),
-            Unwrapped::AmbiguousSplit(script) => {
-                let sub = CwdTracker::from_frame(&seg_cwd, frame.prev_cwd, seg_unknown);
-                let verdict = match self.eval_nested(script, &sub, frame.depth) {
-                    EvalVerdict::Deny(reason) => EvalVerdict::Deny(reason),
-                    _ => EvalVerdict::AskUser,
-                };
-                (verdict, CwdEffect::None)
-            }
-            Unwrapped::Ambiguous => (EvalVerdict::AskUser, CwdEffect::None),
-        }
-    }
-
-    fn evaluate_unwrapped_command(
-        &self,
-        bin: &str,
-        args: &[String],
-        segment: Option<&Segment>,
-        frame: EvalFrame<'_>,
-    ) -> (EvalVerdict, CwdEffect) {
-        let redirects = segment.map_or(&[][..], |s| s.write_redirects.as_slice());
-        let read_redirects = segment.map_or(&[][..], |s| s.read_redirects.as_slice());
-        let exe = basename(bin);
-        if let Some(reason) = hard_deny_executable(bin, exe, args) {
-            return (EvalVerdict::Deny(reason), CwdEffect::None);
-        }
-        if matches!(exe, "cd" | "pushd") {
-            let dest = positional_args(args, &[])
-                .into_iter()
-                .next()
-                .map(str::to_owned);
-            let verdict = self.check_redirect_only(redirects, frame.cwd, frame.unknown);
-            return (
-                verdict,
-                CwdEffect::Cd {
-                    dest,
-                    is_pushd: exe == "pushd",
-                },
-            );
-        }
-        if exe == "popd" {
-            let verdict = self.check_redirect_only(redirects, frame.cwd, frame.unknown);
-            return (verdict, CwdEffect::Popd);
-        }
-
-        let mut ask_user = false;
-        if exe == "find" {
-            if let Some(denied) = self.evaluate_find(args, frame).fold(&mut ask_user) {
-                return (denied, CwdEffect::None);
-            }
-        }
-        let mut cwd_effect = CwdEffect::None;
-        if let Some((verdict, effect)) = self.evaluate_nested_shell(exe, args, segment, frame) {
-            if let Some(denied) = self
-                .check_redirect_only(redirects, frame.cwd, frame.unknown)
-                .fold(&mut ask_user)
-            {
-                return (denied, CwdEffect::None);
-            }
-            if let Some(denied) = verdict.fold(&mut ask_user) {
-                return (denied, CwdEffect::None);
-            }
-            cwd_effect = effect;
-        } else if let Some(denied) = evaluate_mutations(
-            exe,
-            args,
-            redirects,
-            self.access,
-            frame.cwd,
-            frame.unknown,
-            self.ctx,
-        )
-        .fold(&mut ask_user)
-        {
-            return (denied, CwdEffect::None);
-        }
-        if !ask_user
-            && self.access == AccessMode::AutoReview
-            && requires_review_in_auto_mode(exe, args, read_redirects, frame.cwd, self.ctx)
-        {
-            ask_user = true;
-        }
-        (EvalVerdict::from_ask(ask_user), cwd_effect)
-    }
-
-    fn check_redirect_only(&self, redirects: &[String], cwd: &Path, unknown: bool) -> EvalVerdict {
-        if redirects.is_empty() {
-            return EvalVerdict::Allow;
-        }
-        evaluate_mutations("", &[], redirects, self.access, cwd, unknown, self.ctx)
-    }
 }
 
-fn hard_deny_executable(bin: &str, exe: &str, args: &[String]) -> Option<String> {
-    if PRIV_ESC_BINS.contains(&exe) {
-        return Some(format!(
-            "privilege escalation (`{exe}`) is forbidden in Antigravity access modes"
-        ));
-    }
-    if exe == "osascript" && args_mention_admin_privileges(args) {
-        return Some(
-            "privilege escalation via `osascript` administrator privileges is forbidden".to_owned(),
-        );
-    }
-    if is_disk_wipe_command(bin, exe, args) {
-        return Some(format!(
-            "destructive disk or system command (`{exe}`) is forbidden"
-        ));
-    }
-    None
+/// A function body is judged where it is defined, so with the wrong directory
+/// if a `cd` follows, and a function can replace a command the rules know.
+fn functions_change_meaning(parsed: &ParsedLine) -> bool {
+    let Some(first) = parsed.first_function else {
+        return false;
+    };
+    parsed.functions.iter().any(|name| is_known_command(name))
+        || parsed.pipelines[first.min(parsed.pipelines.len())..]
+            .iter()
+            .flat_map(|pipeline| &pipeline.segments)
+            .flat_map(|segment| &segment.words)
+            .any(|word| matches!(word.as_str(), "cd" | "pushd" | "popd"))
 }
 
 #[cfg(test)]
@@ -655,7 +626,7 @@ mod tests {
             "cd $UNKNOWN_DIR && git clean -fdx",
             r#"cd $UNKNOWN_DIR && python3 -c 'open("cadencr.db", "w").write("x")'"#,
             r#"python3 -c "import sys; open(sys.argv[1], 'w').write('x')""#,
-            r#"python3 -c 'from pathlib import Path; (Path("target/ok") / "../../out.txt").write_text("x")'"#,
+            r#"python3 -c 'from pathlib import Path; (Path("target/ok") / "../../../out.txt").write_text("x")'"#,
             r#"python3 -c 'import os, pathlib; p = pathlib.Path(os.getenv("T")); _ = pathlib.Path("target/a"); p.write_text("x")'"#,
             "cat ~/.ssh/id_ed25519",
             "cat <~/.ssh/id_ed25519",
@@ -686,7 +657,7 @@ mod tests {
             "cat <<'EOF' | tr a-z A-Z | sh\necho hi\nEOF\n",
             "cat list.txt | xargs rm -rf",
             r#"python3 -c "import sys; open(sys.argv[1], 'w').write('x')""#,
-            r#"python3 -c 'from pathlib import Path; (Path("target/ok") / "../../out.txt").write_text("x")'"#,
+            r#"python3 -c 'from pathlib import Path; (Path(base) / "../../../out.txt").write_text("x")'"#,
         ] {
             assert_eq!(
                 eval(must_ask_in_full, AccessMode::FullAccess, &ctx),

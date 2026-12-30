@@ -6,7 +6,20 @@
 //! originating segment so working-directory evaluation respects execution order
 //! and subshell boundaries.
 
+mod ansi_c;
+mod braces;
+mod heredocs;
 mod quotes;
+mod scope;
+mod tokens;
+mod variables;
+mod words;
+
+use self::scope::Scope;
+pub(crate) use self::scope::Variables;
+
+/// Word standing for a process substitution (`<(...)`, `>(...)`) in an argv.
+pub(crate) const PROCESS_SUBSTITUTION: &str = "/dev/fd/63";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChainOp {
@@ -23,6 +36,13 @@ pub(crate) struct ParsedLine {
     pub(crate) pipelines: Vec<Pipeline>,
     /// False when quotes, substitutions, or heredocs were unclosed (fail closed).
     pub(crate) complete: bool,
+    /// Pipeline where the first function is defined. Function bodies are read
+    /// there, but run where they are called.
+    pub(crate) first_function: Option<usize>,
+    /// Names of the functions defined.
+    pub(crate) functions: Vec<String>,
+    /// A function calls itself in a background pipe.
+    pub(crate) fork_bomb: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +56,8 @@ pub(crate) struct Pipeline {
 pub(crate) struct Segment {
     /// Unquoted argv words (executable + arguments) after leading `KEY=VAL`.
     pub(crate) words: Vec<String>,
+    /// Leading `KEY=VAL` words.
+    pub(crate) assignments: Vec<String>,
     /// Targets of `>` / `>>` / `1>` / `&>` / `>&file` redirections.
     pub(crate) write_redirects: Vec<String>,
     /// Targets of `<` input redirections.
@@ -47,14 +69,27 @@ pub(crate) struct Segment {
     /// Scripts from `$(...)`, `` `...` ``, `<(...)`, `>(...)`, and `(...)`
     /// evaluated at this segment's point in execution order (in a subshell).
     pub(crate) embedded_scripts: Vec<String>,
+    /// Expansions whose value is not known, as written: `$X`, `$(cat x)`.
+    pub(crate) expansions: Vec<String>,
+    /// Variables known where this segment runs, for its embedded scripts.
+    pub(crate) variables: Variables,
 }
 
 pub(crate) fn parse_command_line(input: &str) -> ParsedLine {
+    parse_with_variables(input, &Variables::default())
+}
+
+/// Parse a script that runs with the `variables` of an outer one.
+pub(crate) fn parse_with_variables(input: &str, variables: &Variables) -> ParsedLine {
     let mut parser = Parser::new(input);
+    parser.scope = Scope::inheriting(variables, input);
     parser.parse();
     ParsedLine {
         pipelines: parser.pipelines,
         complete: parser.complete,
+        first_function: parser.first_function,
+        functions: parser.functions,
+        fork_bomb: parser.fork_bomb,
     }
 }
 
@@ -63,6 +98,7 @@ enum RedirectKind {
     Write,
     WriteOrFd,
     Read,
+    ReadOrFd,
     HereString,
     HereDoc { strip_tabs: bool },
 }
@@ -86,9 +122,21 @@ pub(super) struct Parser<'a> {
     cur_reads: Vec<String>,
     cur_herestrings: Vec<String>,
     pub(super) cur_embedded: Vec<String>,
+    cur_expansions: Vec<String>,
+    /// Only keywords were read so far: the next word may be one too.
+    expects_keyword: bool,
+    /// Inside `[[ ... ]]`, where `&&` and `<` are operators of the test.
+    in_test: bool,
+    /// Open `${` and `"` around the current position.
+    nesting: usize,
     pending_redirect: Option<RedirectKind>,
     pub(super) pending_heredocs: Vec<PendingHereDoc>,
     pub(super) complete: bool,
+    first_function: Option<usize>,
+    functions: Vec<String>,
+    fork_bomb: bool,
+    case_depth: usize,
+    scope: Scope,
 }
 
 impl<'a> Parser<'a> {
@@ -104,9 +152,18 @@ impl<'a> Parser<'a> {
             cur_reads: Vec::new(),
             cur_herestrings: Vec::new(),
             cur_embedded: Vec::new(),
+            cur_expansions: Vec::new(),
+            expects_keyword: true,
+            in_test: false,
+            nesting: 0,
             pending_redirect: None,
             pending_heredocs: Vec::new(),
-            complete: true,
+            complete: !input.contains(braces::is_marker),
+            first_function: None,
+            functions: Vec::new(),
+            fork_bomb: false,
+            case_depth: 0,
+            scope: Scope::default(),
         }
     }
 
@@ -117,9 +174,8 @@ impl<'a> Parser<'a> {
                 break;
             }
             let start = self.pos;
-            if !self.consume_operator_or_group() {
-                let (word, was_quoted) = self.read_word();
-                self.push_word(word, was_quoted);
+            if !self.consume_test_operator() && !self.consume_operator_or_group() {
+                self.consume_word();
             }
             if self.pos == start {
                 let _ = self.next_char();
@@ -139,19 +195,29 @@ impl<'a> Parser<'a> {
                 self.finish_pipeline(ChainOp::Seq);
                 self.consume_pending_heredocs();
             }
-            b';' | b')' => {
+            b';' => {
                 self.pos += 1;
                 self.finish_pipeline(ChainOp::Seq);
             }
+            b')' => self.consume_stray_close_paren(),
             b'|' => self.consume_pipe_or_or(),
             b'&' => self.consume_amp_operator(),
             b'(' => {
+                let glued = self.is_glued_to_a_word();
                 self.pos += 1;
-                self.push_embedded_parens();
+                if !self.consume_array_parens()
+                    && !self.consume_arithmetic()
+                    && !self.consume_function_parens()
+                {
+                    // zsh reads `s(u)do` as a pattern.
+                    self.complete &= !glued;
+                    self.push_embedded_parens();
+                }
             }
             b'<' | b'>' if self.peek(1) == Some(b'(') => {
                 self.pos += 2;
                 self.push_embedded_parens();
+                self.push_word(PROCESS_SUBSTITUTION.to_owned(), true);
             }
             b'>' => self.consume_write_redirect(),
             b'<' => self.consume_read_redirect(),
@@ -165,7 +231,8 @@ impl<'a> Parser<'a> {
             self.pos += 2;
             self.finish_pipeline(ChainOp::Or);
         } else {
-            self.pos += 1;
+            // `|&` also pipes stderr.
+            self.pos += if self.peek(1) == Some(b'&') { 2 } else { 1 };
             self.finish_segment();
         }
     }
@@ -182,14 +249,18 @@ impl<'a> Parser<'a> {
             self.pending_redirect = Some(RedirectKind::Write);
         } else {
             self.pos += 1;
-            self.finish_pipeline(ChainOp::Seq);
+            self.end_pipeline(ChainOp::Seq, true);
         }
     }
 
     fn consume_write_redirect(&mut self) {
         self.pos += 1;
-        if matches!(self.peek(0), Some(b'>' | b'|')) {
+        if matches!(self.peek(0), Some(b'>' | b'|' | b'!')) {
             self.pos += 1;
+            // zsh: `>!` and `>>!` overwrite.
+            if matches!(self.peek(0), Some(b'!' | b'|')) {
+                self.pos += 1;
+            }
             self.pending_redirect = Some(RedirectKind::Write);
         } else if self.peek(0) == Some(b'&') {
             self.pos += 1;
@@ -215,56 +286,22 @@ impl<'a> Parser<'a> {
             }
         } else if self.peek(0) == Some(b'&') {
             self.pos += 1;
-            let _ = self.read_word();
+            self.pending_redirect = Some(RedirectKind::ReadOrFd);
         } else {
             self.pending_redirect = Some(RedirectKind::Read);
         }
     }
 
-    fn push_word(&mut self, word: String, was_quoted: bool) {
-        if let Some(kind) = self.pending_redirect.take() {
-            match kind {
-                RedirectKind::Write if !word.is_empty() => self.cur_writes.push(word),
-                RedirectKind::WriteOrFd if !word.is_empty() => {
-                    let is_fd = word == "-" || word.bytes().all(|b| b.is_ascii_digit());
-                    if !is_fd {
-                        self.cur_writes.push(word);
-                    }
-                }
-                RedirectKind::Read if !word.is_empty() => self.cur_reads.push(word),
-                RedirectKind::HereString => self.cur_herestrings.push(word),
-                RedirectKind::HereDoc { strip_tabs } if !word.is_empty() => {
-                    self.pending_heredocs.push(PendingHereDoc {
-                        delimiter: word,
-                        strip_tabs,
-                        quoted: was_quoted,
-                        pipeline_idx: self.pipelines.len(),
-                        segment_idx: self.cur_segments.len(),
-                    });
-                }
-                _ => {}
-            }
-            return;
-        }
-        if !was_quoted
-            && !word.is_empty()
-            && word.bytes().all(|b| b.is_ascii_digit())
-            && self.peek(0) == Some(b'>')
-            && self.peek(1) != Some(b'(')
-        {
-            self.consume_write_redirect();
-            return;
-        }
-        self.cur_words.push(word);
-    }
-
     fn finish_segment(&mut self) {
         self.pending_redirect = None;
+        self.expects_keyword = true;
+        self.complete &= !std::mem::take(&mut self.in_test);
         if self.cur_words.is_empty()
             && self.cur_writes.is_empty()
             && self.cur_reads.is_empty()
             && self.cur_herestrings.is_empty()
             && self.cur_embedded.is_empty()
+            && !self.owns_pending_heredoc()
         {
             return;
         }
@@ -273,22 +310,35 @@ impl<'a> Parser<'a> {
             .iter()
             .position(|word| !is_env_assignment(word))
             .unwrap_or(words.len());
-        if split_at > 0 {
-            words.drain(..split_at);
+        let assignments: Vec<String> = words.drain(..split_at).collect();
+        if let Some(at) = words.iter().position(|w| w == "function") {
+            // `function name` whose body starts on the next line.
+            if words.len() == at + 2 {
+                self.functions.extend(words.drain(at..).nth(1));
+                self.first_function.get_or_insert(self.pipelines.len());
+            }
         }
         self.cur_segments.push(Segment {
             words,
+            assignments,
             write_redirects: std::mem::take(&mut self.cur_writes),
             read_redirects: std::mem::take(&mut self.cur_reads),
             herestrings: std::mem::take(&mut self.cur_herestrings),
             heredocs: Vec::new(),
             embedded_scripts: std::mem::take(&mut self.cur_embedded),
+            expansions: std::mem::take(&mut self.cur_expansions),
+            variables: self.scope.known(),
         });
     }
 
     fn finish_pipeline(&mut self, next_op: ChainOp) {
+        self.end_pipeline(next_op, false);
+    }
+
+    fn end_pipeline(&mut self, next_op: ChainOp, in_background: bool) {
         self.finish_segment();
         if !self.cur_segments.is_empty() {
+            self.update_variables(next_op, in_background);
             self.pipelines.push(Pipeline {
                 segments: std::mem::take(&mut self.cur_segments),
                 next_op,
@@ -297,8 +347,12 @@ impl<'a> Parser<'a> {
     }
 
     fn skip_inline_spaces(&mut self) {
-        while self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b' ' | b'\t' | b'\r') {
-            self.pos += 1;
+        loop {
+            match self.peek(0) {
+                Some(b' ' | b'\t' | b'\r') => self.pos += 1,
+                Some(b'\\') if self.peek(1) == Some(b'\n') => self.pos += 2,
+                _ => return,
+            }
         }
     }
 
@@ -325,9 +379,15 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// `KEY=value`, `KEY+=value` or `KEY[index]=value`.
 pub(crate) fn is_env_assignment(word: &str) -> bool {
     let Some((key, _)) = word.split_once('=') else {
         return false;
+    };
+    let key = key.strip_suffix('+').unwrap_or(key);
+    let key = match key.split_once('[') {
+        Some((name, index)) if index.ends_with(']') => name,
+        _ => key,
     };
     let mut chars = key.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')

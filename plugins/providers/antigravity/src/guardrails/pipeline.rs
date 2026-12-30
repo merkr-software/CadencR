@@ -1,30 +1,57 @@
 //! Pipeline data-flow inspection for shell sinks (`| sh`), script-runner
-//! sinks (`| python3`), and `| xargs <mutating/delete>` pipelines.
+//! sinks (`| python3`), and `| xargs <command>` pipelines.
 //!
 //! Handles wrapped sinks including `env -S` / `env -C` and fails closed as
 //! `PipedInput::Opaque` whenever upstream input cannot be reconstructed
 //! reliably (intermediate filters, hex/octal escapes, files, network, etc.).
 
+mod segment;
+mod text;
+
 use std::path::{Path, PathBuf};
 
-use super::destructive::{basename, find_roots, positional_args, DELETE_BINS};
-use super::paths::{has_shell_expansion, PathEnv};
-use super::scripts::is_script_runner;
-use super::shell::{Pipeline, Segment};
-use super::wrappers::{unwrap_command, Unwrapped, SHELL_BINS};
+use super::destructive::find_roots;
 
-const XARGS_MUTATE_BINS: &[&str] = &["mv", "gio", "chmod", "chown", "truncate"];
+use super::exposure::{is_explicit_path, only_reads};
+use super::interpreters::{runner_input, shell_input, ShellInput};
+use super::names::{basename, is_script_runner, DELETE_BINS, MUTATION_BINS, SHELL_BINS};
+use super::paths::{is_inside_workspace_or_tmp, resolve_target, PathContext, PathEnv};
+use super::shell::{Pipeline, Segment};
+use super::wrappers::xargs_runs_its_input;
+
+use self::segment::{resolve_segment_command, ResolvedSegment};
+use self::text::{collect_best_effort_payloads, try_known_producer};
+
+/// Commands `xargs` may run whose operands all count as deletions.
+const XARGS_DELETE_LIKE_BINS: &[&str] = &[
+    "mv", "gio", "chmod", "chown", "chgrp", "chflags", "truncate",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PipelineSinkKind {
     Shell,
     ScriptRunner,
-    XargsDelete,
+    Xargs(XargsEffect),
+}
+
+/// What the command run by `xargs` does with the operands it receives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum XargsEffect {
+    Delete,
+    Write,
+    /// The operands reach a shell or a script.
+    Code,
+    Read,
+    Unknown,
 }
 
 pub(super) struct PipelineSink {
     pub(super) index: usize,
     pub(super) kind: PipelineSinkKind,
+    pub(super) exe: String,
+    pub(super) args: Vec<String>,
+    /// Word `xargs -I` replaces by each operand.
+    pub(super) placeholder: Option<String>,
     /// Non-empty when the sink itself overrode cwd via `env -C <dir>`.
     pub(super) cwd_override: Option<PathBuf>,
     pub(super) unknown_cwd: bool,
@@ -40,37 +67,163 @@ pub(super) fn pipeline_sinks(
     base_cwd: &Path,
     env: &PathEnv,
 ) -> Vec<PipelineSink> {
-    if pipeline.segments.len() < 2 {
-        return Vec::new();
-    }
     let mut sinks = Vec::new();
-    for (index, seg) in pipeline.segments.iter().enumerate().skip(1) {
+    for (index, seg) in pipeline.segments.iter().enumerate() {
         let Some(resolved) = resolve_segment_command(&seg.words, base_cwd, env) else {
+            // `xargs env` runs its input.
+            if index > 0 && xargs_runs_its_input(&seg.words) {
+                sinks.push(PipelineSink {
+                    index,
+                    kind: PipelineSinkKind::Xargs(XargsEffect::Code),
+                    exe: String::new(),
+                    args: Vec::new(),
+                    placeholder: None,
+                    cwd_override: None,
+                    unknown_cwd: false,
+                });
+            }
             continue;
         };
-        let kind = if SHELL_BINS.contains(&resolved.exe.as_str()) {
-            Some(PipelineSinkKind::Shell)
-        } else if is_script_runner(&resolved.exe) {
-            Some(PipelineSinkKind::ScriptRunner)
-        } else if resolved.has_xargs
-            && (DELETE_BINS.contains(&resolved.exe.as_str())
-                || XARGS_MUTATE_BINS.contains(&resolved.exe.as_str()))
-        {
-            Some(PipelineSinkKind::XargsDelete)
-        } else {
-            None
+        let Some(kind) = sink_kind(&resolved, index) else {
+            continue;
         };
-        if let Some(kind) = kind {
-            let cwd_override = (resolved.cwd != base_cwd).then_some(resolved.cwd);
-            sinks.push(PipelineSink {
-                index,
-                kind,
-                cwd_override,
-                unknown_cwd: resolved.unknown_cwd,
-            });
-        }
+        sinks.push(PipelineSink {
+            index,
+            kind,
+            exe: resolved.exe,
+            args: resolved.args,
+            placeholder: xargs_placeholder(&seg.words),
+            cwd_override: (resolved.cwd != base_cwd).then_some(resolved.cwd),
+            unknown_cwd: resolved.unknown_cwd,
+        });
     }
     sinks
+}
+
+fn sink_kind(resolved: &ResolvedSegment, index: usize) -> Option<PipelineSinkKind> {
+    let exe = resolved.exe.as_str();
+    if resolved.has_xargs {
+        return Some(PipelineSinkKind::Xargs(xargs_effect(exe, &resolved.args)));
+    }
+    // Code given as an argument or a file reads its input as data.
+    if index == 0 {
+        None
+    } else if SHELL_BINS.contains(&exe) {
+        matches!(
+            shell_input(exe, &resolved.args),
+            ShellInput::Stdin | ShellInput::Unknown
+        )
+        .then_some(PipelineSinkKind::Shell)
+    } else if is_script_runner(exe) {
+        runner_input(exe, &resolved.args)
+            .stdin
+            .then_some(PipelineSinkKind::ScriptRunner)
+    } else {
+        None
+    }
+}
+
+fn xargs_effect(exe: &str, args: &[String]) -> XargsEffect {
+    if DELETE_BINS.contains(&exe) || XARGS_DELETE_LIKE_BINS.contains(&exe) {
+        XargsEffect::Delete
+    } else if is_script_runner(exe) && runner_input(exe, args).in_place
+        || MUTATION_BINS.contains(&exe)
+        || exe == "sed" && !only_reads(exe, &[args, &["operand".to_owned()]].concat())
+    {
+        XargsEffect::Write
+    } else if SHELL_BINS.contains(&exe) || is_script_runner(exe) || matches!(exe, "eval" | "find") {
+        XargsEffect::Code
+    } else if only_reads(exe, args) {
+        XargsEffect::Read
+    } else {
+        XargsEffect::Unknown
+    }
+}
+
+fn xargs_placeholder(words: &[String]) -> Option<String> {
+    let after = words.iter().position(|word| basename(word) == "xargs")? + 1;
+    let mut rest = words[after..].iter();
+    while let Some(word) = rest.next() {
+        if matches!(word.as_str(), "-I" | "-J") {
+            return rest.next().cloned();
+        }
+        if let Some(attached) = word.strip_prefix("-I").or_else(|| word.strip_prefix("-J")) {
+            return Some(attached.to_owned());
+        }
+        if let Some(attached) = word
+            .strip_prefix("--replace")
+            .map(|value| value.trim_start_matches('='))
+            .or_else(|| word.strip_prefix("-i"))
+        {
+            let placeholder = if attached.is_empty() { "{}" } else { attached };
+            return Some(placeholder.to_owned());
+        }
+    }
+    None
+}
+
+/// Whether the upstream only lists files of the workspace: `git ls-files`,
+/// `rg -l foo src`, `find . -name x`, then filters that keep or drop lines.
+pub(super) fn lists_workspace_files(
+    pipeline: &Pipeline,
+    sink_idx: usize,
+    cwd: &Path,
+    ctx: &PathContext<'_>,
+) -> bool {
+    let Some((producer, filters)) = pipeline.segments[..sink_idx].split_first() else {
+        return false;
+    };
+    let resolve = |seg: &Segment| resolve_segment_command(&seg.words, cwd, ctx.env);
+    let Some(source) = resolve(producer).filter(|source| !source.has_xargs) else {
+        return false;
+    };
+    let lists_files = match source.exe.as_str() {
+        "find" | "fd" => true,
+        "git" => matches!(
+            source.args.first().map(String::as_str),
+            Some("ls-files" | "diff" | "grep")
+        ),
+        "rg" | "grep" => source.args.iter().any(|arg| {
+            matches!(arg.as_str(), "--files" | "--files-with-matches")
+                || (arg.starts_with('-') && !arg.starts_with("--") && arg.contains('l'))
+                // `-L` lists files in grep, and follows links in rg.
+                || (source.exe == "grep" && arg == "-L")
+        }),
+        _ => false,
+    };
+    let inside = |raw: &str| {
+        is_inside_workspace_or_tmp(&resolve_target(raw, &source.cwd, ctx.env), ctx, true)
+    };
+    lists_files
+        && !source.unknown_cwd
+        && inside(".")
+        && source
+            .args
+            .iter()
+            .all(|arg| !is_explicit_path(arg) || inside(arg))
+        && filters.iter().all(|seg| {
+            resolve(seg).is_some_and(|filter| {
+                matches!(
+                    filter.exe.as_str(),
+                    "grep" | "rg" | "sort" | "uniq" | "head" | "tail"
+                )
+            })
+        })
+}
+
+/// Operands of the upstream commands that name an explicit path.
+pub(super) fn upstream_paths(
+    pipeline: &Pipeline,
+    sink_idx: usize,
+    cwd: &Path,
+    env: &PathEnv,
+) -> Vec<String> {
+    pipeline.segments[..sink_idx]
+        .iter()
+        .filter_map(|seg| resolve_segment_command(&seg.words, cwd, env))
+        .flat_map(|source| source.args)
+        .filter(|arg| is_explicit_path(arg))
+        .collect()
 }
 
 pub(super) fn inspect_piped_input(
@@ -113,214 +266,4 @@ pub(super) fn upstream_find_roots(
         }
     }
     out
-}
-
-fn try_known_producer(seg: &Segment, cwd: &Path, env: &PathEnv) -> Option<String> {
-    let resolved = resolve_segment_command(&seg.words, cwd, env)?;
-    match resolved.exe.as_str() {
-        "echo" => {
-            let (trimmed, interpret_escapes) = strip_echo_flags(&resolved.args);
-            if trimmed.iter().any(|arg| {
-                has_shell_expansion(arg) || has_opaque_echo_escape(arg, interpret_escapes)
-            }) {
-                return None;
-            }
-            let raw = trimmed.join(" ");
-            Some(if interpret_escapes {
-                unescape_simple_escapes(&raw)
-            } else {
-                raw
-            })
-        }
-        "printf" => {
-            if resolved.args.is_empty() || resolved.args.iter().any(|arg| has_shell_expansion(arg))
-            {
-                return None;
-            }
-            format_simple_printf(&resolved.args[0], &resolved.args[1..])
-        }
-        "cat" => {
-            let has_files =
-                !positional_args(&resolved.args, &[]).is_empty() || !seg.read_redirects.is_empty();
-            if has_files || (seg.heredocs.is_empty() && seg.herestrings.is_empty()) {
-                return None;
-            }
-            let mut body = String::new();
-            for item in seg.heredocs.iter().chain(&seg.herestrings) {
-                body.push_str(item);
-                if !body.ends_with('\n') {
-                    body.push('\n');
-                }
-            }
-            Some(body)
-        }
-        _ => None,
-    }
-}
-
-struct ResolvedSegment {
-    exe: String,
-    args: Vec<String>,
-    cwd: PathBuf,
-    unknown_cwd: bool,
-    has_xargs: bool,
-}
-
-fn resolve_segment_command(
-    words: &[String],
-    base_cwd: &Path,
-    env: &PathEnv,
-) -> Option<ResolvedSegment> {
-    let mut owned_words: Option<Vec<String>> = None;
-    let mut cwd = base_cwd.to_path_buf();
-    let mut unknown_cwd = false;
-    let mut has_xargs = false;
-    for _ in 0..4 {
-        let slice = owned_words.as_deref().unwrap_or(words);
-        if slice.iter().any(|w| basename(w) == "xargs") {
-            has_xargs = true;
-        }
-        match unwrap_command(slice, &mut cwd, base_cwd, &mut unknown_cwd, env)? {
-            Unwrapped::Command(bin, rest) => {
-                return Some(ResolvedSegment {
-                    exe: basename(bin).to_owned(),
-                    args: rest.to_vec(),
-                    cwd,
-                    unknown_cwd,
-                    has_xargs,
-                });
-            }
-            Unwrapped::OwnedCommand(next) => {
-                owned_words = Some(next);
-            }
-            Unwrapped::Introspection | Unwrapped::AmbiguousSplit(_) | Unwrapped::Ambiguous => {
-                return None;
-            }
-        }
-    }
-    None
-}
-
-fn collect_best_effort_payloads(upstream: &[Segment], cwd: &Path, env: &PathEnv) -> Vec<String> {
-    let mut out = Vec::new();
-    for seg in upstream {
-        for doc in seg.heredocs.iter().chain(&seg.herestrings) {
-            if !doc.is_empty() {
-                out.push(doc.clone());
-            }
-        }
-        let Some(resolved) = resolve_segment_command(&seg.words, cwd, env) else {
-            continue;
-        };
-        if resolved.exe == "echo" {
-            let (trimmed, _) = strip_echo_flags(&resolved.args);
-            if !trimmed.is_empty() {
-                out.push(unescape_simple_escapes(&trimmed.join(" ")));
-            }
-        } else if resolved.exe == "printf" && !resolved.args.is_empty() {
-            let formatted = format_simple_printf(&resolved.args[0], &resolved.args[1..])
-                .unwrap_or_else(|| unescape_simple_escapes(&resolved.args.join(" ")));
-            if !formatted.is_empty() {
-                out.push(formatted);
-            }
-        }
-    }
-    out
-}
-
-fn strip_echo_flags(mut args: &[String]) -> (&[String], bool) {
-    let mut interpret_escapes = false;
-    while let Some(first) = args.first() {
-        if first.starts_with('-')
-            && first.len() > 1
-            && first[1..].bytes().all(|b| matches!(b, b'n' | b'e' | b'E'))
-        {
-            if first[1..].contains('e') {
-                interpret_escapes = true;
-            }
-            if first[1..].contains('E') {
-                interpret_escapes = false;
-            }
-            args = &args[1..];
-        } else {
-            break;
-        }
-    }
-    (args, interpret_escapes)
-}
-
-/// Reject `echo` arguments containing hex/octal/unicode escapes (including bare
-/// octal/hex escapes interpreted by `zsh` and POSIX `/bin/sh` even without `-e`).
-fn has_opaque_echo_escape(arg: &str, interpret_escapes: bool) -> bool {
-    let bytes = arg.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'\\' {
-            let Some(&next) = bytes.get(i + 1) else {
-                return interpret_escapes;
-            };
-            if matches!(next, b'x' | b'u' | b'U' | b'0'..=b'7' | b'c') {
-                return true;
-            }
-            if interpret_escapes && !matches!(next, b'n' | b'r' | b't' | b'\\') {
-                return true;
-            }
-            i += 2;
-            continue;
-        }
-        i += 1;
-    }
-    false
-}
-
-/// Format simple `printf` calls containing only literal text, basic whitespace
-/// escapes (`\n`, `\r`, `\t`, `\0`, `\\`), `%%`, and `%s` placeholders matching
-/// the exact argument count. Returns `None` for any complex escape or directive.
-fn format_simple_printf(fmt: &str, args: &[String]) -> Option<String> {
-    let bytes = fmt.as_bytes();
-    let mut out = String::with_capacity(fmt.len());
-    let mut pos = 0;
-    let mut arg_idx = 0;
-    while pos < bytes.len() {
-        match bytes[pos] {
-            b'\\' => {
-                let &esc = bytes.get(pos + 1)?;
-                match esc {
-                    b'n' | b'r' => out.push('\n'),
-                    b't' => out.push(' '),
-                    b'0' if !bytes.get(pos + 2).is_some_and(|b| matches!(b, b'0'..=b'7')) => {
-                        out.push(' ');
-                    }
-                    b'\\' => out.push('\\'),
-                    _ => return None,
-                }
-                pos += 2;
-            }
-            b'%' => {
-                let &spec = bytes.get(pos + 1)?;
-                match spec {
-                    b'%' => out.push('%'),
-                    b's' => {
-                        out.push_str(args.get(arg_idx)?);
-                        arg_idx += 1;
-                    }
-                    _ => return None,
-                }
-                pos += 2;
-            }
-            _ => {
-                let ch = fmt[pos..].chars().next()?;
-                out.push(ch);
-                pos += ch.len_utf8();
-            }
-        }
-    }
-    (arg_idx == args.len()).then_some(out)
-}
-
-fn unescape_simple_escapes(raw: &str) -> String {
-    raw.replace("\\n", "\n")
-        .replace("\\r", "\n")
-        .replace("\\t", " ")
-        .replace("\\0", " ")
 }

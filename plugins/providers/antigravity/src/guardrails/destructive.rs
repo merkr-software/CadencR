@@ -1,47 +1,60 @@
 //! Mutation-target evaluation, hard-deny checks for destructive shell commands
 //! and protected writes, disk wipes, `git` checks, and `find` root extraction.
 
+mod flags;
+mod git;
+mod options;
+mod sed;
 mod targets;
+mod writers;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::access::AccessMode;
 
+use super::names::{basename, PRIV_ESC_BINS, READ_ONLY_BINS};
 use super::paths::{
-    apply_cd, delete_deny_reason, evaluate_delete_target, evaluate_write_target,
-    is_inside_workspace_or_tmp, resolve_target, resolve_tool_target, EvalVerdict, PathContext,
-    PathEnv,
+    delete_deny_reason, evaluate_delete_target, evaluate_write_target, resolve_target, EvalVerdict,
+    PathContext, ResolvedTarget,
 };
-use super::scripts::{evaluate_inline_script, inline_script_parts, is_script_runner};
 
-use self::targets::extract_mutation_targets;
-pub(super) use self::targets::{
-    any_flag, has_short_or_long_flag, positional_args, value_flag_attached, DELETE_BINS,
-};
+pub(super) use self::flags::{has_short_or_long_flag, positional_args};
+use self::git::evaluate_git_command;
+pub(super) use self::git::is_ordinary_program;
+pub(super) use self::targets::{changes_operands, extract_mutation_targets};
+pub(super) use self::writers::runs_hidden_program;
 
 const DISK_WIPE_BINS: &[&str] = &[
-    "mkfs", "newfs", "fdisk", "parted", "wipefs", "gdisk", "sfdisk",
+    "mkfs",
+    "mke2fs",
+    "newfs",
+    "fdisk",
+    "parted",
+    "wipefs",
+    "gdisk",
+    "sgdisk",
+    "sfdisk",
+    "blkdiscard",
+    "cryptsetup",
+    "wipe",
 ];
+
+/// Disks and partitions, as opposed to `/dev/null` or a terminal.
+const DISK_DEVICES: &[&str] = &[
+    "/dev/disk",
+    "/dev/rdisk",
+    "/dev/sd",
+    "/dev/hd",
+    "/dev/nvme",
+    "/dev/vd",
+    "/dev/mmcblk",
+    "/dev/mapper/",
+];
+const POWER_ACTIONS: &[&str] = &["poweroff", "reboot", "halt", "kexec", "rescue"];
 const POWER_BINS: &[&str] = &["shutdown", "reboot", "halt", "poweroff"];
 
-const GIT_PUSH_VALUE_FLAGS: &[&str] = &[
-    "-o",
-    "--push-option",
-    "--repo",
-    "--receive-pack",
-    "--exec",
-    "--signed",
-];
-
-pub(super) struct GitSubcommand<'a> {
-    pub(super) cwd: PathBuf,
-    pub(super) unknown_cwd: bool,
-    pub(super) sub: &'a str,
-    pub(super) rest: &'a [String],
-}
-
 /// Evaluate all filesystem writes, write redirects, moves, deletes, recursive
-/// permissions, `git` mutations/force-push, and inline scripts for a segment.
+/// permissions, and `git` mutations of a segment.
 pub(super) fn evaluate_mutations(
     exe: &str,
     args: &[String],
@@ -51,8 +64,15 @@ pub(super) fn evaluate_mutations(
     cwd_unknown: bool,
     ctx: &PathContext<'_>,
 ) -> EvalVerdict {
-    let mut ask_user = cwd_unknown && !write_redirects.is_empty();
+    let mut ask_user = cwd_unknown
+        && write_redirects
+            .iter()
+            .any(|target| !target.starts_with(['/', '~']));
     for dest in write_redirects {
+        if let Some(host) = network_device_host(dest) {
+            ask_user |= !matches!(host, "localhost" | "127.0.0.1" | "::1");
+            continue;
+        }
         let target = resolve_target(dest, cwd, ctx.env);
         if let Some(denied) =
             evaluate_write_target(&target, dest, true, access, ctx).fold(&mut ask_user)
@@ -69,23 +89,22 @@ pub(super) fn evaluate_mutations(
         }
     }
 
-    if is_script_runner(exe) {
-        if let Some((code, extra_args)) = inline_script_parts(exe, args) {
-            if let Some(denied) =
-                evaluate_inline_script(exe, code, extra_args, access, cwd, cwd_unknown, ctx)
-                    .fold(&mut ask_user)
-            {
-                return denied;
-            }
+    let targets = extract_mutation_targets(exe, args);
+    for source in &targets.linked {
+        if let Some(denied) = evaluate_link_source(source, access, cwd, ctx).fold(&mut ask_user) {
+            return denied;
         }
     }
-
-    let targets = extract_mutation_targets(exe, args);
-    if cwd_unknown && (!targets.delete.is_empty() || !targets.write.is_empty()) {
-        ask_user = true;
-    }
+    // An absolute target does not depend on the directory.
+    ask_user |= cwd_unknown
+        && targets
+            .delete
+            .iter()
+            .chain(&targets.write)
+            .any(|target| !target.starts_with(['/', '~']));
     for src in targets.delete {
         let target = resolve_target(src, cwd, ctx.env);
+        ask_user |= is_whole_root(&target, access, ctx);
         if let Some(denied) =
             evaluate_delete_target(&target, src, access, ctx, false).fold(&mut ask_user)
         {
@@ -109,94 +128,49 @@ pub(super) fn evaluate_mutations(
     EvalVerdict::from_ask(ask_user)
 }
 
-fn evaluate_git_command(
-    args: &[String],
-    access: AccessMode,
-    cwd: &Path,
-    cwd_unknown: bool,
-    ctx: &PathContext<'_>,
-) -> EvalVerdict {
-    let Some(git) = git_subcommand(args, cwd, ctx.env) else {
-        return EvalVerdict::Allow;
-    };
-    let effective_unknown = cwd_unknown || git.unknown_cwd;
-    let is_clean_force = git.sub == "clean" && has_short_or_long_flag(git.rest, 'f', "--force");
-    let is_mutating_sub = matches!(
-        git.sub,
-        "add"
-            | "am"
-            | "apply"
-            | "checkout"
-            | "cherry-pick"
-            | "clean"
-            | "commit"
-            | "init"
-            | "merge"
-            | "mv"
-            | "pull"
-            | "push"
-            | "rebase"
-            | "reset"
-            | "restore"
-            | "revert"
-            | "rm"
-            | "stash"
-            | "switch"
-            | "worktree"
-    );
-
-    let dir_str = git.cwd.to_string_lossy();
-    let target = (is_clean_force || (is_mutating_sub && access == AccessMode::AutoReview))
-        .then(|| resolve_tool_target(&dir_str, &git.cwd, ctx.env));
-
-    if is_clean_force {
-        if let Some(target) = target.as_ref() {
-            if let Some(reason) = delete_deny_reason(target, &dir_str, ctx.env, true) {
-                return EvalVerdict::Deny(reason);
-            }
-        }
-        if effective_unknown {
-            return EvalVerdict::AskUser;
-        }
-    }
-    if access == AccessMode::AutoReview {
-        if is_destructive_git_subcommand(git.sub, git.rest) {
-            return EvalVerdict::AskUser;
-        }
-        if is_mutating_sub {
-            if effective_unknown {
-                return EvalVerdict::AskUser;
-            }
-            if target
-                .as_ref()
-                .is_some_and(|t| !is_inside_workspace_or_tmp(t, ctx, true))
-            {
-                return EvalVerdict::AskUser;
-            }
-        }
-    }
-    EvalVerdict::Allow
+/// Host of `/dev/tcp/<host>/<port>`, which bash opens as a connection.
+fn network_device_host(path: &str) -> Option<&str> {
+    path.strip_prefix("/dev/tcp/")
+        .or_else(|| path.strip_prefix("/dev/udp/"))
+        .map(|rest| rest.split('/').next().unwrap_or(""))
 }
 
-fn is_destructive_git_subcommand(sub: &str, rest: &[String]) -> bool {
-    match sub {
-        "push" => {
-            let has_force_flag = any_flag(rest, GIT_PUSH_VALUE_FLAGS, |arg| {
-                matches!(arg, "--force" | "--force-with-lease" | "--mirror")
-                    || arg.starts_with("--force-with-lease=")
-                    || (arg.starts_with('-')
-                        && !arg.starts_with("--")
-                        && !value_flag_attached(arg, GIT_PUSH_VALUE_FLAGS)
-                        && arg[1..].contains('f'))
-            });
-            has_force_flag
-                || positional_args(rest, GIT_PUSH_VALUE_FLAGS)
-                    .into_iter()
-                    .any(|arg| arg.starts_with('+') && arg.len() > 1)
-        }
-        "reset" => rest.iter().any(|arg| arg == "--hard"),
-        "clean" => has_short_or_long_flag(rest, 'f', "--force"),
-        _ => false,
+/// The temporary directory itself, or the whole workspace with its history.
+fn is_whole_root(target: &ResolvedTarget, access: AccessMode, ctx: &PathContext<'_>) -> bool {
+    let Some(path) = target.path.as_deref() else {
+        return false;
+    };
+    ["/tmp", "/private/tmp"]
+        .iter()
+        .any(|dir| path == Path::new(dir))
+        || (access == AccessMode::AutoReview
+            && (path == ctx.workspace_root || path == ctx.workspace_root.join(".git")))
+}
+
+/// A link gives a new name to its source, which later commands would use
+/// without the rules knowing.
+fn evaluate_link_source(
+    source: &str,
+    access: AccessMode,
+    cwd: &Path,
+    ctx: &PathContext<'_>,
+) -> EvalVerdict {
+    let target = resolve_target(source, cwd, ctx.env);
+    if PRIV_ESC_BINS.contains(&basename(source)) {
+        return EvalVerdict::Deny(format!("linking to `{source}` is forbidden"));
+    }
+    let is_system_file = target.path.as_deref().is_some_and(|path| {
+        ["/usr", "/bin", "/opt"]
+            .iter()
+            .any(|dir| path.starts_with(dir))
+    });
+    if is_system_file {
+        return EvalVerdict::Allow;
+    }
+    match evaluate_delete_target(&target, source, access, ctx, true) {
+        // `ln -s ../shared .` is fine, a link to the home directory is not.
+        EvalVerdict::Deny(_) => EvalVerdict::AskUser,
+        verdict => verdict,
     }
 }
 
@@ -205,13 +179,34 @@ pub(super) fn is_disk_wipe_command(bin: &str, exe: &str, args: &[String]) -> boo
         return true;
     }
     if POWER_BINS.contains(&exe) {
-        let is_system_bin = !bin.contains('/')
+        let bin = format!("/{}", bin.trim_start_matches('/'));
+        let is_system_bin = !bin[1..].contains('/')
             || ["/sbin/", "/usr/sbin/", "/bin/", "/usr/bin/"]
                 .iter()
                 .any(|prefix| bin.starts_with(prefix));
         if is_system_bin {
             return true;
         }
+    }
+    let kills_session = exe == "kill" && args.last().is_some_and(|pid| pid == "-1");
+    let targets_disk = !READ_ONLY_BINS.contains(&exe)
+        && !matches!(exe, "diskutil" | "hdiutil")
+        && args.iter().any(|arg| {
+            let device = arg.split_once('=').map_or(arg.as_str(), |(_, value)| value);
+            !arg.starts_with("if=") && DISK_DEVICES.iter().any(|disk| device.starts_with(disk))
+        });
+    if kills_session || targets_disk {
+        return true;
+    }
+    if matches!(exe, "systemctl" | "loginctl")
+        && args
+            .iter()
+            .any(|arg| POWER_ACTIONS.contains(&arg.trim_end_matches(".target")))
+        || matches!(exe, "init" | "telinit")
+            && matches!(args.first().map(String::as_str), Some("0" | "6"))
+        || exe == "launchctl" && args.first().is_some_and(|arg| arg == "reboot")
+    {
+        return true;
     }
     if exe == "dd" {
         return args.iter().any(|arg| {
@@ -228,53 +223,14 @@ pub(super) fn is_disk_wipe_command(bin: &str, exe: &str, args: &[String]) -> boo
             "zerodisk",
             "randomdisk",
             "apfs delete",
+            "secureerase",
+            "reformat",
+            "erasecd",
         ]
         .iter()
         .any(|op| joined.contains(op));
     }
     false
-}
-
-pub(super) fn git_subcommand<'a>(
-    mut args: &'a [String],
-    cwd: &Path,
-    env: &PathEnv,
-) -> Option<GitSubcommand<'a>> {
-    let mut git_cwd = cwd.to_path_buf();
-    let mut unknown_cwd = false;
-    while let Some(arg) = args.first() {
-        let dir_opt = if arg == "-C" || arg == "--work-tree" {
-            args.get(1).map(|dir| (dir.as_str(), 2usize))
-        } else {
-            arg.strip_prefix("-C")
-                .filter(|s| !s.is_empty())
-                .or_else(|| arg.strip_prefix("--work-tree="))
-                .map(|dir| (dir, 1usize))
-        };
-        if let Some((dir, step)) = dir_opt {
-            match apply_cd(Some(dir), &git_cwd, &git_cwd, env) {
-                Some(next) => git_cwd = next,
-                None => unknown_cwd = true,
-            }
-            args = &args[step..];
-            continue;
-        }
-        if matches!(arg.as_str(), "-c" | "--git-dir" | "--namespace") {
-            args = args.get(2..).unwrap_or(&[]);
-            continue;
-        }
-        if arg.starts_with('-') {
-            args = &args[1..];
-            continue;
-        }
-        return Some(GitSubcommand {
-            cwd: git_cwd,
-            unknown_cwd,
-            sub: arg.as_str(),
-            rest: &args[1..],
-        });
-    }
-    None
 }
 
 /// Extract root paths from `find` arguments (handling both GNU and macOS BSD
@@ -326,8 +282,4 @@ pub(super) fn args_mention_admin_privileges(args: &[String]) -> bool {
     args.join(" ")
         .to_ascii_lowercase()
         .contains("administrator privileges")
-}
-
-pub(super) fn basename(executable: &str) -> &str {
-    executable.rsplit('/').next().unwrap_or(executable)
 }

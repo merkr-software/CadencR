@@ -146,7 +146,14 @@ impl CwdTracker {
         in_pipeline: bool,
         env: &PathEnv,
     ) {
-        self.note_fallible();
+        // `cd` to a directory that is there does not fail.
+        let succeeds = !self.current.unknown
+            && self.current.states.iter().all(|(cwd, prev)| {
+                apply_cd(dest, cwd, prev, env).is_some_and(|target| target.is_dir())
+            });
+        if !succeeds {
+            self.note_fallible();
+        }
         if is_pushd && !in_pipeline {
             if let Some((cwd, _)) = self.current.states.first() {
                 if self.dir_stack.len() < MAX_CWD_STATES {

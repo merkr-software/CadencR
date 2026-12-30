@@ -7,6 +7,9 @@
 mod command;
 mod cwd;
 mod destructive;
+mod exposure;
+mod interpreters;
+mod names;
 mod paths;
 mod pipeline;
 mod scripts;

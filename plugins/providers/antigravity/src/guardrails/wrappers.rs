@@ -1,38 +1,29 @@
 //! Shell command wrapper unwrapping (`env`, `timeout`, `xargs`, `command`,
-//! control keywords) and `AutoReview` read-sensitivity predicates.
+//! control keywords).
+
+mod flags;
 
 use std::path::{Path, PathBuf};
 
-use super::destructive::{basename, positional_args};
-use super::paths::{apply_cd, is_sensitive_read_path, PathContext, PathEnv};
+use super::names::basename;
+use super::paths::{apply_cd, PathEnv};
 use super::shell::{is_env_assignment, parse_command_line};
 
-pub(super) const SHELL_BINS: &[&str] = &[
-    "sh", "bash", "zsh", "dash", "ksh", "ash", "fish", "csh", "tcsh",
-];
+use self::flags::{flag_length, skip_flags, wrapper_flags, ENV_FLAGS};
 
 const SHELL_PREFIX_KEYWORDS: &[&str] = &[
     "!", "{", "if", "then", "else", "elif", "do", "while", "until", "coproc",
 ];
 
-const ENV_VALUE_FLAGS: &[&str] = &[
-    "-u",
-    "--unset",
-    "-P",
-    "-a",
-    "--argv0",
-    "--block-signal",
-    "--default-signal",
-    "--ignore-signal",
-];
-
 pub(super) enum Unwrapped<'a> {
     Command(&'a str, &'a [String]),
+    /// A line the wrapper gives to a shell.
+    ShellText(String),
     OwnedCommand(Vec<String>),
     /// Pure command introspection (e.g. `command -v sudo`), not execution.
     Introspection,
-    /// `env -S` payload that could not be flattened to a single simple command.
-    AmbiguousSplit(&'a str),
+    /// Shell text that could not be flattened to a single simple command.
+    AmbiguousSplit(String),
     /// Wrapper invocation whose target command could not be established safely.
     Ambiguous,
 }
@@ -82,50 +73,51 @@ fn unwrap_step<'a>(
     unknown_cwd: &mut bool,
     env: &PathEnv,
 ) -> Step<'a> {
-    match basename(first) {
-        "command" => match unwrap_command_builtin(rest) {
-            CommandBuiltin::Introspection => Step::Done(Unwrapped::Introspection),
-            CommandBuiltin::Exec(next) => Step::Continue(next),
-        },
-        "builtin" | "nohup" | "setsid" | "time" => Step::Continue(skip_flags(rest, &[])),
-        "exec" => Step::Continue(skip_flags(rest, &["-a"])),
-        "nice" => Step::Continue(skip_flags(rest, &["-n"])),
-        "ionice" => Step::Continue(skip_flags(rest, &["-c", "-n", "-p", "-P", "-u"])),
-        "stdbuf" => Step::Continue(skip_flags(rest, &["-i", "-o", "-e"])),
-        "watch" => Step::Continue(skip_flags(rest, &["-n", "--interval"])),
-        "arch" => Step::Continue(skip_flags(rest, &["-arch"])),
-        "caffeinate" => Step::Continue(skip_flags(rest, &["-t", "-w"])),
-        "timeout" => {
-            let after = skip_flags(rest, &["-k", "-s", "--kill-after", "--signal"]);
-            Step::Continue(after.get(1..).unwrap_or(&[]))
+    let wrapper = basename(first);
+    match wrapper {
+        "command" => {
+            return match unwrap_command_builtin(rest) {
+                CommandBuiltin::Introspection => Step::Done(Unwrapped::Introspection),
+                CommandBuiltin::Exec(next) => Step::Continue(next),
+            }
         }
-        "xargs" => Step::Continue(skip_flags(
-            rest,
-            &[
-                "-n",
-                "-L",
-                "-l",
-                "-P",
-                "-I",
-                "-J",
-                "-s",
-                "-d",
-                "-E",
-                "-a",
-                "--max-args",
-                "--max-procs",
-                "--replace",
-                "--delimiter",
-            ],
-        )),
-        "env" => match unwrap_env(rest, effective_cwd, prev_cwd, unknown_cwd, env) {
-            EnvUnwrap::Rest(next) => Step::Continue(next),
-            EnvUnwrap::Owned(combined) => Step::Done(Unwrapped::OwnedCommand(combined)),
-            EnvUnwrap::AmbiguousSplit(script) => Step::Done(Unwrapped::AmbiguousSplit(script)),
-            EnvUnwrap::Ambiguous => Step::Done(Unwrapped::Ambiguous),
-        },
-        _ => Step::Done(Unwrapped::Command(first, rest)),
+        // zsh: `repeat 3 make`.
+        "repeat" => return Step::Continue(rest.get(1..).unwrap_or(&[])),
+        "env" => {
+            return match unwrap_env(rest, effective_cwd, prev_cwd, unknown_cwd, env) {
+                EnvUnwrap::Rest(next) => Step::Continue(next),
+                EnvUnwrap::Owned(combined) => Step::Done(Unwrapped::OwnedCommand(combined)),
+                EnvUnwrap::AmbiguousSplit(script) => {
+                    Step::Done(Unwrapped::AmbiguousSplit(script.to_owned()))
+                }
+                EnvUnwrap::Ambiguous => Step::Done(Unwrapped::Ambiguous),
+            }
+        }
+        _ => {}
     }
+    let Some(flags) = wrapper_flags(wrapper) else {
+        return Step::Done(Unwrapped::Command(first, rest));
+    };
+    let Some(after) = skip_flags(rest, &flags) else {
+        return Step::Done(Unwrapped::Ambiguous);
+    };
+    match wrapper {
+        "timeout" => Step::Continue(after.get(1..).unwrap_or(&[])),
+        // `watch` gives its arguments to a shell, as one line.
+        "watch" if !after.is_empty() => Step::Done(Unwrapped::ShellText(after.join(" "))),
+        _ => Step::Continue(after),
+    }
+}
+
+/// What `xargs` runs when no command follows its options and wrappers: the
+/// operands themselves, as in `xargs env`.
+pub(super) fn xargs_runs_its_input(words: &[String]) -> bool {
+    let Some(at) = words.iter().position(|word| basename(word) == "xargs") else {
+        return false;
+    };
+    wrapper_flags("xargs")
+        .and_then(|flags| skip_flags(&words[at + 1..], &flags))
+        .is_none_or(|rest| !rest.is_empty())
 }
 
 enum CommandBuiltin<'a> {
@@ -217,18 +209,17 @@ fn unwrap_env<'a>(
             OptionArg::MissingValue => return EnvUnwrap::Ambiguous,
             OptionArg::NotMatched => {}
         }
-        if ENV_VALUE_FLAGS.contains(&arg.as_str()) {
-            if args.len() < 2 {
-                return EnvUnwrap::Ambiguous;
-            }
-            args = &args[2..];
-            continue;
-        }
-        if arg.starts_with('-') || is_env_assignment(arg) {
+        if is_env_assignment(arg) {
             args = &args[1..];
             continue;
         }
-        break;
+        if !arg.starts_with('-') {
+            break;
+        }
+        match flag_length(args, &ENV_FLAGS) {
+            Some(length) => args = &args[length..],
+            None => return EnvUnwrap::Ambiguous,
+        }
     }
     EnvUnwrap::Rest(args)
 }
@@ -272,87 +263,4 @@ fn split_env_string<'a>(script: &'a str, trailing: &'a [String]) -> EnvUnwrap<'a
     combined.extend(seg.words.iter().cloned());
     combined.extend(trailing.iter().cloned());
     EnvUnwrap::Owned(combined)
-}
-
-fn skip_flags<'a>(mut args: &'a [String], value_flags: &[&str]) -> &'a [String] {
-    while let Some(arg) = args.first() {
-        if arg == "--" {
-            return &args[1..];
-        }
-        if value_flags.contains(&arg.as_str()) {
-            args = args.get(2..).unwrap_or(&[]);
-            continue;
-        }
-        if arg.starts_with('-') && arg.len() > 1 {
-            args = &args[1..];
-            continue;
-        }
-        break;
-    }
-    args
-}
-
-pub(super) fn requires_review_in_auto_mode(
-    exe: &str,
-    args: &[String],
-    read_redirects: &[String],
-    cwd: &Path,
-    ctx: &PathContext<'_>,
-) -> bool {
-    if exe.contains('$') {
-        return true;
-    }
-    if read_redirects
-        .iter()
-        .any(|path| is_sensitive_read_path(path, cwd, ctx))
-    {
-        return true;
-    }
-    if exe == "dd"
-        && args.iter().any(|arg| {
-            arg.strip_prefix("if=")
-                .is_some_and(|src| is_sensitive_read_path(src, cwd, ctx))
-        })
-    {
-        return true;
-    }
-    positional_args(args, &[])
-        .into_iter()
-        .any(|arg| is_sensitive_read_path(arg, cwd, ctx))
-}
-
-/// Extract the command string passed to `sh -c` / `bash -lc` / `sh -c --` /
-/// `bash -c -e` (respecting POSIX option scanning where `-c` is a boolean flag
-/// and the script is the first non-option operand).
-pub(super) fn shell_dash_c_script(args: &[String]) -> Option<&str> {
-    let mut saw_c = false;
-    let mut idx = 0;
-    while idx < args.len() {
-        let arg = &args[idx];
-        if arg == "--" {
-            return saw_c
-                .then(|| args.get(idx + 1).map(String::as_str))
-                .flatten();
-        }
-        if matches!(arg.as_str(), "-o" | "+o") {
-            idx += 2;
-            continue;
-        }
-        if arg.starts_with("--") && arg.len() > 2 {
-            idx += 1;
-            continue;
-        }
-        if (arg.starts_with('-') || arg.starts_with('+'))
-            && arg.len() > 1
-            && arg[1..].bytes().all(|b| b.is_ascii_alphabetic())
-        {
-            if arg.starts_with('-') && arg[1..].contains('c') {
-                saw_c = true;
-            }
-            idx += 1;
-            continue;
-        }
-        return saw_c.then_some(arg.as_str());
-    }
-    None
 }

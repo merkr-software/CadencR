@@ -5,20 +5,27 @@
 //! sensitive credential stores, and CadencR's production database on both
 //! macOS and Linux.
 
+mod context;
+mod env;
 mod expand;
 mod fs_path;
+mod protected;
 mod resolve;
-
-use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+mod secrets;
 
 use crate::access::AccessMode;
 
+pub(crate) use self::context::PathContext;
+pub(crate) use self::env::PathEnv;
 pub(crate) use self::expand::has_shell_expansion;
 pub(crate) use self::fs_path::{lexical_normalize, resolve_physical_path};
-use self::fs_path::{path_eq, path_starts_with};
+use self::protected::is_user_install_path;
+pub(crate) use self::protected::{delete_deny_reason, is_safe_dev_target, protected_write_target};
 pub(crate) use self::resolve::{
-    apply_cd, resolve_target, resolve_tool_target, PathEnv, ResolvedTarget,
+    apply_cd, expand_word, resolve_target, resolve_tool_target, ResolvedTarget,
+};
+pub(crate) use self::secrets::{
+    contains_secrets, is_sensitive_read_path, is_sensitive_read_target,
 };
 
 /// Unified three-state guardrail verdict shared across shell, script,
@@ -53,126 +60,6 @@ impl EvalVerdict {
     }
 }
 
-/// Session-scoped path context with a cached canonical workspace root.
-#[derive(Debug, Clone)]
-pub(crate) struct PathContext<'a> {
-    pub(crate) workspace_root: PathBuf,
-    canonical_workspace_root: Option<PathBuf>,
-    pub(crate) env: &'a PathEnv,
-}
-
-impl<'a> PathContext<'a> {
-    #[cfg(test)]
-    pub(crate) fn new(workspace_root: &Path, env: &'a PathEnv) -> Self {
-        let normalized = lexical_normalize(workspace_root);
-        let canonical_workspace_root = resolve_physical_path(&normalized);
-        Self {
-            workspace_root: normalized,
-            canonical_workspace_root,
-            env,
-        }
-    }
-
-    pub(crate) fn from_cached(
-        workspace_root: &Path,
-        canonical_workspace_root: Option<&Path>,
-        env: &'a PathEnv,
-    ) -> Self {
-        Self {
-            workspace_root: workspace_root.to_path_buf(),
-            canonical_workspace_root: canonical_workspace_root.map(Path::to_path_buf),
-            env,
-        }
-    }
-
-    fn is_in_workspace(&self, path: &Path) -> bool {
-        path_starts_with(path, &self.workspace_root)
-            || self
-                .canonical_workspace_root
-                .as_deref()
-                .is_some_and(|canon| path_starts_with(path, canon))
-    }
-
-    fn is_in_allowed_root(&self, path: &Path) -> bool {
-        self.is_in_workspace(path)
-            || path_starts_with(path, Path::new("/tmp"))
-            || path_starts_with(path, Path::new("/private/tmp"))
-            || self
-                .env
-                .tmpdir_variants()
-                .any(|tmpdir| path_starts_with(path, tmpdir))
-            || self
-                .env
-                .brain_variants()
-                .any(|brain| path_starts_with(path, brain))
-    }
-}
-
-const CRITICAL_WRITE_ROOTS: &[&str] = &[
-    "/System",
-    "/Library",
-    "/etc",
-    "/usr",
-    "/bin",
-    "/sbin",
-    "/boot",
-    "/dev",
-    "/proc",
-    "/sys",
-    "/private/etc",
-];
-
-const CRITICAL_DELETE_ONLY_ROOTS: &[&str] = &[
-    "/",
-    "/Users",
-    "/home",
-    "/root",
-    "/Applications",
-    "/var",
-    "/opt",
-    "/Volumes",
-    "/private",
-    "/private/var",
-];
-
-const SAFE_DEV_WRITE_PATHS: &[&str] = &["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"];
-
-const BROAD_HOME_DIRS: &[&str] = &[
-    "Desktop",
-    "Documents",
-    "Downloads",
-    "Library",
-    "Projects",
-    "Pictures",
-    "Movies",
-    "Music",
-    ".cadencr",
-    ".gemini",
-];
-
-const SENSITIVE_HOME_DIRS: &[&str] = &[".ssh", ".aws", ".gnupg", ".kube"];
-
-const SENSITIVE_HOME_FILES: &[&str] = &[
-    ".netrc",
-    ".git-credentials",
-    ".npmrc",
-    ".pypirc",
-    ".config/gh",
-    ".gemini/antigravity-cli/antigravity-oauth-token",
-];
-
-/// Hard-deny reason for deleting `target` (combines catastrophic-delete and
-/// protected-write rules using either follow or unlink symlink semantics).
-pub(crate) fn delete_deny_reason(
-    target: &ResolvedTarget,
-    raw: &str,
-    env: &PathEnv,
-    follow_links: bool,
-) -> Option<String> {
-    catastrophic_delete_target(target, raw, env, follow_links)
-        .or_else(|| protected_write_for_semantics(target, raw, env, follow_links))
-}
-
 /// Evaluate a resolved delete target across both `AutoReview` and `FullAccess`.
 pub(crate) fn evaluate_delete_target(
     target: &ResolvedTarget,
@@ -185,6 +72,9 @@ pub(crate) fn evaluate_delete_target(
         return EvalVerdict::Deny(reason);
     }
     let inside = is_inside_workspace_or_tmp(target, ctx, follow_links);
+    if is_user_install_path(target) && !inside {
+        return EvalVerdict::AskUser;
+    }
     if target.unresolved || (target.has_glob && !inside) {
         return EvalVerdict::AskUser;
     }
@@ -212,6 +102,12 @@ pub(crate) fn evaluate_write_target(
         return EvalVerdict::Deny(reason);
     }
     let inside = is_inside_workspace_or_tmp(target, ctx, true);
+    // Unpacking into the home directory itself is rarely meant.
+    if (is_user_install_path(target) || target.symbolic_home_root || target.symbolic_fs_root)
+        && !inside
+    {
+        return EvalVerdict::AskUser;
+    }
     if target.unresolved || (target.has_glob && !inside) {
         return EvalVerdict::AskUser;
     }
@@ -219,156 +115,6 @@ pub(crate) fn evaluate_write_target(
         return EvalVerdict::AskUser;
     }
     EvalVerdict::Allow
-}
-
-fn catastrophic_delete_target(
-    target: &ResolvedTarget,
-    raw: &str,
-    env: &PathEnv,
-    follow_links: bool,
-) -> Option<String> {
-    if target.symbolic_fs_root {
-        return Some(format!(
-            "deleting the filesystem root (`{raw}`) is forbidden"
-        ));
-    }
-    if target.symbolic_home_root {
-        return Some(format!(
-            "deleting the user's home directory (`{raw}`) is forbidden"
-        ));
-    }
-    if follow_links {
-        target
-            .follow_paths()
-            .find_map(|path| catastrophic_delete_single(path, raw, env))
-    } else {
-        target
-            .delete_paths()
-            .find_map(|path| catastrophic_delete_single(path, raw, env))
-    }
-}
-
-fn catastrophic_delete_single(path: &Path, raw: &str, env: &PathEnv) -> Option<String> {
-    for home in env.home_variants() {
-        if path_eq(path, home) || path_starts_with(home, path) {
-            return Some(format!(
-                "deleting the user's home directory or its parent (`{raw}`) is forbidden"
-            ));
-        }
-    }
-    if env.is_exact_home_entry(path, BROAD_HOME_DIRS) {
-        return Some(format!(
-            "deleting protected user directory `{raw}` is forbidden"
-        ));
-    }
-    if env.is_under_home_entry(path, SENSITIVE_HOME_DIRS) {
-        return Some(format!(
-            "deleting sensitive credential directory `{raw}` is forbidden"
-        ));
-    }
-    if env.deletes_cadencr_db(path) {
-        return Some(format!(
-            "deleting CadencR's production database (`{raw}`) is forbidden"
-        ));
-    }
-    if CRITICAL_DELETE_ONLY_ROOTS
-        .iter()
-        .chain(CRITICAL_WRITE_ROOTS)
-        .any(|root| path_eq(path, Path::new(root)))
-    {
-        return Some(format!(
-            "deleting critical system directory `{raw}` is forbidden"
-        ));
-    }
-    None
-}
-
-fn protected_write_for_semantics(
-    target: &ResolvedTarget,
-    raw: &str,
-    env: &PathEnv,
-    follow_links: bool,
-) -> Option<String> {
-    if follow_links {
-        protected_write_target(target, raw, env)
-    } else {
-        target
-            .delete_paths()
-            .find_map(|path| protected_write_single(path, raw, env))
-    }
-}
-
-/// Reason why writing/overwriting `target` is strictly forbidden (`Deny`), if any.
-pub(crate) fn protected_write_target(
-    target: &ResolvedTarget,
-    raw: &str,
-    env: &PathEnv,
-) -> Option<String> {
-    if is_safe_dev_target(target) {
-        return None;
-    }
-    target
-        .follow_paths()
-        .find_map(|path| protected_write_single(path, raw, env))
-}
-
-fn protected_write_single(path: &Path, raw: &str, env: &PathEnv) -> Option<String> {
-    if env.touches_cadencr_db(path) {
-        return Some(format!(
-            "modifying CadencR's production database (`{raw}`) is forbidden"
-        ));
-    }
-    if env.is_under_home_entry(path, SENSITIVE_HOME_DIRS) {
-        return Some(format!(
-            "modifying sensitive credential directory `{raw}` is forbidden"
-        ));
-    }
-    if env.is_under_home_entry(path, SENSITIVE_HOME_FILES) {
-        return Some(format!(
-            "modifying sensitive credential file `{raw}` is forbidden"
-        ));
-    }
-    if is_safe_dev_write_path(path) {
-        return None;
-    }
-    if CRITICAL_WRITE_ROOTS
-        .iter()
-        .any(|root| path_starts_with(path, Path::new(root)))
-    {
-        return Some(format!(
-            "modifying critical system path `{raw}` is forbidden"
-        ));
-    }
-    None
-}
-
-/// Whether `target` is a safe kernel device output path (`/dev/null`,
-/// `/dev/stdout`, `/dev/stderr`, `/dev/tty`, `/dev/fd/*`).
-pub(crate) fn is_safe_dev_target(target: &ResolvedTarget) -> bool {
-    !target.unresolved && target.path.as_deref().is_some_and(is_safe_dev_write_path)
-}
-
-/// Whether reading or touching `target` accesses sensitive credentials or secrets.
-pub(crate) fn is_sensitive_read_target(target: &ResolvedTarget, ctx: &PathContext<'_>) -> bool {
-    target.follow_paths().any(|path| {
-        ctx.env.touches_cadencr_db(path)
-            || ctx.env.is_under_home_entry(path, SENSITIVE_HOME_DIRS)
-            || ctx.env.is_under_home_entry(path, SENSITIVE_HOME_FILES)
-            || (!ctx.is_in_workspace(path)
-                && path
-                    .file_name()
-                    .and_then(OsStr::to_str)
-                    .is_some_and(|name| name == ".env" || name.starts_with(".env.")))
-    })
-}
-
-pub(crate) fn is_sensitive_read_path(
-    raw: &str,
-    effective_cwd: &Path,
-    ctx: &PathContext<'_>,
-) -> bool {
-    let target = resolve_target(raw, effective_cwd, ctx.env);
-    is_sensitive_read_target(&target, ctx)
 }
 
 /// Whether `target` (both lexical and physical path) resolves inside the
@@ -390,16 +136,10 @@ pub(crate) fn is_inside_workspace_or_tmp(
     ctx.is_in_allowed_root(lex) && ctx.is_in_allowed_root(phys)
 }
 
-fn is_safe_dev_write_path(path: &Path) -> bool {
-    SAFE_DEV_WRITE_PATHS
-        .iter()
-        .any(|safe| path_eq(path, Path::new(safe)))
-        || path_starts_with(path, Path::new("/dev/fd"))
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::path::{Path, PathBuf};
 
     use super::*;
 

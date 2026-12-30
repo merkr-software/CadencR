@@ -168,20 +168,41 @@ control switches immediately without restarting the session:
 - **Auto Review** auto-approves routine escalated commands (such as `gh`, `git`,
   build/test tools, read-only introspection such as `command -v`), workspace/`/tmp`
   file edits, and verified session-attached external MCP tools, while forwarding
-  CadencR's own MCP servers through CadencR's host trust policy and asking the
-  user before destructive git commands (`git push --force`/`-f`/`+ref`,
-  `git reset --hard`, `git clean -f`, etc.), piped remote, opaque, or decoded
-  execution (`curl … | sh`, `base64 -d | sh`, `xargs`), `eval`, dynamic `$VAR`
-  command names, shell or file writes, redirects, moves, and deletions outside
-  the workspace/`/tmp`, sensitive credential reads (`~/.ssh`, `~/.aws`,
-  `~/.gnupg`, `~/.kube`, `~/.netrc`, `~/.cadencr/database`, external `.env*`),
-  unattached or unresolved MCP servers, Antigravity security-warned prompts,
-  and Plan-mode mutations.
+  CadencR's own MCP servers through CadencR's host trust policy. It asks before:
+  - git commands that lose work (`push --force`/`+ref`/`--delete`, `reset --hard`,
+    `clean -f`, `checkout -- <file>`, `restore`, `branch -D`, `stash drop`, etc.)
+    or that act on another repository;
+  - writes, moves and deletions outside the workspace/`/tmp`, and tools other
+    than read-only ones that run or point there;
+  - reads of credentials (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.netrc`,
+    `~/.cadencr/database`, external `.env*`), including through a glob, a
+    variable or a recursive read of a parent folder;
+  - `eval`, `ssh`, `tmux`, `crontab`, `launchctl` and system settings;
+  - commands the guardrails do not know, and deleting the workspace itself or
+    its `.git`;
+  - unattached or unresolved MCP servers, Antigravity security-warned prompts,
+    and Plan-mode mutations.
 - **Full Access** auto-approves escalated commands, file edits, and canonical
-  MCP tools while keeping the hard guardrails active and failing closed (asking
-  the user) on unknown or conflicting tool schemas, missing command/file
-  arguments, unclosed quotes, excessive nesting, unresolved path expansions,
-  opaque piped/inline execution, or glob targets outside the workspace/`/tmp`.
+  MCP tools while keeping the hard guardrails active.
+
+Both modes ask when a command cannot be judged from its text:
+
+- unknown or conflicting tool schemas, missing command/file arguments, unclosed
+  quotes, excessive nesting;
+- a command name, script file, deletion or write target that only the shell
+  will know (`$TOOL`, `$(…)`, a glob outside the workspace/`/tmp`);
+- downloaded, decoded or otherwise opaque code given to a shell or a script
+  runner (`curl … | sh`, `bash <(…)`, `sh -c "$(…)"`), a file downloaded then
+  run by the same command, and `| xargs rm` on names that are not a listing of
+  the workspace;
+- a credential read and sent by the same command
+  (`cat ~/.ssh/id_rsa | curl -d @- …`);
+- changes under `/usr/local`, `/opt` and `/Applications`;
+- inline code (`python -c`, `node -e`, `perl -e`, heredocs) that starts
+  processes, evaluates built code, or changes files this scan does not follow;
+- options, settings and variables that name a program (`git -c core.pager=…`,
+  `tar --to-command`, `GIT_SSH_COMMAND`, `LD_PRELOAD`), and launchers such as
+  `parallel`, `script` or `busybox`.
 
 Across both **Auto Review** and **Full Access**, hard guardrails automatically
 deny (`reject_once` only when uniquely identified, falling back to `cancelled` —
@@ -201,6 +222,16 @@ fork bombs. Interactive questions and plan approvals (`AskUserQuestion`,
 `present_plan`, `enter_plan_mode`, `notify_user`, and `interaction_*` calls)
 always remain interactive.
 
+What the guardrails do not understand is asked about, never approved: an
+unknown option of `env` or `xargs`, an unusual shell construct, a command too
+long to judge within a second.
+
+The guardrails read the command, not what it runs. A script file, a `make`
+target or a package script is approved without its content being inspected, so
+in **Full Access** an agent can write a script and run it. They reduce
+accidents and obvious abuse; Antigravity's sandbox and your review remain the
+protection against hostile code.
+
 Guardrails apply to every `session/request_permission` request emitted by
 `agy acp`. In Antigravity's native **Auto** mode, Antigravity's own classifier
 evaluates `BypassSandbox` commands first and can execute commands it considers
@@ -215,7 +246,9 @@ the Git metadata structure (including the reciprocal worktree pointer) and
 passes `--add-dir <dir>` for the enclosing common Git directory to `agy acp` so
 Git operations work inside Antigravity's sandbox without needing sandbox bypass
 approvals. Incomplete or unrelated Git-shaped directories, `/`, top-level OS
-roots, `$HOME`, and ancestors of `$HOME` are never added.
+roots, `$HOME`, and ancestors of `$HOME` are never added. The whole common Git directory becomes
+writable in the sandbox, including its `hooks/` and `config`, which Git runs or
+reads for every worktree of the repository.
 
 ## Conversation import
 
