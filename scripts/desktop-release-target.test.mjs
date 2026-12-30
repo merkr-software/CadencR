@@ -35,8 +35,23 @@ test("manual release builds require an explicit existing version tag", () => {
 
 test("the release builds the tag rather than the workflow dispatch branch", () => {
   assert.equal(workflow.env.RELEASE_TAG, "${{ inputs.release_tag || github.ref_name }}");
-  // The CLI ships through cli-release.yml; the app release is one job.
-  assert.deepEqual(Object.keys(workflow.jobs), ["release"]);
+  // The CLI ships through cli-release.yml; the app release is one job, and
+  // nothing optional may stand in its way.
+  assert.deepEqual(Object.keys(workflow.jobs), ["release", "sentry"]);
+  assert.equal(workflow.jobs.sentry.needs, "release");
+  // A failed Homebrew step leaves a published release: its maps still go up.
+  assert.equal(
+    workflow.jobs.sentry.if,
+    "${{ !cancelled() && needs.release.outputs.published == 'true' }}",
+  );
+  assert.equal(
+    workflow.jobs.release.outputs.published,
+    "${{ steps.publish.outcome == 'success' }}",
+  );
+  assert.match(
+    workflow.jobs.release.steps.find(({ id }) => id === "publish").run,
+    /gh release edit .*--draft=false/s,
+  );
   assert.equal(
     workflow.jobs.release.if,
     "${{ github.event_name == 'workflow_dispatch' || !contains(github.ref_name, '-') }}",
