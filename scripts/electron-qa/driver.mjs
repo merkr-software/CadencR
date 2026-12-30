@@ -123,11 +123,17 @@ export async function connect(state) {
     await until(selector, () => clickablePoint(session, selector));
     await click(session, selector);
   }
+  // Off every control. Sidebar rows reorder as conversations change, so a pointer
+  // left on one can end up over another, whose details popover then opens on its
+  // own: it is a dialog, and it covers part of the conversation.
+  const parkPointer = () =>
+    session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
   async function selectWorkspace(
     feature,
     entry = `[data-nav-type="feature"][data-nav-id="${feature.id}"]`,
   ) {
     await press(entry);
+    await parkPointer();
     const active = `${workspace}[data-workspace-session="ws-feature-${feature.id}"]`;
     await until(feature.title, () =>
       read(
@@ -150,7 +156,8 @@ export async function connect(state) {
     await see("begin-" + name);
     await until("live Stop button", () => visible(stopButton));
   }
-  function idle() {
+  async function idle() {
+    await parkPointer();
     const pending = [dialog, rail, panel, stopButton, "[data-editor-file-tab]"];
     return until("clean workspace", async () => {
       const state = await read(`(() => {

@@ -130,7 +130,9 @@ mod tests {
         assert!(error.to_string().contains("runtime adapter unavailable"));
 
         let (content, delivery_state): (String, Option<String>) = sqlx::query_as(
-            "SELECT content, delivery_state FROM agent_messages WHERE session_id = 11",
+            // The failed delivery also leaves an error row in the conversation.
+            "SELECT content, delivery_state FROM agent_messages
+             WHERE session_id = 11 AND role = 'user'",
         )
         .fetch_one(&pool)
         .await

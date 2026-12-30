@@ -178,7 +178,6 @@ fn http_status(stderr: &str) -> Option<u16> {
 #[cfg(test)]
 #[cfg(unix)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
     use serde_json::json;
@@ -188,8 +187,20 @@ mod tests {
 
     fn fake_cli(dir: &Path, script: &str) -> StandaloneApi {
         let binary = dir.join("opencode");
-        std::fs::write(&binary, format!("#!/bin/sh\n{script}\n")).unwrap();
-        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // Written by another process: on Linux, a child another test forks
+        // meanwhile would inherit our writable descriptor, and running the file
+        // fails (ETXTBSY) until that child is gone.
+        let status = std::process::Command::new("/bin/sh")
+            .args([
+                "-c",
+                "printf '#!/bin/sh\\n%s\\n' \"$1\" > \"$2\" && /bin/chmod 755 \"$2\"",
+                "fake-cli",
+                script,
+            ])
+            .arg(&binary)
+            .status()
+            .unwrap();
+        assert!(status.success(), "write the fake CLI: {status}");
         StandaloneApi::new(binary, None)
     }
 

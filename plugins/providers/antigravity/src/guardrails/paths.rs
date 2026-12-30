@@ -557,7 +557,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn resolves_symlinks_before_parent_dir_and_distinguishes_unlink() {
-        let dir = tempfile::tempdir().unwrap();
+        // Beside the test binary: `/tmp`, where Linux puts a `tempdir()`, is
+        // itself an allowed root, so nothing in it is outside the workspace.
+        let build = std::env::current_exe().unwrap();
+        let dir = tempfile::tempdir_in(build.parent().unwrap()).unwrap();
         let home = dir.path().join("home");
         let db_dir = home.join(".cadencr/database");
         let db_tmp = home.join(".cadencr/tmp");
