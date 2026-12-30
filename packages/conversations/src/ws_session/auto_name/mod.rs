@@ -338,6 +338,7 @@ async fn build_spawn_config(
         allow_bypass_permissions: false,
         mcp_servers: None,
         permission_handler: None,
+        prompt_suggestions: false,
         env,
         profile: resolved_profile
             .as_ref()

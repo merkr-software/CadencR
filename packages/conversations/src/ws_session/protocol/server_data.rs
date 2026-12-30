@@ -7,6 +7,14 @@ pub struct SessionPromptSteeringPayload {
     pub supported: bool,
 }
 
+/// What the agent suggests the user sends next. It answers the turn that just
+/// ended and is stored nowhere: the next turn, or a reload, drops it.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct SessionPromptSuggestionPayload {
+    pub session_id: String,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SessionAcknowledgedPayload {
     pub action: String,

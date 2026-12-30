@@ -92,6 +92,9 @@ pub(super) fn classify_message(
         // Background-task lifecycle frames: operational, consumed by the
         // background-agent / subagent observers off the raw payload.
         claude_agent_sdk_rs::SdkMessage::TaskLifecycle(_) => RuntimeEventKind::Other,
+        claude_agent_sdk_rs::SdkMessage::PromptSuggestion { suggestion, .. } => {
+            RuntimeEventKind::PromptSuggested { text: suggestion }
+        }
         // Modeled operational messages, intentionally not part of the
         // conversation. Listed explicitly (no `_` catch-all) so a future SDK
         // variant is a compile error here instead of a silent drop.
@@ -105,7 +108,6 @@ pub(super) fn classify_message(
         | claude_agent_sdk_rs::SdkMessage::TaskStarted { .. }
         | claude_agent_sdk_rs::SdkMessage::TaskProgress { .. }
         | claude_agent_sdk_rs::SdkMessage::FilesPersisted { .. }
-        | claude_agent_sdk_rs::SdkMessage::PromptSuggestion { .. }
         | claude_agent_sdk_rs::SdkMessage::CommandLifecycle { .. } => RuntimeEventKind::Other,
     };
     // Only a turn-ending `result` carries error detail; see `RuntimeResultError`.

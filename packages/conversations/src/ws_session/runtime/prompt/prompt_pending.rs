@@ -147,7 +147,7 @@ pub(in crate::ws_session) async fn handle_pending_prompt(
         return reported_failure(wait_for_delivery, "worktree verification failed");
     }
     attach_permission_bridge(&mut context);
-    if let Err(error) = super::prompt_pending_mcp::attach_cadencr_mcp(&mut context) {
+    if let Err(error) = super::prompt_pending_settings::apply_spawn_settings(&mut context) {
         let code = error.code();
         let message = error.to_string();
         delivery_lifecycle::fail_pending_receipt(

@@ -158,6 +158,7 @@ async fn start_query(mut options: Options, initial_state: TurnState) -> Result<Q
         &query,
         options.system_prompt.as_deref(),
         declares_pre_tool_use,
+        options.prompt_suggestions,
     )
     .await?;
     if query.configured_mcp_servers.is_empty() {
@@ -174,6 +175,7 @@ async fn send_initialize(
     query: &Query,
     system_prompt: Option<&str>,
     pre_tool_use: bool,
+    prompt_suggestions: bool,
 ) -> Result<(), SdkError> {
     // Only include `systemPrompt` when the caller actually set one. Sending
     // `"systemPrompt": null` makes the CLI drop its default Claude Code system
@@ -187,6 +189,9 @@ async fn send_initialize(
     }
     if let Some(hooks) = initialize_hooks(pre_tool_use) {
         init_request["hooks"] = hooks;
+    }
+    if prompt_suggestions {
+        init_request["promptSuggestions"] = true.into();
     }
     let (_init_request_id, init_msg) = build_control_request("init", init_request);
     debug!("sending initialize control_request to CLI stdin");
@@ -377,15 +382,22 @@ echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","durati
         system_prompt: Option<String>,
         append_system_prompt: Option<String>,
     ) -> serde_json::Value {
+        capture_initialize_request_of(Options {
+            system_prompt,
+            append_system_prompt,
+            ..Options::default()
+        })
+        .await
+    }
+
+    async fn capture_initialize_request_of(options: Options) -> serde_json::Value {
         let dir = TempDir::new().unwrap();
         let captured = dir.path().join("init.json");
         let script_path = write_mock_cli(dir.path(), &init_capture_script(&captured));
         let options = Options {
             path_to_cli: Some(script_path),
             mcp_servers: Some(mock_mcp_servers()),
-            system_prompt,
-            append_system_prompt,
-            ..Options::default()
+            ..options
         };
         let mut q = query(serde_json::Value::String("hi".into()), options)
             .await
@@ -406,6 +418,19 @@ echo '{{"type":"result","subtype":"success","uuid":"u2","session_id":"s","durati
             req["request"].get("systemPrompt").is_none(),
             "systemPrompt must be omitted when unset, got: {req}"
         );
+    }
+
+    #[tokio::test]
+    async fn initialize_asks_for_prompt_suggestions_only_when_wanted() {
+        let silent = capture_initialize_request(None, None).await;
+        assert!(silent["request"].get("promptSuggestions").is_none());
+
+        let asking = capture_initialize_request_of(Options {
+            prompt_suggestions: true,
+            ..Options::default()
+        })
+        .await;
+        assert_eq!(asking["request"]["promptSuggestions"], true);
     }
 
     #[tokio::test]

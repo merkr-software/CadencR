@@ -26,11 +26,9 @@ pub struct ClaudeCodeSession {
     pub(super) query: claude_agent_sdk_rs::Query,
     pub(super) turn_control: std::sync::Arc<tokio::sync::Mutex<()>>,
     pub(super) prompt_receipts: std::sync::Arc<ClaudePromptReceipts>,
-    /// Working directory the CLI runs in; custom agent definitions resolve
-    /// from it.
+    /// Where the CLI runs; custom agent definitions resolve from it.
     pub(super) cwd: std::path::PathBuf,
-    /// Claude config dir of the session's profile; user-level agent
-    /// definitions resolve from it.
+    /// Config dir of the session's profile; user-level agent definitions resolve from it.
     pub(super) config_dir: Option<std::path::PathBuf>,
     /// The profile catalog the runtime was spawned with: a live model switch
     /// hands the CLI the same id a spawn on that model would.
@@ -46,6 +44,8 @@ pub struct ClaudeCodeSession {
     pub(super) tool_barrier: Option<Arc<RuntimeToolBarrier>>,
     /// Where the CLI keeps this folder's transcripts, when it keeps any.
     pub(super) transcripts: Option<std::path::PathBuf>,
+    /// Whether the CLI was asked to suggest next messages.
+    pub(super) prompt_suggestions: bool,
 }
 
 impl ClaudeCodeSession {
@@ -64,6 +64,7 @@ impl ClaudeCodeSession {
             note_commands: None,
             tool_barrier: None,
             transcripts: None,
+            prompt_suggestions: false,
         }
     }
 }
@@ -389,6 +390,10 @@ impl AgentRuntimeSession for ClaudeCodeSession {
             .map_err(map_sdk_error)?;
         self.automatic_mcp.store(automatic, Ordering::Release);
         Ok(())
+    }
+
+    fn prompt_suggestions(&self) -> Option<bool> {
+        Some(self.prompt_suggestions)
     }
 
     fn pid(&self) -> Option<u32> {

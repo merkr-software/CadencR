@@ -247,7 +247,9 @@ describe("rewindToMessage", () => {
       const args = JSON.stringify({ todos: [todo("Deleted", "completed")] });
       const stale = { ...block("msg-340", "tool_call", args), toolName: "TodoWrite" };
       const session = getState().sessions["ws-1"];
-      deps.set({ sessions: { "ws-1": { ...session, blocks: [stale] } } });
+      const promptSuggestion = "commit it";
+      const shown = { ...session, isConnected: true, blocks: [stale], promptSuggestion };
+      deps.set({ sessions: { "ws-1": shown } });
       const kept = { ...todo("Kept", "pending"), taskId: "1" };
       getFeatureAgentState.mockResolvedValueOnce({
         sessions: [{ sessionDbId: 55, todos: [kept], oldestMessageId: 199 }],
@@ -255,6 +257,7 @@ describe("rewindToMessage", () => {
 
       applyRewind(deps.get, deps.set, "ws-1", 200);
 
+      expect(getState().sessions["ws-1"].promptSuggestion).toBeNull();
       await vi.waitFor(() => expect(getState().sessions["ws-1"].todos).toEqual([kept]));
     });
 

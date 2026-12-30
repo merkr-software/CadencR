@@ -25,6 +25,7 @@ export const SETTINGS_ANCHORS = {
   notificationTest: "notification-test",
   agentOutput: "agent-output",
   autoNaming: "auto-naming",
+  promptSuggestions: "prompt-suggestions",
   restarts: "agent-restarts",
   commandLine: "command-line",
   providerConfig: "provider-config",

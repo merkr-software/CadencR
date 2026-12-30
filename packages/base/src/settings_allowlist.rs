@@ -466,6 +466,13 @@ mod tests {
         }
     }
     #[test]
+    fn workspace_accepts_prompt_suggestions_enabled() {
+        // Persisted by Settings → Agents → "Suggested next message".
+        assert!(is_workspace_key_allowed("prompt_suggestions_enabled"));
+        assert!(!is_feature_key_allowed("prompt_suggestions_enabled"));
+        assert!(!is_project_key_allowed("prompt_suggestions_enabled"));
+    }
+    #[test]
     fn auto_layout_keys_are_scoped() {
         // Workspace default from Settings → Browser; per-feature override
         // from the auto layout toggle beside the layout menu.

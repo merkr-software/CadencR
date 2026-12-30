@@ -18,6 +18,9 @@ impl CodexSession {
         // a first close cancelled midway still left it to do. A prewarmed
         // session closed before its first input never opened a thread.
         let first_close = !self.closing.swap(true, Ordering::SeqCst);
+        if first_close {
+            self.suggestions.withdraw(&self.client).await;
+        }
         let unsubscribe = match self.thread.id() {
             Some(thread_id) if first_close => Some(
                 with_control_timeout(

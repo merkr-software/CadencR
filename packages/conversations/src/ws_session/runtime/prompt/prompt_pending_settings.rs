@@ -1,4 +1,5 @@
 use super::prompt_pending::PendingPromptContext;
+use super::prompt_suggestions::prompt_suggestions_enabled;
 use super::runtime_mcp::{
     attach_current_cadencr_browser_mcp, attach_current_cadencr_orchestration_mcps,
     attach_current_cadencr_project_mcp, attach_current_cadencr_workspace_mcp, McpSettings,
@@ -7,10 +8,11 @@ use crate::error::AppError;
 use crate::state::ConversationsContext;
 use cadencr_agents::adapter::RuntimeSpawnConfig;
 
-pub(in crate::ws_session) fn attach_cadencr_mcp(
+/// Give the spawn of a prompt what the user's settings decide.
+pub(in crate::ws_session) fn apply_spawn_settings(
     context: &mut PendingPromptContext,
 ) -> Result<(), AppError> {
-    attach_cadencr_mcp_to(
+    apply_spawn_settings_to(
         &context.app_state,
         context.feature_id,
         context.db_session_id,
@@ -18,14 +20,16 @@ pub(in crate::ws_session) fn attach_cadencr_mcp(
     )
 }
 
-/// Attach the enabled Cadencr MCP servers of one conversation's session to
-/// `options`: the same servers, and grants, for a prompt and its prewarm.
-pub(in crate::ws_session) fn attach_cadencr_mcp_to(
+/// Set on `options` what the user's settings decide for one conversation's
+/// session, the same for a prompt and its prewarm: whether it suggests next
+/// messages, and the enabled Cadencr MCP servers with their grants.
+pub(in crate::ws_session) fn apply_spawn_settings_to(
     app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     options: &mut RuntimeSpawnConfig,
 ) -> Result<(), AppError> {
+    options.prompt_suggestions = prompt_suggestions_enabled()?;
     attach_enabled_mcps(
         app_state,
         feature_id,

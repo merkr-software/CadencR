@@ -24,6 +24,7 @@ pub(super) fn spawn_fingerprint(provider_id: &str, config: &RuntimeSpawnConfig) 
         allow_bypass_permissions,
         mcp_servers,
         permission_handler,
+        prompt_suggestions,
         env,
         profile,
         env_unset,
@@ -44,7 +45,7 @@ pub(super) fn spawn_fingerprint(provider_id: &str, config: &RuntimeSpawnConfig) 
          purpose={purpose:?}\nresume={resume_session_id:?}\nbypass={allow_bypass_permissions}\n\
          mcp={mcp_servers:?}\npermissions={}\nenv={env:?}\nprofile={profile:?}\n\
          env_unset={env_unset:?}\noverrides={overrides:?}\nrevision={profile_revision:?}\n\
-         state={profile_state_identity:?}",
+         state={profile_state_identity:?}\nsuggestions={prompt_suggestions}",
         permission_handler.is_some(),
     )
 }
@@ -90,12 +91,13 @@ mod tests {
     fn any_spawn_input_change_is_a_mismatch() {
         let base = spawn_fingerprint("claude_code", &config());
         assert_ne!(spawn_fingerprint("codex", &config()), base);
-        let changes: [fn(&mut RuntimeSpawnConfig); 6] = [
+        let changes: [fn(&mut RuntimeSpawnConfig); 7] = [
             |c| c.cwd = "/repo/worktree".into(),
             |c| c.model = Some("haiku".to_string()),
             |c| c.thinking_effort = Some("high".to_string()),
             |c| c.permission_mode = Some(RuntimePermissionMode::Plan),
             |c| c.profile = Some("work".to_string()),
+            |c| c.prompt_suggestions = true,
             |c| {
                 c.env
                     .get_or_insert_with(HashMap::new)

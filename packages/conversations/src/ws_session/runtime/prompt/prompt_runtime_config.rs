@@ -7,6 +7,7 @@ use super::super::control_policy::arm_bypass_for_respawn;
 use super::super::detached_runtime::{resume_session_id, DetachedRuntime};
 use super::super::helpers::SESSION_STATE_UNREADABLE;
 use super::super::{QueryState, SdkHandle, WsSender};
+use super::prompt_suggestions::suggestion_choice_changed;
 use super::respawn_deferral::{notify_change_deferred, respawn_deferral, RespawnDeferral};
 
 pub(in crate::ws_session) struct DispatchChanges {
@@ -16,6 +17,7 @@ pub(in crate::ws_session) struct DispatchChanges {
     pub(in crate::ws_session) effort_changed: bool,
     pub(in crate::ws_session) profile_changed: bool,
     pub(in crate::ws_session) overrides_changed: bool,
+    pub(in crate::ws_session) suggestions_changed: bool,
     pub(in crate::ws_session) needs_respawn: bool,
     /// A respawn was due but the live runtime still owes the agent work (a
     /// running turn, a background task or a scheduled wake-up), so it was
@@ -33,13 +35,17 @@ pub(in crate::ws_session) async fn apply_respawn_if_needed(
     db_session_id: i64,
 ) -> (DispatchChanges, Option<DetachedRuntime>) {
     let mut changes = dispatch_changes(handle);
-    if !changes.needs_respawn {
-        return (changes, None);
-    }
     let QueryState::Active { query, .. } = &handle.state else {
         return (changes, None);
     };
     let query = query.clone();
+    if suggestion_choice_changed(&query).await {
+        changes.suggestions_changed = true;
+        changes.needs_respawn = true;
+    }
+    if !changes.needs_respawn {
+        return (changes, None);
+    }
     if let Some(deferral) = respawn_deferral(app_state, db_session_id, &query) {
         info!(
             db_session_id,
@@ -79,7 +85,8 @@ fn deferred_changes(changes: &DispatchChanges) -> Vec<&'static str> {
     [
         // Mode changes apply live, except enabling Claude bypass (see
         // `session_control::mode`) and what a runtime keeps of its spawn mode
-        // (`applies_permission_mode_in_place`).
+        // (`applies_permission_mode_in_place`). The suggestions switch is an
+        // app setting, not something this prompt asked for: it waits silently.
         (changes.mode_changed, "permission mode"),
         (changes.effort_changed, "reasoning effort"),
         (changes.profile_changed, "profile"),
@@ -109,11 +116,15 @@ pub(in crate::ws_session) fn dispatch_changes(handle: &SdkHandle) -> DispatchCha
 }
 
 /// Whether the live runtime still holds permissions of an older permission or
-/// access mode. Every prompt, whoever sends it, must then try to respawn it;
-/// work the runtime still owes ([`RespawnDeferral`]) can only put that off.
-pub(in crate::ws_session) fn permissions_outdated(handle: &SdkHandle) -> bool {
+/// access mode, or the other choice of suggested messages, paid for each turn.
+/// Every prompt, whoever sends it, must then try to respawn it; work the
+/// runtime still owes ([`RespawnDeferral`]) can only put that off.
+pub(in crate::ws_session) async fn runtime_outdated(handle: &SdkHandle) -> bool {
+    let QueryState::Active { query, .. } = &handle.state else {
+        return false;
+    };
     let changes = dispatch_changes(handle);
-    changes.needs_respawn && (changes.mode_changed || changes.access_changed)
+    changes.mode_changed || changes.access_changed || suggestion_choice_changed(query).await
 }
 
 fn dispatch_changes_for_active(handle: &SdkHandle, is_active: bool) -> DispatchChanges {
@@ -130,6 +141,8 @@ fn dispatch_changes_for_active(handle: &SdkHandle, is_active: bool) -> DispatchC
         effort_changed,
         profile_changed,
         overrides_changed,
+        // Read from the live runtime, only when a prompt may respawn it.
+        suggestions_changed: false,
         respawn_deferred: None,
         needs_respawn: is_active
             && (model_changed
@@ -213,6 +226,7 @@ pub(in crate::ws_session) fn log_dispatch_decision(
         access_changed = changes.access_changed,
         effort_changed = changes.effort_changed,
         profile_changed = changes.profile_changed,
+        suggestions_changed = changes.suggestions_changed,
         needs_respawn = changes.needs_respawn,
         respawn_deferred = ?changes.respawn_deferred,
         state = match &handle.state {
@@ -382,6 +396,39 @@ mod tests {
                 .expect("the replaced runtime is handed back to close")
                 .close_in(&app_state)
                 .await;
+        }
+
+        /// The CLI only takes the switch at launch: the next prompt restarts
+        /// an idle agent with the user's new choice, and once is enough.
+        #[tokio::test]
+        async fn a_changed_suggestions_switch_respawns_an_idle_runtime() {
+            let app_state = make_test_app_state().await;
+            let (mut handle, _registration) = effort_changed_handle(9206, 0);
+            handle.desired_thinking_effort = None;
+
+            let (changes, retired) = apply_respawn_if_needed(&mut handle, &app_state, 9206).await;
+            assert!(!changes.needs_respawn && retired.is_none());
+            assert!(!runtime_outdated(&handle).await);
+
+            cadencr_projects::workspace::repository::set_setting(
+                &app_state.write_pool,
+                "prompt_suggestions_enabled",
+                "true",
+            )
+            .await
+            .unwrap();
+            // What a queued, scheduled or agent's message goes by.
+            assert!(runtime_outdated(&handle).await);
+            app_state.session_status_tx.broadcast_running(9206, 1);
+            let (changes, retired) = apply_respawn_if_needed(&mut handle, &app_state, 9206).await;
+            assert_eq!(changes.respawn_deferred, Some(RespawnDeferral::LiveTurn));
+            assert!(deferred_changes(&changes).is_empty() && retired.is_none());
+
+            app_state.session_status_tx.forget_session(9206, 1);
+            let (changes, retired) = apply_respawn_if_needed(&mut handle, &app_state, 9206).await;
+            assert!(changes.suggestions_changed && changes.needs_respawn);
+            assert!(matches!(handle.state, QueryState::Pending(_)));
+            retired.expect("respawned").close_in(&app_state).await;
         }
 
         #[tokio::test]

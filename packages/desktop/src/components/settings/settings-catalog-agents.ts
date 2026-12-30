@@ -39,6 +39,19 @@ function agentsPage(t: SettingsTranslator): SettingsPageMeta {
           "auto-naming, title, naming model, naming prompt",
         ),
       },
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.agents.entries.suggested-message.label",
+          "Suggested next message",
+        ),
+        anchor: A.promptSuggestions,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.agents.entries.suggested-message.keywords",
+          "prompt suggestion, follow-up, autocomplete, tab, claude",
+        ),
+      },
     ],
   };
 }

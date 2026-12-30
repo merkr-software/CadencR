@@ -61,6 +61,7 @@ mod permissions;
 mod profile_runtime;
 mod prompt_attachments;
 mod prompt_receipts;
+mod prompt_suggestion;
 mod quota;
 mod raw_tool_names;
 mod responses;

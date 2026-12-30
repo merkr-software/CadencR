@@ -167,6 +167,12 @@ pub enum RuntimeEventKind {
     QuotaUpdated(Arc<super::quota::QuotaSnapshot>),
     /// The conversation's goal changed; `None` once it has none.
     GoalUpdated(Option<Arc<super::goal::RuntimeGoal>>),
+    /// The provider suggests what the user may want to send next. It comes
+    /// after the turn's `Result`, belongs to that turn only, and is never part
+    /// of the transcript.
+    PromptSuggested {
+        text: String,
+    },
     /// The current runtime MCP status list is available to publish to viewers.
     McpServersChanged,
     /// Runtime accepted a user prompt for delivery to the provider. The

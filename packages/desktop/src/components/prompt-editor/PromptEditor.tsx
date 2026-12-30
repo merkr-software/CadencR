@@ -41,6 +41,7 @@ import { PROMPT_LINE_REPLACEMENT, PromptLineNode } from "./nodes/PromptLineNode"
 import { PromptChangePlugin } from "./plugins/PromptChangePlugin";
 import { PromptFormatPlugin } from "./plugins/PromptFormatPlugin";
 import { PromptLineBreakPlugin } from "./plugins/PromptLineBreakPlugin";
+import { PromptSuggestionPlugin } from "./plugins/PromptSuggestionPlugin";
 import { PromptReferencesPlugin } from "./plugins/PromptReferencesPlugin";
 import { $writeEditorText, getEditorText, insertEditorText, setEditorText } from "./editor-utils";
 import { promptEditorSyntax, type PromptEditorSyntax } from "./prompt-command-syntax";
@@ -96,6 +97,10 @@ interface PromptEditorProps {
   onPasteImages?: (files: File[]) => void;
   /** Called instead of inserting a very long text paste (see `LongPastePlugin`). */
   onPasteLongText?: (text: string) => void;
+  /** Set while the placeholder is a suggested message: Tab then accepts it. */
+  onAcceptSuggestion?: () => void;
+  /** Id of what describes the prompt to a screen reader. */
+  describedBy?: string;
 }
 
 function EditorRefPlugin({
@@ -254,6 +259,8 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
       disabled,
       onPasteImages,
       onPasteLongText,
+      onAcceptSuggestion,
+      describedBy,
     },
     ref,
   ) {
@@ -280,6 +287,7 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
               // Shell commands are not prose. Suppress spellcheck in shell mode.
               spellCheck={!shellCommandState.active}
               aria-disabled={disabled}
+              aria-describedby={describedBy}
               aria-label={t(
                 "conversation.composer.promptEditor.messageToTheAgent",
                 "Message to the agent",
@@ -321,6 +329,7 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
             <LongPastePlugin onPasteLongText={onPasteLongText} />
           </>
         )}
+        <PromptSuggestionPlugin onAccept={onAcceptSuggestion} />
         <KeyboardShortcutsPlugin
           onEnterSend={onEnterSend}
           onModEnterSend={onModEnterSend}

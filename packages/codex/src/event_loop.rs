@@ -16,6 +16,7 @@ use super::events::{notification_events, rerouted_model};
 use super::goal::{turn_chain::TurnChain, GoalTracker};
 use super::permissions::PendingCodexRequest;
 use super::prompt_receipts::PendingPromptReceipts;
+use super::prompt_suggestion::PromptSuggestions;
 use crate::host::McpApproval;
 use cadencr_agent_api::adapter::{stall_check_interval, KnownSubagent, RuntimeError, RuntimeEvent};
 
@@ -23,6 +24,7 @@ mod background_terminals;
 mod command_output;
 mod liveness;
 mod server_requests;
+mod suggestion;
 
 use command_output::enrich_command_output;
 use liveness::TurnStall;
@@ -46,6 +48,7 @@ pub(super) fn spawn_event_loop(
     mcp_trust: McpApproval,
     /// Values masked in the app-server's stderr when its death is reported.
     stderr_secrets: Vec<String>,
+    suggestions: Arc<PromptSuggestions>,
 ) {
     let event_loop = EventLoop {
         client,
@@ -61,6 +64,7 @@ pub(super) fn spawn_event_loop(
         mcp_trust,
         automatic_mcp,
         stderr_secrets,
+        suggestions,
     };
     tokio::spawn(async move { event_loop.run(source_rx, known_subagents).await });
 }
@@ -79,6 +83,7 @@ struct EventLoop {
     automatic_mcp: Arc<Mutex<super::trusted_mcp::McpApprovalTurn>>,
     mcp_trust: McpApproval,
     stderr_secrets: Vec<String>,
+    suggestions: Arc<PromptSuggestions>,
 }
 
 struct NotificationState {
@@ -135,7 +140,8 @@ impl EventLoop {
             }
             let keep_going = match received {
                 Some(AppServerEvent::Notification { method, params }) => {
-                    self.notification(method, params, &mut state).await
+                    self.notification_then_suggestion(method, params, &mut state)
+                        .await
                 }
                 Some(AppServerEvent::ServerRequest { id, method, params }) => {
                     self.server_request(id, &method, params).await

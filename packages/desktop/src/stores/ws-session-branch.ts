@@ -195,6 +195,8 @@ export function applyRewind(
   messageId: number,
 ): void {
   truncateBlocksAtMessage(get, set, sessionId, messageId);
+  // It answered a turn that is gone, even where the cut was never loaded.
+  set(updateSession(get(), sessionId, { promptSuggestion: null }));
   void reloadTodos(get, set, sessionId);
 }
 

@@ -50,6 +50,7 @@ impl ClaudeCodeAdapter {
             .as_deref()
             .filter(|_| !options.no_session_persistence)
             .map(|config_dir| (self.host.transcripts_dir)(config_dir, &cwd));
+        let prompt_suggestions = options.prompt_suggestions;
         let query = match first_prompt {
             Some(content) => claude_agent_sdk_rs::query(content, options).await,
             None => claude_agent_sdk_rs::query_idle(options).await,
@@ -72,6 +73,7 @@ impl ClaudeCodeAdapter {
             stop_escalation: None,
             tool_barrier,
             transcripts,
+            prompt_suggestions,
         }))
     }
 }
@@ -137,6 +139,7 @@ fn spawn_options(
         with_todo_tools(env, inherited)
     };
     let env = with_stall_timeout(env, inherited);
+    let prompt_suggestions = config.prompt_suggestions && !naming;
     // A naming run has no tool to approve, so plan mode would only add its
     // instructions (and turn the bare `haiku` alias into a Sonnet plan).
     let permission_mode = if naming {
@@ -178,6 +181,8 @@ fn spawn_options(
         .maybe_disallowed_tools(excluded_tools(EXCLUDED_BUILT_IN_TOOLS, naming))
         .strict_mcp_config(naming)
         .no_session_persistence(naming)
+        .prompt_suggestions(prompt_suggestions)
+        .maybe_settings(prompt_suggestions.then(suggestion_settings))
         .own_process_group(true)
         .maybe_child_session(child_session)
         .maybe_pre_tool_use(tool_barrier.as_ref().map(|barrier| {
@@ -191,6 +196,14 @@ fn spawn_options(
         automatic_mcp,
         tool_barrier,
     }
+}
+
+/// CadencR's switch works whatever the user chose for the terminal, but an
+/// organisation that forbids suggestions keeps the last word: its managed
+/// settings outrank these. `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` is read
+/// before any setting, so it would not leave it to them.
+fn suggestion_settings() -> Value {
+    serde_json::json!({ "promptSuggestionEnabled": true })
 }
 
 /// The `--disallowedTools` list of a spawn: none for a naming run, which
@@ -415,6 +428,37 @@ mod tests {
             assert!(!env.contains_key(key), "{key}");
         }
         assert!(env.contains_key(TODO_TOOLS) || super::inherited(TODO_TOOLS));
+    }
+
+    /// Suggestions cost a model call per turn: only a session the user wants
+    /// them in asks for them, never a naming run.
+    #[test]
+    fn only_a_session_that_wants_suggestions_asks_for_them() {
+        let cli_models = CliModelResolver::default();
+        let spawn = |prompt_suggestions, purpose| {
+            let config = RuntimeSpawnConfig {
+                prompt_suggestions,
+                purpose,
+                ..RuntimeSpawnConfig::default()
+            };
+            let options = spawn_options(&HOST, config, &cli_models).options;
+            // It would override an organisation that forbids suggestions.
+            let env = options.env.clone().unwrap_or_default();
+            assert!(!env.contains_key("CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION"));
+            let args = options.to_cli_args();
+            // The flag would stop a CLI that predates it.
+            assert!(!args.iter().any(|arg| arg == "--prompt-suggestions"));
+            let settings = args
+                .windows(2)
+                .find(|pair| pair[0] == "--settings")
+                .map(|pair| pair[1].clone());
+            (options.prompt_suggestions, settings)
+        };
+
+        assert_eq!(spawn(false, None), (false, None));
+        assert_eq!(spawn(true, Some(RuntimePurpose::AutoName)), (false, None));
+        let settings = r#"{"promptSuggestionEnabled":true}"#.to_string();
+        assert_eq!(spawn(true, None), (true, Some(settings)));
     }
 
     /// Filling `EXCLUDED_BUILT_IN_TOOLS` removes those tools from sessions;

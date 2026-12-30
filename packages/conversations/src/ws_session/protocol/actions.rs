@@ -79,6 +79,7 @@ session_events! {
     PersistenceStatus(SessionPersistenceStatusPayload) => "persistence_status",
     SubagentUpdated(cadencr_agents::subagents::SubagentRun) => "subagent_updated",
     PromptSteering(SessionPromptSteeringPayload) => "prompt_steering",
+    PromptSuggestion(SessionPromptSuggestionPayload) => "prompt_suggestion",
 }
 
 impl From<WsSessionAction> for String {

@@ -280,11 +280,12 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // turns are on screen. Stored as "true" / "false"; unset means enabled.
     // See packages/desktop/src/lib/agent-message-navigator.ts.
     "agent_message_navigator_range_enabled",
-    // Agent tab "Sticky prompt": while a reply is read, a one-line reminder at
-    // the top of the transcript recalls the prompt it answers. Stored as
-    // "true" / "false"; unset means enabled. See
-    // packages/desktop/src/lib/agent-message-navigator.ts.
+    // Agent tab "Sticky prompt": while a reply is read, a one-line reminder at the
+    // top of the transcript recalls the prompt it answers. "true" / "false"; unset
+    // means enabled. See packages/desktop/src/lib/agent-message-navigator.ts.
     "agent_sticky_prompt_enabled",
+    // The agent's suggested next message: a model call each, so unset means disabled.
+    "prompt_suggestions_enabled",
     // How the composer's context meter reads, cycled by clicking it. One of
     // the CONTEXT_METER_DISPLAYS values in
     // packages/desktop/src/lib/context-meter-display.ts; unset means

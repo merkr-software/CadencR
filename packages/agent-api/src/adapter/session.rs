@@ -210,6 +210,13 @@ pub trait AgentRuntimeSession: Send + Sync {
     fn applies_thinking_effort_in_place(&self) -> bool {
         false
     }
+    /// Whether this runtime was started to suggest next messages
+    /// ([`super::RuntimeSpawnConfig::prompt_suggestions`]); the host respawns
+    /// it when the user's choice changed since. `None`: it never suggests any,
+    /// whatever the choice.
+    fn prompt_suggestions(&self) -> Option<bool> {
+        None
+    }
     async fn set_thinking_effort(&self, _effort: Option<String>) -> Result<(), RuntimeError> {
         Ok(())
     }

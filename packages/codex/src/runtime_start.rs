@@ -8,6 +8,7 @@ use codex_app_server_sdk_rs::{CodexAppServerClient, CodexModel};
 use serde_json::Value;
 
 use super::mcp::{mcp_server_names, McpHostPolicy};
+use super::prompt_suggestion::PromptSuggestions;
 use super::runtime_error::map_sdk_error;
 use super::session::{self, CodexSession, PendingThread, ThreadOpen};
 use super::spawn_options::app_server_spawn_options;
@@ -137,6 +138,7 @@ fn assemble(
     let mcp_trust = trusted_mcp::mcp_trust(host.mcp_approval, &config, &effective_config);
     let thread = thread_to_open(host, &config, &effective_config, &mcp_trust);
     let stderr_secrets = app_server_failure::secrets(config.env.as_ref());
+    let suggestions = PromptSuggestions::for_session(&config, &effective_config);
     CodexSession::new(
         client,
         thread,
@@ -156,6 +158,7 @@ fn assemble(
             context_window: None,
             mcp_trust,
             stderr_secrets,
+            suggestions,
         },
     )
 }

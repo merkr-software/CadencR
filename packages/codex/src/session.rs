@@ -31,6 +31,7 @@ use super::goal::GoalTracker;
 use super::mcp_status::parse_mcp_server_statuses;
 use super::permissions::PendingCodexRequest;
 use super::prompt_receipts::PendingPromptReceipts;
+use super::prompt_suggestion::PromptSuggestions;
 use super::responses::response_value;
 use super::session_permissions::{
     is_plan_approval_request_id, permission_kind_for_request_id, take_pending, unanswered_close,
@@ -95,6 +96,7 @@ pub(super) struct CodexSession {
     host: &'static crate::CodexHost,
     mcp_trust: McpApproval,
     stderr_secrets: Vec<String>,
+    suggestions: Arc<PromptSuggestions>,
 }
 
 impl CodexSession {
@@ -144,6 +146,7 @@ impl CodexSession {
             host: options.host,
             mcp_trust: options.mcp_trust,
             stderr_secrets: options.stderr_secrets,
+            suggestions: Arc::new(options.suggestions),
         }
     }
 
@@ -170,6 +173,10 @@ impl CodexSession {
 impl AgentRuntimeSession for CodexSession {
     async fn delivered_turn_config(&self) -> Option<RuntimeEffectiveConfig> {
         Some(self.delivered_controls.read().await.clone())
+    }
+
+    fn prompt_suggestions(&self) -> Option<bool> {
+        self.suggestions.wanted()
     }
 
     fn context_window(&self) -> Option<u64> {
@@ -209,6 +216,7 @@ impl AgentRuntimeSession for CodexSession {
             .automatic_mcp(self.automatic_mcp.clone())
             .mcp_trust(Arc::clone(&self.mcp_trust))
             .stderr_secrets(self.stderr_secrets.clone())
+            .suggestions(Arc::clone(&self.suggestions))
             .call();
         spawn_local_forwarder(local_rx, tx);
         rx
@@ -282,6 +290,7 @@ impl AgentRuntimeSession for CodexSession {
 
     async fn run_user_shell_command(&self, command: &str) -> Result<(), RuntimeError> {
         self.open_thread().await?;
+        self.suggestions.withdraw(&self.client).await;
         let result = self
             .client
             .thread_shell_command(self.thread_id(), command)

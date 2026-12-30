@@ -1,6 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { ModelSelector } from "@/components/ModelSelector";
 import { AutoNamePromptSetting } from "./AutoNamePromptSetting";
+import { PromptSuggestionsSetting } from "./PromptSuggestionsSetting";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsPageSection } from "./SettingsPageSection";
 import { SettingsSubsection } from "./SettingsSubsection";
@@ -29,6 +30,16 @@ export function AgentsPage(): React.JSX.Element {
           <ModelSelector level="global" agentTypes={AUTO_NAME_ONLY} />
         </SettingsSubsection>
         <AutoNamePromptSetting />
+      </SettingsGroup>
+      <SettingsGroup
+        id={SETTINGS_ANCHORS.promptSuggestions}
+        title={t("settings.agents.suggestions.title", "Suggested next message")}
+        description={t(
+          "settings.agents.suggestions.groupDescription",
+          "Offered in the empty composer when the agent is done. Accept it with Tab, or its button on a phone, then edit or send it. Claude and Codex.",
+        )}
+      >
+        <PromptSuggestionsSetting />
       </SettingsGroup>
     </SettingsPageSection>
   );

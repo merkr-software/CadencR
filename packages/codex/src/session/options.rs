@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use crate::host::McpApproval;
+use crate::prompt_suggestion::PromptSuggestions;
 use cadencr_agent_api::adapter::{RuntimeAccessMode, RuntimePermissionMode};
 
 pub(crate) struct CodexSessionOptions {
@@ -20,4 +21,5 @@ pub(crate) struct CodexSessionOptions {
     pub(crate) mcp_trust: McpApproval,
     /// Values masked in the app-server's stderr when its death is reported.
     pub(crate) stderr_secrets: Vec<String>,
+    pub(crate) suggestions: PromptSuggestions,
 }

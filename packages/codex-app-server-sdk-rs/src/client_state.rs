@@ -2,11 +2,13 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
+use serde_json::Value;
 use tokio::process::ChildStdin;
 use tokio::sync::{oneshot, Mutex};
 use tokio::task::JoinHandle;
 
 use crate::client_io::{PendingMap, StderrTail};
+use crate::error::SdkError;
 use crate::event_queue::EventHub;
 use crate::types::{AppServerClientInfo, AppServerExit};
 
@@ -29,6 +31,25 @@ pub(crate) struct Inner {
 pub(crate) struct PendingRequestGuard {
     pub(crate) pending: Arc<StdMutex<PendingMap>>,
     pub(crate) id: u64,
+}
+
+/// A request on its way; dropped, its answer is no longer waited for.
+pub(crate) struct SentRequest {
+    pub(crate) pending: PendingRequestGuard,
+    pub(crate) answer: oneshot::Receiver<Result<Value, SdkError>>,
+}
+
+impl SentRequest {
+    pub(crate) fn id(&self) -> u64 {
+        self.pending.id
+    }
+
+    pub(crate) async fn answer(self, timeout: Duration) -> Result<Value, SdkError> {
+        tokio::time::timeout(timeout, self.answer)
+            .await
+            .map_err(|_| SdkError::Timeout("request"))?
+            .map_err(|_| SdkError::ResponseClosed)?
+    }
 }
 
 impl Drop for PendingRequestGuard {
