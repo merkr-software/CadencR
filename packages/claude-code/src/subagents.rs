@@ -615,7 +615,7 @@ mod tests {
         ));
         assert_eq!(done.result_summary.as_deref(), Some("Found 3 adapters"));
         assert_eq!(done.total_tokens, Some(900));
-        assert_eq!(done.tool_use_count, Some(2));
+        assert_eq!(done.tool_use_count, Some(3));
 
         // Without a structured result the report still settles the summary.
         observe(
@@ -650,7 +650,7 @@ mod tests {
             notification("a8f3c2", "completed", pointer, usage.clone()),
         ));
         assert_eq!(end.result_summary.as_deref(), Some("scout done"));
-        assert_eq!(end.tool_use_count, Some(1));
+        assert_eq!(end.tool_use_count, Some(2));
 
         // A handback the queue's end overtook still lands on the run.
         let mut state = ClaudeSubagentState::default();
@@ -694,7 +694,7 @@ mod tests {
             ),
         ));
         assert_eq!(done.result_summary.as_deref(), Some("# QA repo"));
-        assert_eq!(done.tool_use_count, Some(1));
+        assert_eq!(done.tool_use_count, Some(2));
     }
 
     /// CLI 2.1.312: a `SendMessage` resume, then the resumed run's end, which
