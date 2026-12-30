@@ -56,6 +56,7 @@ const ROUTES: &[(Method, &str, F)] = &[
     (Method::POST, "/api/git/stashes/drop", F::GitStash),
     (Method::POST, "/api/git/update-branch", F::GitUpdateBranch),
     (Method::PATCH, "/api/features/{id}/target-branch", F::GitTargetBranch),
+    (Method::POST, "/api/git/pr/create", F::GitPrCreate),
     (Method::POST, "/api/git/pr/merge", F::GitPrMerge),
     (Method::PUT, "/api/git/forge/token", F::GitForgeToken),
     (Method::POST, "/api/features/{feature_id}/diff-comments", F::DiffComment),

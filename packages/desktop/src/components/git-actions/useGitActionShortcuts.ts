@@ -8,7 +8,7 @@ interface GitActionShortcutOptions {
   activities: GitActivities;
   openCommit: () => void;
   openPush: () => void;
-  openCompare: () => Promise<void>;
+  openPullRequest: () => void;
   openPopover: () => void;
 }
 
@@ -29,7 +29,7 @@ export function useGitActionShortcuts(options: GitActionShortcutOptions): void {
   useShortcut("git-pr", (event) => {
     if (options.state.disabled.pr !== null) return;
     event.preventDefault();
-    void options.openCompare();
+    options.openPullRequest();
   });
   useGlobalShortcutById("git-actions", (event) => {
     event.preventDefault();

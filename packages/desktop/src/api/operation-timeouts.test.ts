@@ -4,6 +4,7 @@ import {
   agentExtensionOperationTimeout,
   archiveOperationTimeout,
   autoNameOperationTimeout,
+  pullRequestOperationTimeout,
   isNoTimeoutPath,
   meshOperationTimeout,
   neovimOperationTimeout,
@@ -35,6 +36,33 @@ describe("auto-rename request timeout", () => {
     { method: "POST", url: "/api/features/42/auto-name-history" },
   ])("keeps $method $url on its normal timeout", (config) => {
     expect(autoNameOperationTimeout(config)).toBeUndefined();
+  });
+});
+
+describe("pull request timeouts", () => {
+  it.each([
+    ["/api/features/42/pull-request-text", 210000],
+    ["/api/git/pr/create", 120000],
+  ])("keeps %s alive for the backend's own budget", async (url, expected) => {
+    const timeout = await customInstance<number>({
+      method: "POST",
+      url,
+      adapter: async (config) => ({
+        data: config.timeout,
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      }),
+    });
+    expect(timeout).toBe(expected);
+  });
+
+  it.each([
+    { method: "GET", url: "/api/git/pr/creation" },
+    { method: "POST", url: "/api/git/pr/creations" },
+  ])("keeps $method $url on its normal timeout", (config) => {
+    expect(pullRequestOperationTimeout(config)).toBeUndefined();
   });
 });
 

@@ -240,7 +240,7 @@ fn truncated_detail(body: &str) -> String {
 }
 
 fn request_failure_message(status: StatusCode, body: &str) -> String {
-    let detail = truncated_detail(body);
+    let detail = mutation::forge_message(body).unwrap_or_else(|| truncated_detail(body));
     if detail.trim().is_empty() {
         format!("Forge request failed with HTTP {status}")
     } else {

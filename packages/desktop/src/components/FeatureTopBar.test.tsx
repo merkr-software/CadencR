@@ -111,7 +111,6 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   getGetGitStatusQueryKey: (params: { feature_id: number }) => ["/api/git/status", params],
   useListBranches: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
   useUpdateTargetBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),
-  getCompareUrl: vi.fn(),
 }));
 
 // The collapsed chrome gains a season button during an event: keep the date out of these tests.

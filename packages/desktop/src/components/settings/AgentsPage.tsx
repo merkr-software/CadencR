@@ -20,13 +20,15 @@ export function AgentsPage(): React.JSX.Element {
     <SettingsPageSection pageId="agents">
       <SettingsGroup
         id={SETTINGS_ANCHORS.autoNaming}
-        title={t("settings.agents.naming.title", "Conversation names")}
+        title={t("settings.agents.naming.namesAndRequests", "Conversation names and pull requests")}
         description={t(
-          "settings.agents.naming.description",
-          "The model and prompt that title each new conversation.",
+          "settings.agents.naming.namesAndRequestsDescription",
+          "One model titles each new conversation and writes the title and description of your pull requests (PR) and merge requests (MR).",
         )}
       >
-        <SettingsSubsection title={t("settings.agents.naming.model", "Naming model")}>
+        <SettingsSubsection
+          title={t("settings.agents.naming.writingModel", "Naming and PR / MR writing model")}
+        >
           <ModelSelector level="global" agentTypes={AUTO_NAME_ONLY} />
         </SettingsSubsection>
         <AutoNamePromptSetting />

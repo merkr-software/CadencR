@@ -1805,17 +1805,6 @@ export interface CommitUrlResponse {
   url: string;
 }
 
-/**
- * Response for `GET /api/git/compare-url`. `available = false` lets the
- * frontend disable the action without inspecting the host. `label` is always
- * present so the UI has copy to render.
- */
-export interface CompareUrlResponse {
-  available: boolean;
-  label: string;
-  url: string;
-}
-
 export interface ContentMatch {
   context_after: string[];
   context_before: string[];
@@ -3969,8 +3958,8 @@ export interface ThreadBranch {
  *   configured target verbatim. Its divergence fields are computed against
  *   that resolved source without changing the configured comparison target.
  * - `host` / `compare_url` / `action_label` are populated only when a remote
- *   exists. The frontend disables the open-PR button when `compare_url` is
- *   `None`.
+ *   exists. `compare_url` is `None` on a host whose pages are unknown: the
+ *   frontend then keeps proposing the branch out of the main button.
  * - `thread_branches` lists the conversation's branches; the current one
  *   (first, `is_current`) can differ from `current_branch` when a
  *   worktree-free conversation's branch is no longer checked out.
@@ -4010,6 +3999,11 @@ export interface GitStatusSnapshot {
   current_branch: string;
   feature_id: number;
   has_remote: boolean;
+  /**
+   * The commit checked out; absent before the first one.
+   * @nullable
+   */
+  head_sha?: string | null;
   host?: GitStatusSnapshotHost;
   operation?: GitStatusSnapshotOperation;
   shared_with?: SharedFeatureRef[];
@@ -7441,6 +7435,127 @@ export interface PrCommentsResponse {
   threads: CommentThread[];
 }
 
+export interface PrCreateRequest {
+  body: string;
+  draft?: boolean;
+  feature_id: number;
+  head_branch: string;
+  head_sha: string;
+  target_branch: string;
+  title: string;
+}
+
+export interface PrCreateResponse {
+  /** The branch had an open proposal: `pr` is that one, unchanged. */
+  already_existed: boolean;
+  /** A draft was asked for and the forge opened a regular proposal. */
+  draft_ignored: boolean;
+  pr: PrSummary;
+}
+
+export type PrCreationForgeExistingPr = null | PrSummary;
+
+/**
+ * What only the forge knows, read apart from [`PrCreationPlan`] so the form
+ * opens without waiting for the network.
+ */
+export interface PrCreationForge {
+  /**
+   * That repository is another one than the conversation's: the branch
+   * lives in a fork.
+   */
+  cross_repository: boolean;
+  /**
+   * Why the forge could not be asked.
+   * @nullable
+   */
+  error?: string | null;
+  existing_pr?: PrCreationForgeExistingPr;
+  feature_id: number;
+  /**
+   * The repository this one is a fork of, when proposals stay in the fork.
+   * @nullable
+   */
+  fork_parent?: string | null;
+  /**
+   * Repository the proposal opens in, when the forge answered.
+   * @nullable
+   */
+  repository?: string | null;
+  /** No API access until the user connects this forge in Settings. */
+  setup_required: boolean;
+}
+
+/**
+ * Where the branch stands on the remote. A proposal shows what the remote
+ * has, so anything missing there has to be pushed first.
+ */
+export type PrPushState = (typeof PrPushState)[keyof typeof PrPushState];
+
+export const PrPushState = {
+  not_pushed: "not_pushed",
+  ahead: "ahead",
+  diverged: "diverged",
+  pushed: "pushed",
+} as const;
+
+/**
+ * Everything the creation form can say without asking the forge.
+ */
+export interface PrCreationPlan {
+  /**
+   * Commits of the branch its target does not have.
+   * @minimum 0
+   */
+  commit_count: number;
+  /**
+   * The forge's own page for the same thing, when it has one.
+   * @nullable
+   */
+  compare_url?: string | null;
+  feature_id: number;
+  head_branch: string;
+  /**
+   * The commit the form was filled from. Sent back with the request, so a
+   * branch that moved in between is never proposed unseen.
+   */
+  head_sha: string;
+  /** `Pull request` or `Merge request`. */
+  pr_label: string;
+  push_state: PrPushState;
+  suggested_body: string;
+  /**
+   * Title and description written from the commit messages, and from the
+   * repository's template when it has one.
+   */
+  suggested_title: string;
+  /** Bare name, as the forge knows it. */
+  target_branch: string;
+  /** Branches of the remote a proposal can target, by name. */
+  target_branches: string[];
+  /**
+   * Path of the repository's description template.
+   * @nullable
+   */
+  template_path?: string | null;
+  /**
+   * Commits the remote does not have yet.
+   * @minimum 0
+   */
+  unpushed_count: number;
+}
+
+/**
+ * What the branch gained since its proposal was merged.
+ */
+export interface PrFollowUp {
+  /**
+   * Commits a new proposal would show. Zero when that is unknown.
+   * @minimum 0
+   */
+  commit_count: number;
+}
+
 export interface PrMergeCancelResponse {
   cancelled: boolean;
 }
@@ -8159,6 +8274,16 @@ export interface PullFinding {
   start_line?: number | null;
   status: PullFindingStatus;
   title: string;
+}
+
+export interface PullRequestText {
+  body: string;
+  title: string;
+}
+
+export interface PullRequestTextRequest {
+  /** The branch the changes are compared with. */
+  target_branch: string;
 }
 
 /**
@@ -11617,10 +11742,6 @@ export type GetCommitUrlParams = {
   sha: string;
 };
 
-export type GetCompareUrlParams = {
-  feature_id: number;
-};
-
 export type GetDiffParams = {
   feature_id: number;
   mode: string;
@@ -11674,6 +11795,26 @@ export type GetPrCommentsParams = {
    * @nullable
    */
   pr_number?: number | null;
+};
+
+export type GetPrCreationParams = {
+  feature_id: number;
+  /**
+   * The branch to propose the changes to; the conversation's own target
+   * when absent.
+   * @nullable
+   */
+  target_branch?: string | null;
+};
+
+export type GetPrFollowUpParams = {
+  feature_id: number;
+  /** Last commit of the branch's merged proposal, as the forge gave it. */
+  proposed_sha: string;
+};
+
+export type GetPrCreationForgeParams = {
+  feature_id: number;
 };
 
 export type LookupFeatureRepoPrParams = {
@@ -23876,6 +24017,83 @@ export const useSetFeatureProviderSetting = <TError = ErrorType<unknown>, TConte
   return useMutation(getSetFeatureProviderSettingMutationOptions(options), queryClient);
 };
 
+export const draftPullRequestText = (
+  id: number,
+  pullRequestTextRequest: PullRequestTextRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PullRequestText>({
+    url: `/api/features/${id}/pull-request-text`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: pullRequestTextRequest,
+    signal,
+  });
+};
+
+export const getDraftPullRequestTextMutationKey = () => ["draftPullRequestText"] as const;
+
+export const getDraftPullRequestTextMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof draftPullRequestText>>,
+    TError,
+    DraftPullRequestTextMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof draftPullRequestText>>,
+  TError,
+  DraftPullRequestTextMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDraftPullRequestTextMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof draftPullRequestText>>,
+    DraftPullRequestTextMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return draftPullRequestText(id, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DraftPullRequestTextMutationResult = NonNullable<
+  Awaited<ReturnType<typeof draftPullRequestText>>
+>;
+export type DraftPullRequestTextMutationBody = PullRequestTextRequest;
+export type DraftPullRequestTextMutationError = ErrorType<unknown>;
+export type DraftPullRequestTextMutationVariables = { id: number; data: PullRequestTextRequest };
+
+export const useDraftPullRequestText = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof draftPullRequestText>>,
+      TError,
+      DraftPullRequestTextMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof draftPullRequestText>>,
+  TError,
+  DraftPullRequestTextMutationVariables,
+  TContext
+> => {
+  return useMutation(getDraftPullRequestTextMutationOptions(options), queryClient);
+};
+
 /**
  * @summary What a conversation here follows on other machines.
  */
@@ -25652,110 +25870,6 @@ export function useGetCommitUrl<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const getCompareUrl = (params: GetCompareUrlParams, signal?: AbortSignal) => {
-  return customInstance<CompareUrlResponse>({
-    url: `/api/git/compare-url`,
-    method: "GET",
-    params,
-    signal,
-  });
-};
-
-export const getGetCompareUrlQueryKey = (params?: GetCompareUrlParams) => {
-  return [`/api/git/compare-url`, ...(params ? [params] : [])] as const;
-};
-
-export const getGetCompareUrlQueryOptions = <
-  TData = Awaited<ReturnType<typeof getCompareUrl>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetCompareUrlParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompareUrl>>, TError, TData>>;
-  },
-) => {
-  const { query: queryOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetCompareUrlQueryKey(params);
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompareUrl>>> = ({ signal }) =>
-    getCompareUrl(params, signal);
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getCompareUrl>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type GetCompareUrlQueryResult = NonNullable<Awaited<ReturnType<typeof getCompareUrl>>>;
-export type GetCompareUrlQueryError = ErrorType<unknown>;
-
-export function useGetCompareUrl<
-  TData = Awaited<ReturnType<typeof getCompareUrl>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetCompareUrlParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompareUrl>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getCompareUrl>>,
-          TError,
-          Awaited<ReturnType<typeof getCompareUrl>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetCompareUrl<
-  TData = Awaited<ReturnType<typeof getCompareUrl>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetCompareUrlParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompareUrl>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getCompareUrl>>,
-          TError,
-          Awaited<ReturnType<typeof getCompareUrl>>
-        >,
-        "initialData"
-      >;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetCompareUrl<
-  TData = Awaited<ReturnType<typeof getCompareUrl>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetCompareUrlParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompareUrl>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetCompareUrl<
-  TData = Awaited<ReturnType<typeof getCompareUrl>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetCompareUrlParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCompareUrl>>, TError, TData>>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetCompareUrlQueryOptions(params, options);
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
 export const getDiff = (params: GetDiffParams, signal?: AbortSignal) => {
   return customInstance<DiffResponse>({ url: `/api/git/diff`, method: "GET", params, signal });
 };
@@ -27100,6 +27214,393 @@ export function useGetPrComments<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getGetPrCommentsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const postPrCreate = (prCreateRequest: PrCreateRequest, signal?: AbortSignal) => {
+  return customInstance<PrCreateResponse>({
+    url: `/api/git/pr/create`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: prCreateRequest,
+    signal,
+  });
+};
+
+export const getPostPrCreateMutationKey = () => ["postPrCreate"] as const;
+
+export const getPostPrCreateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postPrCreate>>,
+    TError,
+    PostPrCreateMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof postPrCreate>>,
+  TError,
+  PostPrCreateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPostPrCreateMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof postPrCreate>>,
+    PostPrCreateMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return postPrCreate(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PostPrCreateMutationResult = NonNullable<Awaited<ReturnType<typeof postPrCreate>>>;
+export type PostPrCreateMutationBody = PrCreateRequest;
+export type PostPrCreateMutationError = ErrorType<unknown>;
+export type PostPrCreateMutationVariables = { data: PrCreateRequest };
+
+export const usePostPrCreate = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof postPrCreate>>,
+      TError,
+      PostPrCreateMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof postPrCreate>>,
+  TError,
+  PostPrCreateMutationVariables,
+  TContext
+> => {
+  return useMutation(getPostPrCreateMutationOptions(options), queryClient);
+};
+
+export const getPrCreation = (params: GetPrCreationParams, signal?: AbortSignal) => {
+  return customInstance<PrCreationPlan>({
+    url: `/api/git/pr/creation`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetPrCreationQueryKey = (params?: GetPrCreationParams) => {
+  return [`/api/git/pr/creation`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPrCreationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPrCreation>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreation>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPrCreationQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPrCreation>>> = ({ signal }) =>
+    getPrCreation(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPrCreation>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPrCreationQueryResult = NonNullable<Awaited<ReturnType<typeof getPrCreation>>>;
+export type GetPrCreationQueryError = ErrorType<unknown>;
+
+export function useGetPrCreation<
+  TData = Awaited<ReturnType<typeof getPrCreation>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreation>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPrCreation>>,
+          TError,
+          Awaited<ReturnType<typeof getPrCreation>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrCreation<
+  TData = Awaited<ReturnType<typeof getPrCreation>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreation>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPrCreation>>,
+          TError,
+          Awaited<ReturnType<typeof getPrCreation>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrCreation<
+  TData = Awaited<ReturnType<typeof getPrCreation>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreation>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrCreation<
+  TData = Awaited<ReturnType<typeof getPrCreation>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreation>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPrCreationQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getPrFollowUp = (params: GetPrFollowUpParams, signal?: AbortSignal) => {
+  return customInstance<PrFollowUp>({
+    url: `/api/git/pr/creation/follow-up`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetPrFollowUpQueryKey = (params?: GetPrFollowUpParams) => {
+  return [`/api/git/pr/creation/follow-up`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPrFollowUpQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPrFollowUp>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrFollowUpParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrFollowUp>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPrFollowUpQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPrFollowUp>>> = ({ signal }) =>
+    getPrFollowUp(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPrFollowUp>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPrFollowUpQueryResult = NonNullable<Awaited<ReturnType<typeof getPrFollowUp>>>;
+export type GetPrFollowUpQueryError = ErrorType<unknown>;
+
+export function useGetPrFollowUp<
+  TData = Awaited<ReturnType<typeof getPrFollowUp>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrFollowUpParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrFollowUp>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPrFollowUp>>,
+          TError,
+          Awaited<ReturnType<typeof getPrFollowUp>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrFollowUp<
+  TData = Awaited<ReturnType<typeof getPrFollowUp>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrFollowUpParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrFollowUp>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPrFollowUp>>,
+          TError,
+          Awaited<ReturnType<typeof getPrFollowUp>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrFollowUp<
+  TData = Awaited<ReturnType<typeof getPrFollowUp>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrFollowUpParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrFollowUp>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrFollowUp<
+  TData = Awaited<ReturnType<typeof getPrFollowUp>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrFollowUpParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrFollowUp>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPrFollowUpQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getPrCreationForge = (params: GetPrCreationForgeParams, signal?: AbortSignal) => {
+  return customInstance<PrCreationForge>({
+    url: `/api/git/pr/creation/forge`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetPrCreationForgeQueryKey = (params?: GetPrCreationForgeParams) => {
+  return [`/api/git/pr/creation/forge`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPrCreationForgeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPrCreationForge>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationForgeParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreationForge>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPrCreationForgeQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPrCreationForge>>> = ({ signal }) =>
+    getPrCreationForge(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPrCreationForge>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPrCreationForgeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPrCreationForge>>
+>;
+export type GetPrCreationForgeQueryError = ErrorType<unknown>;
+
+export function useGetPrCreationForge<
+  TData = Awaited<ReturnType<typeof getPrCreationForge>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationForgeParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreationForge>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPrCreationForge>>,
+          TError,
+          Awaited<ReturnType<typeof getPrCreationForge>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrCreationForge<
+  TData = Awaited<ReturnType<typeof getPrCreationForge>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationForgeParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPrCreationForge>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPrCreationForge>>,
+          TError,
+          Awaited<ReturnType<typeof getPrCreationForge>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrCreationForge<
+  TData = Awaited<ReturnType<typeof getPrCreationForge>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationForgeParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreationForge>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetPrCreationForge<
+  TData = Awaited<ReturnType<typeof getPrCreationForge>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCreationForgeParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCreationForge>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPrCreationForgeQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

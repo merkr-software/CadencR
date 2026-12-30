@@ -11,6 +11,8 @@ use crate::models::FileStageState;
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct ParsedPorcelain {
     pub(crate) current_branch: String,
+    /// The commit checked out; `None` before the first one.
+    pub(crate) head_sha: Option<String>,
     /// `branch.ab` ahead — `0` when there's no upstream configured. **Only
     /// meaningful when `upstream` is present**; without an upstream, git
     /// omits `branch.ab` and the ahead-of-remote count must be derived
@@ -55,6 +57,9 @@ pub(crate) fn parse_porcelain_v2(output: &str) -> ParsedPorcelain {
             // A detached HEAD shows up as `(detached)` (`DETACHED_HEAD`) — keep
             // it verbatim so the UI can display something sensible without
             // inventing a name.
+        } else if let Some(rest) = record.strip_prefix("# branch.oid ") {
+            // `(initial)` before the first commit.
+            p.head_sha = Some(rest.trim().to_string()).filter(|oid| !oid.starts_with('('));
         } else if let Some(rest) = record.strip_prefix("# branch.upstream ") {
             p.upstream = Some(rest.trim().to_string());
         } else if let Some(rest) = record.strip_prefix("# branch.ab ") {
@@ -99,6 +104,7 @@ mod tests {
         let out = "# branch.oid abc\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n";
         let p = parse_porcelain_v2(out);
         assert_eq!(p.current_branch, "main");
+        assert_eq!(p.head_sha.as_deref(), Some("abc"));
         assert_eq!(p.ahead, 0);
         assert_eq!(p.behind, 0);
         assert_eq!(p.upstream.as_deref(), Some("origin/main"));
@@ -184,8 +190,9 @@ mod tests {
     #[test]
     fn missing_branch_ab_means_no_upstream() {
         // When there's no upstream, git omits `branch.ab` entirely.
-        let out = "# branch.head feat\n? new.txt\n";
+        let out = "# branch.oid (initial)\n# branch.head feat\n? new.txt\n";
         let p = parse_porcelain_v2(out);
+        assert_eq!(p.head_sha, None);
         assert_eq!(p.ahead, 0);
         assert_eq!(p.behind, 0);
         assert_eq!(p.untracked_count, 1);

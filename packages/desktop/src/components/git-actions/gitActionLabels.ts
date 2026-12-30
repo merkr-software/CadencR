@@ -17,21 +17,6 @@ export function updateBlockedReason(
     : t("workspace.git.useGitAction.activeMerge", "Finish or abort the active merge update first");
 }
 
-export function compareActionLabel(label: string | null | undefined, t: UiTranslator): string {
-  switch (label) {
-    case null:
-    case undefined:
-    case "Open pull request":
-      return t("workspace.git.useGitAction.openPullRequest", "Open pull request");
-    case "Open merge request":
-      return t("workspace.git.useGitAction.openMergeRequest", "Open merge request");
-    case "Open compare":
-      return t("workspace.git.gitActionPopover.openCompare", "Open compare");
-    default:
-      return label;
-  }
-}
-
 export function viewProposalLabel(proposal: PrSummary, t: UiTranslator): string {
   const { number } = proposal;
   switch (prNoun(proposal)) {
@@ -54,7 +39,7 @@ export function viewProposalLabel(proposal: PrSummary, t: UiTranslator): string 
 export function primaryActionLabel(
   primary: PrimaryGitAction | null,
   updatePending: boolean,
-  compareLabel: string,
+  proposalLabel: string,
   commitDisabled: string | null,
   t: UiTranslator,
 ): string {
@@ -67,7 +52,7 @@ export function primaryActionLabel(
     case "push":
       return t("workspace.git.useGitAction.push", "Push");
     case "pr":
-      return compareLabel;
+      return proposalLabel;
     case "merge":
       return t("workspace.git.useGitAction.merge", "Merge");
     case null:

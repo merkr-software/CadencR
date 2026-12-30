@@ -29,14 +29,14 @@ function agentsPage(t: SettingsTranslator): SettingsPageMeta {
       {
         ...settingsLabel(
           t,
-          "settings.nav.agents.entries.conversation-names.label",
-          "Conversation names",
+          "settings.nav.agents.entries.names-and-pull-requests.label",
+          "Conversation names and pull requests",
         ),
         anchor: A.autoNaming,
         keywords: settingsKeywords(
           t,
-          "settings.nav.agents.entries.conversation-names.keywords",
-          "auto-naming, title, naming model, naming prompt",
+          "settings.nav.agents.entries.names-and-pull-requests.keywords",
+          "auto-naming, title, naming model, naming prompt, pull request, merge request, PR, MR, description, writing model",
         ),
       },
       {

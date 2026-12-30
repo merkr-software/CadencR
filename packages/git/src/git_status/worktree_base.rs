@@ -17,7 +17,7 @@ use crate::workflow_service::detect_active_git_operation;
 /// Worktree-level Git state shared across features on the same checkout.
 pub(crate) enum WorktreeStatusBase {
     NoGit,
-    Git(GitWorktreeBase),
+    Git(Box<GitWorktreeBase>),
 }
 
 pub(crate) struct GitWorktreeBase {
@@ -59,7 +59,8 @@ pub(crate) async fn compute_worktree_base(repo: &Path) -> Result<WorktreeStatusB
     }
     let parsed = read_porcelain(repo, WATCHER_STATUS_DEADLINE).await?;
     let probes = probe_worktree(repo, &parsed).await?;
-    Ok(WorktreeStatusBase::Git(GitWorktreeBase { parsed, probes }))
+    let git = GitWorktreeBase { parsed, probes };
+    Ok(WorktreeStatusBase::Git(Box::new(git)))
 }
 
 /// `git status --porcelain=v2` for `repo`, parsed.

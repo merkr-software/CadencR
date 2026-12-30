@@ -359,6 +359,19 @@ describe("PromptEditor", () => {
     expect(lastCall).toBe("first line\nsecond line");
   });
 
+  it("can be another field than a message: its own name, and no menus", async () => {
+    const ref = createRef<PromptEditorHandle>();
+    render(
+      <PromptEditor ref={ref} label="Description" localReferences={false} commandMenus={false} />,
+    );
+    expect(screen.getByRole("textbox", { name: "Description" })).toBeInTheDocument();
+    for (const text of ["/", "@", "@@"]) {
+      await act(async () => ref.current?.setText(text));
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      expect(screen.queryByText(/commands/i)).not.toBeInTheDocument();
+    }
+  });
+
   it("shows slash command loading state before commands arrive", async () => {
     const ref = createRef<PromptEditorHandle>();
     render(<PromptEditor ref={ref} slashCommands={[]} slashCommandsLoading />);

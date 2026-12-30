@@ -6,7 +6,8 @@ use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 
 use super::forge::{
-    ForgeActivityTracker, ForgeAuthStore, ForgeHttp, ForgeStatusCache, PrStatusSnapshot,
+    ForgeActivityTracker, ForgeAuthStore, ForgeHttp, ForgeStatusCache, PrCreationFlights,
+    PrStatusSnapshot,
 };
 use super::mutation_guard::GitMutationGuard;
 use super::push_sessions::PushSessionRegistry;
@@ -29,6 +30,8 @@ pub struct GitState {
     pub forge_http: Arc<ForgeHttp>,
     /// Owner-only token-file access for forge authentication.
     pub forge_auth: Arc<ForgeAuthStore>,
+    /// Proposals being opened: a second request for a branch joins the first.
+    pub pr_creations: Arc<PrCreationFlights>,
     /// Global PR-status updates. Every app WebSocket subscribes once so the
     /// sidebar receives status for features whose Git pane was never opened.
     pub forge_events_tx: broadcast::Sender<PrStatusSnapshot>,
@@ -56,6 +59,7 @@ impl GitState {
             forge_status: Arc::default(),
             forge_http: Arc::default(),
             forge_auth: Arc::default(),
+            pr_creations: Arc::default(),
             forge_events_tx: broadcast::channel(64).0,
             forge_activity: Arc::default(),
             git_mutations: Arc::new(GitMutationGuard::new()),

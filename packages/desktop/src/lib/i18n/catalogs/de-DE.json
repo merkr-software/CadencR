@@ -4091,7 +4091,7 @@
         "skipAll": "Einrichtung überspringen"
       },
       "agent": {
-        "description": "Wähle ein Modell für deine erste Unterhaltung und eines für die automatische Benennung deiner Sitzungen. Weitere Unterhaltungen starten mit dem zuletzt verwendeten Modell.",
+        "modelsDescription": "Wähle ein Modell für deine erste Unterhaltung und eines, das deine Unterhaltungen benennt und deine Pull-Requests verfasst. Weitere Unterhaltungen starten mit dem zuletzt verwendeten Modell.",
         "title": "Wähle deinen Agenten"
       },
       "discovery": {
@@ -5398,22 +5398,22 @@
       },
       "agents": {
         "modelSelector": {
-          "autoName": "Automatische Benennung",
+          "namesAndRequests": "Namen, PR und MR",
           "session": "Sitzung"
         },
         "naming": {
-          "description": "Das Modell und der Prompt, die jeder neuen Unterhaltung einen Titel geben.",
-          "model": "Modell für die Benennung",
+          "namesAndRequests": "Unterhaltungsnamen und Pull-Requests",
+          "namesAndRequestsDescription": "Ein Modell gibt jeder neuen Unterhaltung einen Titel und verfasst Titel und Beschreibung deiner Pull-Requests (PR) und Merge-Requests (MR).",
           "prompt": {
-            "custom": "Benutzerdefinierter System-Prompt für die Titel neuer Unterhaltungen.",
-            "default": "System-Prompt für die Titel neuer Unterhaltungen (Standard).",
+            "customTitlesOnly": "Eigener System-Prompt für die Titel neuer Unterhaltungen. Für Pull-Requests gilt er nicht.",
             "error": "Der Standard-Prompt für die Benennung konnte nicht geladen werden.",
             "inputLabel": "System-Prompt für die automatische Benennung",
             "loading": "Prompt für die Benennung wird geladen …",
             "resetLabel": "Prompt für die Benennung zurücksetzen",
-            "title": "Prompt für die Benennung"
+            "title": "Prompt für die Benennung",
+            "titlesOnly": "System-Prompt für die Titel neuer Unterhaltungen (Standard). Für Pull-Requests gilt er nicht."
           },
-          "title": "Unterhaltungsnamen"
+          "writingModel": "Modell für Benennung und PR- / MR-Texte"
         },
         "suggestions": {
           "description": "Wenn ein Agent eine Runde beendet, im leeren Eingabefeld die Nachricht anzeigen, die er dir als Nächstes vorschlägt. Jeder Vorschlag ist eine zusätzliche Anfrage, die auf die Limits deines Tarifs angerechnet wird. Ein laufender Agent übernimmt die Änderung ab deiner nächsten Nachricht.",
@@ -5581,9 +5581,9 @@
         "agents": {
           "description": "Einstellungen für alle Agenten, unabhängig vom Anbieter. Neue Unterhaltungen verwenden das zuletzt gewählte Modell. Du kannst es bei der Eingabe ändern.",
           "entries": {
-            "conversation-names": {
-              "keywords": "automatische Benennung, Titel, Modell für die Benennung, Prompt für die Benennung",
-              "label": "Unterhaltungsnamen"
+            "names-and-pull-requests": {
+              "keywords": "automatische Benennung, Titel, Modell für die Benennung, Prompt für die Benennung, Pull-Request, Merge-Request, PR, MR, Beschreibung, Textmodell",
+              "label": "Unterhaltungsnamen und Pull-Requests"
             },
             "suggested-message": {
               "keywords": "Nachrichtenvorschlag, Folgenachricht, Autovervollständigung, Tab, Claude",
@@ -6714,7 +6714,6 @@
         "git-next-review-thread": "Zum nächsten offenen Review-Thread springen",
         "git-open-in-editor": "Ausgewählte Git-Datei im Editor öffnen",
         "git-open-item": "Git-Element öffnen oder ausklappen",
-        "git-pr": "Vergleichs- oder Pull-Request-Dialog öffnen",
         "git-previous-item": "Vorheriges Git-Element",
         "git-previous-review-thread": "Zum vorherigen offenen Review-Thread springen",
         "git-push": "Push-Dialog öffnen",
@@ -6804,7 +6803,8 @@
         "agents-refresh": "Raster aktualisieren und fertige Agenten aufräumen",
         "agents-compose": "Auswählen, wer im Raster ist",
         "agents-new-grid": "Ein neues Raster beginnen",
-        "agents-grid-1-9": "Zum Raster 1–9 wechseln"
+        "agents-grid-1-9": "Zum Raster 1–9 wechseln",
+        "git-pr-create": "Pull-Request erstellen oder öffnen"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9569,7 +9569,8 @@
           "connectThisRemote": "Dieses Remote verbinden",
           "couldNotLoadPullRequestStatus": "Status des Pull-Requests konnte nicht geladen werden",
           "noOpenPullRequest": "Kein offener Pull-Request",
-          "pushThisBranchAndOpenAPull": "Pushe diesen Branch und öffne einen Pull-Request oder Merge-Request, damit die Zusammenfassung hier erscheint."
+          "createToFollowHere": "Erstelle einen, um Prüfungen, Reviews und Merge hier zu verfolgen.",
+          "createUnavailable": "Erstellen ist hier nicht möglich"
         },
         "featurePrViewParts": {
           "description": "Beschreibung",
@@ -9598,10 +9599,7 @@
           "useGitSDefaultMergeBehavior": "Verwendet das Standardverhalten von Git beim Mergen."
         },
         "gitActionButton": {
-          "cannotStashChanges": "Änderungen können nicht gestasht werden",
-          "compareUrlNotAvailableForThisRemote": "Für dieses Remote ist keine Vergleichs-URL verfügbar.",
-          "couldnTOpenCompareUrl": "Die Vergleichs-URL konnte nicht geöffnet werden.",
-          "failedToResolveCompareUrl": "Die Vergleichs-URL konnte nicht ermittelt werden."
+          "cannotStashChanges": "Änderungen können nicht gestasht werden"
         },
         "gitActionControls": {
           "git": "Git",
@@ -9612,7 +9610,6 @@
           "commit": "Commit erstellen",
           "merge": "Mergen",
           "noMatchingGitAction": "Keine passende Git-Aktion.",
-          "openCompare": "Vergleich öffnen",
           "push": "Pushen",
           "searchGitActions": "Git-Aktionen suchen …",
           "stashChanges": "Änderungen stashen",
@@ -10262,7 +10259,6 @@
           "commitOrStashYourChangesFirst": "Änderungen zuerst committen oder stashen",
           "commitProgress": "Commit-Fortschritt anzeigen",
           "committing": "Commit wird erstellt",
-          "compareUrlNotAvailableForThisRemote": "Für dieses Remote ist keine Vergleichs-URL verfügbar",
           "currentBranchIsAlreadyTheUpdateTarget": "Aktueller Branch ist bereits das Update-Ziel",
           "loading": "Wird geladen …",
           "merge": "Mergen",
@@ -10271,15 +10267,12 @@
           "noRemoteConfigured": "Kein Remote konfiguriert",
           "noUncommittedChanges": "Keine nicht committeten Änderungen",
           "noWorktreeAvailableYet": "Noch kein Worktree verfügbar",
-          "nothingToCompare": "Nichts zu vergleichen",
           "nothingToMerge": "Keine Änderungen zum Mergen",
           "nothingToPush": "Keine Commits zum Pushen",
-          "openPullRequest": "Pull-Request öffnen",
           "push": "Pushen",
           "pushError": "Push-Fehler anzeigen",
           "pushFailed": "Push fehlgeschlagen",
           "pushProgress": "Push-Fortschritt anzeigen",
-          "pushYourCommitsFirst": "Zuerst deine Commits pushen",
           "pushing": "Push läuft",
           "resolveConflictingFilesFirst": "Zuerst Konflikte in den betroffenen Dateien auflösen",
           "targetUnresolved": "Ziel „{{branch}}“ kann nicht aufgelöst werden",
@@ -10288,9 +10281,9 @@
           "updateSourceUnresolved": "Quelle „{{branch}}“ der Aktualisierung kann nicht aufgelöst werden",
           "updating": "Wird aktualisiert …",
           "viewProposal": "{{proposal}} Nr. {{number}} anzeigen",
-          "openMergeRequest": "Merge-Request öffnen",
           "viewPullRequest": "Pull-Request Nr. {{number}} anzeigen",
-          "viewMergeRequest": "Merge-Request Nr. {{number}} anzeigen"
+          "viewMergeRequest": "Merge-Request Nr. {{number}} anzeigen",
+          "nothingToPropose": "Keine Commits zum Vorschlagen"
         },
         "useGitDiffFileTreeModel": {
           "addedByThem": "eingehend hinzugefügt",
@@ -10475,6 +10468,66 @@
         "uncommittedFileRow": {
           "folderFiles_one": "{{count, number}} Datei",
           "folderFiles_other": "{{count, number}} Dateien"
+        },
+        "createPullRequest": {
+          "aiKept": "Deine Änderungen am Text bleiben erhalten.",
+          "aiWriting": "Die KI verfasst Titel und Beschreibung …",
+          "aiWritingHint": "Du kannst schon hineinschreiben.",
+          "aiWritingKept": "Dein Text bleibt erhalten.",
+          "aiWritten": "Von der KI verfasst. Lies den Text vor dem Erstellen.",
+          "asDraft": "Als Entwurf erstellen",
+          "browserFailed": "Die Seite konnte nicht in deinem Browser geöffnet werden.",
+          "changeTarget": "Zielbranch: {{branch}}",
+          "commit": "Committen …",
+          "commitCount_one": "{{count, number}} Commit",
+          "commitCount_other": "{{count, number}} Commits",
+          "createDraft": "Entwurf erstellen",
+          "createMergeRequest": "Merge-Request erstellen",
+          "createPullRequest": "Pull-Request erstellen",
+          "creating": "Wird erstellt …",
+          "describeChanges": "Beschreibe die Änderungen in Markdown",
+          "description": "Beschreibung",
+          "diverged": "Dieser Branch und seine Kopie auf dem Remote sind auseinandergelaufen. Pushe ihn, bevor du die Anfrage erstellst.",
+          "draftAgain": "Neu verfassen",
+          "draftIgnored": "Der Host hat ihn direkt zur Überprüfung geöffnet: Entwürfe werden hier nicht unterstützt.",
+          "draftModelSilent": "Das Modell, das Unterhaltungen benennt und Pull-Requests verfasst, hat nicht geantwortet.",
+          "draftTimeout": "Das Modell hat zu lange gebraucht.",
+          "draftUnavailable": "Das Modell hat nicht geantwortet.",
+          "draftUnusable": "Die Antwort des Modells konnte nicht verwendet werden.",
+          "failed": "Das Erstellen ist fehlgeschlagen.",
+          "failedInBackground": "Der Pull-Request wurde nicht erstellt",
+          "filledFromCommits": "Aus deinen Commits ausgefüllt. {{reason}}",
+          "fromTemplate": "Folgt der Vorlage des Repositorys, {{path}}.",
+          "into": "in",
+          "mergeRequestCreated": "Merge-Request Nr. {{number}} erstellt",
+          "mergeRequestExists": "Dieser Branch hat bereits den Merge-Request Nr. {{number}}",
+          "missingTarget": "{{branch}} ist nicht auf dem Remote. Wähle einen anderen Zielbranch.",
+          "noAnswer": "Der Host hat nicht geantwortet.",
+          "notChecked": "Es konnte nicht geprüft werden, ob dieser Branch bereits eine Anfrage hat.",
+          "notConnected": "CadencR ist nicht mit dem Host dieses Remotes verbunden.",
+          "notPushed": "Dieser Branch ist noch nicht auf dem Remote. Pushe ihn zuerst.",
+          "nothingToPropose": "Dieser Branch hat keinen Commit, der in {{branch}} fehlt.",
+          "openInBrowser": "Im Browser öffnen",
+          "opensInParentFromFork": "Dieses Repository ist ein Fork: Die Anfrage wird in {{repository}} geöffnet. Der Text bezieht sich auf {{branch}} in deinem Fork, halte diesen Branch also aktuell.",
+          "planFailed": "Der Branch konnte nicht gelesen werden.",
+          "pullRequestCreated": "Pull-Request Nr. {{number}} erstellt",
+          "pullRequestExists": "Dieser Branch hat bereits den Pull-Request Nr. {{number}}",
+          "push": "Pushen …",
+          "pushFailed": "Der letzte Push ist fehlgeschlagen.",
+          "pushing": "Branch wird gepusht …",
+          "readingBranch": "Branch wird gelesen …",
+          "sameBranch": "Diese Unterhaltung läuft auf {{branch}} selbst. Wähle einen anderen Zielbranch.",
+          "staysInFork": "Dieses Repository ist ein Fork: Die Anfrage bleibt darin. Für {{repository}} verwende den Browser.",
+          "targetBranch": "Zielbranch",
+          "title": "Titel",
+          "unanswered": "Es kam keine Antwort, vielleicht wurde sie trotzdem erstellt. Ein neuer Versuch sucht zuerst danach.",
+          "uncommittedChanges_one": "{{count, number}} nicht committete Änderung wird nicht enthalten sein.",
+          "uncommittedChanges_other": "{{count, number}} nicht committete Änderungen werden nicht enthalten sein.",
+          "unpushed_one": "{{count, number}} Commit ist noch nicht auf dem Remote. Pushe ihn zuerst.",
+          "unpushed_other": "{{count, number}} Commits sind noch nicht auf dem Remote. Pushe sie zuerst.",
+          "useAiText": "Text der KI übernehmen",
+          "view": "Anzeigen",
+          "viewPush": "Ausgabe anzeigen"
         }
       },
       "links": {

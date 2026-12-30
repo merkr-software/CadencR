@@ -30,21 +30,6 @@ pub struct GetGitStatusParams {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-pub struct GetCompareUrlParams {
-    pub feature_id: i64,
-}
-
-/// Response for `GET /api/git/compare-url`. `available = false` lets the
-/// frontend disable the action without inspecting the host. `label` is always
-/// present so the UI has copy to render.
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct CompareUrlResponse {
-    pub url: String,
-    pub label: String,
-    pub available: bool,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateTargetBranchBody {
     pub target_branch: String,
     /// The conversation branch this target is for. Defaults to the current

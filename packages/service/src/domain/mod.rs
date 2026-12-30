@@ -6,8 +6,8 @@ pub use cadencr_agents::{self as agents, imports, subagents};
 pub use cadencr_base::{settings, settings_allowlist, settings_store};
 pub use cadencr_conversations::{
     blobs, forge_conversations, gate_registry, goals, permission_bridge, prompt_queue,
-    restart_continuations, runtime_stream, session_status, sessions, ui_asks, usage_stats,
-    visual_artifacts, visual_frame, ws_session,
+    pull_request_text, restart_continuations, runtime_stream, session_status, sessions, ui_asks,
+    usage_stats, visual_artifacts, visual_frame, ws_session,
 };
 pub use cadencr_editor::{editor, lsp};
 pub use cadencr_git::{self as git, checkpoints};

@@ -67,12 +67,12 @@ export function AutoNamePromptSetting(): React.JSX.Element {
       description={
         isCustom
           ? t(
-              "settings.agents.naming.prompt.custom",
-              "Custom system prompt used to title new conversations.",
+              "settings.agents.naming.prompt.customTitlesOnly",
+              "Custom system prompt used to title new conversations. Pull requests do not use it.",
             )
           : t(
-              "settings.agents.naming.prompt.default",
-              "System prompt used to title new conversations (default).",
+              "settings.agents.naming.prompt.titlesOnly",
+              "System prompt used to title new conversations (default). Pull requests do not use it.",
             )
       }
       action={

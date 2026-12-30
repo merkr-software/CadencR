@@ -11,15 +11,9 @@ import { translateUi, type UiTranslator, useUiTranslation } from "@/lib/i18n/ui"
  */
 import { useMemo } from "react";
 import type { GitOperationKind, GitStatusSnapshot, PrSummary } from "@/api/generated";
-import {
-  compareActionLabel,
-  primaryActionLabel,
-  updateBlockedReason,
-  viewProposalLabel,
-} from "./gitActionLabels";
+import { primaryActionLabel, updateBlockedReason, viewProposalLabel } from "./gitActionLabels";
 import { gitUpdateContinueDisabledReason } from "./gitUpdateMessages";
-
-/** Used until the backend names the host's own action ("Open merge request"). */
+import { createProposalLabel } from "./pull-request/pullRequestLabels";
 
 export type GitAction = "commit" | "stash" | "update" | "push" | "pr" | "merge";
 export type PrimaryGitAction = Exclude<GitAction, "stash">;
@@ -36,8 +30,8 @@ export interface GitActionState {
   label: string;
   /** Per-action reason. `null` = enabled, `string` = disabled-because reason. */
   disabled: Record<GitAction, string | null>;
-  /** Compare-URL label (provider-aware, falls back to "Open pull request"). */
-  compareLabel: string;
+  /** "Create pull request", in the host's noun, or "View pull request #42". */
+  proposalLabel: string;
   /** Request state is local UI state; Git status still comes only from backend snapshots. */
   updatePending: boolean;
   /** Continue/Abort state for a backend-confirmed or just-returned recoverable update. */
@@ -77,7 +71,7 @@ function loadingState(t: UiTranslator): GitActionState {
     primary: null,
     label,
     disabled: disabledActions(label),
-    compareLabel: t("workspace.git.useGitAction.openPullRequest", "Open pull request"),
+    proposalLabel: createProposalLabel(null, t),
     updatePending: false,
     recovery: null,
   };
@@ -96,7 +90,7 @@ export function revalidatingGitAction(
   return {
     ...loading,
     label: confirmed.label,
-    compareLabel: confirmed.compareLabel,
+    proposalLabel: confirmed.proposalLabel,
     revalidating: confirmed.primary,
   };
 }
@@ -124,29 +118,14 @@ function derivePushDisabled(snapshot: GitStatusSnapshot, t: UiTranslator): strin
     : t("workspace.git.useGitAction.nothingToPush", "Nothing to push");
 }
 
-function derivePrDisabled(
-  snapshot: GitStatusSnapshot,
-  t: UiTranslator,
-  existingPr?: PrSummary,
-): string | null {
-  if (existingPr) return null;
-  if (snapshot.ahead_of_remote > 0)
-    return t("workspace.git.useGitAction.pushYourCommitsFirst", "Push your commits first");
+function derivePrDisabled(snapshot: GitStatusSnapshot, t: UiTranslator): string | null {
   if (!snapshot.has_remote)
     return t("workspace.git.useGitAction.noRemoteConfigured", "No remote configured");
-  if (snapshot.ahead_of_target <= 0)
-    return t("workspace.git.useGitAction.nothingToCompare", "Nothing to compare");
-  // Provider-neutral: the backend ships `compare_url` only when it can
-  // confidently build one (GitHub / GitLab / Bitbucket). For self-hosted or
-  // unrecognized remotes (`host = Other`) the field is absent and we treat
-  // the action as unavailable here. The frontend never branches on host
-  // identity itself — that boundary lives in `host.rs`.
-  if (snapshot.compare_url == null) {
-    return t(
-      "workspace.git.useGitAction.compareUrlNotAvailableForThisRemote",
-      "Compare URL not available for this remote",
-    );
-  }
+  // A target that does not resolve counts nothing: the form offers another one.
+  if (snapshot.target_resolved !== false && snapshot.ahead_of_target <= 0)
+    return t("workspace.git.useGitAction.nothingToPropose", "No commits to propose");
+  // Unpushed commits, or a host CadencR does not know, are the form's to
+  // explain: it offers the push, the connection or the browser.
   return null;
 }
 
@@ -247,6 +226,15 @@ function localTargetBranchName(targetBranch: string): string {
   return targetBranch.startsWith("origin/") ? targetBranch.slice("origin/".length) : targetBranch;
 }
 
+/** An unknown host may have no pull requests at all: still offered, never put first. */
+function firstAvailableAction(
+  disabled: GitActionState["disabled"],
+  hostHasProposals: boolean,
+): PrimaryGitAction | null {
+  const candidates = PRIMARY_ORDER.filter((action) => action !== "pr" || hostHasProposals);
+  return candidates.find((action) => disabled[action] === null) ?? null;
+}
+
 export function deriveGitAction(
   snapshot: GitStatusSnapshot | undefined,
   {
@@ -284,22 +272,22 @@ export function deriveGitAction(
       primary: null,
       label: reason,
       disabled: disabledActions(reason),
-      compareLabel: compareActionLabel(snapshot.action_label, t),
+      proposalLabel: createProposalLabel(snapshot.action_label, t),
       updatePending,
       recovery: null,
       statusUnavailable: !!unavailable,
     };
   }
 
-  const compareLabel = existingPr
+  const proposalLabel = existingPr
     ? viewProposalLabel(existingPr, t)
-    : compareActionLabel(snapshot.action_label, t);
+    : createProposalLabel(snapshot.action_label, t);
   const disabled: Record<GitAction, string | null> = {
     commit: mutationBlockedReason ?? deriveCommitDisabled(snapshot, t),
     stash: mutationBlockedReason ?? stashMutationBlockedReason ?? deriveStashDisabled(snapshot, t),
     update: mutationBlockedReason ?? deriveUpdateDisabled(snapshot, t),
     push: mutationBlockedReason ?? derivePushDisabled(snapshot, t),
-    // Opening an existing compare URL does not mutate Git, so keep it
+    // Proposing the branch does not mutate Git, so keep it
     // available while an update request or recovery operation is active.
     pr: existingPr ? null : (unavailable ?? derivePrDisabled(snapshot, t)),
     merge: mutationBlockedReason ?? deriveMergeDisabled(snapshot, t),
@@ -307,9 +295,9 @@ export function deriveGitAction(
 
   const primary = mutationBlockedReason
     ? null
-    : (PRIMARY_ORDER.find((action) => disabled[action] === null) ?? null);
+    : firstAvailableAction(disabled, existingPr != null || snapshot.compare_url != null);
   const label =
-    unavailable ?? primaryActionLabel(primary, updatePending, compareLabel, disabled.commit, t);
+    unavailable ?? primaryActionLabel(primary, updatePending, proposalLabel, disabled.commit, t);
 
   const recovery = operation
     ? {
@@ -328,7 +316,7 @@ export function deriveGitAction(
     primary,
     label,
     disabled,
-    compareLabel,
+    proposalLabel,
     updatePending,
     recovery,
     statusUnavailable: !!unavailable,

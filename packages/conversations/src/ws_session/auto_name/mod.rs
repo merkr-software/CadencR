@@ -27,17 +27,18 @@ use cadencr_projects::features::title::{lock_title_updates, GeneratedTitlePolicy
 use super::protocol::{FeatureAutoNamingPayload, SessionWarningPayload, WsSessionEvent};
 
 mod drain;
-use drain::drain_title;
+use drain::drain_reply;
 mod error_copy;
 use error_copy::{settings_failure, with_naming_reason, NamingSetting};
 mod prompt;
 pub mod routes;
 pub use prompt::DEFAULT_AUTO_NAME_SYSTEM_PROMPT;
-use prompt::{build_prompt, resolve_system_prompt};
+use prompt::{build_prompt, resolve_system_prompt, title_from_response};
 mod title_state;
 use title_state::{has_default_title, persist_title, TitleOutcome};
 
 const AUTO_NAME_PREPARATION_TIMEOUT: Duration = Duration::from_secs(120);
+const AUTO_NAME_DEADLINE: Duration = Duration::from_secs(30);
 
 fn send_session_event(senders: &[mpsc::UnboundedSender<Message>], event: WsSessionEvent) {
     let envelope = event
@@ -213,8 +214,38 @@ async fn generate_title(
     user_input: &str,
     cwd: &str,
 ) -> Result<String, AppError> {
+    let request = || {
+        let system_prompt = resolve_system_prompt()?;
+        let prompt = build_prompt(user_input, &system_prompt);
+        Ok(NamingRequest {
+            system_prompt,
+            prompt,
+            deadline: AUTO_NAME_DEADLINE,
+        })
+    };
+    ask_naming_model(pool, feature_id, cwd, request, title_from_response).await
+}
+
+/// One question to the naming model: a short, tool-free run nobody resumes.
+pub(crate) struct NamingRequest {
+    pub system_prompt: String,
+    /// Opens with a prefix [`cadencr_agents::imports`] recognises, or the run
+    /// is offered for import as a conversation.
+    pub prompt: String,
+    /// How long the answer may take once the provider runs.
+    pub deadline: Duration,
+}
+
+/// Ask the provider and model that name conversations, and read the reply.
+pub(crate) async fn ask_naming_model<T>(
+    pool: &SqlitePool,
+    feature_id: i64,
+    cwd: &str,
+    request: impl FnOnce() -> Result<NamingRequest, AppError>,
+    read: impl FnOnce(&str) -> Result<T, AppError>,
+) -> Result<T, AppError> {
     let preparing = std::time::Instant::now();
-    let (provider_id, session) = with_preparation_timeout(async {
+    let (provider_id, deadline, session) = with_preparation_timeout(async {
         // Use the same provider and model resolution as the settings UI.
         let selection = resolve_selection(pool, Some(Path::new(cwd)), "auto_name", None, None)
             .await
@@ -226,8 +257,10 @@ async fn generate_title(
                 "The auto-naming provider is unavailable. Check the provider in workspace settings.",
             )
         })?;
-        let session = launch_naming_session(adapter.as_adapter(), &selection.model_id, cwd, user_input).await?;
-        Ok((selection.provider_id, session))
+        let request = request()?;
+        let deadline = request.deadline;
+        let session = launch_naming_session(adapter.as_adapter(), &selection.model_id, cwd, request).await?;
+        Ok((selection.provider_id, deadline, session))
     }).await?;
     info!(
         feature_id,
@@ -235,7 +268,7 @@ async fn generate_title(
         prepare_ms = preparing.elapsed().as_millis() as u64,
         "auto-name: provider ready"
     );
-    drain_title(feature_id, &provider_id, session).await
+    drain_reply(feature_id, &provider_id, session, deadline, read).await
 }
 
 async fn with_preparation_timeout<T>(
@@ -254,10 +287,13 @@ async fn launch_naming_session(
     adapter: &dyn AgentRuntimeAdapter,
     model_id: &str,
     cwd: &str,
-    user_input: &str,
+    request: NamingRequest,
 ) -> Result<Box<dyn AgentRuntimeSession>, AppError> {
-    let system_prompt = resolve_system_prompt()?;
-    let prompt = build_prompt(user_input, &system_prompt);
+    let NamingRequest {
+        system_prompt,
+        prompt,
+        ..
+    } = request;
     let config = build_spawn_config(adapter, model_id, cwd, system_prompt)
         .await
         .map_err(|error| {
@@ -370,6 +406,14 @@ mod tests {
     use cadencr_projects::features::repository::{manual_title_revision, update_title_manually};
     use cadencr_projects::features::run_registry::FeatureRunRegistry;
     use title_state::title_pool;
+
+    fn naming_request() -> NamingRequest {
+        NamingRequest {
+            system_prompt: "Name it".into(),
+            prompt: "Fix login".into(),
+            deadline: AUTO_NAME_DEADLINE,
+        }
+    }
 
     enum RejectingAdapter {
         Profile,
@@ -588,7 +632,7 @@ mod tests {
             ),
         ] {
             let title = async {
-                match launch_naming_session(&adapter, "model", "/tmp", "Fix login").await {
+                match launch_naming_session(&adapter, "model", "/tmp", naming_request()).await {
                     Err(error) => Err(error),
                     Ok(_) => panic!("the naming provider should fail before returning a session"),
                 }

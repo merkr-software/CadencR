@@ -69,7 +69,7 @@ mod test_git {
 }
 
 pub use compute::compute_status_or_empty;
-pub(crate) use compute::{build_snapshot, resolve_targets_for_base};
+pub(crate) use compute::{ahead_behind, build_snapshot, resolve_targets_for_base};
 pub(crate) use worktree_base::{compute_worktree_base, WorktreeStatusBase};
 
 use serde::{Deserialize, Serialize};
@@ -104,8 +104,8 @@ use super::models::GitOperationKind;
 ///   configured target verbatim. Its divergence fields are computed against
 ///   that resolved source without changing the configured comparison target.
 /// - `host` / `compare_url` / `action_label` are populated only when a remote
-///   exists. The frontend disables the open-PR button when `compare_url` is
-///   `None`.
+///   exists. `compare_url` is `None` on a host whose pages are unknown: the
+///   frontend then keeps proposing the branch out of the main button.
 /// - `thread_branches` lists the conversation's branches; the current one
 ///   (first, `is_current`) can differ from `current_branch` when a
 ///   worktree-free conversation's branch is no longer checked out.
@@ -119,6 +119,9 @@ use super::models::GitOperationKind;
 pub struct GitStatusSnapshot {
     pub feature_id: i64,
     pub current_branch: String,
+    /// The commit checked out; absent before the first one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_sha: Option<String>,
     pub target_branch: String,
     pub uncommitted_count: u32,
     pub staged_count: u32,

@@ -164,6 +164,7 @@ fn assemble_snapshot(
     );
     GitStatusSnapshot {
         current_branch: parsed.current_branch.clone(),
+        head_sha: parsed.head_sha.clone(),
         uncommitted_count: parsed.staged_count + parsed.unstaged_count + parsed.untracked_count,
         staged_count: parsed.staged_count,
         unstaged_count: parsed.unstaged_count,
@@ -196,6 +197,7 @@ fn empty_snapshot(feature_id: i64, target_branch: &str) -> GitStatusSnapshot {
     GitStatusSnapshot {
         feature_id,
         current_branch: String::new(),
+        head_sha: None,
         target_branch: target_branch.to_string(),
         uncommitted_count: 0,
         staged_count: 0,
@@ -305,23 +307,31 @@ async fn resolve_target_divergence(
     if !git_ref_resolves_background(&format!("{target_branch}^{{commit}}"), repo).await? {
         return Ok(TargetDivergence::default());
     }
-    let range = format!("HEAD...{target_branch}");
-    let counts =
-        run_git_background(&["rev-list", "--left-right", "--count", &range, "--"], repo).await?;
-    let unexpected = || {
-        AppError::git_command(format!(
-            "git rev-list --left-right --count printed {counts:?}"
-        ))
-    };
-    let mut parts = counts.split_whitespace().map(str::parse::<u32>);
-    let (Some(Ok(ahead)), Some(Ok(behind))) = (parts.next(), parts.next()) else {
-        return Err(unexpected());
-    };
+    let (ahead, behind) = ahead_behind(repo, "HEAD", target_branch).await?;
     Ok(TargetDivergence {
         ahead,
         behind,
         resolved: true,
     })
+}
+
+/// How many commits `left` and `right` each have that the other does not.
+/// Callers guard any user-controlled revision first.
+pub(crate) async fn ahead_behind(
+    repo: &Path,
+    left: &str,
+    right: &str,
+) -> Result<(u32, u32), AppError> {
+    let range = format!("{left}...{right}");
+    let counts =
+        run_git_background(&["rev-list", "--left-right", "--count", &range, "--"], repo).await?;
+    let mut parts = counts.split_whitespace().map(str::parse::<u32>);
+    let (Some(Ok(ahead)), Some(Ok(behind))) = (parts.next(), parts.next()) else {
+        return Err(AppError::git_command(format!(
+            "git rev-list --left-right --count printed {counts:?}"
+        )));
+    };
+    Ok((ahead, behind))
 }
 
 /// Bundle the provider-derived fields. `compare_url` is `None` when:

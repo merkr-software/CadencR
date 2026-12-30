@@ -3998,7 +3998,7 @@
         "skipAll": "初期設定をスキップ"
       },
       "agent": {
-        "description": "最初の会話で使うモデルと、セッション名を自動で付けるモデルを選びます。その後の会話では、最後に使ったモデルが選ばれます。",
+        "modelsDescription": "最初の会話で使うモデルと、会話名とプルリクエストの文章を作成するモデルを選びます。その後の会話では、最後に使ったモデルが選ばれます。",
         "title": "エージェントを選択"
       },
       "discovery": {
@@ -5288,22 +5288,22 @@
       },
       "agents": {
         "modelSelector": {
-          "autoName": "会話名の自動設定",
+          "namesAndRequests": "会話名、PR、MR",
           "session": "セッション"
         },
         "naming": {
-          "description": "新しい会話に名前を付けるモデルとプロンプトです。",
-          "model": "命名に使うモデル",
+          "namesAndRequests": "会話名とプルリクエスト",
+          "namesAndRequestsDescription": "1 つのモデルが、新しい会話の名前と、プルリクエスト (PR) やマージリクエスト (MR) のタイトルと説明を作成します。",
           "prompt": {
-            "custom": "新しい会話に名前を付けるために使用するカスタムシステムプロンプトです。",
-            "default": "新しい会話に名前を付けるために使用するシステムプロンプトです（デフォルト）。",
+            "customTitlesOnly": "新しい会話の名前付けに使うカスタムシステムプロンプト。プルリクエストには使われません。",
             "error": "デフォルトの命名プロンプトを読み込めませんでした。",
             "inputLabel": "自動命名のシステムプロンプト",
             "loading": "命名プロンプトを読み込み中…",
             "resetLabel": "命名プロンプトをリセット",
-            "title": "命名プロンプト"
+            "title": "命名プロンプト",
+            "titlesOnly": "新しい会話の名前付けに使うシステムプロンプト（既定）。プルリクエストには使われません。"
           },
-          "title": "会話名"
+          "writingModel": "命名と PR / MR の文章作成に使うモデル"
         },
         "suggestions": {
           "description": "エージェントがターンを終えたとき、次に送るとよいメッセージの提案を空の入力欄に表示します。提案ごとに追加のリクエストが発生し、プランの利用上限に含まれます。実行中のエージェントには、次のメッセージから変更が反映されます。",
@@ -5464,9 +5464,9 @@
         "agents": {
           "description": "プロバイダーを問わず、すべてのエージェントに適用される設定です。新しい会話は前回使ったモデルで始まります。モデルはメッセージ入力欄から切り替えられます。",
           "entries": {
-            "conversation-names": {
-              "keywords": "自動命名、タイトル、命名モデル、命名プロンプト",
-              "label": "会話名"
+            "names-and-pull-requests": {
+              "keywords": "自動命名、タイトル、命名モデル、命名プロンプト、プルリクエスト、マージリクエスト、PR、MR、説明、文章作成モデル",
+              "label": "会話名とプルリクエスト"
             },
             "suggested-message": {
               "keywords": "メッセージの提案, フォローアップ, 自動補完, tab, claude",
@@ -6588,7 +6588,6 @@
         "git-next-review-thread": "次の未解決のレビュースレッドに移動",
         "git-open-in-editor": "選択した Git ファイルをエディターで開く",
         "git-open-item": "Git 項目を開く、または展開",
-        "git-pr": "比較 / プルリクエストのダイアログを開く",
         "git-previous-item": "前の Git 項目",
         "git-previous-review-thread": "前の未解決のレビュースレッドに移動",
         "git-push": "プッシュダイアログを開く",
@@ -6678,7 +6677,8 @@
         "agents-refresh": "グリッドを更新し、完了したエージェントを整理",
         "agents-compose": "グリッドに入れるエージェントを選ぶ",
         "agents-new-grid": "新しいグリッドを作成",
-        "agents-grid-1-9": "グリッド 1–9 へ移動"
+        "agents-grid-1-9": "グリッド 1–9 へ移動",
+        "git-pr-create": "プルリクエストを作成または開く"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9366,7 +9366,8 @@
           "connectThisRemote": "このリモートを接続",
           "couldNotLoadPullRequestStatus": "プルリクエストの状態を読み込めませんでした",
           "noOpenPullRequest": "オープン中のプルリクエストはありません",
-          "pushThisBranchAndOpenAPull": "このブランチをプッシュしてプルリクエストまたはマージリクエストを作成すると、概要がここに表示されます。"
+          "createToFollowHere": "作成すると、チェック、レビュー、マージの状況をここで確認できます。",
+          "createUnavailable": "ここでは作成できません"
         },
         "featurePrViewParts": {
           "description": "説明",
@@ -9395,10 +9396,7 @@
           "useGitSDefaultMergeBehavior": "Git のデフォルトのマージ動作を使用します。"
         },
         "gitActionButton": {
-          "cannotStashChanges": "変更をスタッシュに保存できません",
-          "compareUrlNotAvailableForThisRemote": "このリモートには比較用の URL がありません。",
-          "couldnTOpenCompareUrl": "比較用の URL を開けませんでした。",
-          "failedToResolveCompareUrl": "比較用の URL を特定できませんでした。"
+          "cannotStashChanges": "変更をスタッシュに保存できません"
         },
         "gitActionControls": {
           "git": "Git",
@@ -9409,7 +9407,6 @@
           "commit": "コミット",
           "merge": "マージ",
           "noMatchingGitAction": "条件に一致する Git 操作がありません。",
-          "openCompare": "比較を開く",
           "push": "プッシュ",
           "searchGitActions": "Git 操作を検索…",
           "stashChanges": "変更をスタッシュ",
@@ -10033,7 +10030,6 @@
           "commitOrStashYourChangesFirst": "先に変更をコミットするか、スタッシュしてください",
           "commitProgress": "コミットの進捗を表示",
           "committing": "コミット中",
-          "compareUrlNotAvailableForThisRemote": "このリモートには比較用の URL がありません",
           "currentBranchIsAlreadyTheUpdateTarget": "現在のブランチがすでに更新元に指定されています",
           "loading": "読み込み中…",
           "merge": "マージ",
@@ -10042,15 +10038,12 @@
           "noRemoteConfigured": "リモートが設定されていません",
           "noUncommittedChanges": "未コミットの変更はありません",
           "noWorktreeAvailableYet": "ワークツリーはまだありません",
-          "nothingToCompare": "比較する変更がありません",
           "nothingToMerge": "マージする変更がありません",
           "nothingToPush": "プッシュする変更がありません",
-          "openPullRequest": "プルリクエストを開く",
           "push": "プッシュ",
           "pushError": "プッシュエラーを表示",
           "pushFailed": "プッシュに失敗しました",
           "pushProgress": "プッシュの進捗を表示",
-          "pushYourCommitsFirst": "先にコミットをプッシュしてください",
           "pushing": "プッシュ中",
           "resolveConflictingFilesFirst": "先にファイルの競合を解消してください",
           "targetUnresolved": "マージ先ブランチ「{{branch}}」が見つかりません",
@@ -10059,9 +10052,9 @@
           "updateSourceUnresolved": "更新元のブランチ「{{branch}}」が見つかりません",
           "updating": "更新中…",
           "viewProposal": "{{proposal}} #{{number}} を表示",
-          "openMergeRequest": "マージリクエストを開く",
           "viewPullRequest": "プルリクエスト #{{number}} を表示",
-          "viewMergeRequest": "マージリクエスト #{{number}} を表示"
+          "viewMergeRequest": "マージリクエスト #{{number}} を表示",
+          "nothingToPropose": "提案するコミットがありません"
         },
         "useGitDiffFileTreeModel": {
           "addedByThem": "取り込み元で追加",
@@ -10237,6 +10230,63 @@
         },
         "uncommittedFileRow": {
           "folderFiles_other": "{{count, number}}件のファイル"
+        },
+        "createPullRequest": {
+          "aiKept": "文章への変更は保持されています。",
+          "aiWriting": "AI がタイトルと説明を作成中…",
+          "aiWritingHint": "このまま入力を始められます。",
+          "aiWritingKept": "入力した内容はそのまま残ります。",
+          "aiWritten": "AI が作成した文章です。作成前に確認してください。",
+          "asDraft": "下書きとして作成",
+          "browserFailed": "ブラウザーでページを開けませんでした。",
+          "changeTarget": "マージ先ブランチ: {{branch}}",
+          "commit": "コミット…",
+          "commitCount_other": "{{count, number}} 件のコミット",
+          "createDraft": "下書きを作成",
+          "createMergeRequest": "マージリクエストを作成",
+          "createPullRequest": "プルリクエストを作成",
+          "creating": "作成中…",
+          "describeChanges": "変更内容を Markdown で説明",
+          "description": "説明",
+          "diverged": "このブランチとリモートのコピーが分岐しています。リクエストを作成する前にプッシュしてください。",
+          "draftAgain": "もう一度作成",
+          "draftIgnored": "ホスティングサービスがここでは下書きに対応していないため、レビュー可能な状態で作成されました。",
+          "draftModelSilent": "会話名とプルリクエストの文章を作成するモデルが応答しませんでした。",
+          "draftTimeout": "モデルの応答に時間がかかりすぎました。",
+          "draftUnavailable": "モデルが応答しませんでした。",
+          "draftUnusable": "モデルの回答を使用できませんでした。",
+          "failed": "作成できませんでした。",
+          "failedInBackground": "プルリクエストは作成されませんでした",
+          "filledFromCommits": "コミットから入力しました。{{reason}}",
+          "fromTemplate": "リポジトリのテンプレート {{path}} に従っています。",
+          "into": "マージ先",
+          "mergeRequestCreated": "マージリクエスト #{{number}} を作成しました",
+          "mergeRequestExists": "このブランチにはすでにマージリクエスト #{{number}} があります",
+          "missingTarget": "{{branch}} はリモートにありません。別のマージ先ブランチを選択してください。",
+          "noAnswer": "ホスティングサービスが応答しませんでした。",
+          "notChecked": "このブランチに既存のリクエストがあるか確認できませんでした。",
+          "notConnected": "CadencR はこのリモートのホスティングサービスに接続されていません。",
+          "notPushed": "このブランチはまだリモートにありません。先にプッシュしてください。",
+          "nothingToPropose": "このブランチには {{branch}} にないコミットがありません。",
+          "openInBrowser": "ブラウザーで開く",
+          "opensInParentFromFork": "このリポジトリはフォークです。リクエストは {{repository}} に作成されます。文章はフォーク内の {{branch}} との比較で書かれるため、そのブランチを最新にしておいてください。",
+          "planFailed": "ブランチを読み込めませんでした。",
+          "pullRequestCreated": "プルリクエスト #{{number}} を作成しました",
+          "pullRequestExists": "このブランチにはすでにプルリクエスト #{{number}} があります",
+          "push": "プッシュ…",
+          "pushFailed": "前回のプッシュに失敗しました。",
+          "pushing": "ブランチをプッシュ中…",
+          "readingBranch": "ブランチを読み込み中…",
+          "sameBranch": "この会話は {{branch}} 上にあります。別のマージ先ブランチを選択してください。",
+          "staysInFork": "このリポジトリはフォークで、リクエストはその中に作成されます。{{repository}} に提案するにはブラウザーを使用してください。",
+          "targetBranch": "マージ先ブランチ",
+          "title": "タイトル",
+          "unanswered": "応答がなかったため、すでに作成されている可能性があります。再試行すると、まず既存のものを探します。",
+          "uncommittedChanges_other": "コミットされていない変更 {{count, number}} 件は含まれません。",
+          "unpushed_other": "{{count, number}} 件のコミットがまだリモートにありません。先にプッシュしてください。",
+          "useAiText": "AI の文章を使う",
+          "view": "表示",
+          "viewPush": "出力を表示"
         }
       },
       "links": {

@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
+use super::creation::{CreationBase, NewPr};
 use super::http::ForgeHttp;
 use super::merging::{MergeCommand, PrMergeResponse, PrMergeStatus};
 pub use super::snapshot::{BranchPr, PrStatusSnapshot};
@@ -326,6 +327,17 @@ pub trait ForgeProvider: Send + Sync {
     ) -> Result<PrMergeResponse, ForgeError>;
     /// Takes `pr` off auto-merge or out of the merge queue / train.
     async fn cancel_merge(&self, ctx: &ForgeContext, pr: &PrSummary) -> Result<(), ForgeError>;
+    /// The repository a new proposal opens in.
+    async fn creation_base(&self, ctx: &ForgeContext) -> Result<CreationBase, ForgeError>;
+    /// The open proposal made from `source_branch`, whatever its target: asked
+    /// by name, where [`list_open_prs`](Self::list_open_prs) stops at a page.
+    async fn find_open_pr(
+        &self,
+        ctx: &ForgeContext,
+        source_branch: &str,
+    ) -> Result<Option<PrSummary>, ForgeError>;
+    /// Opens a proposal. The caller has checked that its branch has none.
+    async fn create_pr(&self, ctx: &ForgeContext, new_pr: &NewPr) -> Result<PrSummary, ForgeError>;
 }
 
 pub fn proposal_noun(host: GitHost) -> &'static str {

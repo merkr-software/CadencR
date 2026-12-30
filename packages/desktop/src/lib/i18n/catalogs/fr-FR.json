@@ -4184,7 +4184,7 @@
         "skipAll": "Passer la configuration initiale"
       },
       "agent": {
-        "description": "Choisissez le modèle de votre première conversation et celui qui nommera automatiquement vos sessions. Les conversations suivantes utiliseront le dernier modèle choisi.",
+        "modelsDescription": "Choisissez le modèle de votre première conversation, et celui qui nommera vos conversations et rédigera vos pull requests. Les conversations suivantes utiliseront le dernier modèle choisi.",
         "title": "Choisissez votre agent"
       },
       "discovery": {
@@ -5508,22 +5508,22 @@
       },
       "agents": {
         "modelSelector": {
-          "autoName": "Nommage automatique",
+          "namesAndRequests": "Noms, PR et MR",
           "session": "Session"
         },
         "naming": {
-          "description": "Le modèle et le prompt qui donnent un titre à chaque nouvelle conversation.",
-          "model": "Modèle de nommage",
+          "namesAndRequests": "Noms des conversations et pull requests",
+          "namesAndRequestsDescription": "Un même modèle donne un titre à chaque nouvelle conversation et rédige le titre et la description de vos pull requests (PR) et merge requests (MR).",
           "prompt": {
-            "custom": "Prompt système personnalisé utilisé pour nommer les nouvelles conversations.",
-            "default": "Prompt système utilisé pour nommer les nouvelles conversations (par défaut).",
+            "customTitlesOnly": "Prompt système personnalisé utilisé pour donner un titre aux nouvelles conversations. Il ne sert pas aux pull requests.",
             "error": "Impossible de charger le prompt de nommage par défaut.",
             "inputLabel": "Prompt système de nommage automatique",
             "loading": "Chargement du prompt de nommage…",
             "resetLabel": "Rétablir le prompt de nommage par défaut",
-            "title": "Prompt de nommage"
+            "title": "Prompt de nommage",
+            "titlesOnly": "Prompt système utilisé pour donner un titre aux nouvelles conversations (par défaut). Il ne sert pas aux pull requests."
           },
-          "title": "Noms des conversations"
+          "writingModel": "Modèle de nommage et de rédaction des PR / MR"
         },
         "suggestions": {
           "description": "Quand un agent termine un tour, afficher dans la zone de saisie vide le message qu'il vous suggère d'envoyer. Chaque suggestion est une requête de plus, comptée dans les limites de votre forfait. Un agent déjà lancé applique le changement à partir de votre prochain message.",
@@ -5698,9 +5698,9 @@
         "agents": {
           "description": "Réglages communs à tous les agents, quel que soit leur fournisseur. Les nouvelles conversations utilisent le dernier modèle choisi. Vous pouvez en changer dans la zone de saisie.",
           "entries": {
-            "conversation-names": {
-              "keywords": "nommage automatique, titre, modèle de nommage, prompt de nommage",
-              "label": "Noms des conversations"
+            "names-and-pull-requests": {
+              "keywords": "nommage automatique, titre, modèle de nommage, prompt de nommage, pull request, merge request, requête de fusion, PR, MR, description, modèle de rédaction",
+              "label": "Noms des conversations et pull requests"
             },
             "suggested-message": {
               "keywords": "suggestion de message, relance, autocomplétion, tab, claude",
@@ -6840,7 +6840,6 @@
         "git-next-review-thread": "Aller au fil de revue ouvert suivant",
         "git-open-in-editor": "Ouvrir le fichier Git sélectionné dans l'éditeur",
         "git-open-item": "Ouvrir ou déplier l’élément Git",
-        "git-pr": "Ouvrir la fenêtre de comparaison / pull request",
         "git-previous-item": "Élément Git précédent",
         "git-previous-review-thread": "Aller au fil de revue ouvert précédent",
         "git-push": "Ouvrir la fenêtre d’envoi au dépôt distant",
@@ -6930,7 +6929,8 @@
         "agents-refresh": "Actualiser la grille et ranger les agents terminés",
         "agents-compose": "Choisir qui est dans la grille",
         "agents-new-grid": "Commencer une nouvelle grille",
-        "agents-grid-1-9": "Aller à la grille 1–9"
+        "agents-grid-1-9": "Aller à la grille 1–9",
+        "git-pr-create": "Créer ou ouvrir la pull request"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9772,7 +9772,8 @@
           "connectThisRemote": "Connecter ce dépôt distant",
           "couldNotLoadPullRequestStatus": "Impossible de charger l’état de la pull request",
           "noOpenPullRequest": "Aucune pull request ouverte",
-          "pushThisBranchAndOpenAPull": "Envoyez cette branche sur le dépôt distant et ouvrez une pull request ou une requête de fusion pour afficher son résumé ici."
+          "createToFollowHere": "Créez-en une pour suivre ici ses vérifications, ses relectures et sa fusion.",
+          "createUnavailable": "La création n’est pas disponible ici"
         },
         "featurePrViewParts": {
           "description": "Description",
@@ -9801,10 +9802,7 @@
           "useGitSDefaultMergeBehavior": "Utiliser le comportement de fusion par défaut de Git."
         },
         "gitActionButton": {
-          "cannotStashChanges": "Impossible de remiser les modifications",
-          "compareUrlNotAvailableForThisRemote": "L’URL de comparaison est indisponible pour ce dépôt distant.",
-          "couldnTOpenCompareUrl": "Impossible d'ouvrir l'URL de comparaison.",
-          "failedToResolveCompareUrl": "Impossible de résoudre l'URL de comparaison."
+          "cannotStashChanges": "Impossible de remiser les modifications"
         },
         "gitActionControls": {
           "git": "Git",
@@ -9815,7 +9813,6 @@
           "commit": "Créer un commit",
           "merge": "Fusionner",
           "noMatchingGitAction": "Aucune action Git correspondante.",
-          "openCompare": "Ouvrir la comparaison",
           "push": "Envoyer",
           "searchGitActions": "Rechercher une action Git…",
           "stashChanges": "Remiser les modifications",
@@ -10491,7 +10488,6 @@
           "commitOrStashYourChangesFirst": "Créez d’abord un commit ou remisez vos modifications",
           "commitProgress": "Afficher la progression du commit",
           "committing": "Création du commit",
-          "compareUrlNotAvailableForThisRemote": "L’URL de comparaison est indisponible pour ce dépôt distant",
           "currentBranchIsAlreadyTheUpdateTarget": "La branche actuelle est déjà la cible de mise à jour",
           "loading": "Chargement…",
           "merge": "Fusionner",
@@ -10500,15 +10496,12 @@
           "noRemoteConfigured": "Aucun dépôt distant configuré",
           "noUncommittedChanges": "Aucune modification hors commit",
           "noWorktreeAvailableYet": "Aucun arbre de travail disponible pour le moment",
-          "nothingToCompare": "Rien à comparer",
           "nothingToMerge": "Rien à fusionner",
           "nothingToPush": "Rien à envoyer au dépôt distant",
-          "openPullRequest": "Ouvrir la pull request",
           "push": "Envoyer",
           "pushError": "Afficher l’erreur d’envoi",
           "pushFailed": "Échec de l’envoi",
           "pushProgress": "Voir la progression de l’envoi",
-          "pushYourCommitsFirst": "Envoyez d’abord vos commits",
           "pushing": "Envoi en cours",
           "resolveConflictingFilesFirst": "Résolvez d’abord les conflits dans les fichiers",
           "targetUnresolved": "Impossible de trouver la cible « {{branch}} »",
@@ -10517,9 +10510,9 @@
           "updateSourceUnresolved": "Impossible de trouver la source de mise à jour « {{branch}} »",
           "updating": "Mise à jour…",
           "viewProposal": "Afficher {{proposal}} #{{number}}",
-          "openMergeRequest": "Ouvrir la requête de fusion",
           "viewPullRequest": "Afficher la pull request #{{number}}",
-          "viewMergeRequest": "Afficher la requête de fusion #{{number}}"
+          "viewMergeRequest": "Afficher la requête de fusion #{{number}}",
+          "nothingToPropose": "Aucun commit à proposer"
         },
         "useGitDiffFileTreeModel": {
           "addedByThem": "ajouté du côté entrant",
@@ -10713,6 +10706,69 @@
           "folderFiles_one": "{{count, number}} fichier",
           "folderFiles_many": "{{count, number}} fichiers",
           "folderFiles_other": "{{count, number}} fichiers"
+        },
+        "createPullRequest": {
+          "aiKept": "Vos modifications du texte sont conservées.",
+          "aiWriting": "L’IA rédige le titre et la description…",
+          "aiWritingHint": "Vous pouvez déjà écrire par-dessus.",
+          "aiWritingKept": "Votre texte est conservé.",
+          "aiWritten": "Rédigé par l’IA. Relisez avant de créer.",
+          "asDraft": "Créer en brouillon",
+          "browserFailed": "Impossible d’ouvrir la page dans votre navigateur.",
+          "changeTarget": "Branche cible : {{branch}}",
+          "commit": "Commit…",
+          "commitCount_many": "{{count, number}} de commits",
+          "commitCount_one": "{{count, number}} commit",
+          "commitCount_other": "{{count, number}} commits",
+          "createDraft": "Créer le brouillon",
+          "createMergeRequest": "Créer la requête de fusion",
+          "createPullRequest": "Créer la pull request",
+          "creating": "Création…",
+          "describeChanges": "Décrivez les changements, en Markdown",
+          "description": "Description",
+          "diverged": "Cette branche et sa copie sur le dépôt distant ont divergé. Envoyez-la avant de créer la demande.",
+          "draftAgain": "Rédiger à nouveau",
+          "draftIgnored": "L’hébergeur l’a ouverte prête à relire : il n’accepte pas les brouillons ici.",
+          "draftModelSilent": "Le modèle qui nomme les conversations et rédige les pull requests n’a pas répondu.",
+          "draftTimeout": "Le modèle a mis trop de temps.",
+          "draftUnavailable": "Le modèle n’a pas répondu.",
+          "draftUnusable": "La réponse du modèle est inutilisable.",
+          "failed": "La création a échoué.",
+          "failedInBackground": "La pull request n’a pas été créée",
+          "filledFromCommits": "Rempli à partir de vos commits. {{reason}}",
+          "fromTemplate": "Suit le modèle du dépôt, {{path}}.",
+          "into": "vers",
+          "mergeRequestCreated": "Requête de fusion #{{number}} créée",
+          "mergeRequestExists": "Cette branche a déjà la requête de fusion #{{number}}",
+          "missingTarget": "{{branch}} n’est pas sur le dépôt distant. Choisissez une autre branche cible.",
+          "noAnswer": "L’hébergeur n’a pas répondu.",
+          "notChecked": "Impossible de vérifier si cette branche a déjà une demande ouverte.",
+          "notConnected": "CadencR n’est pas connecté à l’hébergeur de ce dépôt distant.",
+          "notPushed": "Cette branche n’est pas encore sur le dépôt distant. Envoyez-la d’abord.",
+          "nothingToPropose": "Cette branche n’a aucun commit que {{branch}} n’a pas déjà.",
+          "openInBrowser": "Ouvrir dans le navigateur",
+          "opensInParentFromFork": "Ce dépôt est un fork : la demande s’ouvre dans {{repository}}. Le texte est rédigé par rapport à {{branch}} dans votre fork : gardez cette branche à jour.",
+          "planFailed": "Impossible de lire la branche.",
+          "pullRequestCreated": "Pull request #{{number}} créée",
+          "pullRequestExists": "Cette branche a déjà la pull request #{{number}}",
+          "push": "Envoyer…",
+          "pushFailed": "Le dernier envoi a échoué.",
+          "pushing": "Envoi de la branche…",
+          "readingBranch": "Lecture de la branche…",
+          "sameBranch": "Cette conversation est sur {{branch}} même. Choisissez une autre branche cible.",
+          "staysInFork": "Ce dépôt est un fork : la demande reste à l’intérieur. Pour proposer à {{repository}}, passez par le navigateur.",
+          "targetBranch": "Branche cible",
+          "title": "Titre",
+          "unanswered": "Aucune réponse n’est revenue : la création a peut-être quand même eu lieu. Un nouvel essai la cherche d’abord.",
+          "uncommittedChanges_many": "{{count, number}} de modifications non commitées ne seront pas incluses.",
+          "uncommittedChanges_one": "{{count, number}} modification non commitée ne sera pas incluse.",
+          "uncommittedChanges_other": "{{count, number}} modifications non commitées ne seront pas incluses.",
+          "unpushed_many": "{{count, number}} de commits ne sont pas encore sur le dépôt distant. Envoyez-les d’abord.",
+          "unpushed_one": "{{count, number}} commit n’est pas encore sur le dépôt distant. Envoyez-le d’abord.",
+          "unpushed_other": "{{count, number}} commits ne sont pas encore sur le dépôt distant. Envoyez-les d’abord.",
+          "useAiText": "Reprendre le texte de l’IA",
+          "view": "Afficher",
+          "viewPush": "Afficher la sortie"
         }
       },
       "links": {

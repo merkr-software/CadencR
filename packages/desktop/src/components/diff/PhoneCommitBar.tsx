@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { GitCommit } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useGitCommitDisabledReason } from "@/components/git-actions/useGitCommitDisabledReason";
+import { useGitActionDisabledReason } from "@/components/git-actions/useGitActionDisabledReason";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { runShortcutActionOutcome } from "@/lib/command-palette/shortcut-actions";
 import { selectGitUncommittedCount, useGitStatusStore } from "@/stores/useGitStatusStore";
@@ -20,7 +20,7 @@ import { selectGitUncommittedCount, useGitStatusStore } from "@/stores/useGitSta
 export function PhoneCommitBar({ featureId }: { featureId: number }): ReactElement | null {
   const { t } = useUiTranslation();
   const count = useGitStatusStore(selectGitUncommittedCount(featureId));
-  const disabledReason = useGitCommitDisabledReason(featureId);
+  const disabledReason = useGitActionDisabledReason(featureId, "commit");
   if (!count) return null;
   const commit = (): void => {
     // The header's handler decides (it also reopens a commit still running);

@@ -120,7 +120,6 @@ async fn test_openapi_includes_workflow_paths() {
         "/api/git/commit",
         "/api/git/push",
         "/api/git/push-input",
-        "/api/git/compare-url",
         "/api/features/{id}/target-branch",
     ];
     for path in required {

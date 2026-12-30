@@ -51,6 +51,19 @@ export function autoNameOperationTimeout(config: TimeoutConfig): number | undefi
     : undefined;
 }
 
+// Drafting gets 60 s after the same provider preparation and cleanup as a title.
+const PULL_REQUEST_TEXT_PATH = /^\/api\/features\/\d+\/pull-request-text(?:\?|$)/;
+// Opening one asks the forge up to three times: is there one already, open it,
+// and is it there after an answer that never came.
+const PULL_REQUEST_CREATE_PATH = /^\/api\/git\/pr\/create(?:\?|$)/;
+
+export function pullRequestOperationTimeout(config: TimeoutConfig): number | undefined {
+  if (config.timeout !== undefined) return config.timeout;
+  if (config.method?.toUpperCase() !== "POST" || typeof config.url !== "string") return undefined;
+  if (PULL_REQUEST_TEXT_PATH.test(config.url)) return 210000;
+  return PULL_REQUEST_CREATE_PATH.test(config.url) ? 120000 : undefined;
+}
+
 const LONG_PUBLICATION_PATH =
   /^\/api\/projects\/\d+\/(?:publication-release(?:\/preview)?|publication-contribution|publication-registry(?:\/preview)?)$/;
 

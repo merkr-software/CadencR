@@ -6,7 +6,7 @@ use futures::{stream, StreamExt};
 mod batch;
 
 use super::auth::{forge_to_app_error, host_configs, resolve_credentials};
-use super::provider::{ForgeContext, ForgeProvider};
+use super::provider::{ForgeContext, ForgeError, ForgeProvider};
 use super::{api_base_url, effective_kind, provider_for};
 use crate::error::AppError;
 use crate::host::{detect_origin_remote, GitHost, RemoteInfo};
@@ -20,19 +20,51 @@ pub struct FeatureForge {
     pub provider: &'static dyn ForgeProvider,
 }
 
+/// Why a feature has no usable forge.
+pub enum ForgeAccessError {
+    /// The forge is not connected, or cannot be: the user can act on it.
+    Forge(ForgeError),
+    App(AppError),
+}
+
+impl From<AppError> for ForgeAccessError {
+    fn from(error: AppError) -> Self {
+        Self::App(error)
+    }
+}
+
+impl From<ForgeError> for ForgeAccessError {
+    fn from(error: ForgeError) -> Self {
+        Self::Forge(error)
+    }
+}
+
+/// [`feature_forge`] for callers that answer every failure the same way.
+pub async fn feature_forge_context(
+    state: &GitState,
+    feature_id: i64,
+) -> Result<FeatureForge, AppError> {
+    feature_forge(state, feature_id)
+        .await
+        .map_err(|error| match error {
+            ForgeAccessError::Forge(error) => forge_to_app_error(error),
+            ForgeAccessError::App(error) => error,
+        })
+}
+
 /// Resolve everything a per-feature forge call needs, in one place.
 ///
 /// Both the comment list and the image proxy have to agree on the host, the
 /// kind, and the credentials for a feature — resolving them twice invites the
 /// two to drift, and an image authenticated against a host the comment fetch
 /// rejected would fail in a way neither route could explain.
-pub async fn feature_forge_context(
+pub async fn feature_forge(
     state: &GitState,
     feature_id: i64,
-) -> Result<FeatureForge, AppError> {
+) -> Result<FeatureForge, ForgeAccessError> {
     let target = resolve_feature_target(state, feature_id).await;
     if let Some(error) = target.error {
-        return Err(AppError::internal(error));
+        return Err(AppError::internal(error).into());
     }
     let remote = target
         .remote
@@ -41,14 +73,12 @@ pub async fn feature_forge_context(
     let config = configs.get(&remote.hostname);
     let kind = effective_kind(remote.host, config);
     let provider = provider_for(kind)
-        .ok_or_else(|| AppError::BadRequest("Configure this remote's forge kind".into()))?;
-    let api_base_url = api_base_url(&remote.hostname, kind, config)
-        .map_err(|error| forge_to_app_error(error))?
-        .ok_or_else(|| AppError::BadRequest("Configure this forge's API base URL".into()))?;
+        .ok_or_else(|| ForgeError::Configuration("Configure this remote's forge kind".into()))?;
+    let api_base_url = api_base_url(&remote.hostname, kind, config)?
+        .ok_or_else(|| ForgeError::Configuration("Configure this forge's API base URL".into()))?;
     let credentials = resolve_credentials(&state.forge_auth, &remote.hostname, kind, config)
-        .await
-        .map_err(|error| forge_to_app_error(error))?
-        .ok_or_else(|| AppError::BadRequest("Connect this forge in Settings first".into()))?;
+        .await?
+        .ok_or_else(|| ForgeError::Configuration("Connect this forge in Settings first".into()))?;
     Ok(FeatureForge {
         context: ForgeContext {
             remote,

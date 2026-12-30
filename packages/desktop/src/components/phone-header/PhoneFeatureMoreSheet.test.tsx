@@ -58,10 +58,10 @@ const STATE: GitActionState = {
     stash: null,
     update: "Commit or stash your changes first",
     push: null,
-    pr: "Push your commits first",
+    pr: "No commits to propose",
     merge: "Nothing to merge",
   },
-  compareLabel: "Open pull request",
+  proposalLabel: "Create pull request",
   updatePending: false,
   recovery: null,
 };

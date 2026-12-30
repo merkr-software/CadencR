@@ -34,7 +34,7 @@ Settings shows one page at a time, picked from a rail grouped by what it configu
 | Preferences → Appearance    | Theme, animations, code font, layout, how agent transcripts read                          | [Themes](../themes/), [Session view](../session-view/#read-at-the-level-you-need) |
 | Preferences → Sidebar       | Presets, row details, blocks, grouping, sorting, rail, live preview, saved views          | [Sidebar](../sidebar/)                                                            |
 | Preferences → Notifications | Notification destination, push on paired devices, the macOS notch, a test notification    | Below                                                                             |
-| Agents → Agents             | Conversation names: the naming model and its instructions                                 | Below                                                                             |
+| Agents → Agents             | The model that names conversations and writes pull requests, and the naming instructions  | Below                                                                             |
 | Agents → Providers          | Provider versions and updates, which install is used, profiles, models and access options | [Providers](../providers/)                                                        |
 | Agents → MCP servers        | Browser, Project, and Workspace tool servers exposed to agents                            | [MCP & orchestration](../mcp/)                                                    |
 | Tools → Editor              | Vim mode, auto-save, Git blame, open-tab limit, language servers, file-tree icons         | [Editor](../editor/)                                                              |
@@ -107,9 +107,9 @@ A paired phone or browser has its own switch, in the same place on that device. 
   elevated
 />
 
-CadencR titles each new conversation. **Settings → Agents → Conversation names** sets the model that does it and its instructions, for example to ask for another language or a naming convention. You can go back to the built-in instructions at any time.
+CadencR titles each new conversation. **Settings → Agents → Conversation names and pull requests** sets the model that does it and its instructions, for example to ask for another language or a naming convention. You can go back to the built-in instructions at any time.
 
-This model only names conversations. There is no default model for the conversations themselves: a new one starts on the model you last used.
+The same model writes the title and description CadencR proposes when you [create a pull or merge request](../git/#create-a-pull-request-or-merge-request); the instructions apply to conversation names only. There is no default model for the conversations themselves: a new one starts on the model you last used.
 
 ## Processes
 
