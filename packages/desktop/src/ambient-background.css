@@ -81,16 +81,6 @@
   }
 }
 
-/* The kill-switch zeroes `animation-duration`, which on an infinite animation
- * means "run as fast as the compositor can" rather than "stop". Freeze the
- * orbit and the per-halo animations outright. */
-html[data-animations="off"] .ambient-orbit {
-  animation: none !important;
-}
-html[data-animations="off"] .halo {
-  animation-name: none !important;
-}
-
 /* Glow motion: pulsing opacity and slight scale breathing. */
 @keyframes cadencr-glow {
   0%,

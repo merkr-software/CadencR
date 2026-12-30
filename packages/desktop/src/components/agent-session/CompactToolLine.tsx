@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
 import { McpServerIcon } from "@/components/McpIcon";
+import { ThinkingLabel } from "@/components/ThinkingLabel";
 import { cn } from "@/lib/utils";
 import { shouldGateFullContent } from "@/lib/agent-block-content";
 import type { AgentBlockData } from "@/types/agent-block";
@@ -289,9 +290,11 @@ function BaseLine({
       )}
       {/* Baseline, not center: the mono detail's taller x-height would ride high. */}
       <span className="flex min-w-0 items-baseline gap-1.5 leading-4">
-        <span className={cn("shrink-0 font-medium text-muted-foreground", live && "thinking-glow")}>
-          {label}
-        </span>
+        <ThinkingLabel
+          label={label}
+          live={live}
+          className="shrink-0 font-medium text-muted-foreground"
+        />
         {detail && (
           <span
             className={cn(
