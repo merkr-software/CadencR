@@ -285,17 +285,13 @@ mod tests {
 
     #[cfg(unix)]
     fn wrapped_fixture(directory: &std::path::Path) -> (PathBuf, BTreeMap<String, String>) {
-        use std::os::unix::fs::PermissionsExt as _;
-
         let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../service/tests/fixtures/fake_acp_agent.py");
-        let wrapper = directory.join("managed-fixture");
-        std::fs::write(
-            &wrapper,
-            b"#!/bin/sh\nif [ \"$1\" = version ]; then printf '1.0.0\\n'; exit 0; fi\nexec \"$FAKE_AGENT\" \"$@\"\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let wrapper = crate::providers::installed::test_fixtures::write_script(
+            directory,
+            "managed-fixture",
+            "#!/bin/sh\nif [ \"$1\" = version ]; then printf '1.0.0\\n'; exit 0; fi\nexec \"$FAKE_AGENT\" \"$@\"\n",
+        );
         let environment = BTreeMap::from([(
             "FAKE_AGENT".to_string(),
             fixture.to_string_lossy().into_owned(),

@@ -150,13 +150,10 @@ async fn project_read_tools_record_their_audit_through_the_service() {
 async fn without_the_service_tools_fail_and_write_nothing() {
     let server = service().await;
     let read_pool = mcp_serve_context(&server).await.read_pool.clone();
-    let closed_port = {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.local_addr().unwrap().port()
-    };
     let unreachable = mcp_context(
         read_pool.clone(),
-        format!("http://127.0.0.1:{closed_port}"),
+        // Nothing listens on port 1. A port just freed can go to another test.
+        "http://127.0.0.1:1".to_string(),
         McpControlServer::Project,
         SOURCE_FEATURE,
         SOURCE_SESSION,
@@ -212,10 +209,8 @@ async fn without_the_service_tools_fail_and_write_nothing() {
 async fn an_unreachable_service_is_reported_as_unreachable() {
     let server = service().await;
     let read_pool = mcp_serve_context(&server).await.read_pool.clone();
-    let stopped_port = {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.local_addr().unwrap().port()
-    };
+    // Nothing listens on port 1. A port just freed can go to another test.
+    let stopped_port = 1;
     let dropping = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let dropping_port = dropping.local_addr().unwrap().port();
     tokio::spawn(async move {
