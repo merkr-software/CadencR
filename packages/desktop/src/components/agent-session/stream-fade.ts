@@ -69,12 +69,10 @@ const DISSOLVE_VEIL = `linear-gradient(to bottom, ${DISSOLVE_STOPS.map(
     }px`,
 ).join(", ")})`;
 
-// The top fade as a veil, on a box as tall as the fade.
-const TOP_FADE_VEIL = `linear-gradient(to bottom, ${TOP_FADE_STOPS.map(
-  ([fromTop, shown]) =>
-    `color-mix(in srgb, var(--background) ${Math.round((1 - shown) * 100)}%, transparent) ${
-      fromTop * 100
-    }%`,
+// What the top fade's veil keeps of itself, on a box as tall as the fade: the
+// complement of what the mask keeps of the transcript.
+const TOP_FADE_COVER = `linear-gradient(to bottom, ${TOP_FADE_STOPS.map(
+  ([fromTop, shown]) => `rgba(0, 0, 0, ${(1 - shown).toFixed(2)}) ${fromTop * 100}%`,
 ).join(", ")})`;
 
 /**
@@ -102,17 +100,18 @@ const TOP_FADE_VEIL = `linear-gradient(to bottom, ${TOP_FADE_STOPS.map(
  *
  * The mask has a cost: over the composited transcript scroller it makes
  * Chromium render the whole stream area into an offscreen surface, which the
- * GPU process keeps in several copies. In the CadencR pair, a root pane that
- * draws no card takes the veil instead (stream-dissolve.css): its page is the
- * opaque `--background`, so the two paint the same pixels, and the veil needs no
- * surface.
+ * GPU process keeps in several copies and draws again for every frame of a
+ * loop inside it (the working cursor). Where a root pane that draws no card
+ * paints one opaque color (`data-opaque-ground`, every theme but the textured
+ * and translucent ones), it takes the veil instead (stream-dissolve.css): the
+ * two paint the same pixels, and the veil needs no surface.
  */
 export const STREAM_DISSOLVE_PROPS = {
   "data-stream-dissolve": "",
   style: {
     "--stream-dissolve-mask": DISSOLVE_MASK,
     "--stream-dissolve-veil": DISSOLVE_VEIL,
-    "--stream-top-fade-veil": TOP_FADE_VEIL,
+    "--stream-top-fade-cover": TOP_FADE_COVER,
     "--stream-dissolve-height": `${STREAM_FADE_PX}px`,
   } as CSSProperties,
 };

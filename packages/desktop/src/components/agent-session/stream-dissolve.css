@@ -25,35 +25,34 @@
 }
 
 /*
- * In the CadencR pair, a root pane that is the page's ground (its frame is
- * `data-pane-frame="root"`) paints what is under the strip in one opaque color,
- * `--background`. There a veil of that color over the strip renders the same
- * pixels as the mask, and spares the GPU the mask's offscreen surface: over the
- * composited transcript scroller, a mask renders the whole stream area
- * offscreen, and the GPU process kept four 1920×1216 copies of it at 1200×800
- * (36 MB).
+ * Where the page is one opaque color (`data-opaque-ground`, set from the
+ * theme's own data by lib/themes/apply.ts: `--background` opaque, no texture), a
+ * root pane that is the page's ground (its frame is `data-pane-frame="root"`)
+ * paints it under the strip. There a veil of that color over the strip renders
+ * the same pixels as the mask, and spares the GPU the mask's offscreen surface:
+ * over the composited transcript scroller, a mask renders the whole stream area
+ * offscreen, again for every frame of the working cursor's pulse (measured at
+ * 120 frames a second: 11.4% of a core in the GPU process against 5.3%), and
+ * the GPU process kept four 1920×1216 copies of it at 1200×800 (36 MB).
  *
  * Only there: a card is painted `--pane-bg`, where a veil of `--background`
  * would show as a band, so an agent in one keeps the mask, be it dragged to a
  * split pane or in a root pane drawn as a card (`layout_root_pane_card`). The
- * root pane's lamplight (theme-chrome.css) fades out at 38.5% of the pane's
- * height; only in a root pane short enough to bring the strip inside it does
- * the veil differ from the mask, by a few levels of that 4–7% tint.
+ * rail chassis' lamplight (theme-chrome.css) fades out at 38.5% of the pane's
+ * height; only in a root pane short enough to bring the bottom strip inside it
+ * does that veil differ from the mask, by a level or two of its 4–7% tint. The
+ * top strip always lies in the lamplight: its veil paints it too (below).
  *
  * The wrapper becomes the veil's stacking context and the veil sits on top of
  * it, so it covers whatever the mask covered (everything in the wrapper, raised
  * layers included) and nothing else; it never takes the pointer.
  */
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-pane-frame="root"]
-  [data-stream-dissolve] {
+:root[data-opaque-ground] [data-pane-frame="root"] [data-stream-dissolve] {
   mask-image: none;
   position: relative;
   z-index: 0;
 }
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-pane-frame="root"]
-  [data-stream-dissolve]::after {
+:root[data-opaque-ground] [data-pane-frame="root"] [data-stream-dissolve]::after {
   content: "";
   position: absolute;
   left: 0;
@@ -64,10 +63,10 @@
   background-image: var(--stream-dissolve-veil);
   pointer-events: none;
 }
-/* The top fade's veil: the same, at the top, as tall as the fade. */
-:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-pane-frame="root"]
-  [data-stream-dissolve]::before {
+/* The top fade's veil: the page as the pane paints it, kept by the complement
+ * of the mask's stops, at the top, as tall as the fade. This mask is on a still
+ * box with nothing composited inside: it is painted once, with the box. */
+:root[data-opaque-ground] [data-pane-frame="root"] [data-stream-dissolve]::before {
   content: "";
   position: absolute;
   left: 0;
@@ -75,6 +74,31 @@
   top: 0;
   z-index: 2147483647;
   height: var(--stream-top-fade, 0px);
-  background-image: var(--stream-top-fade-veil);
+  background-color: var(--background);
+  mask-image: var(--stream-top-fade-cover);
   pointer-events: none;
+}
+
+/*
+ * The rail chassis' lamplight, as the root pane paints it (theme-chrome.css:
+ * an ellipse of 90% by 55% of the pane, from the middle of its top edge), seen
+ * from the top strip. The wrapper's own size stands for the pane's: 8px of
+ * padding narrower, and shorter by the tab strip above it (40px) and the
+ * composer below (110px at rest). Being off by a taller composer or a notice
+ * above moves the 4–7% tint by less than one level.
+ */
+:root[data-chassis="rail"][data-opaque-ground]:where(:not([data-shell="phone"]))
+  [data-pane-frame="root"]
+  [data-stream-dissolve] {
+  container-type: size;
+}
+:root[data-chassis="rail"][data-opaque-ground]:where(:not([data-shell="phone"]))
+  [data-pane-frame="root"]
+  [data-stream-dissolve]::before {
+  background-image: radial-gradient(
+    calc(90cqw + 7px) calc(55cqh + 82px) at calc(50cqw + 4px) -40px,
+    var(--pane-lamplight),
+    transparent 70%
+  );
+  background-repeat: no-repeat;
 }
