@@ -68,6 +68,12 @@ LIMIT ?5
 /// Load one candidate payload without holding a page of large text.
 pub(super) const FEATURE_MESSAGE_SQL: &str = "SELECT content FROM agent_messages WHERE id = ?";
 
+/// Whether the sub-agent registry has a run for a call: its output is then the
+/// sub-agent's report, whatever the tool is named.
+pub(super) const IS_SUBAGENT_CALL_SQL: &str = "SELECT EXISTS (
+  SELECT 1 FROM agent_subagent_runs WHERE session_id = ? AND tool_use_id = ?
+)";
+
 /// Whether a file-change call carries its own `patch_text`. When it does not,
 /// the transcript merges the diff in from the result (`merge_tool_result_patch`),
 /// so that result's diff must stay whole.

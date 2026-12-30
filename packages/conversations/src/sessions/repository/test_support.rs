@@ -121,6 +121,19 @@ pub(super) async fn setup_test_db() -> SqlitePool {
     .await
     .unwrap();
 
+    // Hydration asks the registry which calls launched a sub-agent.
+    sqlx::query(
+        "CREATE TABLE agent_subagent_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL,
+            tool_use_id TEXT NOT NULL,
+            UNIQUE (session_id, tool_use_id)
+        )",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
     sqlx::query(
         "CREATE TRIGGER agent_messages_content_revision
          AFTER UPDATE OF content ON agent_messages
@@ -182,6 +195,15 @@ pub(super) async fn insert_message(
     row.0
 }
 
+pub(super) async fn insert_subagent_run(pool: &SqlitePool, session_id: i64, tool_use_id: &str) {
+    sqlx::query("INSERT INTO agent_subagent_runs (session_id, tool_use_id) VALUES (?, ?)")
+        .bind(session_id)
+        .bind(tool_use_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 pub(super) fn make_message(
     id: i64,
     session_id: i64,
@@ -201,6 +223,7 @@ pub(super) fn make_message(
         created_at: None,
         model: None,
         origin: None,
+        subagent: false,
     }
 }
 
@@ -226,6 +249,7 @@ pub(super) fn make_message_full(
         created_at: None,
         model: None,
         origin: None,
+        subagent: false,
     }
 }
 
@@ -249,5 +273,6 @@ pub(super) fn make_root_block(id_num: i64) -> AgentBlock {
         full_content_bytes: None,
         last_message_id: None,
         origin: None,
+        subagent: None,
     }
 }

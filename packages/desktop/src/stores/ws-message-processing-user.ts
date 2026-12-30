@@ -2,7 +2,7 @@ import type { BlockMutation, ParserSignals, StreamingState } from "./ws-message-
 import { nextSyntheticBlockId } from "./ws-message-processing-utils";
 import { messageDbId } from "./ws-message-identity";
 import { isBackgroundLaunchAck } from "@/lib/subagents/subagent-report";
-import { isSubagentToolName } from "@/lib/tool-display-policy";
+import { isSubagentCarrier } from "@/lib/tool-display-policy";
 
 export function processUserMessage(
   msg: Record<string, unknown>,
@@ -37,11 +37,11 @@ export function processUserMessage(
     const toolUseId = item.tool_use_id as string;
     const matchingBlock = state.toolUseIdToBlock.get(toolUseId);
     const sourceToolName = matchingBlock?.toolName ?? "unknown";
-    const isSubagentResult = isSubagentToolName(sourceToolName);
+    const isSubagentResult = matchingBlock !== undefined && isSubagentCarrier(matchingBlock);
     const rawContent =
       typeof item.content === "string" ? item.content : JSON.stringify(item.content ?? "");
 
-    if (isSubagentResult && matchingBlock) {
+    if (isSubagentResult) {
       // A background subagent's Agent tool_result is only an "Async agent
       // launched" ACK, delivered immediately while the subagent's real work
       // still streams in afterward (interleaved with the main agent). It is NOT
@@ -70,6 +70,7 @@ export function processUserMessage(
         parentToolUseId: isSubagentResult
           ? toolUseId
           : (matchingBlock?.parentToolUseId ?? parentToolUseId),
+        ...(matchingBlock?.subagent ? { subagent: true } : {}),
         createdAt: new Date().toISOString(),
       },
     });

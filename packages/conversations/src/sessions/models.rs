@@ -85,6 +85,9 @@ pub struct AgentMessageRow {
     pub model: Option<String>,
     #[sqlx(skip)]
     pub origin: Option<AgentMessageOrigin>,
+    /// The sub-agent registry has a run for this row's call.
+    #[sqlx(skip)]
+    pub subagent: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -122,7 +125,11 @@ pub struct AgentBlock {
     pub tool_use_id: Option<String>,
     #[serde(rename = "parentToolUseId", skip_serializing_if = "Option::is_none")]
     pub parent_tool_use_id: Option<String>,
-    /// Nested child blocks (for Task/Agent tool calls)
+    /// `true` on a tool call the sub-agent registry has a run for, and on its
+    /// result: the call launched a sub-agent, whatever its tool is named.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subagent: Option<bool>,
+    /// Nested child blocks (for calls that launched a sub-agent)
     #[serde(rename = "childBlocks", skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<Vec<Object>>)]
     pub child_blocks: Option<Vec<AgentBlock>>,
@@ -165,6 +172,7 @@ impl AgentBlock {
             is_error: None,
             tool_use_id: None,
             parent_tool_use_id: None,
+            subagent: None,
             child_blocks: None,
             source_tool_name: None,
             created_at,
@@ -355,6 +363,7 @@ mod tests {
             is_error: None,
             tool_use_id: None,
             parent_tool_use_id: None,
+            subagent: None,
             child_blocks: None,
             source_tool_name: None,
             created_at: Some("2024-01-01".to_string()),
@@ -391,6 +400,7 @@ mod tests {
             is_error: None,
             tool_use_id: Some("tu-1".to_string()),
             parent_tool_use_id: None,
+            subagent: None,
             child_blocks: None,
             source_tool_name: None,
             created_at: None,
@@ -420,6 +430,7 @@ mod tests {
             is_error: None,
             tool_use_id: None,
             parent_tool_use_id: Some("tu-task".to_string()),
+            subagent: None,
             child_blocks: None,
             source_tool_name: None,
             created_at: None,
@@ -440,6 +451,7 @@ mod tests {
             is_error: None,
             tool_use_id: Some("tu-task".to_string()),
             parent_tool_use_id: None,
+            subagent: None,
             child_blocks: Some(vec![child]),
             source_tool_name: None,
             created_at: None,

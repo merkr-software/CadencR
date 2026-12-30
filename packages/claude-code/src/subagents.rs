@@ -6,8 +6,9 @@
 //! tool's structured result (a background launch ack is not a completion; a
 //! foreground completion carries totals and the resolved model), the
 //! `system/task_*` lifecycle that settles background agents, and the
-//! model/effort a custom agent definition pins, and the report a sub-agent
-//! hands back through its own call when the carrier's result only points at it.
+//! model/effort a custom agent definition pins, the report a sub-agent
+//! hands back through its own call when the carrier's result only points at it,
+//! and the `Skill` calls that turn out to run in a forked sub-agent.
 //!
 //! The task lifecycle travels on the CLI's side queue, so it can trail the
 //! main stream: a carrier whose tool_result already arrived is not revived by
@@ -19,6 +20,7 @@ mod definitions;
 mod handback;
 mod lifecycle;
 mod resume;
+mod skills;
 mod task_events;
 mod tool_result;
 
@@ -36,6 +38,7 @@ use cadencr_agent_api::adapter::{
 use definitions::{AgentDirs, DefinitionLookup};
 use handback::{apply_handback, handback_report};
 use lifecycle::{notification_patch, updated_patch};
+use skills::SkillCall;
 pub(super) use task_events::terminal_task_status;
 use task_events::TaskEvent;
 use tool_result::{parse_agent_tool_result, AgentToolResult};
@@ -96,8 +99,11 @@ struct Observed {
 #[derive(Debug, Default)]
 pub(super) struct ClaudeSubagentState {
     definitions: AgentDirs,
-    /// Agent/Task carriers seen on this stream, by tool_use id.
+    /// Carriers seen on this stream, by tool_use id: Agent/Task calls and the
+    /// skills that turned out to run an agent.
     carriers: HashMap<String, CarrierPhase>,
+    /// Skill calls not known to run an agent, by tool_use id (see [`skills`]).
+    skills: HashMap<String, SkillCall>,
     /// Lifecycle tasks by `task_id` (`task_updated` names only the task).
     tasks: HashMap<String, TaskEntry>,
     /// Reports sub-agents handed back, by carrier. Kept, not taken: the
@@ -119,11 +125,15 @@ impl ClaudeSubagentState {
     }
 
     /// Normalize `msg` and attach the sub-agent facts it reveals.
-    pub(super) async fn normalize(&mut self, msg: claude_agent_sdk_rs::SdkMessage) -> RuntimeEvent {
+    pub(super) async fn normalize(
+        &mut self,
+        mut msg: claude_agent_sdk_rs::SdkMessage,
+    ) -> RuntimeEvent {
         let Observed {
             mut updates,
             lookups,
         } = self.observe(&msg, Instant::now());
+        skills::unwrap_fork_report(&mut msg);
         for lookup in &lookups {
             updates.extend(self.definitions.resolve(lookup).await);
         }
@@ -131,18 +141,33 @@ impl ClaudeSubagentState {
     }
 
     fn observe(&mut self, msg: &claude_agent_sdk_rs::SdkMessage, now: Instant) -> Observed {
+        // First: what the message says next is about a known carrier.
+        let promoted = self.promote_forked_skill(msg);
+        let mut observed = self.observe_carriers(msg, now);
+        observed.updates.splice(0..0, promoted);
+        observed
+    }
+
+    fn observe_carriers(
+        &mut self,
+        msg: &claude_agent_sdk_rs::SdkMessage,
+        now: Instant,
+    ) -> Observed {
         match msg {
             claude_agent_sdk_rs::SdkMessage::Assistant {
                 message,
                 parent_tool_use_id,
                 ..
-            } => Observed {
-                updates: self
-                    .observe_handback(parent_tool_use_id.as_deref(), &message.content)
-                    .into_iter()
-                    .collect(),
-                lookups: self.observe_launches(&message.content),
-            },
+            } => {
+                self.remember_skill_calls(parent_tool_use_id.as_deref(), &message.content);
+                Observed {
+                    updates: self
+                        .observe_handback(parent_tool_use_id.as_deref(), &message.content)
+                        .into_iter()
+                        .collect(),
+                    lookups: self.observe_launches(&message.content),
+                }
+            }
             claude_agent_sdk_rs::SdkMessage::User {
                 message,
                 tool_use_result,
@@ -227,6 +252,10 @@ impl ClaudeSubagentState {
                     updates.push(RuntimeSubagentUpdate::new(id, patch));
                 }
                 AgentToolResult::Completed(mut patch) => {
+                    if *phase != CarrierPhase::Live {
+                        // The task queue already said how it ended.
+                        patch.status = None;
+                    }
                     mark_result_seen(phase);
                     if let Some(agent_id) = patch.child_session_id.clone() {
                         self.remember_task(agent_id, id);

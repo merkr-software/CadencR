@@ -1005,4 +1005,41 @@ describe("repairPersistedBlocksAfterTurn", () => {
     const repairedParent = ctx.get().sessions.s1.blocks[0];
     expect(repairedParent.childBlocks?.map((c) => c.id)).toEqual(["child-a", "child-b", "child-c"]);
   });
+
+  it("moves what it holds of a forked skill into its card when every push was lost", async () => {
+    const skill = { type: "tool_call" as const, toolName: "Skill", toolUseId: "sk" };
+    const report = { ...makeBlock("msg-3", "Two issues"), type: "tool_result" as const };
+    const ctx = createCtx(
+      createSession(
+        [
+          { ...makeBlock("msg-1", "{}"), ...skill },
+          { ...report, toolUseId: "sk" },
+        ],
+        3,
+      ),
+    );
+    const child = { ...makeBlock("msg-2", "{}"), type: "tool_call" as const, toolUseId: "r1" };
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [
+            {
+              ...makeBlock("msg-1", "{}"),
+              ...skill,
+              subagent: true,
+              childBlocks: [child, { ...report, toolUseId: "sk", subagent: true }],
+            },
+          ],
+          maxMessageId: 3,
+        },
+      ],
+    });
+
+    await repairPersistedBlocksAfterTurn(ctx, "s1");
+
+    const [card, ...others] = ctx.get().sessions.s1.blocks;
+    expect(others).toEqual([]);
+    expect(card.childBlocks?.map((block) => block.id)).toEqual(["msg-2", "msg-3"]);
+  });
 });

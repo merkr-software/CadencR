@@ -13,6 +13,11 @@ use serde_json::Value;
 
 /// Dispatch tool names whose tool_use launches a sub-agent. Adapters map
 /// their provider-native dispatch tool onto one of these.
+///
+/// Not every carrier has such a name: an adapter can report a sub-agent for a
+/// call that only turns out to run one (a Claude Code skill in a forked
+/// context). Persisted calls are therefore carriers by the registry
+/// (`agent_subagent_runs`) first, and by this list for what predates it.
 pub const SUBAGENT_TOOL_NAMES: &[&str] = &["Task", "Agent"];
 
 pub fn is_subagent_tool_name(name: &str) -> bool {
@@ -159,6 +164,9 @@ impl RuntimeSubagentPatch {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RuntimeSubagentUpdate {
     pub tool_use_id: String,
+    /// Carrier of the sub-agent that launched this one. Set by an adapter that
+    /// names a carrier the shared tracker cannot recognize by its tool name.
+    pub parent_tool_use_id: Option<String>,
     pub patch: RuntimeSubagentPatch,
 }
 
@@ -166,8 +174,14 @@ impl RuntimeSubagentUpdate {
     pub fn new(tool_use_id: impl Into<String>, patch: RuntimeSubagentPatch) -> Self {
         Self {
             tool_use_id: tool_use_id.into(),
+            parent_tool_use_id: None,
             patch,
         }
+    }
+
+    pub fn with_parent(mut self, parent_tool_use_id: Option<String>) -> Self {
+        self.parent_tool_use_id = parent_tool_use_id;
+        self
     }
 }
 

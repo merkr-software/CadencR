@@ -5,8 +5,9 @@
 //! explicit marker — see [`payload`] for the exact rules and limits. Two
 //! outputs keep more:
 //!
-//! - A sub-agent carrier's (`Task` / `Agent`) result keeps every text: the
-//!   desktop shows it as the sub-agent's report. Only its images go.
+//! - A sub-agent carrier's result keeps every text: the desktop shows it as
+//!   the sub-agent's report. Only its images go. A carrier is a `Task` /
+//!   `Agent` call, or any call the sub-agent registry has a run for.
 //! - A file-change result that is the transcript's only copy of its diff keeps
 //!   that diff whole.
 //!
@@ -47,8 +48,9 @@ pub(super) enum ToolRow {
     Call,
     /// `tool_result` / `tool_error`: what the tool returned. `keep_diff` marks
     /// a file-change result that is the transcript's only copy of its diff
-    /// (see [`payload::Keep::Diff`]).
-    Output { keep_diff: bool },
+    /// (see [`payload::Keep::Diff`]); `subagent` one whose call the sub-agent
+    /// registry has a run for.
+    Output { keep_diff: bool, subagent: bool },
 }
 
 /// Why compacting a feature stopped: its rows could not be read or written,
@@ -72,7 +74,11 @@ pub(super) fn compact_content(
         .then(|| truncate_bash_output(content, BASH_OUTPUT_MAX_LINES))
         .filter(|(_, was_truncated)| *was_truncated)
         .map(|(truncated, _)| truncated);
-    let ToolRow::Output { keep_diff } = row else {
+    let ToolRow::Output {
+        keep_diff,
+        subagent,
+    } = row
+    else {
         return bash;
     };
     let current = bash.as_deref().unwrap_or(content);
@@ -81,7 +87,7 @@ pub(super) fn compact_content(
     if is_bash && current.len() <= TEXT_LIMIT {
         return bash;
     }
-    let keep = if tool_name.is_some_and(is_subagent_tool_name) {
+    let keep = if subagent || tool_name.is_some_and(is_subagent_tool_name) {
         Keep::Text
     } else if keep_diff {
         Keep::Diff
@@ -123,7 +129,10 @@ async fn off_runtime<T: Send + 'static>(
 mod tests {
     use super::*;
 
-    const OUTPUT: ToolRow = ToolRow::Output { keep_diff: false };
+    const OUTPUT: ToolRow = ToolRow::Output {
+        keep_diff: false,
+        subagent: false,
+    };
 
     fn huge_log() -> String {
         (0..5_000)

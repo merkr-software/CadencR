@@ -8,7 +8,8 @@ use sqlx::SqlitePool;
 use super::super::compaction::{self, CompactionError, ToolRow};
 use super::policy::PolicyGuard;
 use super::queries::{
-    CALL_HAS_PATCH_SQL, FEATURE_MESSAGE_SQL, FEATURE_SESSIONS_SQL, SESSION_CANDIDATES_SQL,
+    CALL_HAS_PATCH_SQL, FEATURE_MESSAGE_SQL, FEATURE_SESSIONS_SQL, IS_SUBAGENT_CALL_SQL,
+    SESSION_CANDIDATES_SQL,
 };
 use super::runner::SweepProgress;
 use super::store::{stamp_compacted, still_eligible, store_compacted_if_eligible};
@@ -211,8 +212,9 @@ impl Walk<'_> {
     }
 }
 
-/// Classify a candidate. A file-change output keeps its diff whole when its
-/// call has no `patch_text`, because the transcript then draws the diff from it.
+/// Classify a candidate. The registry tells a sub-agent's report. A file-change
+/// output keeps its diff whole when its call has no `patch_text`, because the
+/// transcript then draws the diff from it.
 async fn tool_row(pool: &SqlitePool, candidate: &Candidate) -> Result<ToolRow, sqlx::Error> {
     if candidate.message_type == "tool_call" {
         return Ok(ToolRow::Call);
@@ -227,5 +229,18 @@ async fn tool_row(pool: &SqlitePool, candidate: &Candidate) -> Result<ToolRow, s
         }
         _ => false,
     };
-    Ok(ToolRow::Output { keep_diff })
+    let subagent = match &candidate.tool_use_id {
+        Some(tool_use_id) => {
+            sqlx::query_scalar::<_, bool>(IS_SUBAGENT_CALL_SQL)
+                .bind(candidate.session_id)
+                .bind(tool_use_id)
+                .fetch_one(pool)
+                .await?
+        }
+        None => false,
+    };
+    Ok(ToolRow::Output {
+        keep_diff,
+        subagent,
+    })
 }

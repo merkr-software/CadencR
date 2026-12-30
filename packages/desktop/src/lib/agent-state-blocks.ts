@@ -12,7 +12,7 @@ import {
   withWirePreviewOmission,
 } from "@/lib/block-content-budget";
 import { canonicalMcpToolNameFromArgs, isMcpPlaceholderToolName } from "@/lib/mcp-tool-parser";
-import { isSubagentToolName } from "@/lib/tool-display-policy";
+import { isSubagentCarrier } from "@/lib/tool-display-policy";
 import { messageDbIdFromBlockId } from "@/stores/ws-user-message-reconciliation";
 
 function nullToUndefined<T>(value: T | null | undefined): T | undefined {
@@ -21,7 +21,12 @@ function nullToUndefined<T>(value: T | null | undefined): T | undefined {
 
 export function serverBlocksToAgentBlocks(serverBlocks: AgentBlock[]): AgentBlockData[] {
   return serverBlocks.map((sb) => {
-    const isSubagent = sb.type === "tool_call" && isSubagentToolName(sb.toolName ?? undefined);
+    const subagent = sb.subagent === true ? ({ subagent: true } as const) : {};
+    const isSubagent = isSubagentCarrier({
+      type: sb.type as AgentBlockData["type"],
+      toolName: nullToUndefined(sb.toolName),
+      ...subagent,
+    });
     const childBlocks = sb.childBlocks
       ? serverBlocksToAgentBlocks(sb.childBlocks as unknown as AgentBlock[])
       : undefined;
@@ -41,6 +46,7 @@ export function serverBlocksToAgentBlocks(serverBlocks: AgentBlock[]): AgentBloc
         toolUseId: nullToUndefined(sb.toolUseId),
         parentToolUseId: sb.parentToolUseId ?? null,
         childBlocks,
+        ...subagent,
         sourceToolName: nullToUndefined(sb.sourceToolName),
         createdAt: nullToUndefined(sb.createdAt),
         model: nullToUndefined(sb.model),

@@ -25,6 +25,7 @@ mod origins;
 mod pagination;
 mod queries;
 mod reply_preview;
+mod subagent_calls;
 mod task_todos;
 mod todo_progress;
 mod tool_blocks;

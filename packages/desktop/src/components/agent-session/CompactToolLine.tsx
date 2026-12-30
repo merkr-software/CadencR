@@ -26,7 +26,7 @@ import {
 } from "@/lib/tool-adapter";
 import { parseMcpTool } from "@/lib/mcp-tool-parser";
 import { parseToolCall } from "@/lib/tool-call-parser";
-import { isSubagentToolName, semanticSkillPresentation } from "@/lib/tool-display-policy";
+import { isSubagentCarrier, semanticSkillPresentation } from "@/lib/tool-display-policy";
 import { computeToolNumStat } from "@/lib/tool-numstat";
 import { TOOL_ACCENT_CLASSES, type ToolAccent } from "@/lib/tool-accent";
 import { toolCallFailure, type ToolCallFailure } from "@/lib/tool-failure";
@@ -161,6 +161,7 @@ function ToolCallLine({ block, basePath, failed, t }: ToolCallLineProps) {
       toolArgs={block.toolArgs}
       basePath={basePath}
       failed={failed}
+      subagent={isSubagentCarrier(block)}
       t={t}
     />
   );
@@ -215,8 +216,9 @@ function GenericToolLine({
   toolArgs,
   basePath,
   failed,
+  subagent,
   t,
-}: ToolLineProps & { toolName: string; t: UiTranslator }) {
+}: ToolLineProps & { toolName: string; subagent: boolean; t: UiTranslator }) {
   const presentation = useMemo(() => {
     const mcp = parseMcpTool(toolName, toolArgs, t);
     if (mcp)
@@ -229,7 +231,6 @@ function GenericToolLine({
     const detail = oneLineDetail(parseToolCall(toolName, toolArgs, t)?.detail, basePath);
     return { label: toolName, detail, mcp: false };
   }, [toolName, toolArgs, basePath, t]);
-  const subagent = isSubagentToolName(toolName);
   return (
     <BaseLine
       icon={subagent ? AgentIcon : WrenchIcon}

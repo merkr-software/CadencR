@@ -21,6 +21,8 @@ pub(super) async fn test_pool() -> SqlitePool {
         "CREATE TABLE agent_messages (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, \
          content TEXT NOT NULL, message_type TEXT NOT NULL, tool_name TEXT, tool_use_id TEXT, \
          created_at TEXT NOT NULL DEFAULT (datetime('now')))",
+        "CREATE TABLE agent_subagent_runs (session_id INTEGER NOT NULL, \
+         tool_use_id TEXT NOT NULL, UNIQUE (session_id, tool_use_id))",
         "CREATE TABLE maintenance_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, \
          updated_at TEXT NOT NULL DEFAULT (datetime('now')))",
     ] {

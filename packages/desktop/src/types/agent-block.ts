@@ -37,6 +37,12 @@ export interface AgentBlockData {
   toolUseId?: string;
   /** Parent tool_use_id if this block comes from a subagent */
   parentToolUseId?: string | null;
+  /**
+   * On a tool call and its result: the sub-agent registry has a run for the
+   * call. It says so for a call no tool name gives away (a skill that ran in a
+   * sub-agent); see `isSubagentCarrier`.
+   */
+  subagent?: true;
   /** Child blocks nested under this Task block, or a tool_summary's turn detail */
   childBlocks?: AgentBlockData[];
   /** Whether this Task's subagent has completed */

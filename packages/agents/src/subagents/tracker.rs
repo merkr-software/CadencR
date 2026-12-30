@@ -67,7 +67,7 @@ impl SubagentTracker {
                 .iter()
                 .map(|update| SubagentChange {
                     tool_use_id: update.tool_use_id.clone(),
-                    parent_tool_use_id: None,
+                    parent_tool_use_id: update.parent_tool_use_id.clone(),
                     patch: update.patch.clone(),
                 }),
         );

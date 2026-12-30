@@ -37,6 +37,11 @@ interface CarrierLike {
   taskComplete?: boolean;
 }
 
+/** What the launching call names: a kind of agent, or the skill that ran in one. */
+function launchedName(arg: (key: string) => string | null): string | null {
+  return arg("subagent_type") ?? arg("subagentType") ?? arg("skill");
+}
+
 export function subagentView(
   run: SubagentRun | undefined,
   carrier?: CarrierLike,
@@ -44,12 +49,12 @@ export function subagentView(
 ): SubagentView {
   const args = parseToolArgsObject(carrier?.toolArgs);
   const arg = (key: string): string | null => stringArg(args, key) ?? null;
-  const fallbackTitle =
-    arg("subagent_type") ??
-    arg("subagentType") ??
+  const title =
+    run?.agentName ??
+    run?.agentType ??
+    launchedName(arg) ??
     carrier?.toolName ??
     t("conversation.subagent-presentation.agent", "Agent");
-  const title = run?.agentName ?? run?.agentType ?? fallbackTitle;
   const description = run?.description ?? arg("description");
   return {
     status: run?.status ?? (carrier?.taskComplete ? "completed" : "running"),

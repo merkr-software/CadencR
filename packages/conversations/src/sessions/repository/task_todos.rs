@@ -264,6 +264,7 @@ mod tests {
             created_at: None,
             model: None,
             origin: None,
+            subagent: false,
         }
     }
 

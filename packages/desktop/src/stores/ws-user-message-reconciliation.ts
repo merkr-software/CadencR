@@ -3,6 +3,7 @@ import { applyBlockContentBudget } from "@/lib/block-content-budget";
 import { isCanonicalMcpToolName, isMcpPlaceholderToolName } from "@/lib/mcp-tool-parser";
 import { normalizeMessageUuid } from "@/lib/message-uuid";
 import { isFileChangeTool } from "@/lib/tool-adapter";
+import { adoptSubagentCarriers } from "@/lib/subagents/subagent-carriers";
 import { parseToolArgsObject } from "@/lib/tool-args";
 import { movePendingPromptBlocksToTail } from "./ws-pending-prompts";
 
@@ -68,6 +69,14 @@ export function mergeCanonicalBlocks(
   atSubmission = false,
 ): AgentBlockData[] {
   if (incoming.length === 0) return existing;
+  return mergeRows(adoptSubagentCarriers(existing, incoming), incoming, atSubmission);
+}
+
+function mergeRows(
+  existing: AgentBlockData[],
+  incoming: AgentBlockData[],
+  atSubmission: boolean,
+): AgentBlockData[] {
   existing = recoverToolMessageIds(existing, incoming);
   const indexes = buildIdentityIndexes(existing);
   let working = existing;
@@ -85,7 +94,7 @@ export function mergeCanonicalBlocks(
       const held = upgradePlaceholderMcpCall(enrichFileChangeCall(original, block), block);
       if (!block.childBlocks?.length && held === original) continue;
       const mergedChildren = block.childBlocks?.length
-        ? mergeCanonicalBlocks(held.childBlocks ?? [], block.childBlocks, atSubmission)
+        ? mergeRows(held.childBlocks ?? [], block.childBlocks, atSubmission)
         : held.childBlocks;
       if (mergedChildren === held.childBlocks && held === original) continue;
       if (working === existing) working = [...existing];
