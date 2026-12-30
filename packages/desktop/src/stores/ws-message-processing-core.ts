@@ -163,10 +163,6 @@ function processAssistantMessage(
 
   const stream = getOrCreateStreamContext(state, getStreamSessionId(msg));
   const assistantParentId = (msg.parent_tool_use_id as string) ?? null;
-  const identities = identifyAssistantContent(msg, contentArr, state);
-  const trackedContent = state.assistantContentBlocks
-    .get(getStreamSessionId(msg))
-    ?.get(assistantParentId);
   const referencesKnownToolUse = contentArr.some(
     (cb) =>
       cb.type === "tool_use" &&
@@ -174,12 +170,11 @@ function processAssistantMessage(
       state.toolUseIdToBlock.has(cb.id as string),
   );
 
-  if (
-    (stream.contentBlockIds.size > 0 && assistantParentId === stream.parentToolUseId) ||
-    referencesKnownToolUse ||
-    trackedContent?.size
-  ) {
-    return [...identities, ...processAssistantReplace(contentArr, state)];
+  if (referencesKnownToolUse || mayRestateStream(msg, stream, state)) {
+    return [
+      ...identifyAssistantContent(msg, contentArr, state),
+      ...processAssistantReplace(contentArr, state),
+    ];
   }
 
   const model = (assistantMsg?.model as string | undefined) ?? stream.model ?? undefined;
@@ -200,6 +195,29 @@ function processAssistantMessage(
     }
   }
   return results;
+}
+
+/**
+ * Whether a whole message is the snapshot of the one streamed last in its
+ * scope, already on screen. A provider that names its messages settles it: one
+ * it never streams (a typed command's answer) has another id. Without ids, any
+ * block still tracked counts.
+ */
+function mayRestateStream(
+  msg: Record<string, unknown>,
+  stream: StreamContext,
+  state: StreamingState,
+): boolean {
+  const parentId = (msg.parent_tool_use_id as string) ?? null;
+  const messageId = (msg.message as Record<string, unknown> | undefined)?.id;
+  const streamedId = stream.messageIds.get(parentId);
+  if (streamedId !== undefined && typeof messageId === "string" && messageId !== streamedId) {
+    return false;
+  }
+  const tracked = state.assistantContentBlocks.get(getStreamSessionId(msg))?.get(parentId);
+  return (
+    (stream.contentBlockIds.size > 0 && parentId === stream.parentToolUseId) || !!tracked?.size
+  );
 }
 
 function processAssistantReplace(

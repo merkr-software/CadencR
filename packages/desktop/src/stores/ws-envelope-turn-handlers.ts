@@ -3,7 +3,7 @@ import {
   parseStreamStatusPayload,
   parseUsagePayload,
 } from "./ws-envelope-payload";
-import { blocksPatchWithDerived } from "./ws-message-processing";
+import { blocksPatchWithDerived, type StreamingState } from "./ws-message-processing";
 import type { SessionEntry } from "./ws-session-types";
 import { sameTranscript, updateSession } from "./ws-session-types";
 import { transitionTurn, type TurnTerminalReason } from "./ws-turn-lifecycle";
@@ -116,9 +116,7 @@ export function handleTurnComplete(ctx: StoreAccessors, sessionId: string, paylo
   for (const block of state.toolUseIdToBlock.values()) {
     if (block.childBlocks && !block.taskComplete) block.taskComplete = true;
   }
-  for (const stream of state.streams.values()) {
-    stream.parentToolUseId = null;
-  }
+  endStreamedMessages(state);
 
   const receivedBlocks = markPromptsReceived(session.blocks, ended.receivedPromptMessageUuids);
   const terminalBlocks = markPendingPromptsUnknown(receivedBlocks);
@@ -159,6 +157,20 @@ export function handleTurnComplete(ctx: StoreAccessors, sessionId: string, paylo
     }),
   );
   repairRecoveredPersistence(ctx, sessionId);
+}
+
+/**
+ * No whole message that follows the turn restates the one streamed last. Message
+ * ids tell too (`mayRestateStream`), but not to a client that joined midway or
+ * for a provider that gives none. A sub-agent's own stream may outlive the turn:
+ * its blocks stay tracked.
+ */
+function endStreamedMessages(state: StreamingState): void {
+  for (const stream of state.streams.values()) {
+    if (stream.parentToolUseId === null) stream.contentBlockIds.clear();
+    stream.parentToolUseId = null;
+  }
+  for (const scopes of state.assistantContentBlocks.values()) scopes.delete(null);
 }
 
 function mapTerminalReason(reason: string | undefined): TurnTerminalReason {

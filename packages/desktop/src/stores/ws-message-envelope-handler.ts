@@ -59,10 +59,33 @@ export function handleMessageBatch(
       surfaceMalformedMessage(ctx, sessionId, payload);
       continue;
     }
+    if (breaksStream(state, p.seq)) {
+      // The start of the message that follows may be among what was missed:
+      // the ids known so far no longer say which message is streaming.
+      processMessageBlocks(ctx, sessionId, state, pendingBlocks);
+      pendingBlocks = [];
+      for (const stream of state.streams.values()) stream.messageIds.clear();
+      if (restartsReader(state, p.seq)) forgetStreamedMessages(state);
+    }
     trackStreamSeq(ctx, sessionId, state, p.seq);
     for (const block of p.blocks) pendingBlocks.push(block);
   }
   processMessageBlocks(ctx, sessionId, state, pendingBlocks);
+}
+
+/** Whether `seq` does not follow the last one: a gap, or a restarted reader. */
+function breaksStream(state: StreamingState, seq: number | null): boolean {
+  return seq !== null && state.lastMessageSeq !== null && seq !== state.lastMessageSeq + 1;
+}
+
+/** A lower `seq` comes from a new reader: a new process, which restates nothing. */
+function restartsReader(state: StreamingState, seq: number | null): boolean {
+  return seq !== null && state.lastMessageSeq !== null && seq < state.lastMessageSeq;
+}
+
+function forgetStreamedMessages(state: StreamingState): void {
+  for (const stream of state.streams.values()) stream.contentBlockIds.clear();
+  state.assistantContentBlocks.clear();
 }
 
 /**

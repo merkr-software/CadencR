@@ -70,6 +70,19 @@ impl ClaudePromptReceipts {
             .collect()
     }
 
+    /// Acknowledge the oldest pending prompt that types the command `name`. The
+    /// CLI does not echo one it runs in a fork as it was sent.
+    pub(super) fn acknowledge_command(&self, name: &str) -> Option<RuntimeEvent> {
+        let mut pending = self.pending.lock().expect("ClaudePromptReceipts poisoned");
+        let index = pending.iter().position(|receipt| {
+            let mut words = receipt.expected_text.split_whitespace();
+            words.next().and_then(|word| word.strip_prefix('/')) == Some(name)
+        })?;
+        pending
+            .remove(index)
+            .map(PendingClaudePromptReceipt::into_event)
+    }
+
     pub(super) fn discard(&self, client_message_id: &str) {
         let mut pending = self.pending.lock().expect("ClaudePromptReceipts poisoned");
         if let Some(idx) = pending

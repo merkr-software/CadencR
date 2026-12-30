@@ -203,7 +203,7 @@ impl AgentRuntimeSession for ClaudeCodeSession {
         tokio::spawn(async move {
             'messages: while let Some(msg) = source_rx.recv().await {
                 match msg {
-                    Ok(sdk_msg) => {
+                    Ok(mut sdk_msg) => {
                         goals.observe(&sdk_msg).await;
                         let receipts = acknowledge_user_prompt_receipt(&sdk_msg, &prompt_receipts);
                         if !receipts.is_empty() {
@@ -225,14 +225,17 @@ impl AgentRuntimeSession for ClaudeCodeSession {
                         }
                         let starts_shell =
                             note_commands.is_some() && starts_shell_command(&sdk_msg);
+                        let missing = subagents
+                            .typed_fork_events_before(&mut sdk_msg, &prompt_receipts)
+                            .await;
                         let mapped = subagents.normalize(sdk_msg).await;
                         if let Some(note) = &note_commands {
                             if starts_shell || mapped.background_task_count().is_some() {
                                 note();
                             }
                         }
-                        if let Some(recovered) = recovery.before(&mapped) {
-                            if tx.send(Ok(recovered)).await.is_err() {
+                        for event in missing.into_iter().chain(recovery.before(&mapped)) {
+                            if tx.send(Ok(event)).await.is_err() {
                                 break 'messages;
                             }
                         }

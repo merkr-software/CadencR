@@ -75,6 +75,8 @@ export function processStreamEvent(
       if (message?.model) {
         stream.model = message.model as string;
       }
+      if (typeof message?.id === "string") stream.messageIds.set(parentToolUseId, message.id);
+      else stream.messageIds.delete(parentToolUseId);
       stream.contentBlockIds.clear();
       return [];
     }

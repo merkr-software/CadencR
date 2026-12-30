@@ -45,7 +45,8 @@ export function isBackgroundLaunchAck(content: string): boolean {
  * The sub-agent's final report as its transcript holds it: the message it
  * handed back, else the carrier's result when it is a real report, else the
  * last thing the sub-agent said. A carrier result that only points at the
- * handback is not a report.
+ * handback is not a report. A skill's empty result means there is none here:
+ * the user typed the skill, and its answer is the message after the card.
  */
 export function subagentReport(children: readonly AgentBlockData[]): string | null {
   const handedBack = handbackMessage(children);
@@ -54,6 +55,7 @@ export function subagentReport(children: readonly AgentBlockData[]): string | nu
     const child = children[index];
     if (!isSubagentResult(child)) continue;
     const text = subagentResultText(child.content);
+    if (!text && child.sourceToolName === "Skill") return null;
     if (text && !isBackgroundLaunchAck(text) && !isHandbackPointer(text)) return text;
   }
   for (let index = children.length - 1; index >= 0; index -= 1) {

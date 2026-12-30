@@ -61,11 +61,13 @@ describe("handleEnvelope turn_complete", () => {
       model: null,
       contentBlockIds: new Map(),
       parentToolUseId: "task-a",
+      messageIds: new Map(),
     });
     session.streamingState.streams.set("child-b", {
       model: null,
       contentBlockIds: new Map(),
       parentToolUseId: "task-b",
+      messageIds: new Map(),
     });
 
     const ctx = createTestContext(session);
