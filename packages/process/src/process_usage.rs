@@ -233,14 +233,19 @@ mod tests {
     async fn a_running_script_is_named_after_its_file_and_not_its_arguments() {
         let dir = tempfile::tempdir().unwrap();
         let script = dir.path().join("watch.sh");
-        std::fs::write(&script, "read -r _\n").unwrap();
+        std::fs::write(&script, "echo ready\nread -r _\n").unwrap();
         let mut child = std::process::Command::new("/bin/sh")
             .arg(&script)
             .arg("--token=secret")
             .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
             .spawn()
             .unwrap();
         let pid = i32::try_from(child.id()).unwrap();
+        // On Linux `spawn` returns during the exec, before the kernel shows the
+        // arguments: wait for the script itself.
+        let mut ready = [0; 6];
+        std::io::Read::read_exact(child.stdout.as_mut().unwrap(), &mut ready).unwrap();
 
         let found = names(&[pid]).await.unwrap();
         child.kill().unwrap();
