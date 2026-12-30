@@ -153,11 +153,20 @@ and answers with the full rewritten list. Other option ids are forwarded.
 
 ### Access modes
 
-| `access`      | `agent` launch flags                  |
-| ------------- | ------------------------------------- |
-| `default`     | `--sandbox enabled acp`               |
-| `full_access` | `--force --sandbox disabled acp`      |
-| `auto_review` | `--auto-review --sandbox enabled acp` |
+| `access`      | `agent` launch flags                          |
+| ------------- | --------------------------------------------- |
+| `default`     | `--trust --sandbox enabled acp`               |
+| `full_access` | `--force --sandbox disabled acp`              |
+| `auto_review` | `--trust --auto-review --sandbox enabled acp` |
+
+Recent Cursor versions (seen with 2026.12.23, absent from 2026.10.22) refuse
+an ACP session in a folder the user has not trusted, and ACP has no way to ask.
+Adding the project to Cadencr is that decision, so the connector passes
+`--trust`; with `--force`, Cursor skips the check. `--trust` records the folder
+as trusted in `~/.cursor/projects/`, for its other sessions too. The flag covers
+the folder `agent` starts in, so the connector must run in the session's `cwd`,
+as Cadencr launches it. It changes neither the sandbox nor the approval rules.
+Older versions accept the flag.
 
 Default ↔ Auto Review switch in place. A change into or out of Full Access
 restarts `agent` with the new flags, replays `initialize`/`authenticate`, and

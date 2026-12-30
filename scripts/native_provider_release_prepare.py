@@ -86,6 +86,11 @@ RELEASE_NOTES = {
         "without changing Cursor's files. Conversations of the Cursor editor are not covered. "
         "Keep the text and status of todo items when Cursor sends a partial update."
     ),
+    ("cursor", "0.1.8"): (
+        "Work with recent Cursor CLI versions, which refuse a session in a folder that is not trusted: "
+        "the connector could not be installed, and conversations failed in Default and Auto Review. "
+        "The folder of a conversation is now trusted when it starts, and Cursor remembers it."
+    ),
     ("antigravity", "0.1.1"): (
         "Allow empty Antigravity plugins directories, disabled plugin entries, and local file:// folder project resources "
         "during MCP inventory verification so Auto-mode one-time approval for attached CadencR MCP tools succeeds cleanly. "
