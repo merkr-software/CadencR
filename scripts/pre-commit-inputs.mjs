@@ -65,6 +65,29 @@ function rustTests(path) {
   return !startsWithAny(path, NEVER_READ_BY_RUST) && !isRootMarkdown(path) && !JS_LOCKS.has(path);
 }
 
+// The desktop files packages/tab-kit compiles, with the compiler options beside
+// them, and those its theme tokens are compared with. turbo.json lists the same
+// ones; scripts/pre-commit-inputs.test.mjs follows the kit's imports to find others.
+const TAB_KIT_SOURCES = [
+  "components/ui/",
+  "components/markdown/shared/",
+  "components/markdown/highlight-cache.tsx",
+  "components/diff/shared/",
+  "components/pr-markdown.ts",
+  "components/dracula-highlight.css",
+  "lib/diff-render-diagnostics.ts",
+  "lib/shortcuts/format.ts",
+  "lib/shortcuts/scopes.ts",
+  "lib/shortcuts/types.ts",
+  "lib/themes/tokens.ts",
+  "lib/utils.ts",
+  "theme-cadencr.css",
+].map((path) => `packages/desktop/src/${path}`);
+
+/** Whether packages/tab-kit reads this file of the desktop. */
+export const isReadByTabKit = (path) =>
+  startsWithAny(path, [...TAB_KIT_SOURCES, "packages/desktop/tsconfig.json"]);
+
 /**
  * Files of the service that desktop tests compare with the app's side of a
  * contract, each with the test that reads it (relative to packages/desktop).

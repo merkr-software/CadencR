@@ -3,7 +3,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SERVICE_LAYERS, workspaceMembers } from "./cargo-workspace.mjs";
-import { isReadByRust, SERVICE_CONTRACTS } from "./pre-commit-inputs.mjs";
+import { isReadByRust, isReadByTabKit, SERVICE_CONTRACTS } from "./pre-commit-inputs.mjs";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -49,10 +49,6 @@ const DESKTOP_FULL_SUITE =
   /^packages\/desktop\/(vitest\.[^/]+|package\.json|src\/test-setup[^/]*\.tsx?|src\/test\/)/;
 // packages/landing type-checks and tests the desktop shortcut registry.
 const LANDING_READS_DESKTOP = /^packages\/desktop\/src\/(lib\/shortcuts|shared)\//;
-// packages/tab-kit compiles the desktop UI components and Markdown parts, and
-// derives its tokens.
-const TAB_KIT_READS_DESKTOP =
-  /^packages\/desktop\/src\/(components\/(ui\/|markdown\/(shared\/|highlight-cache\.tsx$)|pr-markdown\.ts$|dracula-highlight\.css$)|lib\/utils\.ts$|lib\/themes\/tokens\.ts$|theme-cadencr\.css$)/;
 const MODULE_FILE = /\.(c|m)?[jt]sx?$|\.css$|\.json$/;
 const PROVIDER_BOUNDARY_ROOTS = new RegExp(
   `^packages/(?:(?:service|host|${SERVICE_LAYERS.join("|")}|agent-api|acp|acp-runtime|process|claude-code|codex|opencode|[^/]+-sdk-rs)/(?:src/|Cargo\\.toml$)|desktop/src/)`,
@@ -197,7 +193,7 @@ export function classifyPath(path) {
   const jsPackage = path.match(/^packages\/(desktop|landing|brand|tab-sdk|tab-kit)\//)?.[1];
   if (jsPackage) areas.push(jsPackage);
   if (LANDING_READS_DESKTOP.test(path)) areas.push("landing");
-  if (TAB_KIT_READS_DESKTOP.test(path)) areas.push("tab-kit");
+  if (isReadByTabKit(path)) areas.push("tab-kit");
   if (path.startsWith("packages/brand/src/")) areas.push("desktop", "landing");
   if (path in SERVICE_CONTRACTS) areas.push("desktop");
   if (RELEASE_INPUTS.some((pattern) => pattern.test(path))) areas.push("release");

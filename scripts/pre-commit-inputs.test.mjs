@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { workspaceMembers } from "./cargo-workspace.mjs";
 import { SERVICE_ENV } from "./dev-env.mjs";
-import { CHECK_INPUTS, isReadByRust, SERVICE_CONTRACTS } from "./pre-commit-inputs.mjs";
+import {
+  CHECK_INPUTS,
+  isReadByRust,
+  isReadByTabKit,
+  SERVICE_CONTRACTS,
+} from "./pre-commit-inputs.mjs";
 
 const repoRoot = dirname(import.meta.dirname);
 // Paths a Rust test creates in a temporary folder, which happen to exist here too.
@@ -106,4 +111,55 @@ test("every file outside the crates that a Rust source names is one of their inp
   }
   assert.ok(found > 5, "the search must keep finding the references it is there for");
   assert.deepEqual([...missed], []);
+});
+
+/** Every file of the repository that packages/tab-kit compiles, following its imports. */
+function tabKitSources() {
+  const seen = new Set();
+  const queue = readdirSync(join(repoRoot, "packages/tab-kit/src"), { recursive: true })
+    .filter((name) => /\.(tsx?|css)$/.test(name) && !/\.test\./.test(name))
+    .map((name) => join(repoRoot, "packages/tab-kit/src", name));
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    // `from "x"`, `import "x"`, `import("x")` and `@import "x"`.
+    const imports = readFileSync(file, "utf8").matchAll(
+      /(?:from|import)\s*\(?\s*["']([^"']+)["']/g,
+    );
+    for (const [, name] of imports) {
+      const target = name.startsWith("@/")
+        ? join(repoRoot, "packages/desktop/src", name.slice(2))
+        : name.startsWith(".") && resolve(dirname(file), name);
+      if (!target) continue;
+      const found = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]
+        .map((suffix) => target + suffix)
+        .find((path) => statSync(path, { throwIfNoEntry: false })?.isFile());
+      assert.ok(
+        found,
+        `${relative(repoRoot, file)} imports ${name}, which this search cannot find`,
+      );
+      queue.push(found);
+    }
+  }
+  return [...seen].map((file) => relative(repoRoot, file));
+}
+
+test("the checks of the tab kit follow every desktop file it compiles", () => {
+  const { tasks } = JSON.parse(readFileSync(join(repoRoot, "turbo.json"), "utf8"));
+  const inputs = (task) =>
+    tasks[`@cadencr/tab-kit#${task}`].inputs.map((input) => input.replace("$TURBO_ROOT$/", ""));
+  const matches = (path) => (input) =>
+    input.endsWith("/**") ? path.startsWith(input.slice(0, -2)) : path === input;
+  const desktop = tabKitSources().filter((path) => path.startsWith("packages/desktop/"));
+  assert.ok(desktop.length > 20, "the search must keep finding the files it is there for");
+  // Vite reads the compiler options beside the files it transforms.
+  const read = [...desktop, "packages/desktop/tsconfig.json"];
+  const missed = read.flatMap((path) => [
+    ...(isReadByTabKit(path) ? [] : [`isReadByTabKit: ${path}`]),
+    ...["build", "test", "ts-check", "knip"]
+      .filter((task) => !inputs(task).some(matches(path)))
+      .map((task) => `turbo.json ${task}: ${path}`),
+  ]);
+  assert.deepEqual(missed, []);
 });
