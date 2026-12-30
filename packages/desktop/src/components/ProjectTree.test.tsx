@@ -1,11 +1,15 @@
 import { SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY } from "@/lib/sidebar-views";
 import type { ReactElement } from "react";
 import { ShortcutHintsProvider } from "@/hooks/useNavShortcutHints";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
 import { act, fireEvent, screen } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
 import { ProjectTree } from "./ProjectTree";
 import { resetMockIds } from "@/test-fixtures";
+import {
+  clearDesktopBridgeOverrideForTests,
+  setDesktopBridgeOverrideForTests,
+} from "@/lib/desktop-bridge";
 import { clearProjectAutoExpandSkip, skipProjectAutoExpand } from "@/lib/project-auto-expand";
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
@@ -315,6 +319,22 @@ describe("ProjectTree", () => {
       expect.objectContaining({ projectId: 1, authoringTarget: "provider" }),
       undefined,
     );
+  });
+
+  it("hides native views, which would cover a project's menu, until it closes", async () => {
+    const setBrowserSuppressed = vi.fn(async () => undefined);
+    setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });
+    onTestFinished(clearDesktopBridgeOverrideForTests);
+    const user = userEvent.setup();
+    render(<ProjectTree activeProjectId={null} activeFeatureId={null} onSelectFeature={vi.fn()} />);
+
+    await user.pointer({ target: screen.getByText("Alpha Project"), keys: "[MouseRight]" });
+    await screen.findByText("Project Settings");
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(true);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("Project Settings")).not.toBeInTheDocument();
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
   });
 
   it("uses command-number to activate visible sidebar rows", async () => {
