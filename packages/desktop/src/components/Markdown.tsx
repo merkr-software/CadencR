@@ -32,6 +32,7 @@ import {
 import { MARKDOWN_BODY_CLASS } from "@/components/markdown/shared/classes";
 import { markStandaloneImages } from "@/components/markdown/standalone-images";
 import { promptRemarkPlugin } from "@/components/markdown/prompt-remark-plugin";
+import { useStreamReveal } from "@/components/markdown/stream-reveal";
 import "./dracula-highlight.css";
 
 type RehypePlugins = NonNullable<StreamdownProps["rehypePlugins"]>;
@@ -69,10 +70,11 @@ interface MarkdownProps {
 }
 
 /**
- * Reveal animation for streamed text: each new word fades in through its text
- * color (`sd-cadencr-reveal` in `markdown/stream-reveal.css`, which says why
- * not opacity). `sep: "word"` over `"char"` is a budget call: one animated span
- * per character multiplies the style work of a fast stream.
+ * Reveal animation for streamed text: each new word fades in, through its
+ * opacity or its text color (this name's keyframes): `markdown/stream-reveal.ts`
+ * picks, and its stylesheet says why. `sep: "word"` over `"char"` is a budget
+ * call: one animated span per character multiplies the style work of a fast
+ * stream.
  *
  * Streamdown 2.6 fixes the old StrictMode bookkeeping issue. Keep stagger at
  * zero so long bursts never queue words behind an animation delay. Existing
@@ -194,6 +196,8 @@ export const Markdown = memo(function Markdown({
   currentProject,
 }: MarkdownProps) {
   const { sendToTerminal } = useCodeBlockActions();
+  const rootRef = useRef<HTMLDivElement>(null);
+  useStreamReveal(rootRef, isStreaming);
   const instant = useShowsFirstChunk(content, isStreaming && instantFirstChunk);
   // Both signals are required: callers opt stable blocks into caching with
   // `cacheKey`, while `isStreaming` fail-closes an accidentally keyed live block.
@@ -283,6 +287,7 @@ export const Markdown = memo(function Markdown({
 
   return (
     <div
+      ref={rootRef}
       className={cn(MARKDOWN_BODY_CLASS, isStreaming && "stream-reveal", className)}
       data-reveal-instant={instant ? "" : undefined}
       // Prose stays selectable on a touch screen, where the app's chrome is

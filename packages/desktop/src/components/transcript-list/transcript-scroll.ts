@@ -70,7 +70,7 @@ export class TranscriptScroll {
     this.dom = dom;
     const view = new ViewHold(dom, (row) => !isHistoryGapRow(row), this.onRest);
     this.view = view;
-    this.glide = new TailGlide(dom.scroller, dom.list);
+    this.glide = new TailGlide(dom);
     this.footerHeight = dom.footer.offsetHeight;
     const { scroller } = dom;
     const listening = new AbortController();

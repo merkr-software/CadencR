@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import { act } from "@/test-utils";
+import { FakeAnimations } from "./fake-animations";
 
 /**
  * The layout of a transcript (`TranscriptList`) for tests: a reversed column of
@@ -16,6 +17,7 @@ export class TranscriptLayout {
   readonly writes: number[] = [];
   /** Its tab is not shown (`display: none`): nothing has a layout, and nothing scrolls. */
   hidden = false;
+  readonly animations = new FakeAnimations(() => performance.now());
   private top = 0;
   /** The offset was written: the browser says so in the next frame. */
   private written = false;
@@ -29,6 +31,7 @@ export class TranscriptLayout {
 
   install(): void {
     const layout = this;
+    this.animations.install();
     vi.stubGlobal(
       "ResizeObserver",
       class extends FakeResizeObserver {
@@ -91,6 +94,12 @@ export class TranscriptLayout {
 
   row(key: string): HTMLElement | null {
     return this.scroller.querySelector<HTMLElement>(`[data-row-key="${key}"]`);
+  }
+
+  /** How far down the rows are held by a glide. */
+  glide(): number {
+    const list = this.scroller.querySelector(".transcript-rows");
+    return list ? this.animations.translateY(list) : 0;
   }
 
   /** Where a mounted row's top is on screen. */
@@ -196,7 +205,7 @@ export class TranscriptLayout {
   }
 
   private isFooter(element: Element): boolean {
-    return element.previousElementSibling?.classList.contains("transcript-rows") ?? false;
+    return element.previousElementSibling?.classList.contains("transcript-rows-clip") ?? false;
   }
 
   private contentHeight(): number {
@@ -227,10 +236,8 @@ export class TranscriptLayout {
     // From the end: the content's bottom edge sits below the view by what is
     // scrolled past, plus what its margin hides.
     let bottom = this.view - this.offset - this.margin() - this.footer;
+    bottom += this.animations.translateY(list);
     const row = element.closest("[data-row-key]") ?? element;
-    const glide =
-      row instanceof HTMLElement && /translateY\(([\d.]+)px\)/.exec(row.style.transform);
-    if (glide) bottom += Number(glide[1]);
     for (let next = row.nextElementSibling; next; next = next.nextElementSibling) {
       bottom -= this.heightOf(next);
     }

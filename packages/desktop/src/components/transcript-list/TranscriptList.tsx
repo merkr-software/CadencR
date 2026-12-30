@@ -50,15 +50,17 @@ export const TranscriptList = memo(function TranscriptList({
   const [hangs] = useState(() => items.some((item) => item.kind === "gap"));
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const rowsClipRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
 
   // Attached before `committed` below runs for the first time.
   useLayoutEffect(() => {
     const [scroller, content] = [scrollerRef.current, contentRef.current];
-    const [list, footerBox] = [listRef.current, footerRef.current];
-    if (!scroller || !content || !list || !footerBox) return undefined;
-    return scroll.attach({ scroller, content, list, footer: footerBox });
+    const [rowsClip, list] = [rowsClipRef.current, listRef.current];
+    const footerBox = footerRef.current;
+    if (!scroller || !content || !rowsClip || !list || !footerBox) return undefined;
+    return scroll.attach({ scroller, content, rowsClip, list, footer: footerBox });
   }, [scroll]);
   useLayoutEffect(() => scroll.committed(items, plan.range), [items, plan, scroll]);
 
@@ -76,14 +78,16 @@ export const TranscriptList = memo(function TranscriptList({
         className={cn("transcript-content", !hangs && "transcript-content-from-top")}
       >
         {header}
-        <div ref={listRef} data-testid="agent-stream-rows" className="transcript-rows">
-          <div aria-hidden style={{ height: plan.above }} />
-          {items.slice(plan.start, plan.end).map((item) => (
-            <div key={item.key} ref={scroll.observeRow} data-row-key={item.key}>
-              {renderItem(item)}
-            </div>
-          ))}
-          <div aria-hidden style={{ height: plan.below }} />
+        <div ref={rowsClipRef} className="transcript-rows-clip">
+          <div ref={listRef} data-testid="agent-stream-rows" className="transcript-rows">
+            <div aria-hidden style={{ height: plan.above }} />
+            {items.slice(plan.start, plan.end).map((item) => (
+              <div key={item.key} ref={scroll.observeRow} data-row-key={item.key}>
+                {renderItem(item)}
+              </div>
+            ))}
+            <div aria-hidden style={{ height: plan.below }} />
+          </div>
         </div>
         <div ref={footerRef}>{footer}</div>
       </div>
