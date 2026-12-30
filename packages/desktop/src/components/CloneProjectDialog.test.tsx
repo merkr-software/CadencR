@@ -1,11 +1,32 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import type { CloneJob, CloneProjectRequest } from "@/api/generated";
+import { getGetCloneJobQueryKey, type CloneJob, type CloneProjectRequest } from "@/api/generated";
+import { useProjectClone } from "@/hooks/useProjectClone";
+import { SidebarWorkspacesContext, useSidebarWorkspaces } from "@/hooks/useSidebarWorkspaces";
 import { server } from "@/test/msw-server";
 import { CloneProjectDialog } from "./CloneProjectDialog";
+import { SidebarProjectCreation, useSidebarProjectCreation } from "./SidebarProjectCreation";
+
+const { setMember, maybeOnboard, toastError } = vi.hoisted(() => ({
+  setMember: vi.fn(),
+  maybeOnboard: vi.fn(),
+  toastError: vi.fn(),
+}));
+
+vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/usePersistedIdSet")>()),
+  usePersistedIdSet: () => ({ setMember }),
+}));
+vi.mock("@/lib/project-onboarding", () => ({
+  useNewProjectOnboarding: () => ({ onboardingProject: null, maybeOnboard, close: vi.fn() }),
+}));
+vi.mock("sonner", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("sonner")>()),
+  toast: { error: toastError, success: vi.fn() },
+}));
 
 const project = {
   id: 3,
@@ -43,7 +64,25 @@ function renderDialog() {
   );
   const onClose = vi.fn();
   const onCloned = vi.fn();
-  render(<CloneProjectDialog onClose={onClose} onCloned={onCloned} />, { wrapper });
+  function DialogWithClone() {
+    const [url, setUrl] = useState("");
+    const clone = useProjectClone();
+    return (
+      <CloneProjectDialog
+        state={clone.state}
+        url={url}
+        onUrlChange={(value) => {
+          setUrl(value);
+          if (clone.state.kind === "failed") clone.reset();
+        }}
+        onStart={() => clone.begin(url, (finished) => onCloned(finished.project, finished))}
+        onStop={clone.stop}
+        onClose={onClose}
+        cancelFailed={Boolean(clone.cancelError)}
+      />
+    );
+  }
+  render(<DialogWithClone />, { wrapper });
   return { onClose, onCloned };
 }
 
@@ -236,5 +275,192 @@ describe("CloneProjectDialog", () => {
       await screen.findByText("The clone folder already holds something else"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Git output" })).toBeNull();
+  });
+});
+
+function OpenClone() {
+  const { showClone } = useSidebarProjectCreation();
+  return (
+    <button type="button" onClick={showClone}>
+      Open clone
+    </button>
+  );
+}
+
+const studio = { id: "studio", name: "Studio" };
+
+function SidebarClone({
+  useStudio,
+  moveProject,
+}: {
+  useStudio: boolean;
+  moveProject: (projectId: number, workspaceId: string) => Promise<boolean>;
+}) {
+  const core = useSidebarWorkspaces();
+  const activeWorkspace = useStudio ? studio : core.activeWorkspace;
+  return (
+    <SidebarWorkspacesContext
+      value={{ ...core, workspaces: [...core.workspaces, studio], activeWorkspace, moveProject }}
+    >
+      <SidebarProjectCreation>
+        <OpenClone key={activeWorkspace.id} />
+      </SidebarProjectCreation>
+    </SidebarWorkspacesContext>
+  );
+}
+
+function renderSidebarClone(assigned = true) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const moveProject = vi.fn(async () => assigned);
+  function sidebar(useStudio: boolean) {
+    return (
+      <QueryClientProvider client={client}>
+        <SidebarClone useStudio={useStudio} moveProject={moveProject} />
+      </QueryClientProvider>
+    );
+  }
+  setMember.mockClear();
+  maybeOnboard.mockClear();
+  toastError.mockClear();
+  server.use(http.put("*/api/projects/:id/settings", () => HttpResponse.json({ success: true })));
+  const { rerender } = render(sidebar(true));
+  fireEvent.click(screen.getByRole("button", { name: "Open clone" }));
+  return { client, moveProject, selectDefault: () => rerender(sidebar(false)) };
+}
+
+describe("Cloning from a sidebar workspace", () => {
+  it("finishes a hidden clone in Studio after polling recovers, without interrupting the user", async () => {
+    let recovered = false;
+    const requests = serveJobs([job({})]);
+    server.use(
+      http.get("*/api/projects/clone-jobs/job-1", () =>
+        recovered
+          ? HttpResponse.json(job({ status: "succeeded", outcome: "cloned", project }))
+          : HttpResponse.json({ error: "down", code: "INTERNAL" }, { status: 503 }),
+      ),
+    );
+    const { client, moveProject, selectDefault } = renderSidebarClone();
+    await screen.findByLabelText("Repository URL");
+    typeUrlAndClone();
+    await screen.findByText(/cannot reach this clone/);
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    selectDefault();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open clone" }));
+    expect(await screen.findByText(/cannot reach this clone/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Repository URL")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cloning…" })).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    recovered = true;
+    const query = client.getQueryCache().find({ queryKey: getGetCloneJobQueryKey("job-1") });
+    await waitFor(() => expect(query?.getObserversCount()).toBe(0), { timeout: 3000 });
+    expect(moveProject).toHaveBeenCalledExactlyOnceWith(project.id, "studio");
+    expect(requests).toHaveLength(1);
+    expect(setMember).not.toHaveBeenCalled();
+    expect(maybeOnboard).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open clone" }));
+    const url = await screen.findByLabelText("Repository URL");
+    expect(url).toBeEnabled();
+    expect(url).toHaveValue("");
+  });
+
+  it("captures the workspace again for a retry after a terminal failure", async () => {
+    const requests: CloneProjectRequest[] = [];
+    server.use(
+      http.post("*/api/projects/clone", async ({ request }) => {
+        requests.push((await request.json()) as CloneProjectRequest);
+        return HttpResponse.json(
+          requests.length === 1
+            ? job({ status: "failed" })
+            : job({
+                job_id: "job-2",
+                status: "succeeded",
+                outcome: "registered_existing",
+                project,
+              }),
+        );
+      }),
+      http.get("*/api/projects/clone-jobs/job-1", () =>
+        HttpResponse.json(job({ status: "failed" })),
+      ),
+      http.get("*/api/projects/clone-jobs/job-2", () =>
+        HttpResponse.json(
+          job({ job_id: "job-2", status: "succeeded", outcome: "registered_existing", project }),
+        ),
+      ),
+    );
+    const { moveProject, selectDefault } = renderSidebarClone();
+    await screen.findByLabelText("Repository URL");
+    typeUrlAndClone();
+    await screen.findByRole("button", { name: "Retry" });
+    selectDefault();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => expect(maybeOnboard).toHaveBeenCalledTimes(1));
+    expect(requests).toEqual([
+      { remote_url: "git@github.com:acme/tool.git" },
+      { remote_url: "git@github.com:acme/tool.git" },
+    ]);
+    expect(moveProject).not.toHaveBeenCalled();
+  });
+
+  it.each(["cloned", "registered_existing"] as const)(
+    "assigns a new %s project to the workspace captured before polling",
+    async (outcome) => {
+      serveJobs([job({}), job({ status: "succeeded", outcome, project })]);
+      const { moveProject, selectDefault } = renderSidebarClone();
+      await screen.findByLabelText("Repository URL");
+      typeUrlAndClone();
+      await screen.findByText("Receiving objects · 40%");
+      selectDefault();
+      expect(screen.getByRole("button", { name: "Cancel clone" })).toBeEnabled();
+
+      await waitFor(() => expect(maybeOnboard).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      expect(moveProject).toHaveBeenCalledExactlyOnceWith(project.id, "studio");
+      expect(setMember).toHaveBeenCalledExactlyOnceWith(project.id, true);
+      expect(moveProject).toHaveBeenCalledBefore(setMember);
+      expect(toastError).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the workspace and onboarding of an already registered project", async () => {
+    serveJobs([job({ status: "succeeded", outcome: "already_present", project })]);
+    const { moveProject } = renderSidebarClone();
+    await screen.findByLabelText("Repository URL");
+    typeUrlAndClone();
+
+    await waitFor(() => expect(setMember).toHaveBeenCalledWith(project.id, true));
+    expect(moveProject).not.toHaveBeenCalled();
+    expect(maybeOnboard).not.toHaveBeenCalled();
+  });
+
+  it("uses Default if the user changes workspace before starting the clone", async () => {
+    serveJobs([job({ status: "succeeded", outcome: "cloned", project })]);
+    const { moveProject, selectDefault } = renderSidebarClone();
+    await screen.findByLabelText("Repository URL");
+    selectDefault();
+    typeUrlAndClone();
+
+    await waitFor(() => expect(maybeOnboard).toHaveBeenCalledTimes(1));
+    expect(moveProject).not.toHaveBeenCalled();
+  });
+
+  it("reports a partial failure and still refreshes and onboards the created project", async () => {
+    serveJobs([job({ status: "succeeded", outcome: "cloned", project })]);
+    const { moveProject } = renderSidebarClone(false);
+    await screen.findByLabelText("Repository URL");
+    typeUrlAndClone();
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        expect.stringMatching(/Created tool.*Studio.*Default/),
+      ),
+    );
+    expect(moveProject).toHaveBeenCalledExactlyOnceWith(project.id, "studio");
+    expect(maybeOnboard).toHaveBeenCalledWith({ id: project.id, name: project.name });
   });
 });

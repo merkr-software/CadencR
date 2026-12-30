@@ -14,6 +14,7 @@ use sqlx::SqlitePool;
 use uuid::Uuid;
 
 use super::models::{Schedule, TargetKind};
+use super::runtime::RuntimeSelection;
 use crate::error::AppError;
 use crate::state::SchedulesContext;
 use cadencr_conversations::ws_session::runtime::application::dispatch_control_prompt_with_message_uuid;
@@ -45,14 +46,15 @@ const DISPATCH_TIMEOUT: Duration = Duration::from_secs(600);
 /// manual-run marker). It seeds the message uuid so a retry after a crash
 /// mid-dispatch reconciles with the message already persisted instead of
 /// duplicating it.
-pub async fn run(
+pub(super) async fn run(
     state: &SchedulesContext,
     schedule: &Schedule,
     occurrence: &str,
+    selected: Option<RuntimeSelection>,
 ) -> Result<i64, AppError> {
     match schedule.target.kind {
         TargetKind::Conversation => deliver_to_conversation(state, schedule, occurrence).await,
-        TargetKind::NewConversation => spawn::run(state, schedule, occurrence).await,
+        TargetKind::NewConversation => spawn::run(state, schedule, occurrence, selected).await,
         // `fire` runs these through `custom_action` before ever dispatching.
         TargetKind::CustomAction => Err(AppError::internal(format!(
             "schedule {} runs a custom action and has no prompt to deliver",

@@ -1,13 +1,20 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Feature } from "@/api/generated";
 import { SidebarAttentionContext } from "@/components/SidebarAttentionProvider";
+import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
+import {
+  clearDesktopBridgeOverrideForTests,
+  setDesktopBridgeOverrideForTests,
+} from "@/lib/desktop-bridge";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
+import { notifyZoomApplied } from "@/lib/zoom-coordinator";
 import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
-import { act, render, screen, waitFor } from "@/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
 import { SidebarPendingGatePopover } from "./SidebarPendingGatePopover";
+import { SidebarZenReveal } from "./SidebarZenReveal";
 
 const mocks = vi.hoisted(() => ({
   setOption: vi.fn(),
@@ -112,7 +119,111 @@ beforeEach(() => {
   });
 });
 
+afterEach(clearDesktopBridgeOverrideForTests);
+
 describe("SidebarPendingGatePopover", () => {
+  it("publishes the quick reply bounds on placement and zoom, then clears them on removal", async () => {
+    const setBrowserSuppressed = vi.fn(async () => {});
+    const setNativeViewOcclusions = vi.fn(async () => {});
+    setDesktopBridgeOverrideForTests({
+      isElectron: true,
+      setBrowserSuppressed,
+      setNativeViewOcclusions,
+    });
+    const { unmount } = render(row());
+    const card = (await screen.findByTestId("gate-body")).closest<HTMLElement>(
+      '[data-slot="popover-content"]',
+    )!;
+    const wrapper = card.closest<HTMLElement>("[data-radix-popper-content-wrapper]")!;
+    const bounds = vi.spyOn(wrapper, "getBoundingClientRect");
+    bounds.mockReturnValue(new DOMRect(260, 100, 352, 200));
+    wrapper.style.marginLeft = "1px";
+    await waitFor(() =>
+      expect(setNativeViewOcclusions).toHaveBeenLastCalledWith([
+        { x: 260, y: 100, width: 352, height: 200 },
+      ]),
+    );
+
+    bounds.mockReturnValue(new DOMRect(260, 180, 352, 200));
+    wrapper.style.marginLeft = "2px";
+    await waitFor(() =>
+      expect(setNativeViewOcclusions).toHaveBeenLastCalledWith([
+        { x: 260, y: 180, width: 352, height: 200 },
+      ]),
+    );
+    setNativeViewOcclusions.mockClear();
+    act(notifyZoomApplied);
+    expect(setNativeViewOcclusions).toHaveBeenCalledExactlyOnceWith([
+      { x: 260, y: 180, width: 352, height: 200 },
+    ]);
+
+    unmount();
+    expect(setNativeViewOcclusions).toHaveBeenLastCalledWith([]);
+    expect(setBrowserSuppressed).not.toHaveBeenCalled();
+  });
+
+  it("lets the pointer cross into a Zen quick reply, then closes without dismissing its request", async () => {
+    const setBrowserSuppressed = vi.fn(async () => {});
+    setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });
+    const view = (otherOverlay: boolean) => (
+      <>
+        <div data-testid="page" />
+        <SidebarZenReveal enabled width={256}>
+          {row()}
+        </SidebarZenReveal>
+        {otherOverlay && <SuppressBrowserViewWhileOpen />}
+      </>
+    );
+    const { container, rerender } = render(view(true));
+    const reveal = container.querySelector<HTMLElement>("[data-sidebar-zen-reveal]")!;
+    const page = screen.getByTestId("page");
+    const mouse = { pointerType: "mouse", buttons: 0 };
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed");
+    expect(screen.queryByTestId("gate-body")).not.toBeInTheDocument();
+    expect(usePendingGatePopoverStore.getState().open).toBeNull();
+
+    fireEvent.pointerOver(reveal, mouse);
+    const card = (await screen.findByTestId("gate-body")).closest("[data-state='open']")!;
+    fireEvent.pointerOut(reveal, { ...mouse, relatedTarget: page });
+    fireEvent.pointerOut(page, { ...mouse, relatedTarget: card });
+    fireEvent.pointerOver(card, { ...mouse, relatedTarget: page });
+    await new Promise((resolve) => setTimeout(resolve, 225));
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "open");
+    expect(card).toBeInTheDocument();
+
+    fireEvent.pointerOut(card, { ...mouse, relatedTarget: page });
+    await waitFor(() => expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed"));
+    await waitFor(() => expect(card).not.toBeInTheDocument());
+    expect(usePendingGatePopoverStore.getState().open).toBeNull();
+    expect(usePendingGatePopoverStore.getState().dismissedRequestIds.size).toBe(0);
+    expect(setBrowserSuppressed).not.toHaveBeenCalledWith(false);
+    rerender(view(false));
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
+
+    fireEvent.pointerOver(reveal, mouse);
+    expect(await screen.findByTestId("gate-body")).toBeInTheDocument();
+  });
+
+  it("cancels an icon hover scheduled just before Zen retracts", async () => {
+    useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, gatePopover: "hover" } });
+    const { container } = render(
+      <SidebarZenReveal enabled width={256}>
+        {row()}
+      </SidebarZenReveal>,
+    );
+    const reveal = container.querySelector<HTMLElement>("[data-sidebar-zen-reveal]")!;
+    fireEvent.pointerOver(reveal, { pointerType: "mouse", buttons: 0 });
+    fireEvent.pointerOver(screen.getByRole("button", { name: "Pending permission" }), {
+      pointerType: "mouse",
+      relatedTarget: reveal,
+    });
+    fireEvent.keyDown(window, { key: "Escape" });
+    await new Promise((resolve) => setTimeout(resolve, 175));
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed");
+    expect(screen.queryByTestId("gate-body")).not.toBeInTheDocument();
+    expect(usePendingGatePopoverStore.getState().open).toBeNull();
+  });
+
   it("offers no quick reply when no gate backs the question (an interactive UI ask)", () => {
     mocks.conversationOnly = true;
     try {

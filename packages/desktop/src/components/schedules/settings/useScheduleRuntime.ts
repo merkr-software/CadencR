@@ -20,8 +20,12 @@ import {
 import type { Provider } from "@/components/agent-session/ModelMetaChip";
 import { pickerProviderFromCatalog } from "@/components/runtimeModelPickerGroups";
 import { useNewSessionSelection } from "@/hooks/useNewSessionSelection";
+import { useProjectSidebarWorkspace, useSidebarWorkspaces } from "@/hooks/useSidebarWorkspaces";
 import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
 import { defaultEditModeFor } from "@/lib/provider-modes";
+import { runsOnAnotherMachine } from "@/lib/schedules/machine";
+import type { SidebarWorkspace } from "@/lib/sidebar-workspaces";
+import { AUTO_NODE } from "../schedule-machine";
 import { availableCatalogProviders } from "@/shared/models";
 import { parseThinkingEffort, type ThinkingEffortLevel } from "@/shared/thinking-effort";
 import type { PermissionMode } from "@/types/permission-mode";
@@ -49,23 +53,69 @@ export interface ScheduleRuntime {
   isResolving: boolean;
 }
 
-export function useScheduleRuntime(target: ScheduleTarget): ScheduleRuntime {
-  const { data: catalog } = useAgentCatalog();
-  const catalogProviders = useMemo(
-    () => availableCatalogProviders(catalog?.providers),
-    [catalog?.providers],
-  );
+export function useScheduleRuntime(target: ScheduleTarget, projectPath?: string): ScheduleRuntime {
   // Only a target that creates the conversation inherits the new-session
   // selection; a `conversation` target would fetch a pair `inheritedRuntime`
   // then discards.
-  const newSession = useNewSessionSelection(target.kind !== "conversation");
+  const elsewhere = runsOnAnotherMachine(target);
+  const auto = target.node?.trim() === AUTO_NODE;
+  const fixedPeer = elsewhere && !auto;
+  const inheritsNewSession = target.kind !== "conversation" && !fixedPeer;
+  const pinnedProvider = target.provider?.trim() || undefined;
+  const pinnedModel = target.model?.trim() || undefined;
+  const pinnedProfile = target.profile?.trim() || undefined;
+  // Match the scheduler: a legacy profile-only pin uses the configured
+  // selection for that profile, bypassing the last-prompt selection.
+  const profileOnly = !pinnedProvider && !pinnedModel ? pinnedProfile : undefined;
+  const newSession = useNewSessionSelection(inheritsNewSession, profileOnly);
   const conversation = useTargetedConversation(target);
+  const { defaultModel, defaultProfile } = useProjectSidebarWorkspace(target.project_id);
+  const { isLoading: workspacesLoading } = useSidebarWorkspaces();
+  // Auto needs the planning machine's workspace to choose the provider.
+  const hasProjectWorkspace =
+    target.kind === "new_conversation" && target.project_id != null && !fixedPeer;
+  // A profile-only pin retains its global provider and model across project moves.
+  const inheritsWorkspaceModel =
+    hasProjectWorkspace && pinnedProvider == null && pinnedModel == null && pinnedProfile == null;
+  const workspaceModel = inheritsWorkspaceModel ? defaultModel : undefined;
+  const workspaceProfile =
+    hasProjectWorkspace && (!auto || inheritsWorkspaceModel) ? defaultProfile : undefined;
+  const catalogProfile = hasProjectWorkspace
+    ? scheduleCatalogProfile(
+        pinnedProfile,
+        pinnedProvider ?? newSession.providerId,
+        workspaceProfile,
+        workspaceModel?.providerId,
+      )
+    : undefined;
+  const { catalogProviders, catalogLoading } = useScheduleCatalog(
+    auto ? undefined : projectPath,
+    catalogProfile?.providerId,
+    catalogProfile?.profileId,
+  );
 
   return useMemo(() => {
-    const inherited = inheritedRuntime(target.kind, conversation.feature, newSession);
-    const providerId = target.provider ?? inherited.providerId;
+    const preferredProvider = catalogProviders.find(
+      (entry) => entry.id === workspaceModel?.providerId,
+    );
+    const preferredModel = findModel(
+      preferredProvider,
+      workspaceModel?.providerId,
+      workspaceModel?.modelId,
+    );
+    const inherited = inheritedRuntime(
+      target.kind,
+      conversation.feature,
+      preferredModel
+        ? { providerId: workspaceModel?.providerId, modelId: preferredModel.id }
+        : newSession,
+    );
+    const providerId = pinnedProvider ?? (fixedPeer ? undefined : inherited.providerId);
     const provider = catalogProviders.find((entry) => entry.id === providerId);
-    const modelId = target.model ?? unpinnedModelId(target, inherited, provider, providerId);
+    // Auto can run here or on a peer, with different model and profile defaults.
+    const modelId =
+      pinnedModel ??
+      (elsewhere ? undefined : unpinnedModelId(target, inherited, provider, providerId));
     return {
       providerId,
       provider,
@@ -78,15 +128,71 @@ export function useScheduleRuntime(target: ScheduleTarget): ScheduleRuntime {
         defaultEditModeFor(providerId, provider?.modes),
       thinkingLevel: parseThinkingEffort(target.thinking_level ?? inherited.thinkingLevel),
       accessMode: parseAccessMode(target.access_mode ?? inherited.accessMode ?? undefined),
-      profile: target.profile ?? inherited.profile,
+      profile:
+        pinnedProfile ??
+        inherited.profile ??
+        (!elsewhere && workspaceProfile?.providerId === providerId
+          ? workspaceProfile?.profileId
+          : undefined),
       isResolving:
-        catalog === undefined ||
+        catalogLoading ||
         conversation.isLoading ||
         // A new conversation starts on the new-session selection, so those queries
         // gate it; an existing one doesn't consult them at all.
-        (target.kind !== "conversation" && newSession.isLoading),
+        (inheritsNewSession && newSession.isLoading) ||
+        (hasProjectWorkspace && workspacesLoading),
     };
-  }, [catalog, catalogProviders, conversation, newSession, target]);
+  }, [
+    catalogLoading,
+    catalogProviders,
+    conversation,
+    elsewhere,
+    fixedPeer,
+    hasProjectWorkspace,
+    inheritsNewSession,
+    newSession,
+    pinnedModel,
+    pinnedProfile,
+    pinnedProvider,
+    target,
+    workspaceModel,
+    workspaceProfile,
+    workspacesLoading,
+  ]);
+}
+
+/** A pin scopes the catalog for its provider; an inherited profile must match a candidate provider. */
+function scheduleCatalogProfile(
+  pinnedProfile: string | undefined,
+  inheritedProvider: string | undefined,
+  workspaceProfile: SidebarWorkspace["defaultProfile"],
+  workspaceModelProvider: string | undefined,
+) {
+  if (pinnedProfile != null) return { providerId: inheritedProvider, profileId: pinnedProfile };
+  const profileProvider = workspaceProfile?.providerId;
+  if (profileProvider === inheritedProvider || profileProvider === workspaceModelProvider) {
+    return workspaceProfile;
+  }
+  return undefined;
+}
+
+function useScheduleCatalog(
+  cwd: string | undefined,
+  provider: string | undefined,
+  profile: string | undefined,
+) {
+  const { data: catalog } = useAgentCatalog();
+  const enabled = provider != null && profile != null;
+  const scoped = useAgentCatalog({ cwd, provider, profile, enabled });
+  const scopedProviders = enabled ? scoped.data?.providers : undefined;
+  const providers = scopedProviders?.some(({ id }) => id === provider)
+    ? scopedProviders
+    : catalog?.providers;
+  const catalogProviders = useMemo(() => availableCatalogProviders(providers), [providers]);
+  return {
+    catalogProviders,
+    catalogLoading: catalog === undefined || (enabled && scoped.isLoading),
+  };
 }
 
 interface InheritedRuntime {

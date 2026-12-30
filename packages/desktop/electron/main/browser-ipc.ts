@@ -8,6 +8,7 @@ import {
   requiredString,
 } from "./browser-arg-validation";
 import { BrowserManager } from "./browser-manager";
+import { rendererOcclusionToWindow } from "./browser-manager-layout";
 import { reclaimRendererFocus } from "./browser-manager-utils";
 import { registerBrowserDownloadIpc } from "./browser-download-ipc";
 import { parseBrowserGuestShortcutBindings } from "./browser-guest-shortcuts";
@@ -18,6 +19,7 @@ import {
   MAX_BROWSER_FIND_QUERY_LENGTH,
   MAX_BROWSER_LIBRARY_QUERY_LENGTH,
   MAX_BROWSER_LIBRARY_URL_LENGTH,
+  type BrowserBounds,
 } from "./browser-types";
 import { assertTrustedSender } from "./ipc";
 
@@ -28,8 +30,19 @@ interface BrowserIpcOptions {
    * `useSuppressBrowserView` drives them all through `browser:set-suppressed`.
    */
   onSuppressed?: (value: boolean) => void;
+  onNativeViewOcclusions?: (bounds: readonly BrowserBounds[]) => void;
 }
 
+const nativeViewOcclusionsSchema = z.array(
+  z
+    .object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number().positive(),
+      height: z.number().positive(),
+    })
+    .strict(),
+);
 const sitePermissionSchema = z.enum(BROWSER_SITE_PERMISSIONS);
 const siteDecisionSchema = z.enum(BROWSER_SITE_PERMISSION_DECISIONS);
 const findRequestSchema = z
@@ -137,6 +150,20 @@ function registerTabIpc(manager: BrowserManager, options: BrowserIpcOptions): vo
   ipcMain.handle("browser:clear-error", (event, scopeId: unknown, tabId: unknown) => {
     assertTrustedSender(event, getMainWindow);
     manager.clearError(optionalNumber(scopeId) ?? null, optionalString(tabId) ?? null);
+  });
+}
+
+function registerNativeViewOverlayIpc(manager: BrowserManager, options: BrowserIpcOptions): void {
+  ipcMain.handle("browser:set-native-view-occlusions", (event, value: unknown, factor: unknown) => {
+    const { getMainWindow } = options;
+    assertTrustedSender(event, getMainWindow);
+    const win = getMainWindow();
+    const zoom = z.number().positive().parse(factor);
+    const bounds = nativeViewOcclusionsSchema
+      .parse(value)
+      .map((rect) => rendererOcclusionToWindow(win, rect, zoom));
+    manager.setNativeViewOcclusions(bounds);
+    options.onNativeViewOcclusions?.(bounds);
   });
 }
 
@@ -345,6 +372,7 @@ function registerLibraryIpc(
 export function registerBrowserIpc(options: BrowserIpcOptions): BrowserManager {
   const manager = new BrowserManager(options.getMainWindow);
   registerTabIpc(manager, options);
+  registerNativeViewOverlayIpc(manager, options);
   registerPopupIpc(manager, options.getMainWindow);
   registerNavigationIpc(manager, options.getMainWindow);
   registerSiteIpc(manager, options.getMainWindow);

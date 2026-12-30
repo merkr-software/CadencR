@@ -87,6 +87,7 @@ function RootLayout() {
             sidebarPanelRef={sidebar.sidebarPanelRef}
             leftSidebarRef={sidebar.leftSidebarRef}
             defaultLeftSize={sidebar.defaultLeftSize}
+            sidebarWidth={sidebar.storedWidth}
             onLayoutChanged={sidebar.handleLayoutChanged}
             onSidebarResize={sidebar.onSidebarResize}
             onSearch={controller.openCommandPalette}

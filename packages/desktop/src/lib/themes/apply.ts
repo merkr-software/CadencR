@@ -56,6 +56,19 @@ export function applyThemeToDocument(themeId: ThemeId): void {
   applyThemeColorMeta();
 }
 
+/** Sample stylesheet-authored colors and restore the theme before the next paint. */
+export function readComputedTheme<T>(themeId: string, read: (style: CSSStyleDeclaration) => T): T {
+  const root = document.documentElement;
+  const previous = root.dataset.theme;
+  try {
+    root.dataset.theme = themeId;
+    return read(getComputedStyle(root));
+  } finally {
+    if (previous === undefined) delete root.dataset.theme;
+    else root.dataset.theme = previous;
+  }
+}
+
 /**
  * Publishes `data-opaque-ground` when the theme's page is one opaque color,
  * read as applied: a built-in theme's tokens live in the stylesheets. The

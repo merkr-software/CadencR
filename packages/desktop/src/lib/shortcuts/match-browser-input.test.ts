@@ -78,6 +78,16 @@ describe("compileBrowserShortcutBinding", () => {
     ).toBe(true);
   });
 
+  it.each(["PageUp", "PageDown"])("matches Ctrl+%s in a Linux guest", (key) => {
+    const binding = { keys: ["mod", key] };
+    expect(matchesBrowserShortcutInput({ key, code: key, control: true }, binding, "linux")).toBe(
+      true,
+    );
+    expect(matchesBrowserShortcutInput({ key, code: key, alt: true }, binding, "linux")).toBe(
+      false,
+    );
+  });
+
   it("honors overrides and alternate bindings without retaining Cmd+F", () => {
     const binding = { keys: ["mod", "k"], altKeys: ["ctrl", "shift", "f"] };
     expect(

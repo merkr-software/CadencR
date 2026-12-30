@@ -232,6 +232,10 @@ export class BrowserManager {
   setSuppressed(value: boolean): void {
     if (this.layout.setSuppressed(value)) this.applyLayout();
   }
+  setNativeViewOcclusions(bounds: readonly BrowserBounds[]): void {
+    this.layout.setNativeViewOcclusions(bounds);
+    this.applyLayout();
+  }
   private applyLayout(): void {
     this.layout.apply(
       this.tabs,
@@ -266,6 +270,9 @@ export class BrowserManager {
   async prepareForWindowClose(): Promise<void> {
     this.agentAccess.cancelAll();
     await this.workspace.prepareForWindowClose(this.tabs, this.scopes.active);
+    this.clearRendererLayout();
+  }
+  clearRendererLayout(): void {
     this.layout.detachAll();
     this.scopes.clearBounds();
   }

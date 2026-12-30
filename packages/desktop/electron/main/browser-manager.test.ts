@@ -34,6 +34,7 @@ interface MockWebContents extends EventEmitter {
   findInPage: ReturnType<typeof vi.fn>;
   stopFindInPage: ReturnType<typeof vi.fn>;
   focus: ReturnType<typeof vi.fn>;
+  isFocused: ReturnType<typeof vi.fn<() => boolean>>;
   sendInputEvent: ReturnType<typeof vi.fn>;
   insertText: ReturnType<typeof vi.fn>;
   close: ReturnType<typeof vi.fn>;
@@ -147,6 +148,7 @@ vi.mock("electron", () => {
         findInPage: vi.fn(() => ++findRequestId),
         stopFindInPage: vi.fn(),
         focus: vi.fn(),
+        isFocused: vi.fn(() => false),
         sendInputEvent: vi.fn(),
         insertText: vi.fn(),
         close: vi.fn(() => {
@@ -341,6 +343,65 @@ describe("BrowserManager", () => {
     manager.setBounds({ x: 100, y: 50, width: 300, height: 200 }, 1);
 
     expect(view.setBounds).toHaveBeenLastCalledWith({ x: 100, y: 50, width: 300, height: 200 });
+  });
+
+  it("detaches only the Browser or DevTools view intersecting a non-modal card", () => {
+    const win = mainWindow();
+    const manager = new BrowserManager(() => win as unknown as Electron.BrowserWindow);
+    const tab = manager.createTab(undefined, "fresh", 1);
+    manager.setBounds({ x: 600, y: 50, width: 300, height: 600 }, 1);
+    manager.toggleDevTools(tab.id);
+    const [browser, devTools] = createdViews;
+    const { addChildView, removeChildView } = win.contentView;
+
+    manager.setNativeViewOcclusions([{ x: 300, y: 100, width: 298, height: 258 }]);
+    expect(removeChildView).not.toHaveBeenCalled();
+
+    const card = { x: 300, y: 450, width: 350, height: 150 };
+    manager.setNativeViewOcclusions([card]);
+    expect(removeChildView.mock.calls).toEqual([[devTools]]);
+    expect(browser.setVisible).toHaveBeenLastCalledWith(true);
+
+    manager.setSuppressed(true);
+    expect(removeChildView.mock.calls).toEqual([[devTools], [browser]]);
+    addChildView.mockClear();
+    manager.setSuppressed(false);
+    expect(addChildView.mock.calls).toEqual([[browser]]);
+    manager.setNativeViewOcclusions([]);
+    expect(addChildView.mock.calls).toEqual([[browser], [devTools]]);
+  });
+
+  it("returns focus to the renderer before detaching a covered Browser view", () => {
+    const win = mainWindow();
+    const manager = new BrowserManager(() => win as unknown as Electron.BrowserWindow);
+    manager.createTab(undefined, "fresh", 1);
+    manager.setBounds({ x: 600, y: 50, width: 300, height: 500 }, 1);
+    const [browser] = webContentsById.values();
+    browser.isFocused.mockReturnValue(true);
+
+    manager.setNativeViewOcclusions([{ x: 260, y: 100, width: 300, height: 200 }]);
+    expect(win.webContents.focus).not.toHaveBeenCalled();
+
+    manager.setNativeViewOcclusions([{ x: 260, y: 100, width: 352, height: 200 }]);
+    expect(win.webContents.focus).toHaveBeenCalledOnce();
+    expect(win.contentView.removeChildView).toHaveBeenCalledExactlyOnceWith(createdViews[0]);
+    expect(win.webContents.focus).toHaveBeenCalledBefore(win.contentView.removeChildView);
+  });
+
+  it("clears the old renderer's occlusions and viewport on reload", () => {
+    const win = mainWindow();
+    const manager = new BrowserManager(() => win as unknown as Electron.BrowserWindow);
+    manager.createTab(undefined, "fresh", 1);
+    const bounds = { x: 260, y: 50, width: 600, height: 600 };
+    manager.setBounds(bounds, 1);
+    manager.setNativeViewOcclusions([{ x: 280, y: 100, width: 350, height: 150 }]);
+    const { addChildView } = win.contentView;
+    addChildView.mockClear();
+
+    manager.clearRendererLayout();
+    expect(addChildView).not.toHaveBeenCalled();
+    manager.setBounds(bounds, 1);
+    expect(addChildView).toHaveBeenCalledExactlyOnceWith(createdViews[0]);
   });
 
   it("synchronizes main-frame SPA navigation without a title event and ignores subframes", () => {
@@ -542,6 +603,56 @@ describe("BrowserManager", () => {
     });
     expect(devToolsEvent.preventDefault).toHaveBeenCalledOnce();
     expect(win.webContents.send).toHaveBeenCalledWith("browser:shortcut", "devtools");
+  });
+
+  it("relays configured workspace shortcuts without taking focus from the guest", () => {
+    const win = mainWindow();
+    const manager = new BrowserManager(() => win as unknown as Electron.BrowserWindow);
+    manager.createTab(undefined, "fresh", 1);
+    const contents = [...webContentsById.values()][0];
+    const bindings = {
+      find: { keys: [] },
+      downloads: { keys: [] },
+      responsive: { keys: [] },
+      devtools: { keys: [] },
+      zoomReset: { keys: [] },
+      navigateBack: { keys: [] },
+      navigateForward: { keys: [] },
+    };
+    manager.page.setGuestShortcutBindings({
+      ...bindings,
+      sidebarWorkspacePrevious: { keys: ["mod", "alt", "shift", "left"] },
+      sidebarWorkspaceNext: { keys: ["mod", "alt", "shift", "right"] },
+    });
+    const press = (key: string, isAutoRepeat = false) => {
+      const event = { preventDefault: vi.fn() };
+      contents.emit("before-input-event", event, {
+        type: "keyDown",
+        key,
+        code: key,
+        meta: process.platform === "darwin",
+        control: process.platform !== "darwin",
+        alt: true,
+        shift: true,
+        isAutoRepeat,
+      });
+      return event.preventDefault;
+    };
+
+    expect(press("ArrowLeft")).toHaveBeenCalledOnce();
+    expect(press("ArrowRight")).toHaveBeenCalledOnce();
+    expect(press("ArrowRight", true)).toHaveBeenCalledOnce();
+    expect(win.webContents.focus).not.toHaveBeenCalled();
+    const relayed = () =>
+      win.webContents.send.mock.calls.filter(([channel]) => channel === "browser:shortcut");
+    expect(relayed()).toEqual([
+      ["browser:shortcut", "sidebar-workspace-previous"],
+      ["browser:shortcut", "sidebar-workspace-next"],
+    ]);
+
+    manager.page.setGuestShortcutBindings(bindings);
+    expect(press("ArrowLeft")).not.toHaveBeenCalled();
+    expect(relayed()).toHaveLength(2);
   });
 
   it("does not relay the responsive default when its binding is disabled", () => {

@@ -101,6 +101,7 @@ function bridge(): CadencrBrowserBridge {
       }),
     ),
     setBrowserSuppressed: vi.fn(() => Promise.resolve()),
+    setNativeViewOcclusions: vi.fn(() => Promise.resolve()),
     getBrowserSiteInfo: vi.fn(),
     setBrowserSitePermission: vi.fn(),
     clearBrowserSiteData: vi.fn(),

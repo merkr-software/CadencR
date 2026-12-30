@@ -12,6 +12,11 @@ import type { SidebarConfig } from "@/lib/sidebar-config";
 import { lastActivityOf, NAME_COLLATOR } from "@/lib/sidebar-lens";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { useSidebarProjectOrderStore } from "@/stores/sidebar-project-order-store";
+import { useWorkspaceProjectRows } from "@/hooks/useWorkspaceProjectRows";
+
+function projectId(project: Project): number {
+  return project.id;
+}
 
 /**
  * Projects by their newest active conversation, as it happens; projects with
@@ -49,8 +54,8 @@ export function orderProjects<T extends { id: number; name: string }>(
 }
 
 interface UseOrderedProjectsResult {
-  /** Projects in the "Sort projects" order: frozen (see `sidebar-project-order-store`), live or by name. */
-  projects: Project[];
+  /** Projects in the current workspace, in the "Sort projects" order. */
+  projects: readonly Project[];
   /** True while a (manual or background) projects refetch is in flight. */
   isRefreshing: boolean;
   /** Re-fetch projects and re-adopt the backend's canonical sort order. */
@@ -80,10 +85,11 @@ export function useOrderedProjects(): UseOrderedProjectsResult {
 
   const sort = useSidebarOption("projectSort");
   const active = useListActiveFeatures({ query: { enabled: sort === "live" } });
-  const projects = useMemo(
+  const ordered = useMemo(
     () => orderProjects(data ?? [], sort, order, active.data ?? []),
     [active.data, data, order, sort],
   );
+  const projects = useWorkspaceProjectRows(ordered, projectId);
 
   const refresh = useCallback(async (): Promise<void> => {
     // Refetch projects AND every per-project feature list — the latter is what

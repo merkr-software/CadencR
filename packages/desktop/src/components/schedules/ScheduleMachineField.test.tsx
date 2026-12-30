@@ -55,6 +55,9 @@ describe("ScheduleMachineField", () => {
     useMachineRegistryStore.setState({ peerIds: ["node-b"], machines: MACHINES });
     render(<ScheduleMachineField value={{ ...TARGET, node: "auto" }} onChange={vi.fn()} />);
     expect(screen.getByRole("combobox", { name: "Machine" })).toHaveTextContent("Auto");
+    expect(
+      screen.getByText(/The chosen machine supplies its model and profile defaults/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/the run fails rather than running here/)).toBeInTheDocument();
   });
 

@@ -93,18 +93,29 @@ pub async fn handle_init(
     if effective_cwd != cwd {
         info!(feature_id, runtime_cwd = %effective_cwd, "resolved runtime cwd from feature state");
     }
-    let inherited =
-        match binding::prepare_controls(app_state, row.as_mut(), &payload, &effective_cwd).await {
-            Ok(inherited) => inherited,
-            Err(error) => {
-                let (code, message) = match error {
-                    crate::error::AppError::Coded { code, message, .. } => (code, message),
-                    error => ("DB_ERROR", error.to_string()),
-                };
-                send_error(sender, &envelope.id, code, &message);
-                return Some(db_session_id);
-            }
-        };
+    let binding::PreparedControls {
+        inherited,
+        workspace_selection,
+        workspace,
+    } = match binding::prepare_controls(
+        app_state,
+        project_id,
+        row.as_mut(),
+        &payload,
+        &effective_cwd,
+    )
+    .await
+    {
+        Ok(inherited) => inherited,
+        Err(error) => {
+            let (code, message) = match error {
+                crate::error::AppError::Coded { code, message, .. } => (code, message),
+                error => ("DB_ERROR", error.to_string()),
+            };
+            send_error(sender, &envelope.id, code, &message);
+            return Some(db_session_id);
+        }
+    };
     let stored_thinking_effort = row.as_ref().and_then(|r| r.thinking_effort.clone());
     let stored_fast_mode = row.as_ref().is_some_and(|r| r.fast_mode);
     let selection = provider::effective_selection()
@@ -114,6 +125,8 @@ pub async fn handle_init(
         .maybe_row(row.as_ref())
         .maybe_requested_provider(payload.provider.clone())
         .maybe_requested_model(payload.model.clone())
+        .maybe_workspace_selection(workspace_selection)
+        .maybe_workspace(workspace.as_ref())
         .call()
         .await;
     let provider::InitialSelection {
@@ -244,6 +257,7 @@ pub async fn handle_init(
             .db_session_id(db_session_id)
             .provider(&effective_provider)
             .maybe_row(row.as_ref())
+            .maybe_workspace(workspace.as_ref())
             .pin_model(pin_model)
             .maybe_stored_effort(stored_thinking_effort.as_deref())
             .stored_fast_mode(stored_fast_mode)
@@ -361,4 +375,147 @@ pub async fn handle_init(
     mode::report_warning(sender, &envelope.id, permission_mode_warning);
     prompt_pending_prewarm::prewarm_new_conversation(app_state, &sdk_sessions, db_session_id);
     Some(db_session_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ConversationsContext, SdkSessions, SessionInitPayload, WsEnvelope};
+    use crate::ws_session::handler::dispatch::dispatch_envelope;
+    use crate::ws_session::handler::test_support::make_envelope;
+    use crate::ws_session::handler::tests::support::{
+        init_session_and_get_response, make_test_app_state,
+    };
+    use crate::ws_session::runtime::state::QueryState;
+    use axum::extract::ws::Message;
+    use cadencr_agents::claude_code::PROVIDER_ID;
+    use serde_json::json;
+    use std::{collections::HashMap, sync::Arc};
+    use tokio::sync::{mpsc, Mutex};
+
+    #[tokio::test]
+    async fn workspace_profiles_are_scoped_to_the_project_and_persisted_on_init() {
+        use cadencr_agents::claude_code::profiles::{set_active_profile, upsert_profile};
+        use cadencr_base::settings_store::global_set;
+
+        let state = make_test_app_state().await;
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (2, 'Other Project', '/tmp/other');
+             UPDATE features SET project_id = 2 WHERE id = 2;
+             INSERT INTO features (id, project_id, title) VALUES (3, 2, 'New Feature');",
+        )
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+        for profile in ["studio", "research", "personal"] {
+            let env = HashMap::from([("CADENCR_QA_PROFILE".to_string(), profile.to_string())]);
+            upsert_profile(profile, &env).await.unwrap();
+        }
+        set_active_profile("personal").await.unwrap();
+        global_set(
+            "sidebar_workspaces",
+            &json!({
+                "workspaces": [
+                    {"id":"default","defaultProfile":{"providerId":PROVIDER_ID,"profileId":"studio"}},
+                    {"id":"research","defaultProfile":{"providerId":PROVIDER_ID,"profileId":"research"}}
+                ],
+                "projectWorkspaceIds": {"2":"research"}
+            })
+            .to_string(),
+        )
+        .await
+        .unwrap();
+
+        for (feature_id, profile) in [(1, "studio"), (2, "research")] {
+            assert_init_profile(&state, feature_id, profile).await;
+        }
+
+        // Removing the preference follows the active provider profile on fresh
+        // conversations. A conversation initialized earlier keeps its account.
+        global_set(
+            "sidebar_workspaces",
+            r#"{"workspaces":[{"id":"default"},{"id":"research"}],"projectWorkspaceIds":{"2":"research"}}"#,
+        )
+        .await
+        .unwrap();
+        let restarted = ConversationsContext::quiet(state.read_pool.clone());
+        assert_init_profile(&restarted, 2, "research").await;
+        assert_init_profile(&restarted, 3, "personal").await;
+    }
+
+    async fn assert_init_profile(state: &ConversationsContext, feature_id: i64, expected: &str) {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+        let response = init_session_and_get_response(
+            &tx,
+            &mut rx,
+            &sdk_sessions,
+            state,
+            workspace_profile_init(feature_id),
+        )
+        .await;
+        assert_eq!(response.profile.as_deref(), Some(expected));
+        let session_id = response.session_id.parse::<i64>().unwrap();
+        let stored: Option<String> =
+            sqlx::query_scalar("SELECT profile FROM agent_sessions WHERE id = ?")
+                .bind(session_id)
+                .fetch_one(&state.read_pool)
+                .await
+                .unwrap();
+        assert_eq!(stored.as_deref(), Some(expected));
+        let sessions = sdk_sessions.lock().await;
+        let QueryState::Pending(options) = &sessions.get(&session_id).unwrap().state else {
+            panic!("expected pending session after init");
+        };
+        let env = options.env.as_ref().unwrap();
+        assert_eq!(
+            env.get("CADENCR_QA_PROFILE").map(String::as_str),
+            Some(expected)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_missing_workspace_profile_does_not_start_with_another_account() {
+        let state = make_test_app_state().await;
+        cadencr_base::settings_store::global_set(
+            "sidebar_workspaces",
+            &json!({
+                "workspaces":[{"id":"default","defaultProfile":{"providerId":PROVIDER_ID,"profileId":"gone"}}],
+                "projectWorkspaceIds":{}
+            })
+            .to_string(),
+        )
+        .await
+        .unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+        let envelope = make_envelope(
+            "session",
+            "init",
+            serde_json::to_value(workspace_profile_init(1)).unwrap(),
+        );
+        dispatch_envelope(envelope, &tx, &sdk_sessions, &state).await;
+        let Message::Text(text) = rx.recv().await.unwrap() else {
+            panic!("expected error reply");
+        };
+        let response: WsEnvelope = serde_json::from_str(&text).unwrap();
+        assert_eq!(response.action, "error");
+        assert_eq!(response.payload["code"], "PROFILE_ERROR");
+        assert!(response.payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("gone"));
+        assert!(sdk_sessions.lock().await.is_empty());
+    }
+
+    fn workspace_profile_init(feature_id: i64) -> SessionInitPayload {
+        SessionInitPayload {
+            provider: Some(PROVIDER_ID.into()),
+            model: Some("sonnet".into()),
+            thinking_effort: None,
+            permission_mode: None,
+            system_prompt: None,
+            cwd: Some("/tmp/test".into()),
+            feature_id: Some(feature_id),
+        }
+    }
 }

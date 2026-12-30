@@ -492,6 +492,7 @@
       "copied": "Copiado",
       "copy": "Copiar",
       "copyFailed": "Não foi possível copiar",
+      "create": "Criar",
       "delete": "Excluir",
       "dismiss": "Dispensar",
       "done": "Concluído",
@@ -4534,6 +4535,7 @@
         "pane-git": "diff, alterações, painel",
         "pane-terminal": "shell, painel, linha de comando",
         "shortcuts-help": "ajuda, referência, teclas, atalhos",
+        "sidebar-workspace-switch": "trocar de espaço de trabalho, zen",
         "stop-all-agents": "interromper, cancelar, parar, encerrar",
         "toggle-sidebar": "ocultar, mostrar, painel",
         "zoom-in": "maior, fonte, escala",
@@ -4767,7 +4769,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "Não foi possível salvar a configuração do projeto: {{error}}"
+        "settingFailed": "Não foi possível salvar a configuração do projeto: {{error}}",
+        "workspaceAssignmentFailed": "{{project}} foi criado. Não foi possível atribuí-lo a {{workspace}}. Projetos sem atribuição aparecem em {{defaultWorkspace}}."
       },
       "archiveSessions": {
         "archived_many": "{{count}} sessões arquivadas",
@@ -4899,6 +4902,7 @@
         "deleteProject": "Excluir projeto",
         "locateFolder": "Localizar pasta…",
         "moveFolder": "Mover pasta…",
+        "moveToWorkspace": "Mover para o espaço de trabalho",
         "newSession": "Nova sessão",
         "projectActions": "Ações do projeto",
         "projectSettings": "Configurações do projeto",
@@ -5017,6 +5021,7 @@
         "submit": "Clonar",
         "progress": "Progresso da clonagem",
         "alreadyPresent": "{{name}} já é um projeto aqui",
+        "finalizeFailed": "O projeto foi clonado, mas não foi possível concluir a configuração.",
         "trackingLost": "O Cadencr não consegue acessar este clone agora e continua tentando. O clone continua; você pode fechar esta janela.",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s",
@@ -5342,7 +5347,7 @@
         "sendTo": "Enviar para",
         "when": "Quando",
         "machine": "Máquina",
-        "machineAutoHint": "Cada execução vai para a máquina que o Auto escolher na hora. Se nenhuma for elegível, a execução falha em vez de rodar aqui.",
+        "machineAutoHint": "O modo Auto escolhe uma máquina compatível com o agente do agendamento. Essa máquina define o modelo e o perfil padrão. Se nenhuma for elegível, a execução falha em vez de rodar aqui.",
         "machineElsewhereHint": "Cada execução inicia uma conversa lá. Execuções em outra máquina não podem depender de um comando.",
         "machineOffline": "{{machine}} (offline)",
         "machineOfflineHint": "Offline agora: uma execução espera por ela aqui, e uma mais recente substitui a que ainda espera.",
@@ -5350,6 +5355,8 @@
         "machineProfile": "Um perfil pertence a esta máquina. Escolha Esta máquina para usá-lo."
       },
       "instruments": {
+        "autoModel": "{{provider}} · Modelo definido na execução",
+        "machineModel": "Modelo padrão da máquina",
         "accessDescription": "Cada execução usa o modo escolhido aqui. Ele só vale para este agendamento. Conversas que você inicia manualmente mantêm o próprio modo.",
         "currentSchedule": "Este agendamento",
         "loading": "Carregando configurações do agendamento",
@@ -6882,6 +6889,8 @@
         "sidebar-row-pin": "Fixar ou desafixar a conversa em foco",
         "sidebar-row-rename": "Renomear a conversa em foco",
         "sidebar-row-toggle-unread": "Marcar a conversa em foco como lida ou não lida",
+        "sidebar-workspace-next": "Próximo espaço de trabalho",
+        "sidebar-workspace-previous": "Espaço de trabalho anterior",
         "stop-all-agents": "Interromper todos os agentes em execução",
         "terminal-add-selection-to-prompt": "Adicionar seleção ao prompt do agente",
         "terminal-clear": "Limpar terminal",
@@ -7368,6 +7377,10 @@
             },
             "projects": {
               "label": "Projetos"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "Mova o ponteiro até a borda esquerda para mostrar a barra lateral flutuante no computador"
             }
           }
         },
@@ -8186,6 +8199,34 @@
         "todosLeft_other": "mais {{count}} a fazer",
         "todosLeft_many": "mais {{count}} a fazer",
         "back": "Voltar"
+      },
+      "workspaces": {
+        "catalogFailed": "Não foi possível carregar o catálogo de modelos.",
+        "configure": "Configurações do espaço de trabalho",
+        "create": "Novo espaço de trabalho",
+        "darkTheme": "Tema escuro",
+        "default": "Padrão",
+        "description": "Escolha os padrões para este espaço de trabalho.",
+        "icon": "Ícone",
+        "iconHint": "Deixe o campo em branco para usar o ícone padrão.",
+        "iconInvalid": "Use um único emoji ou caractere.",
+        "inherit": "Usar o padrão global",
+        "invalidActive": "O espaço de trabalho selecionado foi redefinido.",
+        "lightTheme": "Tema claro",
+        "loading": "Carregando espaços de trabalho…",
+        "loadingProfiles": "Carregando perfis…",
+        "model": "Modelo padrão",
+        "name": "Nome do espaço de trabalho",
+        "profile": "Perfil padrão",
+        "profileUnavailable": "Este perfil não está mais disponível.",
+        "profilesFailed": "Não foi possível carregar os perfis.",
+        "readActiveFailed": "Não foi possível restaurar o espaço de trabalho selecionado.",
+        "readFailed": "Não foi possível ler os espaços de trabalho salvos.",
+        "rememberFailed": "Não foi possível lembrar o espaço de trabalho selecionado.",
+        "switch": "Trocar de espaço de trabalho ({{workspace}})",
+        "switcherLabel": "Espaços de trabalho",
+        "themeUnavailable": "Tema indisponível ({{theme}})",
+        "unavailable": "Este espaço de trabalho não está mais disponível."
       }
     },
     "system": {

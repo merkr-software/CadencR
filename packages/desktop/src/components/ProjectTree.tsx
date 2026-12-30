@@ -8,9 +8,7 @@ import { useProjectExpansion } from "@/hooks/useProjectExpansion";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ProjectRowActions, ProjectRowContextMenu } from "./ProjectRowMenus";
 import { useAddProjectAtPath } from "@/hooks/useAddProjectAtPath";
-import { useCloneProjectFlow } from "@/hooks/useCloneProjectFlow";
 import { useStartConversation } from "@/hooks/useStartConversation";
-import { useNewProjectOnboarding } from "@/lib/project-onboarding";
 import { toastError } from "@/lib/api-errors";
 import { SidebarProjectsHeader } from "./SidebarProjectsHeader";
 import { ProjectFeatures } from "./ProjectFeatures";
@@ -32,6 +30,7 @@ import { useSidebarSectionFold, useSidebarSectionReorder } from "@/hooks/useSide
 import { SidebarSampleTree } from "./SidebarSampleTree";
 import { SidebarSampleRail } from "./SidebarSampleRail";
 import { SidebarRemoteProjects } from "./SidebarRemoteProjects";
+import { useSidebarProjectCreation } from "./SidebarProjectCreation";
 
 interface ProjectTreeProps {
   activeProjectId: number | null;
@@ -77,7 +76,7 @@ function useProjectTreeMutations(activeProjectId: number | null, activeFeatureId
 function useProjectTreeController(props: ProjectTreeProps) {
   const ordered = useOrderedProjects();
   const [isAddingProject, setIsAddingProject] = useState(false);
-  const onboarding = useNewProjectOnboarding();
+  const { maybeOnboard } = useSidebarProjectCreation();
   const addProjectAtPath = useAddProjectAtPath();
   const mutations = useProjectTreeMutations(props.activeProjectId, props.activeFeatureId);
   const revealActive = useSidebarOption("revealActive");
@@ -96,7 +95,6 @@ function useProjectTreeController(props: ProjectTreeProps) {
     },
     [mutations, setProjectExpanded],
   );
-  const { maybeOnboard } = onboarding;
   const addProject = useCallback(async () => {
     setIsAddingProject(true);
     try {
@@ -110,22 +108,15 @@ function useProjectTreeController(props: ProjectTreeProps) {
       setIsAddingProject(false);
     }
   }, [addProjectAtPath, maybeOnboard]);
-  const revealProject = useCallback(
-    (projectId: number) => setProjectExpanded(projectId, true),
-    [setProjectExpanded],
-  );
-  const cloneFlow = useCloneProjectFlow({ reveal: revealProject, onboard: maybeOnboard });
   return useMemo(
     () => ({
       addProject,
-      cloneFlow,
       archiveSessionsProject,
       deleteProject,
       expansion,
       isAddingProject,
       locationTarget,
       mutations,
-      onboarding,
       ordered,
       setArchiveSessionsProject,
       setDeleteProject,
@@ -136,14 +127,12 @@ function useProjectTreeController(props: ProjectTreeProps) {
     }),
     [
       addProject,
-      cloneFlow,
       archiveSessionsProject,
       deleteProject,
       expansion,
       isAddingProject,
       locationTarget,
       mutations,
-      onboarding,
       ordered,
       settingsProject,
       startSession,
@@ -155,6 +144,7 @@ export type ProjectTreeController = ReturnType<typeof useProjectTreeController>;
 
 export function ProjectTree(props: ProjectTreeProps) {
   const controller = useProjectTreeController(props);
+  const { showClone } = useSidebarProjectCreation();
   const filterQuery = useSidebarFilterQuery();
   const treeRef = useRef<HTMLDivElement>(null);
   const projectSort = useSidebarOption("projectSort");
@@ -176,7 +166,7 @@ export function ProjectTree(props: ProjectTreeProps) {
         fold={fold}
         dragHandle={reorder.handle}
         onAddProject={controller.addProject}
-        onCloneProject={controller.cloneFlow.show}
+        onCloneProject={showClone}
         isAddingProject={controller.isAddingProject}
         canPickFolder={isDesktopShell()}
         onRefresh={mode.kind !== "tree" || projectSort !== "frozen" ? undefined : refreshProjects}

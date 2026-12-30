@@ -2,7 +2,10 @@ use crate::error::AppError;
 use crate::state::ConversationsContext;
 use crate::ws_session::persistence::SessionRow;
 use cadencr_agents::adapter::RuntimeAccessMode;
-use cadencr_agents::{default_provider_id, runtime::runtime_setting_key};
+use cadencr_agents::{
+    default_provider_id, runtime::runtime_setting_key,
+    selection::sidebar_workspace::SidebarWorkspace, ResolvedSelection,
+};
 use cadencr_base::settings;
 
 pub async fn resolve(
@@ -82,6 +85,8 @@ pub async fn effective_selection(
     row: Option<&SessionRow>,
     requested_provider: Option<String>,
     requested_model: Option<String>,
+    workspace_selection: Option<ResolvedSelection>,
+    workspace: Option<&SidebarWorkspace>,
 ) -> Result<InitialSelection, cadencr_agents::SelectionError> {
     let pinned_provider = row
         .and_then(|row| row.runtime_provider.clone())
@@ -94,14 +99,21 @@ pub async fn effective_selection(
             model: row.and_then(|row| row.model.clone()).or(requested_model),
         });
     }
-    // `session.init` carries no profile: it lives on the persisted session
-    // row, the same source the profile resolution reads later.
+    if let Some(selection) = workspace_selection {
+        return Ok(InitialSelection {
+            provider: selection.provider_id,
+            model: Some(selection.model_id),
+            pin_model: true,
+        });
+    }
+    // The names passed to model lookup match the profile used by the spawn.
     cadencr_agents::selection::resolve_configured_selection(
         &app_state.read_pool,
         Some(std::path::Path::new(cwd)),
         "session",
         Some(feature_id),
         row.and_then(|row| row.profile.as_deref()),
+        workspace,
     )
     .await
     .map(|selection| InitialSelection {

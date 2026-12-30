@@ -1,4 +1,5 @@
-import { useEffect, useId, type RefObject } from "react";
+import { useContext, useId, useLayoutEffect, type RefObject } from "react";
+import { SidebarZenHiddenContext } from "@/components/SidebarZenReveal";
 import { focusFollowedKeyboardNavigation, useCloseBeforeEscape } from "@/lib/focus-navigation";
 import {
   closeRowDetails,
@@ -33,10 +34,11 @@ export function useRowDetailsHover(
   enabled: boolean,
 ): boolean {
   const key = useId();
+  const zenHidden = useContext(SidebarZenHiddenContext);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const row = rowRef.current;
-    if (!row || !enabled) return undefined;
+    if (!row || !enabled || zenHidden) return undefined;
     const listeners = new AbortController();
     const { signal } = listeners;
     const quickReply = (): RowQuickReply | null => hoverQuickReply(row);
@@ -69,9 +71,10 @@ export function useRowDetailsHover(
       listeners.abort();
       releaseRow(key);
     };
-  }, [enabled, key, rowRef]);
+  }, [enabled, key, rowRef, zenHidden]);
 
   const open = useRowDetailsStore((state) => state.open?.key === key);
-  useCloseBeforeEscape(open, closeRowDetails);
-  return open;
+  const visible = open && !zenHidden;
+  useCloseBeforeEscape(visible, closeRowDetails);
+  return visible;
 }

@@ -12,12 +12,6 @@ const ProjectSettingsDialog = lazyChunk(() =>
 const ProjectLocationDialog = lazyChunk(() =>
   import("./ProjectLocationDialog").then((module) => module.ProjectLocationDialog),
 );
-const NewProjectOnboardingDialog = lazyChunk(() =>
-  import("./NewProjectOnboardingDialog").then((module) => module.NewProjectOnboardingDialog),
-);
-const CloneProjectDialog = lazyChunk(() =>
-  import("./CloneProjectDialog").then((module) => module.CloneProjectDialog),
-);
 
 /** Memoized on the tree's controller, which keeps its identity across conversation switches. */
 export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
@@ -55,34 +49,6 @@ export const ProjectTreeDialogs = memo(function ProjectTreeDialogs({
             key={`${controller.locationTarget.id}-${controller.locationTarget.mode}`}
             target={controller.locationTarget}
             onClose={() => controller.setLocationTarget(null)}
-          />
-        </LazyBoundary>
-      )}
-      {controller.onboarding.onboardingProject && (
-        <LazyBoundary
-          label={t("lazy.labels.projectSetup", "project setup")}
-          variant="overlay"
-          onDismiss={() => controller.onboarding.close()}
-        >
-          <NewProjectOnboardingDialog
-            projectId={controller.onboarding.onboardingProject.id}
-            projectName={controller.onboarding.onboardingProject.name}
-            open
-            onOpenChange={(open) => {
-              if (!open) controller.onboarding.close();
-            }}
-          />
-        </LazyBoundary>
-      )}
-      {controller.cloneFlow.open && (
-        <LazyBoundary
-          label={t("lazy.labels.cloneProject", "clone from a URL")}
-          variant="overlay"
-          onDismiss={controller.cloneFlow.close}
-        >
-          <CloneProjectDialog
-            onClose={controller.cloneFlow.close}
-            onCloned={controller.cloneFlow.onCloned}
           />
         </LazyBoundary>
       )}

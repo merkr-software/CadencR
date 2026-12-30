@@ -2,11 +2,12 @@ import {
   PROJECT_MCP_ENABLED_SETTING_KEY,
   WORKSPACE_MCP_ENABLED_SETTING_KEY,
 } from "@/lib/mcp-settings";
-import { forwardRef, useState, type ReactElement } from "react";
+import { forwardRef, useState, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen } from "@/test-utils";
 import type { ScheduleTarget } from "@/api/generated";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
+import { SidebarWorkspacesContext, useSidebarWorkspaces } from "@/hooks/useSidebarWorkspaces";
 import { uiI18n } from "@/lib/i18n/ui";
 import frFR from "@/lib/i18n/catalogs/fr-FR.json";
 import { ScheduleComposer as Composer, type ScheduleComposerProps } from "./ScheduleComposer";
@@ -64,12 +65,13 @@ vi.mock("@/hooks/useFavoriteModels", () => ({
 // The project's own default resolution has its own settings cascade; here we
 // only care that the chip shows what it resolves to.
 vi.mock("@/hooks/useNewSessionSelection", () => ({
-  useNewSessionSelection: () => mockNewSessionSelection(),
+  useNewSessionSelection: (enabled: boolean, profile?: string) =>
+    mockNewSessionSelection(enabled, profile),
 }));
 
 vi.mock("@/api/agentRuntime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/agentRuntime")>()),
-  useAgentCatalog: () => mockAgentCatalog(),
+  useAgentCatalog: (...args: unknown[]) => mockAgentCatalog(...args),
   useClaudeCodeProfiles: () => ({
     data: { active: "default", profiles: [] },
     isLoading: false,
@@ -121,7 +123,13 @@ function ScheduleComposer(props: Omit<ScheduleComposerProps, "placement">): Reac
 }
 
 /** Mirrors the dialog: the composer is controlled by the form state. */
-function Harness({ initial }: { initial: ScheduleTarget }): ReactElement {
+function Harness({
+  initial,
+  projectPath,
+}: {
+  initial: ScheduleTarget;
+  projectPath?: string;
+}): ReactElement {
   const [target, setTarget] = useState<ScheduleTarget>(initial);
   return (
     <>
@@ -130,6 +138,7 @@ function Harness({ initial }: { initial: ScheduleTarget }): ReactElement {
         onPromptChange={vi.fn()}
         target={target}
         onTargetChange={setTarget}
+        projectPath={projectPath}
       />
       <output data-testid="target">{JSON.stringify(target)}</output>
     </>
@@ -138,6 +147,35 @@ function Harness({ initial }: { initial: ScheduleTarget }): ReactElement {
 
 function currentTarget(): ScheduleTarget {
   return JSON.parse(screen.getByTestId("target").textContent ?? "{}") as ScheduleTarget;
+}
+
+function WorkspaceForProject({
+  children,
+  defaultModel = { providerId: "claude_code", modelId: "gateway" },
+}: {
+  children: ReactNode;
+  defaultModel?: { providerId: string; modelId: string };
+}): ReactElement {
+  const core = useSidebarWorkspaces();
+  return (
+    <SidebarWorkspacesContext
+      value={{
+        ...core,
+        workspaces: [
+          ...core.workspaces,
+          {
+            id: "studio",
+            name: "Studio",
+            defaultModel,
+            defaultProfile: { providerId: "claude_code", profileId: "studio-account" },
+          },
+        ],
+        projectWorkspaceIds: { 1: "studio" },
+      }}
+    >
+      {children}
+    </SidebarWorkspacesContext>
+  );
 }
 
 describe("ScheduleComposer", () => {
@@ -242,6 +280,166 @@ describe("ScheduleComposer", () => {
     // can't, and starts on Codex's default instead.
     expect(screen.getByText("GPT-5")).toBeInTheDocument();
     expect(screen.queryByText("Sonnet")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { profile: undefined, expectedProfile: "studio-account", label: "Studio gateway" },
+    { profile: "individual-account", expectedProfile: "individual-account", label: "Sonnet" },
+  ])(
+    "scopes the schedule model catalog to $expectedProfile",
+    ({ profile, expectedProfile, label }) => {
+      mockAgentCatalog.mockImplementation((options?: { profile?: string }) => ({
+        data: {
+          ...CATALOG,
+          providers:
+            options?.profile === "studio-account"
+              ? CATALOG.providers.map((provider) =>
+                  provider.id === "claude_code"
+                    ? {
+                        ...provider,
+                        models: [
+                          { id: "gateway", label: "Studio gateway", supports_effort: false },
+                        ],
+                      }
+                    : provider,
+                )
+              : CATALOG.providers,
+        },
+      }));
+      render(
+        <WorkspaceForProject>
+          <Harness initial={{ kind: "new_conversation", project_id: 1, profile }} />
+        </WorkspaceForProject>,
+      );
+
+      expect(mockAgentCatalog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          provider: "claude_code",
+          profile: expectedProfile,
+          enabled: true,
+        }),
+      );
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(currentTarget().profile).toBe(profile);
+    },
+  );
+
+  it("uses the configured selection for a legacy profile pin even when the last prompt differs", () => {
+    mockNewSessionSelection.mockImplementation((_enabled: boolean, profile?: string) => ({
+      providerId: profile ? "codex" : "claude_code",
+      modelId: profile ? "gpt-5" : "sonnet",
+      isLoading: false,
+    }));
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "claude_code", modelId: "haiku" }}>
+        <Harness
+          initial={{ kind: "new_conversation", project_id: 1, profile: "individual-account" }}
+        />
+      </WorkspaceForProject>,
+    );
+
+    expect(mockNewSessionSelection).toHaveBeenCalledWith(true, "individual-account");
+    expect(mockAgentCatalog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "codex",
+        profile: "individual-account",
+        enabled: true,
+      }),
+    );
+    expect(screen.getByText("GPT-5")).toBeInTheDocument();
+    expect(screen.queryByText("Sonnet")).not.toBeInTheDocument();
+    expect(screen.queryByText("Haiku")).not.toBeInTheDocument();
+  });
+
+  it("leaves a peer schedule free of this machine's workspace defaults", () => {
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "codex", modelId: "gpt-5" }}>
+        <Harness initial={{ kind: "new_conversation", project_id: 1, node: "peer" }} />
+      </WorkspaceForProject>,
+    );
+
+    expect(mockAgentCatalog).not.toHaveBeenCalledWith(
+      expect.objectContaining({ profile: "studio-account", enabled: true }),
+    );
+    expect(screen.getByText("Machine default model")).toBeInTheDocument();
+    expect(screen.queryByText("Sonnet")).not.toBeInTheDocument();
+    expect(screen.queryByText("GPT-5")).not.toBeInTheDocument();
+  });
+
+  it("shows the Auto placement provider from the project's workspace without pinning a model", () => {
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "codex", modelId: "gpt-5" }}>
+        <Harness initial={{ kind: "new_conversation", project_id: 1, node: "auto" }} />
+      </WorkspaceForProject>,
+    );
+
+    expect(screen.getByRole("button", { name: /Codex · Model at run time/ })).toBeEnabled();
+    expect(screen.queryByText("GPT-5")).not.toBeInTheDocument();
+    expect(currentTarget()).toEqual({ kind: "new_conversation", project_id: 1, node: "auto" });
+  });
+
+  it("falls back to the global provider for Auto when the workspace model is unavailable", () => {
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "codex", modelId: "missing" }}>
+        <Harness initial={{ kind: "new_conversation", project_id: 1, node: "auto" }} />
+      </WorkspaceForProject>,
+    );
+
+    expect(screen.getByText("Claude Code · Model at run time")).toBeInTheDocument();
+    expect(screen.getByText("That machine's profile")).toBeInTheDocument();
+  });
+
+  it("uses the profile-scoped workspace model alias to resolve the Auto command catalog", () => {
+    mockNewSessionSelection.mockReturnValue({ providerId: "codex", modelId: "gpt-5" });
+    mockAgentCatalog.mockImplementation((options?: { profile?: string }) => ({
+      data: {
+        ...CATALOG,
+        providers:
+          options?.profile === "studio-account"
+            ? [
+                {
+                  ...CATALOG.providers[0],
+                  models: [{ id: "claude-sonnet-latest", label: "Sonnet", supports_effort: false }],
+                },
+              ]
+            : CATALOG.providers,
+      },
+    }));
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "claude_code", modelId: "sonnet" }}>
+        <Harness
+          initial={{ kind: "new_conversation", project_id: 1, node: "auto" }}
+          projectPath="/studio"
+        />
+      </WorkspaceForProject>,
+    );
+
+    expect(screen.getByText("Claude Code · Model at run time")).toBeInTheDocument();
+    expect(mockUseGetPromptCommands).toHaveBeenCalledWith(
+      { cwd: "/studio", provider: "claude_code" },
+      expect.objectContaining({ query: expect.objectContaining({ enabled: true }) }),
+    );
+    expect(currentTarget().provider).toBeUndefined();
+  });
+
+  it.each(["auto", "peer"])("honors explicit provider and model pins on %s", (node) => {
+    render(
+      <WorkspaceForProject defaultModel={{ providerId: "codex", modelId: "gpt-5" }}>
+        <Harness
+          initial={{
+            kind: "new_conversation",
+            project_id: 1,
+            node,
+            provider: "claude_code",
+            model: "haiku",
+          }}
+        />
+      </WorkspaceForProject>,
+    );
+
+    expect(screen.getByText("Haiku")).toBeInTheDocument();
+    expect(screen.getByText("That machine's profile")).toBeInTheDocument();
+    expect(currentTarget()).toMatchObject({ provider: "claude_code", model: "haiku" });
   });
 
   it("shows the agent's default when its catalog lacks the new-session model", () => {

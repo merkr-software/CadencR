@@ -12,7 +12,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { KeyboardOnlyShortcutHint, ResolvedShortcutHint } from "@/components/KbdShortcut";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarRowActionsProvider } from "@/components/SidebarRowActionsProvider";
 import { ShortcutHintsProvider } from "@/hooks/useNavShortcutHints";
 import { SidebarConfigProvider } from "@/components/SidebarConfigProvider";
@@ -21,8 +20,6 @@ import { SidebarRenameDialog, useSidebarRowShortcuts } from "@/components/Sideba
 import {
   ActiveAttentionShortcuts,
   ActivePendingGateHost,
-  ActiveRowTap,
-  ActiveSidebarSections,
   SidebarActiveFeatureProvider,
   SidebarKeyboardNavigation,
 } from "@/components/SidebarActiveFeature";
@@ -35,7 +32,6 @@ import { SchedulesSidebarLink } from "@/components/SchedulesSidebarLink";
 import { SidebarQuotas } from "@/components/quota/SidebarQuotas";
 import { UnifiedAgentsSidebarLink } from "@/components/UnifiedAgentsSidebarLink";
 import { SidebarNewConversationButton } from "@/components/NewConversationButton";
-import { RowSwipeHint } from "@/components/RowSwipeHint";
 import { ConnectionStatusIndicator } from "@/components/ConnectionStatusIndicator";
 import { InternetStatusIndicator } from "@/components/InternetStatusIndicator";
 import { SidebarUpdateButton } from "@/components/SidebarUpdateButton";
@@ -65,6 +61,9 @@ import { SidebarDisplayOptionsHost } from "@/components/SidebarDisplayOptionsPop
 import { useSidebarShowsSamples } from "@/stores/sidebar-preview-store";
 import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { SidebarWorkspaceSwitcher } from "@/components/SidebarWorkspaceSwitcher";
+import { SidebarWorkspaceIcons } from "@/components/SidebarWorkspaceIcons";
+import { SidebarWorkspacePages } from "@/components/SidebarWorkspacePages";
 
 /**
  * Memoized: the app shell re-renders on every navigation (it holds the routed
@@ -114,6 +113,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                   <div className="mb-2 shrink-0 px-1">
                     <SidebarSearchButton onSearch={onSearch} />
                   </div>
+                  <SidebarWorkspaceSwitcher />
                   {/* The unified agents grid is desktop-only: a phone has this list. */}
                   <div data-sidebar-nav-links className="mb-2 flex shrink-0 flex-col gap-0.5 px-1">
                     <MarketplaceSidebarLink />
@@ -125,16 +125,11 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                   {!showsSamples && <SidebarFilterInput />}
                   <ActiveAttentionShortcuts>
                     <SidebarRowActionsProvider>
-                      {/* One scroller for the blocks and the projects, so every block stays
-                  reachable however many are open, on a phone as on desktop. */}
-                      <ScrollArea data-sidebar-scroll className="min-h-0 min-w-0 flex-1">
-                        <div className="flex min-w-0 flex-col pb-2">
-                          {!showsSamples && <RowSwipeHint listShown={!collapsed} />}
-                          <ActiveRowTap>
-                            <ActiveSidebarSections showsSamples={showsSamples} />
-                          </ActiveRowTap>
-                        </div>
-                      </ScrollArea>
+                      <SidebarWorkspacePages
+                        canSwipe={!collapsed && !isMobile}
+                        listShown={!collapsed}
+                        showsSamples={showsSamples}
+                      />
                     </SidebarRowActionsProvider>
                   </ActiveAttentionShortcuts>
                 </div>
@@ -413,6 +408,7 @@ function SidebarFooter({ anchorsToasts }: { anchorsToasts: boolean }): ReactElem
       </div>
       {/* Hidden when healthy; renders a status pill + popover otherwise. */}
       <ConnectionStatusIndicator />
+      <SidebarWorkspaceIcons />
     </div>
   );
 }

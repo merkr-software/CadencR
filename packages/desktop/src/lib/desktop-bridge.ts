@@ -189,6 +189,7 @@ const browserBridge: CadencrBrowserBridge = {
   // No native browser view exists in a remote/browser tab, so suppression is a
   // no-op (resolve) rather than an error — dialogs never call it expecting work.
   setBrowserSuppressed: () => Promise.resolve(),
+  setNativeViewOcclusions: () => Promise.resolve(),
   getBrowserSiteInfo: () => unavailable("getBrowserSiteInfo"),
   setBrowserSitePermission: () => unavailable("setBrowserSitePermission"),
   clearBrowserSiteData: () => unavailable("clearBrowserSiteData"),

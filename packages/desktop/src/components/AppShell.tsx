@@ -6,9 +6,11 @@ import { Sidebar } from "@/components/Sidebar";
 import { MobileDrawer } from "@/components/MobileDrawer";
 import { SidebarAttentionProvider } from "@/components/SidebarAttentionProvider";
 import { SidebarRail } from "@/components/SidebarRail";
+import { SidebarZenReveal } from "@/components/SidebarZenReveal";
 import { useIsResizing } from "@/hooks/useIsResizing";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "@/lib/sidebar-width";
 import { cn } from "@/lib/utils";
+import { useSidebarRailMode } from "@/stores/sidebar-config-store";
 
 interface AppShellProps {
   isMobile: boolean;
@@ -20,6 +22,7 @@ interface AppShellProps {
   sidebarPanelRef: RefObject<PanelImperativeHandle | null>;
   leftSidebarRef: RefObject<HTMLDivElement | null>;
   defaultLeftSize: string;
+  sidebarWidth: number;
   onLayoutChanged: () => void;
   /** The sidebar panel's resizes; the first after it mounts says it can be driven. */
   onSidebarResize: () => void;
@@ -87,25 +90,64 @@ function DockedPhoneSidebar({
   );
 }
 
-/** The desktop layout's sidebar, inside its resizable panel. */
+/** The desktop sidebar panel and its adjoining handle. */
 function DesktopSidebar({
   leftSidebarRef,
   onSearch,
-}: Pick<AppShellProps, "leftSidebarRef" | "onSearch">): ReactNode {
+  collapsed,
+  sidebarPanelRef,
+  defaultLeftSize,
+  sidebarWidth,
+  onSidebarResize,
+  zen,
+}: Pick<
+  AppShellProps,
+  | "leftSidebarRef"
+  | "onSearch"
+  | "collapsed"
+  | "sidebarPanelRef"
+  | "defaultLeftSize"
+  | "sidebarWidth"
+  | "onSidebarResize"
+> & { zen: boolean }): ReactNode {
   return (
-    <div
-      ref={leftSidebarRef}
-      data-focus-zone="left-sidebar"
-      tabIndex={0}
-      className="h-full outline-none"
-      onFocus={(event) => {
-        if (event.target === event.currentTarget && !event.currentTarget.matches(":active")) {
-          event.currentTarget.querySelector<HTMLElement>("[data-nav-item]")?.focus();
-        }
-      }}
-    >
-      <Sidebar onSearch={onSearch} />
-    </div>
+    <>
+      <ResizablePanel
+        id="sidebar"
+        panelRef={sidebarPanelRef}
+        collapsible={collapsed}
+        collapsedSize={0}
+        defaultSize={defaultLeftSize}
+        minSize={`${SIDEBAR_MIN_WIDTH}px`}
+        maxSize={`${SIDEBAR_MAX_WIDTH}px`}
+        onResize={onSidebarResize}
+      >
+        <SidebarZenReveal enabled={zen} width={sidebarWidth}>
+          <div
+            ref={leftSidebarRef}
+            data-focus-zone="left-sidebar"
+            tabIndex={0}
+            className="h-full outline-none"
+            onFocus={(event) => {
+              if (event.target === event.currentTarget && !event.currentTarget.matches(":active")) {
+                event.currentTarget.querySelector<HTMLElement>("[data-nav-item]")?.focus();
+              }
+            }}
+          >
+            <Sidebar onSearch={onSearch} />
+          </div>
+        </SidebarZenReveal>
+      </ResizablePanel>
+      <ResizableHandle
+        data-app-shell-handle=""
+        disabled={zen}
+        className={cn(
+          "cursor-col-resize",
+          collapsed && "pointer-events-none opacity-0",
+          zen && "w-0! after:hidden",
+        )}
+      />
+    </>
   );
 }
 
@@ -149,6 +191,7 @@ export function AppShell({
   sidebarPanelRef,
   leftSidebarRef,
   defaultLeftSize,
+  sidebarWidth,
   onLayoutChanged,
   onSidebarResize,
   children,
@@ -159,6 +202,8 @@ export function AppShell({
   // initiating pointerdown makes react-resizable-panels unregister the only
   // mounted Group before that Group can start its own drag.
   const isDragging = useIsResizing();
+  const rail = useSidebarRailMode(isMobile);
+  const zen = collapsed && rail === "zen";
   const expand = useCallback(() => setCollapsed(false), [setCollapsed]);
   // One attention resolve shared by the sidebar and the collapsed rail: the
   // sidebar stays mounted (at zero width) while the rail shows.
@@ -166,6 +211,7 @@ export function AppShell({
     <SidebarAttentionProvider>
       <div
         data-app-shell={isMobile ? "phone" : "desktop"}
+        data-app-shell-zen={zen || undefined}
         className={
           isMobile ? "relative flex h-[var(--app-vh)] w-full overflow-hidden" : "flex h-full w-full"
         }
@@ -181,24 +227,16 @@ export function AppShell({
             orientation="horizontal"
             onLayoutChanged={onLayoutChanged}
           >
-            {isMobile ? null : (
-              <ResizablePanel
-                id="sidebar"
-                panelRef={sidebarPanelRef}
-                collapsible={collapsed}
-                collapsedSize={0}
-                defaultSize={defaultLeftSize}
-                minSize={`${SIDEBAR_MIN_WIDTH}px`}
-                maxSize={`${SIDEBAR_MAX_WIDTH}px`}
-                onResize={onSidebarResize}
-              >
-                <DesktopSidebar leftSidebarRef={leftSidebarRef} onSearch={onSearch} />
-              </ResizablePanel>
-            )}
-            {isMobile ? null : (
-              <ResizableHandle
-                data-app-shell-handle=""
-                className={cn("cursor-col-resize", collapsed && "pointer-events-none opacity-0")}
+            {!isMobile && (
+              <DesktopSidebar
+                leftSidebarRef={leftSidebarRef}
+                onSearch={onSearch}
+                collapsed={collapsed}
+                sidebarPanelRef={sidebarPanelRef}
+                defaultLeftSize={defaultLeftSize}
+                sidebarWidth={sidebarWidth}
+                onSidebarResize={onSidebarResize}
+                zen={zen}
               />
             )}
             <ResizablePanel id="main">

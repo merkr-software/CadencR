@@ -242,6 +242,7 @@ export interface CadencrBrowserBridge extends CadencrDesktopBridge {
     scopeId?: number | null,
   ) => Promise<BrowserStateSnapshot>;
   setBrowserSuppressed: (value: boolean) => Promise<void>;
+  setNativeViewOcclusions: (bounds: BrowserBounds[]) => Promise<void>;
   getBrowserSiteInfo: (tabId: string) => Promise<BrowserSiteInfo>;
   setBrowserSitePermission: (
     tabId: string,

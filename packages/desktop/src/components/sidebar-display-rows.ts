@@ -218,6 +218,15 @@ export const CHOICE_ROWS: readonly SidebarChoice[] = [
           ),
       ),
       displayOption("none", () => translateUi("sidebar.display.rail.option.none.label", "None")),
+      displayOption(
+        "zen",
+        () => translateUi("sidebar.display.rail.option.zen.label", "Zen"),
+        () =>
+          translateUi(
+            "sidebar.display.rail.option.zen.title",
+            "Move the pointer to the left edge to reveal the floating sidebar on desktop",
+          ),
+      ),
     ],
   ),
   displayChoice(

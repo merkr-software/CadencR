@@ -1,11 +1,18 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
+import { useActiveSidebarWorkspace, useSidebarWorkspaces } from "@/hooks/useSidebarWorkspaces";
 import { useSettingWriter } from "@/hooks/useSetting";
 import { useSystemAppearance } from "@/hooks/useSystemAppearance";
 import { settingsArrayToMap, useGetWorkspaceSettings } from "@/api/settings";
 import {
-  applyThemeToDocument,
   getTheme,
   isFollowSystemThemeEnabled,
   parseThemeId,
@@ -21,11 +28,14 @@ import {
   type ThemeId,
 } from "@/lib/themes";
 import { getUserThemesVersion, subscribeUserThemes } from "@/lib/themes/user-registry";
+import { applyWorkspaceTheme } from "@/lib/themes/workspace-transition";
 import { useUserThemeRegistry } from "@/hooks/useUserThemes";
+import type { SidebarWorkspace } from "@/lib/sidebar-workspaces";
 
 interface UseThemeResult {
   themeId: ThemeId;
   theme: ThemeDefinition;
+  themeForWorkspace: (workspace: SidebarWorkspace) => ThemeDefinition;
   manualThemeId: ThemeId;
   systemLightThemeId: ThemeId;
   systemDarkThemeId: ThemeId;
@@ -79,6 +89,7 @@ export function useTheme(): UseThemeResult {
     lightSetting.isSaving ||
     darkSetting.isSaving;
   const systemAppearance = useSystemAppearance();
+  const activeWorkspace = useActiveSidebarWorkspace();
 
   const manualThemeId = parseThemeId(settingsMap[THEME_SETTING_KEY]);
   const systemLightThemeId = parseSystemLightThemeId(settingsMap[THEME_SYSTEM_LIGHT_SETTING_KEY]);
@@ -86,19 +97,34 @@ export function useTheme(): UseThemeResult {
   const followSystemTheme = isFollowSystemThemeEnabled(
     settingsMap[THEME_FOLLOW_SYSTEM_SETTING_KEY],
   );
-  const themeId = resolveActiveThemeId({
-    followSystem: followSystemTheme,
-    manualTheme: manualThemeId,
-    systemLightTheme: systemLightThemeId,
-    systemDarkTheme: systemDarkThemeId,
-    systemAppearance: systemAppearance.appearance,
-  });
-  const theme = getTheme(themeId);
+  const themeForWorkspace = useCallback(
+    (workspace: SidebarWorkspace): ThemeDefinition =>
+      getTheme(
+        resolveActiveThemeId({
+          followSystem: followSystemTheme,
+          manualTheme: manualThemeId,
+          systemLightTheme: systemLightThemeId,
+          systemDarkTheme: systemDarkThemeId,
+          systemAppearance: systemAppearance.appearance,
+          workspaceLightTheme: workspace.lightThemeId,
+          workspaceDarkTheme: workspace.darkThemeId,
+        }),
+      ),
+    [
+      followSystemTheme,
+      manualThemeId,
+      systemLightThemeId,
+      systemDarkThemeId,
+      systemAppearance.appearance,
+    ],
+  );
+  const theme = themeForWorkspace(activeWorkspace);
 
   return useMemo(
     () => ({
-      themeId,
+      themeId: theme.id,
       theme,
+      themeForWorkspace,
       manualThemeId,
       systemLightThemeId,
       systemDarkThemeId,
@@ -112,8 +138,8 @@ export function useTheme(): UseThemeResult {
       systemAppearanceError: systemAppearance.error,
     }),
     [
-      themeId,
       theme,
+      themeForWorkspace,
       manualThemeId,
       systemLightThemeId,
       systemDarkThemeId,
@@ -140,23 +166,35 @@ export function useTheme(): UseThemeResult {
  */
 export function useThemeSync(): void {
   const theme = useTheme();
+  const { activeWorkspace, isLoading: isWorkspaceLoading } = useSidebarWorkspaces();
   useUserThemeRegistry();
   const didToastSystemThemeErrorRef = useRef(false);
+  const previous = useRef<{ workspaceId?: string; theme: ThemeDefinition }>(undefined);
+  const fade = useRef<Animation>(undefined);
+
+  useLayoutEffect(() => {
+    const workspaceId = isWorkspaceLoading ? undefined : activeWorkspace.id;
+    const prior = previous.current;
+    previous.current = { workspaceId, theme: theme.theme };
+    if (prior?.theme === theme.theme) return;
+    const workspaceChanged =
+      prior?.workspaceId !== undefined &&
+      workspaceId !== undefined &&
+      prior.workspaceId !== workspaceId;
+    fade.current = applyWorkspaceTheme(theme.themeId, workspaceChanged, fade.current);
+    // A user theme edit can change tokens while keeping the same theme id.
+  }, [activeWorkspace.id, isWorkspaceLoading, theme.themeId, theme.theme]);
+
+  useEffect(() => () => fade.current?.cancel(), []);
 
   useEffect(() => {
-    applyThemeToDocument(theme.themeId);
     writePersistedThemeSettings({
       followSystem: theme.followSystemTheme,
       manualTheme: theme.manualThemeId,
       systemLightTheme: theme.systemLightThemeId,
       systemDarkTheme: theme.systemDarkThemeId,
     });
-    // `theme.theme` is in the deps deliberately: editing a user theme's file
-    // changes its token values without changing its id, and re-applying is what
-    // re-injects them.
   }, [
-    theme.themeId,
-    theme.theme,
     theme.followSystemTheme,
     theme.manualThemeId,
     theme.systemLightThemeId,

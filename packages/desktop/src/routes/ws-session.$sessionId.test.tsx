@@ -760,7 +760,7 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
       attachments: undefined,
       branchSetup: { kind: "worktree" },
-      claudeProfile: "default",
+      claudeProfile: undefined,
     });
   });
 
@@ -772,7 +772,7 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
       attachments: undefined,
       branchSetup: { kind: "new_worktree", baseBranch: "develop" },
-      claudeProfile: "default",
+      claudeProfile: undefined,
     });
   });
 
@@ -784,7 +784,7 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
       attachments: undefined,
       branchSetup: { kind: "project_branch", base: "develop" },
-      claudeProfile: "default",
+      claudeProfile: undefined,
     });
   });
 
@@ -797,7 +797,7 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
       attachments: undefined,
       branchSetup: undefined,
-      claudeProfile: "default",
+      claudeProfile: undefined,
     });
   });
 
@@ -808,7 +808,7 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
       attachments: undefined,
       branchSetup: undefined,
-      claudeProfile: "default",
+      claudeProfile: undefined,
     });
   });
 

@@ -1,4 +1,4 @@
-import { DEFAULT_THEME_ID, isThemeId } from "./registry";
+import { DEFAULT_THEME_ID, getTheme, isThemeId, parseThemeId } from "./registry";
 import type { ThemeAppearance, ThemeId } from "./types";
 
 export const THEME_SETTING_KEY = "theme_current";
@@ -19,6 +19,8 @@ export interface ResolveActiveThemeOptions {
   systemLightTheme: unknown;
   systemDarkTheme: unknown;
   systemAppearance: unknown;
+  workspaceLightTheme?: string;
+  workspaceDarkTheme?: string;
 }
 
 export function isFollowSystemThemeEnabled(value: unknown): boolean {
@@ -45,11 +47,16 @@ export function readBrowserSystemAppearance(): ThemeAppearance {
 }
 
 export function resolveActiveThemeId(options: ResolveActiveThemeOptions): ThemeId {
-  if (!options.followSystem) {
-    return isThemeId(options.manualTheme) ? options.manualTheme : DEFAULT_THEME_ID;
-  }
+  const manualTheme = parseThemeId(options.manualTheme);
+  const appearance = options.followSystem
+    ? parseSystemAppearance(options.systemAppearance)
+    : getTheme(manualTheme).appearance;
+  const override =
+    appearance === "light" ? options.workspaceLightTheme : options.workspaceDarkTheme;
+  if (isThemeId(override) && getTheme(override).appearance === appearance) return override;
 
-  const appearance = parseSystemAppearance(options.systemAppearance);
-  if (appearance === "light") return parseSystemLightThemeId(options.systemLightTheme);
-  return parseSystemDarkThemeId(options.systemDarkTheme);
+  if (!options.followSystem) return manualTheme;
+  return appearance === "light"
+    ? parseSystemLightThemeId(options.systemLightTheme)
+    : parseSystemDarkThemeId(options.systemDarkTheme);
 }

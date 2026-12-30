@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   browserBounds,
   devtoolsBounds,
+  rendererOcclusionToWindow,
   sanitizeBounds,
   scaleBounds,
   windowRelativeBounds,
@@ -20,6 +21,19 @@ describe("browser-manager-layout", () => {
       y: 100,
       width: 750,
       height: 500,
+    });
+  });
+
+  it("preserves fractional card edges outside the renderer when converting to window DIP", () => {
+    const win = {
+      getBounds: () => ({ x: 20, y: 50, width: 900, height: 700 }),
+      getContentBounds: () => ({ x: 20, y: 72, width: 900, height: 678 }),
+    } as unknown as Electron.BrowserWindow;
+    expect(rendererOcclusionToWindow(win, { x: -20.25, y: -3, width: 30, height: 20 }, 2)).toEqual({
+      x: -40.5,
+      y: 16,
+      width: 60,
+      height: 40,
     });
   });
 

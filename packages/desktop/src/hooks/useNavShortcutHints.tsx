@@ -78,7 +78,7 @@ function orderedEntries(
   const live: { entry: ShortcutHintRegistration; nav: HTMLElement }[] = [];
   for (const entry of entries) {
     const nav = entry.navRef.current;
-    if (nav) live.push({ entry, nav });
+    if (nav && !nav.closest("[inert]")) live.push({ entry, nav });
   }
   live.sort((a, b) => {
     const cmp = a.nav.compareDocumentPosition(b.nav);
@@ -90,7 +90,7 @@ function orderedEntries(
 }
 
 function paintBadges(
-  entries: ShortcutHintRegistration[],
+  entries: ReadonlySet<ShortcutHintRegistration>,
   visible: boolean,
   keys: readonly string[],
 ): void {
@@ -103,12 +103,14 @@ function paintBadges(
     badge.textContent = "";
   }
   if (!visible) return;
-  entries.slice(0, 9).forEach((entry, index) => {
-    const badge = entry.badgeRef.current;
-    if (!badge) return;
-    badge.textContent = keys[index] ?? String(index + 1);
-    badge.dataset.visible = "true";
-  });
+  orderedEntries(entries)
+    .slice(0, 9)
+    .forEach((entry, index) => {
+      const badge = entry.badgeRef.current;
+      if (!badge) return;
+      badge.textContent = keys[index] ?? String(index + 1);
+      badge.dataset.visible = "true";
+    });
 }
 
 async function readNavShortcutKeys(): Promise<readonly string[]> {
@@ -148,20 +150,19 @@ function useShortcutHintListeners({
       window.clearTimeout(staleHideTimerRef.current);
       staleHideTimerRef.current = null;
     };
-    const ordered = (): ShortcutHintRegistration[] => orderedEntries(entriesRef.current);
     const showHints = (): void => {
       if (hintsVisibleRef.current) return;
-      paintBadges(ordered(), true, shortcutKeysRef.current);
+      paintBadges(entriesRef.current, true, shortcutKeysRef.current);
       hintsVisibleRef.current = true;
     };
     const refreshHints = (): void => {
       if (!hintsVisibleRef.current) return;
-      paintBadges(ordered(), true, shortcutKeysRef.current);
+      paintBadges(entriesRef.current, true, shortcutKeysRef.current);
     };
     const hideHints = (): void => {
       clearStaleHideTimer();
       if (!hintsVisibleRef.current) return;
-      paintBadges(ordered(), false, shortcutKeysRef.current);
+      paintBadges(entriesRef.current, false, shortcutKeysRef.current);
       hintsVisibleRef.current = false;
     };
     const scheduleStaleHide = (): void => {
@@ -186,7 +187,7 @@ function useShortcutHintListeners({
       }
       const index = shortcutIndex(event, shortcutKeysRef.current);
       if (index == null) return;
-      const target = ordered()[index]?.navRef.current;
+      const target = orderedEntries(entriesRef.current)[index]?.navRef.current;
       if (!target) return;
       event.preventDefault();
       target.click();
@@ -250,7 +251,7 @@ export function ShortcutHintsProvider({
       if (cancelled) return;
       if (sameShortcutKeys(shortcutKeysRef.current, keys)) return;
       shortcutKeysRef.current = keys;
-      if (hintsVisibleRef.current) paintBadges(orderedEntries(entriesRef.current), true, keys);
+      if (hintsVisibleRef.current) paintBadges(entriesRef.current, true, keys);
     });
     return () => {
       cancelled = true;

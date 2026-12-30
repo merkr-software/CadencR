@@ -6,9 +6,17 @@ import {
   useSyncExternalStore,
 } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen } from "@/test-utils";
+import { http, HttpResponse } from "msw";
+import { act, fireEvent, screen, waitFor } from "@/test-utils";
 import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
+import {
+  clearDesktopBridgeOverrideForTests,
+  setDesktopBridgeOverrideForTests,
+} from "@/lib/desktop-bridge";
+import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
+import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
+import { API_BASE_URL, server } from "@/test/msw-server";
 
 const render = renderWithQueries(noPluginIndicators);
 
@@ -21,6 +29,7 @@ const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   return {
     mockNavigate: vi.fn(),
+    touch: false,
     width: { value: "256" as string | null, isFetched: true },
     widthWrites: [] as string[],
     subscribe: (listener: () => void) => {
@@ -65,6 +74,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 vi.mock("@tanstack/react-hotkeys", () => ({ useHotkeys: vi.fn() }));
+vi.mock("@/hooks/useIsTouchDevice", () => ({ useIsTouchDevice: () => mocks.touch }));
 // Launch dialogs read the calendar and localStorage and need the language
 // provider; the layout under test does not depend on them.
 vi.mock("@/components/LaunchDialogs", () => ({ LaunchDialogs: () => null }));
@@ -128,9 +138,12 @@ function sidebarWidth(): number {
 
 describe("global sidebar collapse", () => {
   afterEach(() => {
+    clearDesktopBridgeOverrideForTests();
     vi.restoreAllMocks();
+    mocks.touch = false;
     mocks.width = { value: "256", isFetched: true };
     mocks.widthWrites = [];
+    useSidebarConfigStore.setState({ config: DEFAULT_SIDEBAR_CONFIG });
   });
 
   it("hands the sidebar's width back to the main panel and takes it back", () => {
@@ -172,5 +185,68 @@ describe("global sidebar collapse", () => {
 
     act(() => screen.getByTestId("toggle").click());
     expect(sidebarWidth()).toBeCloseTo(320);
+  });
+
+  it("reveals the Zen sidebar over the page while keeping the dock collapsed", async () => {
+    server.use(
+      http.get(`${API_BASE_URL}/api/workspace/settings/custom_tab_replacements`, () =>
+        HttpResponse.json({ value: null }),
+      ),
+      http.get(`${API_BASE_URL}/api/plugin-tabs`, () => HttpResponse.json([])),
+    );
+    const setBrowserSuppressed = vi.fn(() => Promise.resolve());
+    setDesktopBridgeOverrideForTests({ isElectron: true, setBrowserSuppressed });
+    useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "zen" } });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, 0, GROUP_WIDTH, GROUP_HEIGHT),
+    );
+    render(<RootLayout />);
+    const sidebar = screen.getByText("Sidebar");
+    const main = screen.getByTestId("toggle");
+    const dockedSize = sidebarPanel().style.flexGrow;
+    fireEvent.click(main);
+    const reveal = document.querySelector<HTMLElement>("[data-sidebar-zen-reveal]")!;
+    const floating = document.querySelector("[data-sidebar-zen-panel]");
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed");
+    expect(floating).toHaveAttribute("inert");
+    expect(document.querySelector("[data-sidebar-rail]")).toBeNull();
+    expect(setBrowserSuppressed).not.toHaveBeenCalled();
+
+    fireEvent.pointerOver(reveal, { pointerType: "touch", buttons: 0 });
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed");
+    fireEvent.pointerOver(reveal, { pointerType: "mouse", buttons: 0 });
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "open");
+    expect(floating).not.toHaveAttribute("inert");
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(true);
+    expect(sidebarPanel().style.flexGrow).toBe("0");
+    expect(screen.getByText("Sidebar")).toBe(sidebar);
+    expect(screen.getByTestId("toggle")).toBe(main);
+
+    fireEvent.pointerOut(reveal, { pointerType: "mouse", relatedTarget: main });
+    await waitFor(() => expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed"));
+    fireEvent.pointerOver(reveal, { pointerType: "mouse", buttons: 0 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed");
+    expect(setBrowserSuppressed).toHaveBeenLastCalledWith(false);
+
+    fireEvent.click(main);
+    expect(reveal).not.toHaveAttribute("data-sidebar-zen-reveal");
+    expect(sidebarPanel().style.flexGrow).toBe(dockedSize);
+  });
+
+  it("keeps the sidebar docked when expanded on a touch device using the desktop layout", () => {
+    mocks.touch = true;
+    useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "zen" } });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, 0, GROUP_WIDTH, GROUP_HEIGHT),
+    );
+    render(<RootLayout />);
+    const main = screen.getByTestId("toggle");
+    const dockedSize = sidebarPanel().style.flexGrow;
+    fireEvent.click(main);
+    expect(sidebarPanel().style.flexGrow).toBe("0");
+    expect(document.querySelector("[data-sidebar-zen-reveal]")).toBeNull();
+    fireEvent.click(main);
+    expect(sidebarPanel().style.flexGrow).toBe(dockedSize);
   });
 });

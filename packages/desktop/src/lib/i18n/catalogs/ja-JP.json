@@ -470,6 +470,7 @@
       "copied": "コピーしました",
       "copy": "コピー",
       "copyFailed": "コピーできませんでした",
+      "create": "作成",
       "delete": "削除",
       "dismiss": "閉じる",
       "done": "完了",
@@ -4342,6 +4343,7 @@
         "pane-git": "差分、変更、ペイン",
         "pane-terminal": "シェル, ペイン",
         "shortcuts-help": "ヘルプ、チートシート、キー、ホットキー",
+        "sidebar-workspace-switch": "ワークスペース切り替え、Zen",
         "stop-all-agents": "中断, キャンセル, 停止, 強制終了",
         "toggle-sidebar": "非表示, 表示, パネル",
         "zoom-in": "大きく、フォント、倍率",
@@ -4575,7 +4577,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "プロジェクト設定を保存できませんでした：{{error}}"
+        "settingFailed": "プロジェクト設定を保存できませんでした：{{error}}",
+        "workspaceAssignmentFailed": "{{project}} を作成しました。{{workspace}} に割り当てられませんでした。割り当てられていないプロジェクトは {{defaultWorkspace}} に表示されます。"
       },
       "archiveSessions": {
         "archived_other": "{{count}} 件のセッションをアーカイブしました",
@@ -4699,6 +4702,7 @@
         "deleteProject": "プロジェクトを削除",
         "locateFolder": "フォルダーを探す…",
         "moveFolder": "フォルダーを移動…",
+        "moveToWorkspace": "ワークスペースに移動",
         "newSession": "新しいセッション",
         "projectActions": "プロジェクトの操作",
         "projectSettings": "プロジェクト設定",
@@ -4817,6 +4821,7 @@
         "submit": "クローン",
         "progress": "クローンの進行状況",
         "alreadyPresent": "{{name}} はすでにこのマシンのプロジェクトです",
+        "finalizeFailed": "プロジェクトはクローンされましたが、設定を完了できませんでした。",
         "trackingLost": "現在このクローンに接続できません。再試行を続けています。クローンは続行中なので、このウィンドウを閉じても問題ありません。",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s",
@@ -5132,7 +5137,7 @@
         "sendTo": "送信先",
         "when": "実行日時",
         "machine": "マシン",
-        "machineAutoHint": "各実行は、その時点で自動が選んだマシンで行われます。対象となるマシンがなければ、ここでは実行せずに失敗します。",
+        "machineAutoHint": "自動はスケジュールのエージェントに対応するマシンを選びます。そのマシンの既定のモデルとプロファイルが使われます。対象となるマシンがなければ、ここでは実行せずに失敗します。",
         "machineElsewhereHint": "各実行はそのマシンで会話を開始します。別のマシンでの実行はコマンドの結果を条件にできません。",
         "machineOffline": "{{machine}}（オフライン）",
         "machineOfflineHint": "現在オフラインです。実行はここで待機し、新しい実行が待機中のものを置き換えます。",
@@ -5140,6 +5145,8 @@
         "machineProfile": "プロファイルはこのマシンのものです。使うには「このマシン」を選んでください。"
       },
       "instruments": {
+        "autoModel": "{{provider}} · 実行時にモデルを決定",
+        "machineModel": "マシンの既定のモデル",
         "accessDescription": "このスケジュールの各実行で、ここで選んだモードを使用します。自分で開始する会話のモードは変わりません。",
         "currentSchedule": "このスケジュール",
         "loading": "スケジュール設定を読み込み中",
@@ -6630,6 +6637,8 @@
         "sidebar-row-pin": "フォーカス中の会話をピン留め / 解除",
         "sidebar-row-rename": "フォーカス中の会話の名前を変更",
         "sidebar-row-toggle-unread": "フォーカス中の会話を既読 / 未読にする",
+        "sidebar-workspace-next": "次のワークスペース",
+        "sidebar-workspace-previous": "前のワークスペース",
         "stop-all-agents": "実行中のエージェントをすべて停止",
         "terminal-add-selection-to-prompt": "選択範囲をエージェントのプロンプトに追加",
         "terminal-clear": "ターミナルをクリア",
@@ -7096,6 +7105,10 @@
             },
             "projects": {
               "label": "プロジェクト"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "デスクトップでは、ポインターを左端に移動するとフローティングサイドバーが表示されます"
             }
           }
         },
@@ -7858,6 +7871,34 @@
         "todosDone_other": "{{count}} 件が完了",
         "todosLeft_other": "ほか {{count}} 件が未完了",
         "back": "戻る"
+      },
+      "workspaces": {
+        "catalogFailed": "モデルカタログを読み込めませんでした。",
+        "configure": "ワークスペース設定",
+        "create": "新しいワークスペース",
+        "darkTheme": "ダークテーマ",
+        "default": "デフォルト",
+        "description": "このワークスペースのデフォルトを選択します。",
+        "icon": "アイコン",
+        "iconHint": "空欄にすると既定のアイコンを使用します。",
+        "iconInvalid": "絵文字または文字を1つ入力してください。",
+        "inherit": "全体のデフォルトを使う",
+        "invalidActive": "選択中のワークスペースをリセットしました。",
+        "lightTheme": "ライトテーマ",
+        "loading": "ワークスペースを読み込み中…",
+        "loadingProfiles": "プロファイルを読み込み中…",
+        "model": "デフォルトモデル",
+        "name": "ワークスペース名",
+        "profile": "既定のプロファイル",
+        "profileUnavailable": "このプロファイルは利用できなくなりました。",
+        "profilesFailed": "プロファイルを読み込めませんでした。",
+        "readActiveFailed": "選択中のワークスペースを復元できませんでした。",
+        "readFailed": "保存されたワークスペースを読み込めませんでした。",
+        "rememberFailed": "選択中のワークスペースを記憶できませんでした。",
+        "switch": "ワークスペースを切り替える（{{workspace}}）",
+        "switcherLabel": "ワークスペース",
+        "themeUnavailable": "使用できないテーマ（{{theme}}）",
+        "unavailable": "このワークスペースは利用できなくなりました。"
       }
     },
     "system": {

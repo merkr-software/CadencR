@@ -481,6 +481,7 @@
       "copied": "Kopiert",
       "copy": "Kopieren",
       "copyFailed": "Kopieren fehlgeschlagen",
+      "create": "Erstellen",
       "delete": "Löschen",
       "dismiss": "Schließen",
       "done": "Fertig",
@@ -4438,6 +4439,7 @@
         "pane-git": "diff, Änderungen, Bereich",
         "pane-terminal": "Shell, Terminal, Bereich",
         "shortcuts-help": "Hilfe, Spickzettel, Tasten, Tastenkürzel, Hotkeys",
+        "sidebar-workspace-switch": "Arbeitsbereich wechseln, Zen",
         "stop-all-agents": "unterbrechen, abbrechen, stoppen, beenden",
         "toggle-sidebar": "ausblenden, einblenden, Panel",
         "zoom-in": "größer, Schrift, Skalierung",
@@ -4671,7 +4673,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "Projekteinstellung konnte nicht gespeichert werden: {{error}}"
+        "settingFailed": "Projekteinstellung konnte nicht gespeichert werden: {{error}}",
+        "workspaceAssignmentFailed": "{{project}} wurde erstellt. Das Projekt konnte {{workspace}} nicht zugewiesen werden. Nicht zugewiesene Projekte erscheinen in {{defaultWorkspace}}."
       },
       "archiveSessions": {
         "archived_one": "{{count}} Sitzung archiviert",
@@ -4799,6 +4802,7 @@
         "deleteProject": "Projekt löschen",
         "locateFolder": "Ordner suchen …",
         "moveFolder": "Ordner verschieben …",
+        "moveToWorkspace": "In Arbeitsbereich verschieben",
         "newSession": "Neue Sitzung",
         "projectActions": "Projektaktionen",
         "projectSettings": "Projekteinstellungen",
@@ -4917,6 +4921,7 @@
         "submit": "Klonen",
         "progress": "Klon-Fortschritt",
         "alreadyPresent": "{{name}} ist hier bereits ein Projekt",
+        "finalizeFailed": "Das Projekt wurde geklont, aber die Einrichtung konnte nicht abgeschlossen werden.",
         "trackingLost": "Cadencr erreicht diesen Klonvorgang gerade nicht und versucht es weiter. Das Klonen läuft weiter; du kannst dieses Fenster schließen.",
         "counts": "{{done, number}}/{{total, number}}",
         "rate": "{{size}}/s",
@@ -5237,7 +5242,7 @@
         "sendTo": "Senden an",
         "when": "Wann",
         "machine": "Rechner",
-        "machineAutoHint": "Jeder Lauf geht an den Rechner, den Auto dann wählt. Ist keiner geeignet, schlägt der Lauf fehl, statt hier zu laufen.",
+        "machineAutoHint": "Auto wählt einen Rechner, der den Agenten des Zeitplans unterstützt. Dieser Rechner bestimmt das Standardmodell und das Standardprofil. Ist keiner geeignet, schlägt der Lauf fehl, statt hier zu starten.",
         "machineElsewhereHint": "Jeder Lauf startet dort eine Unterhaltung. Läufe auf einem anderen Rechner können nicht an einen Befehl gebunden werden.",
         "machineOffline": "{{machine}} (offline)",
         "machineOfflineHint": "Gerade offline: Ein Lauf wartet hier auf ihn, und ein neuerer Lauf ersetzt einen noch wartenden.",
@@ -5245,6 +5250,8 @@
         "machineProfile": "Ein Profil gehört zu diesem Rechner. Wähle „Dieser Rechner“, um es zu verwenden."
       },
       "instruments": {
+        "autoModel": "{{provider}} · Modell zur Laufzeit",
+        "machineModel": "Standardmodell des Rechners",
         "accessDescription": "Jeder Durchlauf verwendet den hier gewählten Modus. Er gilt nur für diesen Zeitplan. Manuell gestartete Unterhaltungen behalten ihren eigenen Modus.",
         "currentSchedule": "Dieser Zeitplan",
         "loading": "Einstellungen des Zeitplans werden geladen",
@@ -6756,6 +6763,8 @@
         "sidebar-row-pin": "Fokussierte Unterhaltung anheften oder lösen",
         "sidebar-row-rename": "Fokussierte Unterhaltung umbenennen",
         "sidebar-row-toggle-unread": "Fokussierte Unterhaltung als gelesen oder ungelesen markieren",
+        "sidebar-workspace-next": "Nächster Arbeitsbereich",
+        "sidebar-workspace-previous": "Vorheriger Arbeitsbereich",
         "stop-all-agents": "Alle laufenden Agenten stoppen",
         "terminal-add-selection-to-prompt": "Auswahl zum Prompt des Agenten hinzufügen",
         "terminal-clear": "Terminal leeren",
@@ -7232,6 +7241,10 @@
             },
             "projects": {
               "label": "Projekte"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "Bewegen Sie den Mauszeiger an den linken Rand des Desktopfensters, um die schwebende Seitenleiste einzublenden"
             }
           }
         },
@@ -8022,6 +8035,34 @@
         "todosLeft_one": "{{count}} weitere offen",
         "todosLeft_other": "{{count}} weitere offen",
         "back": "Zurück"
+      },
+      "workspaces": {
+        "catalogFailed": "Der Modellkatalog konnte nicht geladen werden.",
+        "configure": "Arbeitsbereichseinstellungen",
+        "create": "Neuer Arbeitsbereich",
+        "darkTheme": "Dunkles Design",
+        "default": "Standard",
+        "description": "Wählen Sie die Standardwerte für diesen Arbeitsbereich.",
+        "icon": "Symbol",
+        "iconHint": "Lass das Symbolfeld leer, um das Standardsymbol zu verwenden.",
+        "iconInvalid": "Verwende ein einzelnes Emoji oder Zeichen.",
+        "inherit": "Globalen Standard verwenden",
+        "invalidActive": "Der ausgewählte Arbeitsbereich wurde zurückgesetzt.",
+        "lightTheme": "Helles Design",
+        "loading": "Arbeitsbereiche werden geladen…",
+        "loadingProfiles": "Profile werden geladen…",
+        "model": "Standardmodell",
+        "name": "Name des Arbeitsbereichs",
+        "profile": "Standardprofil",
+        "profileUnavailable": "Dieses Profil ist nicht mehr verfügbar.",
+        "profilesFailed": "Profile konnten nicht geladen werden.",
+        "readActiveFailed": "Der ausgewählte Arbeitsbereich konnte nicht wiederhergestellt werden.",
+        "readFailed": "Gespeicherte Arbeitsbereiche konnten nicht gelesen werden.",
+        "rememberFailed": "Der ausgewählte Arbeitsbereich konnte nicht gespeichert werden.",
+        "switch": "Arbeitsbereich wechseln ({{workspace}})",
+        "switcherLabel": "Workspaces",
+        "themeUnavailable": "Design nicht verfügbar ({{theme}})",
+        "unavailable": "Dieser Arbeitsbereich ist nicht mehr verfügbar."
       }
     },
     "system": {

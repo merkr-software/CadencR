@@ -8,6 +8,7 @@ import { usePinnedActivity, type PinnedActivity } from "@/hooks/usePinnedActivit
 import { useRowMachineResolver } from "@/hooks/useRowMachine";
 import { useSidebarFilteredFeatures } from "@/hooks/useSidebarFilteredFeatures";
 import { useStableFeatureOrder } from "@/hooks/useStableFeatureOrder";
+import { featureProjectId, useWorkspaceProjectRows } from "@/hooks/useWorkspaceProjectRows";
 import { apiErrorMessage } from "@/lib/api-errors";
 import type { LensContext } from "@/lib/sidebar-lens";
 import { useRemoteLensFeatures } from "@/hooks/useRemoteLensFeatures";
@@ -15,7 +16,7 @@ import { useRemoteLensFeatures } from "@/hooks/useRemoteLensFeatures";
 const NO_FEATURES: Feature[] = [];
 
 export interface CrossProjectConversations {
-  /** Every active conversation matching the sidebar filter, last activity first, held steady while agents work. */
+  /** Matching active conversations, last activity first, held steady while agents work. */
   features: readonly Feature[];
   activity: PinnedActivity;
   context: LensContext;
@@ -26,8 +27,8 @@ export interface CrossProjectConversations {
  * The conversations of every project at once, for the lenses that regroup
  * them and for saved views: one request, plus the per-project worktrees (and,
  * for the sidebar's rows, shells) shared with the project sections' cache
- * entries. "sidebar" applies the sidebar filter; "count" (the views' match
- * counts) reads every conversation and polls nothing.
+ * entries. "sidebar" applies workspace membership and the sidebar filter;
+ * "count" (the views' match counts) reads every conversation and polls nothing.
  */
 export function useCrossProjectConversations(
   purpose: "sidebar" | "count",
@@ -47,7 +48,13 @@ export function useCrossProjectConversations(
       );
     }
   }, [query.error]);
-  const ordered = useStableFeatureOrder(enabled ? (query.data ?? NO_FEATURES) : NO_FEATURES);
+  const fetched = enabled ? (query.data ?? NO_FEATURES) : NO_FEATURES;
+  const workspaceFeatures = useWorkspaceProjectRows(
+    fetched,
+    featureProjectId,
+    purpose === "sidebar",
+  );
+  const ordered = useStableFeatureOrder(workspaceFeatures);
   const activity = usePinnedActivity(ordered, purpose === "sidebar");
   const filtered = useSidebarFilteredFeatures(ordered, activity.worktreeByFeatureId);
   const local = purpose === "sidebar" ? filtered : ordered;

@@ -64,6 +64,7 @@ function renderShell(collapsed: boolean, isMobile = false, setCollapsed = () => 
       sidebarPanelRef={createRef<PanelImperativeHandle | null>()}
       leftSidebarRef={createRef<HTMLDivElement | null>()}
       defaultLeftSize="256px"
+      sidebarWidth={256}
       onLayoutChanged={() => {}}
       onSidebarResize={() => {}}
     >
@@ -175,6 +176,7 @@ describe("AppShell layout flips", () => {
         sidebarPanelRef={createRef<PanelImperativeHandle | null>()}
         leftSidebarRef={createRef<HTMLDivElement | null>()}
         defaultLeftSize="256px"
+        sidebarWidth={256}
         onLayoutChanged={() => {}}
         onSidebarResize={() => {}}
       >
@@ -221,6 +223,7 @@ describe("AppShell layout flips", () => {
         sidebarPanelRef={createRef<PanelImperativeHandle | null>()}
         leftSidebarRef={createRef<HTMLDivElement | null>()}
         defaultLeftSize="256px"
+        sidebarWidth={256}
         onLayoutChanged={() => {}}
         onSidebarResize={() => {}}
       >
@@ -247,6 +250,7 @@ describe("AppShell layout flips", () => {
         sidebarPanelRef={createRef<PanelImperativeHandle | null>()}
         leftSidebarRef={createRef<HTMLDivElement | null>()}
         defaultLeftSize="256px"
+        sidebarWidth={256}
         onLayoutChanged={() => {}}
         onSidebarResize={() => {}}
       >
@@ -286,6 +290,7 @@ describe("AppShell layout flips", () => {
         sidebarPanelRef={createRef<PanelImperativeHandle | null>()}
         leftSidebarRef={createRef<HTMLDivElement | null>()}
         defaultLeftSize="256px"
+        sidebarWidth={256}
         onLayoutChanged={() => {}}
         onSidebarResize={() => {}}
       >

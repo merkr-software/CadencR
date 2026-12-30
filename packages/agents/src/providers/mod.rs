@@ -30,6 +30,7 @@ pub use registry::{
     ProviderAdapterHandle, ProviderDiscoveryMetadata, ProviderRegistrationMetadata,
     RegisteredProvider, BUILTIN_TABLES, CODEX_PROVIDER_ID,
 };
+pub(crate) use settings::project_id_for_feature;
 pub use settings::{bypass_permission_opt_in, configured_access_mode};
 
 /// Resolve a provider id to its registered adapter.

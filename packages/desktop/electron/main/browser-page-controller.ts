@@ -34,6 +34,8 @@ export class BrowserPageController {
   private zoomResetShortcutMatcher: BrowserShortcutInputMatcher = () => false;
   private navigateBackShortcutMatcher: BrowserShortcutInputMatcher = () => false;
   private navigateForwardShortcutMatcher: BrowserShortcutInputMatcher = () => false;
+  private workspacePreviousShortcutMatcher: BrowserShortcutInputMatcher = () => false;
+  private workspaceNextShortcutMatcher: BrowserShortcutInputMatcher = () => false;
   private readonly tabs: Map<string, ManagedTab>;
   private readonly requireTab: (tabId: string) => ManagedTab;
   private readonly clearTabError: (tab: ManagedTab) => void;
@@ -124,6 +126,14 @@ export class BrowserPageController {
       bindings.navigateForward,
       platform,
     );
+    this.workspacePreviousShortcutMatcher = compileBrowserShortcutBinding(
+      bindings.sidebarWorkspacePrevious ?? { keys: [] },
+      platform,
+    );
+    this.workspaceNextShortcutMatcher = compileBrowserShortcutBinding(
+      bindings.sidebarWorkspaceNext ?? { keys: [] },
+      platform,
+    );
   }
 
   matchGuestShortcut(input: Input): BrowserShortcut | null {
@@ -134,6 +144,8 @@ export class BrowserPageController {
     if (this.zoomResetShortcutMatcher(input)) return "zoom-reset";
     if (this.navigateBackShortcutMatcher(input)) return "navigate-back";
     if (this.navigateForwardShortcutMatcher(input)) return "navigate-forward";
+    if (this.workspacePreviousShortcutMatcher(input)) return "sidebar-workspace-previous";
+    if (this.workspaceNextShortcutMatcher(input)) return "sidebar-workspace-next";
     return null;
   }
 

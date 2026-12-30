@@ -45,7 +45,7 @@ pub async fn bypass_permission_opt_in(
     Ok(Some(configured.as_deref() == Some("true")))
 }
 
-async fn project_id_for_feature(
+pub(crate) async fn project_id_for_feature(
     read_pool: &SqlitePool,
     feature_id: i64,
 ) -> Result<Option<i64>, AppError> {

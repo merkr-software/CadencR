@@ -1,7 +1,6 @@
 //! One run of a schedule that targets another machine (or Auto).
 
 use chrono::Utc;
-use sqlx::SqlitePool;
 
 use super::run_target::{self, launch_uuid, queued_run, RunFence};
 use super::{pause_with_reason, unpaired_reason, RemoteRun, AUTO_TARGET};
@@ -10,7 +9,7 @@ use crate::schedules::dispatch;
 use crate::schedules::fire::FireOutcome;
 use crate::schedules::models::{Schedule, ScheduleTarget};
 use crate::schedules::repository::RunBy;
-use crate::schedules::runtime::run_provider;
+use crate::schedules::runtime::{self, RuntimeSelection};
 use crate::state::SchedulesContext;
 use cadencr_mesh::launch_origin::project_origin;
 use cadencr_mesh::launch_queue::model::{NewLaunch, Requester};
@@ -21,7 +20,6 @@ use cadencr_mesh::placement_routes::place;
 use cadencr_mesh::session_wire::PeerBranch;
 use cadencr_mesh::state::MeshState;
 use cadencr_projects::features::placement::{keep_summary, PlacementSummary};
-use cadencr_projects::projects::service::resolve_project_root;
 
 /// Where Auto sends a run.
 pub(super) enum Placed {
@@ -78,7 +76,10 @@ pub struct Run<'a> {
 /// Where a run goes, once decided.
 enum Chosen {
     /// This machine (Auto chose it), with why when placement was asked.
-    Here(Option<PlacementSummary>),
+    Here {
+        selected: RuntimeSelection,
+        placement: Option<PlacementSummary>,
+    },
     There {
         node_id: String,
         provider: Option<String>,
@@ -111,7 +112,12 @@ pub(super) async fn fire_through(
     }
     let (node_id, provider, placement) =
         match choose(state, schedule, node, run, placer, &me).await? {
-            Chosen::Here(summary) => return run_here(state, schedule, run, summary).await,
+            Chosen::Here {
+                selected,
+                placement,
+            } => {
+                return run_here(state, schedule, run, selected, placement).await;
+            }
             Chosen::There {
                 node_id,
                 provider,
@@ -190,7 +196,8 @@ async fn choose(
         });
     }
     let project_id = schedule.target.project_id.unwrap_or_default();
-    let provider = effective_provider(&state.read_pool, project_id, &schedule.target).await?;
+    let selected =
+        runtime::select_for_project(&state.read_pool, project_id, &schedule.target).await?;
     let earlier = match run.by.claim() {
         Some(claim) => {
             run_target::chosen(&state.read_pool, schedule.id, run.occurrence, claim).await?
@@ -200,7 +207,15 @@ async fn choose(
     let (node_id, placement) = match earlier {
         Some(node_id) => (node_id, None),
         None => {
-            match place_auto(&state.mesh, placer, project_id, &provider, &schedule.target).await? {
+            match place_auto(
+                &state.mesh,
+                placer,
+                project_id,
+                &selected.provider,
+                &schedule.target,
+            )
+            .await?
+            {
                 Ok(Placed::Here(summary)) => (me.to_string(), Some(summary)),
                 Ok(Placed::There(node_id, summary)) => (node_id, Some(summary)),
                 Err(error) => return Ok(Chosen::Failed(error)),
@@ -221,23 +236,17 @@ async fn choose(
         }
     }
     Ok(if node_id == me {
-        Chosen::Here(placement)
+        Chosen::Here {
+            selected,
+            placement,
+        }
     } else {
         Chosen::There {
             node_id,
-            provider: Some(provider),
+            provider: Some(selected.provider),
             placement,
         }
     })
-}
-
-pub(super) async fn effective_provider(
-    read_pool: &SqlitePool,
-    project_id: i64,
-    target: &ScheduleTarget,
-) -> Result<String, AppError> {
-    let path = resolve_project_root(read_pool, project_id).await?;
-    run_provider(read_pool, project_id, &path.to_string_lossy(), target).await
 }
 
 /// Ask placement where this run goes; `Err` text when no machine can take
@@ -307,9 +316,10 @@ async fn run_here(
     state: &SchedulesContext,
     schedule: &Schedule,
     run: &Run<'_>,
+    selected: RuntimeSelection,
     summary: Option<PlacementSummary>,
 ) -> Result<FireOutcome, AppError> {
-    let feature_id = match dispatch::run(state, schedule, run.occurrence).await {
+    let feature_id = match dispatch::run(state, schedule, run.occurrence, Some(selected)).await {
         Ok(feature_id) => feature_id,
         Err(error) => {
             return Ok(FireOutcome::Failed {
@@ -380,6 +390,7 @@ pub(super) fn branch_of(target: &ScheduleTarget) -> PeerBranch {
 
 #[cfg(test)]
 mod tests {
+    use sqlx::SqlitePool;
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
@@ -722,6 +733,40 @@ mod tests {
         let placement = row.placement().unwrap().unwrap();
         assert_eq!(placement.node_id, ONLINE);
         assert_eq!(placement.reasons, vec![ReasonCode::HasProject]);
+    }
+
+    #[tokio::test]
+    async fn auto_pins_the_placement_provider_for_a_peer_but_a_fixed_peer_inherits() {
+        use cadencr_base::settings_store::global_set;
+
+        let (state, project) = mesh().await;
+        global_set("agent_runtime_session", "codex_cli")
+            .await
+            .unwrap();
+        let config = serde_json::json!({
+            "workspaces": [{"id": "default"}, {"id": "studio",
+                "defaultModel": {"providerId": "claude_code", "modelId": "haiku"}}],
+            "projectWorkspaceIds": {(project.to_string()): "studio"}
+        });
+        global_set("sidebar_workspaces", &config.to_string())
+            .await
+            .unwrap();
+
+        for (node, expected_provider) in [(AUTO_TARGET, Some("claude_code")), (ONLINE, None)] {
+            let mut body = daily_new_conversation(project, "09:00");
+            body.target.node = Some(node.into());
+            let schedule = repository::insert(&state.write_pool, body).await.unwrap();
+            assert!(schedule.target.provider.is_none());
+            let run = elsewhere(fire(&state, &schedule, "occ-1", &chose(Some(ONLINE))).await);
+            let peer = FakePeer::new(vec![]);
+            deliver::deliver_through(&state.mesh, &run.queue_uuid, &peer)
+                .await
+                .unwrap();
+
+            let requests = peer.requests.lock().unwrap();
+            assert_eq!(requests[0].provider.as_deref(), expected_provider);
+            assert!(requests[0].model.is_none());
+        }
     }
 
     /// The real ranking for `requester`, every online peer holding the

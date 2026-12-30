@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ReactElement,
   type RefObject,
 } from "react";
@@ -28,6 +29,7 @@ import { usePendingGatePopoverOpen } from "@/hooks/usePendingGatePopoverOpen";
 import { useSidebarEdgeAnchor } from "@/hooks/useSidebarEdgeAnchor";
 import { useUsesGateSheet } from "@/hooks/useUsesGateSheet";
 import { GATE_TRIGGER_ATTRIBUTES } from "@/lib/pending-gate-surface";
+import { SuppressNativeViewsWhenCovered } from "@/lib/browser-suppression";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
 import {
   useGatePopoverOriginOn,
@@ -141,6 +143,7 @@ function QuickReply({
   const isSample = useSidebarSample() !== null;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const anchorRef = useSidebarEdgeAnchor(triggerRef);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
   const titleId = useId();
   const popover = usePendingGatePopoverOpen(featureId, allowAutoOpen, { isActive, gateReady });
   const usesSheet = useUsesGateSheet();
@@ -173,6 +176,7 @@ function QuickReply({
       <PopoverAnchor virtualRef={anchorRef} />
       {trigger}
       <PopoverContent
+        ref={setContent}
         side="right"
         align="start"
         sideOffset={8}
@@ -185,6 +189,7 @@ function QuickReply({
         )}
         data-sidebar-sample={isSample ? "" : undefined}
         aria-labelledby={titleId}
+        inert={!popover.open || undefined}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={keepTypingInQuickReply}
         // The body moves focus in when the user opened it; an automatic one never takes focus.
@@ -211,6 +216,7 @@ function QuickReply({
           popover.hoverHandlers?.onPointerLeave();
         }}
       >
+        <SuppressNativeViewsWhenCovered element={content} />
         {shownOrigin ? (
           <GatePopoverFrame
             featureId={featureId}

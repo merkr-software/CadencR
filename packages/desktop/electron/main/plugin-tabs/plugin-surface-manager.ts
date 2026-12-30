@@ -157,6 +157,11 @@ export class PluginSurfaceManager {
     }
   }
 
+  setNativeViewOcclusions(bounds: readonly PluginTabBounds[]): void {
+    this.views.setNativeViewOcclusions(bounds);
+    for (const instance of this.instances.values()) this.place(instance);
+  }
+
   setTheme(theme: PluginTabTheme): void {
     // The renderer re-pushes on every theme-store emit and placeholder mount;
     // an unchanged theme must not cost every guest an IPC and a full restyle.
@@ -312,6 +317,15 @@ export class PluginSurfaceManager {
     const { guest, bounds } = instance;
     if (!guest) return;
     const placed = !!bounds && bounds.width > 0 && bounds.height > 0;
+    if (
+      placed &&
+      instance.visible &&
+      this.views.isAttached(guest.view) &&
+      this.views.isOccluded(bounds)
+    ) {
+      this.focusChanged(instance, false);
+      this.releaseFocus(guest);
+    }
     this.views.layoutView(
       guest.view,
       placed && instance.visible,

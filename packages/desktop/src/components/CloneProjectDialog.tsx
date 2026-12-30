@@ -1,7 +1,6 @@
-import { useCallback, useId, useState, type FormEvent } from "react";
+import { useCallback, useId, type FormEvent } from "react";
 import type { ProjectCloneState } from "@/hooks/useProjectClone";
 import { GitBranch, Loader2 } from "lucide-react";
-import type { CloneJob, Project } from "@/api/generated";
 import { CloneErrorCard } from "@/components/CloneErrorCard";
 import { CloneProgressPanel } from "@/components/CloneProgressPanel";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
@@ -16,7 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { useProjectClone } from "@/hooks/useProjectClone";
 import { useUiTranslation } from "@/lib/i18n/ui";
 
 /**
@@ -26,31 +24,31 @@ import { useUiTranslation } from "@/lib/i18n/ui";
  * on without it.
  */
 export function CloneProjectDialog({
+  state,
+  url,
+  onUrlChange,
   onClose,
-  onCloned,
+  onStart,
+  onStop,
+  cancelFailed,
 }: {
+  state: ProjectCloneState;
+  url: string;
+  onUrlChange: (url: string) => void;
   onClose: () => void;
-  onCloned: (project: Project, job: CloneJob) => void;
+  onStart: () => void;
+  onStop: () => void;
+  cancelFailed: boolean;
 }) {
   const { t } = useUiTranslation();
-  const [url, setUrl] = useState("");
-  const finish = useCallback(
-    (job: CloneJob) => {
-      if (job.project) onCloned(job.project, job);
-    },
-    [onCloned],
-  );
-  const clone = useProjectClone(finish);
-  const { state } = clone;
-  const busy = state.kind === "starting" || (state.kind === "running" && !state.trackingLost);
-  const canSubmit =
-    state.kind !== "starting" &&
-    state.kind !== "running" &&
-    url.trim().length > 0 &&
-    state.kind !== "failed";
+  const busy =
+    state.kind === "starting" ||
+    state.kind === "done" ||
+    (state.kind === "running" && !state.trackingLost);
+  const canSubmit = state.kind === "idle" && url.trim().length > 0;
   const submit = useCallback(() => {
-    if (canSubmit) clone.begin(url);
-  }, [canSubmit, clone, url]);
+    if (canSubmit) onStart();
+  }, [canSubmit, onStart]);
   useDialogSubmitShortcut({ open: true, enabled: canSubmit, onSubmit: submit });
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -73,11 +71,10 @@ export function CloneProjectDialog({
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <UrlField
             value={url}
-            disabled={state.kind === "starting" || state.kind === "running"}
-            onChange={(value) => {
-              setUrl(value);
-              if (state.kind === "failed") clone.reset();
-            }}
+            disabled={
+              state.kind === "starting" || state.kind === "running" || state.kind === "done"
+            }
+            onChange={onUrlChange}
           />
           {state.kind === "running" ? (
             <CloneProgressPanel
@@ -91,10 +88,10 @@ export function CloneProjectDialog({
               error={state.error}
               text={state.text}
               host={failedJob?.identity.split("/")[0] ?? ""}
-              onRetry={() => clone.begin(url)}
+              onRetry={onStart}
             />
           ) : null}
-          {clone.cancelError ? (
+          {cancelFailed ? (
             <p role="alert" className="text-xs text-destructive">
               {t("project.clone.cancelFailed", "The clone could not be cancelled. Try again.")}
             </p>
@@ -102,7 +99,7 @@ export function CloneProjectDialog({
           <CloneDialogFooter
             state={state}
             canSubmit={canSubmit}
-            onStop={clone.stop}
+            onStop={onStop}
             onClose={onClose}
           />
         </form>

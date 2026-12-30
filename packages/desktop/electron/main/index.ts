@@ -188,6 +188,7 @@ function createWindow(): BrowserWindow {
     // A renderer reload drops every placeholder; orphaned guests would paint over the new UI.
     if (details.isMainFrame && !details.isSameDocument) {
       pluginTabs?.destroyAll();
+      browserManager?.clearRendererLayout();
       // A reload took any open confirmation with it.
       closeCoordinator.rendererReset();
     }
@@ -242,6 +243,7 @@ function wireMainProcess(): void {
     browserManager = registerBrowserIpc({
       getMainWindow: () => mainWindow,
       onSuppressed: (value) => pluginTabs?.setSuppressed(value),
+      onNativeViewOcclusions: (bounds) => pluginTabs?.setNativeViewOcclusions(bounds),
     });
     browserIpcRegistered = true;
   }

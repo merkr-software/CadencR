@@ -68,14 +68,15 @@ export function queuedSettingsMessage(
 /**
  * A setting changed while the backend was unreachable waits to be sent. The
  * controls keep showing the confirmed value (no optimistic update); this
- * read-out says the change is pending until the reconnect sends it. It takes
- * the session id as a prop, not from the composer context, which changes
- * while the agent streams.
+ * read-out says the change is pending until the reconnect sends it. A profile
+ * change also stays visible until the backend confirms it, while send waits.
  */
 export const QueuedSettingsHint = memo(function QueuedSettingsHint({
   wsSessionId,
+  profileChanging = false,
 }: {
   wsSessionId: string | undefined;
+  profileChanging?: boolean;
 }): ReactElement | null {
   const { t, i18n } = useUiTranslation();
   const actions = useWsSessionStore((s) =>
@@ -84,18 +85,19 @@ export const QueuedSettingsHint = memo(function QueuedSettingsHint({
       : (s.sessions[wsSessionId]?.queuedCommandActions ?? NO_ACTIONS),
   );
   const message = queuedSettingsMessage(actions, t, i18n.language);
-  if (message === null) return null;
+  if (message === null && !profileChanging) return null;
+  const label = t("conversation.composer.queuedSettingsHint.waitingToApply", "Waiting to apply");
   return (
     <span
       role="status"
-      title={message}
+      title={message ?? label}
       className="composer-instrument gap-1.5 text-muted-foreground"
     >
       <Loader2 className="size-3.5 animate-spin" aria-hidden />
-      <span className="@max-[34rem]:hidden">
-        {t("conversation.composer.queuedSettingsHint.waitingToApply", "Waiting to apply")}
+      <span aria-hidden className="@max-[34rem]:hidden">
+        {label}
       </span>
-      <span className="sr-only">{message}</span>
+      <span className="sr-only">{message ?? label}</span>
     </span>
   );
 });

@@ -20,6 +20,7 @@ import { useDockedSidebar } from "@/hooks/useDockedSidebar";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useIsHomeRoute, useRouteFeatureId, useRouteProjectId } from "@/hooks/useRouteFeatureIds";
 import { useSidebarKeyboardNavigation } from "@/hooks/useSidebarKeyboardNavigation";
+import { useSidebarWorkspacePreview } from "@/hooks/useSidebarWorkspaces";
 import { navigateToConversation } from "@/lib/conversation-route";
 import {
   useIsRemoteConversationRoute,
@@ -126,11 +127,12 @@ function useSelectSidebarFeature(): (featureId: number) => void {
 export function ActiveSidebarSections({ showsSamples }: { showsSamples: boolean }): ReactElement {
   const { activeProjectId, effectiveFeatureId } = useSidebarActiveIds();
   const select = useSelectSidebarFeature();
+  const preview = useSidebarWorkspacePreview();
   return (
     <SidebarSections
       showsSamples={showsSamples}
-      activeProjectId={activeProjectId}
-      activeFeatureId={effectiveFeatureId}
+      activeProjectId={preview ? null : activeProjectId}
+      activeFeatureId={preview ? null : effectiveFeatureId}
       onSelectFeature={select}
     />
   );

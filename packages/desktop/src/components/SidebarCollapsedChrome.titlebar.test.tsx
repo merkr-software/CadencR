@@ -6,7 +6,9 @@ import { TEST_SEASON_EVENT } from "@/test-fixtures/season-event";
 import { SidebarCollapsedChrome } from "./SidebarCollapsedChrome";
 
 const season = vi.hoisted(() => ({ toggle: vi.fn() }));
+const pointer = vi.hoisted(() => ({ touch: false }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
+vi.mock("@/hooks/useIsTouchDevice", () => ({ useIsTouchDevice: () => pointer.touch }));
 vi.mock("@/hooks/useDockedSidebar", () => ({ useDockedSidebar: () => false }));
 vi.mock("@/lib/season/season-events", () => ({ useSeasonEvent: () => TEST_SEASON_EVENT }));
 vi.mock("@/lib/season/season-setting", () => ({
@@ -26,6 +28,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 beforeEach(() => {
+  pointer.touch = false;
   season.toggle.mockClear();
 });
 
@@ -44,5 +47,21 @@ describe("SidebarCollapsedChrome on the desktop without a rail", () => {
     useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "projects" } });
     render(<SidebarCollapsedChrome visible onExpand={vi.fn()} />);
     expect(screen.queryByRole("button", { name: /season mode/i })).toBeNull();
+  });
+
+  it("leaves no sidebar controls in the titlebar in Zen mode", () => {
+    useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "zen" } });
+    render(<SidebarCollapsedChrome visible onExpand={vi.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+  });
+
+  it("offers a touch target to expand a Zen-configured sidebar on a wide tablet", async () => {
+    pointer.touch = true;
+    useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "zen" } });
+    const expand = vi.fn();
+    const { user } = render(<SidebarCollapsedChrome visible onExpand={expand} />);
+    await user.click(screen.getByTitle(/Expand sidebar/));
+    expect(expand).toHaveBeenCalledOnce();
   });
 });
