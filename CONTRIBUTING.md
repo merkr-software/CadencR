@@ -154,10 +154,24 @@ signing and notarization checks.
 
 GitHub caches are scoped by ref: one version tag cannot read another tag's
 cache, so warming on `main` is necessary. Wait for the warm job before tagging
-to benefit from it. After eviction (for example, a long idle period), manually
-run **Warm release Rust dependencies** on `main`. A missing cache is safe and
+to benefit from it. After eviction (GitHub drops a cache unused for seven days),
+manually run **Warm release Rust dependencies** on `main`. A missing cache is safe and
 falls back to a full build. Warming adds CI work when dependency inputs change
 but moves that compilation off the release's critical path.
+
+### CI caches
+
+All caches share the repository's 10 GB quota; past it, GitHub evicts the least
+recently used. `prune-ci-caches.yml` therefore deletes, after each push, the
+caches a newer one of the same kind has replaced. `node scripts/prune-ci-caches.mjs
+--dry-run` lists them. When a workflow starts saving another kind of cache, add
+its key to `FAMILIES` in that script.
+
+The Rust caches hold dependencies only, never the workspace's own crates. Their
+test binaries alone take 7 to 8 GB, and Cargo would recompile the crates anyway: a
+checkout gives every file a new date. Clippy's output is small, but most changes
+to Rust touch a crate the others build on, so keeping it would save about 30
+seconds of a 12-minute job.
 
 ## Rust Build Storage
 
@@ -495,7 +509,7 @@ check's output and the exact command to rerun:
 | desktop sources                                                                                                                                                                                                                                                                       | `vitest related --run` on the staged desktop files only                                                                          |
 | desktop `vitest.config.*`, `src/test-setup*`, `src/test/**`, `package.json`                                                                                                                                                                                                           | the full desktop suite                                                                                                           |
 | desktop `src/lib/shortcuts/**`, `src/shared/**`                                                                                                                                                                                                                                       | landing checks too (it imports the shortcut registry)                                                                            |
-| desktop UI components, Markdown parts and theme tokens that the tab kit compiles (`TAB_KIT_READS_DESKTOP`)                                                                                                                                                                            | tab-kit checks too                                                                                                               |
+| desktop UI components, Markdown and diff parts and theme tokens that the tab kit compiles (`isReadByTabKit`)                                                                                                                                                                          | tab-kit checks too                                                                                                               |
 | `packages/brand/src/**`                                                                                                                                                                                                                                                               | desktop and landing checks too, tracing desktop tests that import the brand file                                                 |
 | desktop sources and Rust sources or manifests in [`PROVIDER_BOUNDARY_ROOTS`](scripts/pre-commit-plan.mjs): the service, its host and domain crates, the adapters and SDKs                                                                                                             | provider-boundary scan                                                                                                           |
 | measured `.ts`, `.tsx`, `.rs` sources under `packages/*/{src,electron}`, `plugins/providers/*/src`                                                                                                                                                                                    | staged complexity check (`scripts/check-complexity.mjs --staged --base HEAD --quiet`)                                            |
@@ -518,8 +532,11 @@ CADENCR_PRECOMMIT_FULL=1 git commit
 Most checks run against your working tree, so unstaged edits in the same files
 are checked too. The complexity check inspects the staged index (`--staged
 --base HEAD`), so unstaged edits neither mask nor falsely trigger complexity
-regressions. CI always runs everything, so a scoped pass locally is not a
-guarantee.
+regressions. CI runs everything, so a scoped pass locally is not a guarantee. Its
+one shortcut is the `rust` job, which skips its steps when they all passed before
+on the same files and runner image (`rustJob` in
+[`pre-commit-inputs.mjs`](scripts/pre-commit-inputs.mjs), key in
+[`rust-job-key.mjs`](scripts/rust-job-key.mjs)).
 
 ### Checks that already passed
 

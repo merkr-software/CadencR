@@ -1,9 +1,10 @@
-// Which files can change the result of a pre-commit check. Pure.
+// Which files can change the result of a pre-commit check, or of the CI's Rust job. Pure.
 //
-// `scripts/passed-checks.mjs` skips a check that already passed on the same
-// inputs, so each rule names what a check never reads: a file nobody thought of
-// counts as an input, and the check runs again. The rules were established by
-// running each suite with the files it excludes made unreadable.
+// `scripts/passed-checks.mjs` (and `scripts/rust-job-key.mjs` in CI) skips a check
+// that already passed on the same inputs, so each rule names what a check never
+// reads: a file nobody thought of counts as an input, and the check runs again.
+// The rules were established by running each suite with the files it excludes
+// made unreadable; `rustJob`, never tested that way, keeps more than its job reads.
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { workspaceMembers } from "./cargo-workspace.mjs";
@@ -65,6 +66,47 @@ function rustTests(path) {
   return !startsWithAny(path, NEVER_READ_BY_RUST) && !isRootMarkdown(path) && !JS_LOCKS.has(path);
 }
 
+// The desktop files packages/tab-kit compiles, with the compiler options beside
+// them, and those its theme tokens are compared with. turbo.json lists the same
+// ones; scripts/pre-commit-inputs.test.mjs follows the kit's imports to find others.
+const TAB_KIT_SOURCES = [
+  "components/ui/",
+  "components/markdown/shared/",
+  "components/markdown/highlight-cache.tsx",
+  "components/diff/shared/",
+  "components/pr-markdown.ts",
+  "components/dracula-highlight.css",
+  "lib/diff-render-diagnostics.ts",
+  "lib/shortcuts/format.ts",
+  "lib/shortcuts/scopes.ts",
+  "lib/shortcuts/types.ts",
+  "lib/themes/tokens.ts",
+  "lib/utils.ts",
+  "theme-cadencr.css",
+].map((path) => `packages/desktop/src/${path}`);
+
+/** Whether packages/tab-kit reads this file of the desktop. */
+export const isReadByTabKit = (path) =>
+  startsWithAny(path, [...TAB_KIT_SOURCES, "packages/desktop/tsconfig.json"]);
+
+/**
+ * The `rust` job of ci.yml: the Rust checks, plus the tab packages it builds,
+ * the examples' backends, and the plugin release scripts it runs against the
+ * CLI it compiled.
+ */
+function rustJob(path) {
+  if (rustTests(path) || path === ".github/workflows/ci.yml") return true;
+  // Its `pnpm install --frozen-lockfile` compares every manifest with the lockfile.
+  if (isReadByTabKit(path) || /^packages\/[^/]+\/package\.json$/.test(path)) return true;
+  const excluded = [
+    ...["desktop", "landing", "brand"].map((name) => `packages/${name}/`),
+    ...["bench/", "complexity/", "electron-qa", "trufflehog-"].map((name) => `scripts/${name}`),
+  ];
+  return (
+    !startsWithAny(path, [...PROSE, ...excluded, ".github/", ".husky/"]) && !isRootMarkdown(path)
+  );
+}
+
 /**
  * Files of the service that desktop tests compare with the app's side of a
  * contract, each with the test that reads it (relative to packages/desktop).
@@ -96,6 +138,7 @@ export const CHECK_INPUTS = {
   // Format, clippy and the features guard run nothing that loads the settings.
   rustSources: (path) => rustTests(path) && !LOCAL_SETTINGS.includes(path),
   rustTests,
+  rustJob,
   desktopTests,
   pluginPublishing,
   // The registry's tests run the CLI built from the Rust sources.

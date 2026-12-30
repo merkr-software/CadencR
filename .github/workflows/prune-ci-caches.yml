@@ -1,0 +1,51 @@
+name: Prune replaced CI caches
+
+# The caches share one quota, and GitHub evicts by last use: without this, the
+# leftovers of each push can push out the caches the releases need
+# (scripts/prune-ci-caches.mjs).
+#
+# `workflow_run` always takes this file and the script from the default branch:
+# nothing of the finished run is checked out here.
+on:
+  workflow_run:
+    # Every workflow that saves caches on a branch, by name.
+    workflows:
+      - CI
+      - CodeQL
+      - Warm release Rust dependencies
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    name: Prune
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
+    # On the job: a run its condition skips must not replace one that waits.
+    concurrency:
+      group: prune-ci-caches
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      # actions/setup-node@v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Delete the caches a newer one replaced
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/prune-ci-caches.mjs
