@@ -1171,7 +1171,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-plugin-provider-cursor"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "agent-client-protocol",
  "bon",

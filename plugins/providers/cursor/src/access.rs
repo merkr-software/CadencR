@@ -70,12 +70,15 @@ impl AccessMode {
     }
 
     /// `agent` arguments for this mode, ending with the `acp` subcommand.
+    /// Cursor refuses an ACP session in a folder that is not trusted and cannot
+    /// ask over ACP; adding the project to Cadencr is that decision. `--trust`
+    /// covers the folder the process starts in; `--force` skips the check.
     /// Keep in lockstep with [`Self::launches_sandboxless`].
     pub fn launch_args(self) -> Vec<OsString> {
         let args: &[&str] = match self {
             Self::FullAccess => &["--force", "--sandbox", "disabled", "acp"],
-            Self::AutoReview => &["--auto-review", "--sandbox", "enabled", "acp"],
-            Self::Default => &["--sandbox", "enabled", "acp"],
+            Self::AutoReview => &["--trust", "--auto-review", "--sandbox", "enabled", "acp"],
+            Self::Default => &["--trust", "--sandbox", "enabled", "acp"],
         };
         args.iter().map(OsString::from).collect()
     }
@@ -138,7 +141,7 @@ mod tests {
     fn maps_access_modes_to_cursor_cli_flags() {
         assert_eq!(
             AccessMode::Default.launch_args(),
-            args(&["--sandbox", "enabled", "acp"])
+            args(&["--trust", "--sandbox", "enabled", "acp"])
         );
         assert_eq!(
             AccessMode::FullAccess.launch_args(),
@@ -146,7 +149,7 @@ mod tests {
         );
         assert_eq!(
             AccessMode::AutoReview.launch_args(),
-            args(&["--auto-review", "--sandbox", "enabled", "acp"])
+            args(&["--trust", "--auto-review", "--sandbox", "enabled", "acp"])
         );
     }
 

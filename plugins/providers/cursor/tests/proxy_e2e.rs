@@ -397,7 +397,10 @@ async fn proxies_a_cursor_session_end_to_end() {
         received(&agent, "authenticate")[0]["methodId"],
         "cursor_login"
     );
-    assert_eq!(acp_spawns(&agent)[0], ["--sandbox", "enabled", "acp"]);
+    assert_eq!(
+        acp_spawns(&agent)[0],
+        ["--trust", "--sandbox", "enabled", "acp"]
+    );
 
     let cwd = dir.path().to_string_lossy().to_string();
     let created = host
@@ -596,7 +599,7 @@ async fn full_access_before_the_first_prompt_waits_for_cursor_to_save_it() {
     assert!(reply.get("error").is_none(), "{reply}");
     assert_eq!(
         acp_spawns(&agent_log(&log))[2],
-        ["--sandbox", "enabled", "acp"]
+        ["--trust", "--sandbox", "enabled", "acp"]
     );
 }
 
@@ -790,7 +793,10 @@ async fn auto_review_and_tool_normalization(host: &mut Host, log: &Path, session
         "auto_review"
     );
     let spawns = acp_spawns(&agent_log(log));
-    assert_eq!(spawns[2], ["--auto-review", "--sandbox", "enabled", "acp"]);
+    assert_eq!(
+        spawns[2],
+        ["--trust", "--auto-review", "--sandbox", "enabled", "acp"]
+    );
     host.take_seen();
 
     let reply = host

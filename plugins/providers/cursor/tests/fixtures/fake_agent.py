@@ -249,6 +249,11 @@ def set_config(params):
     return {"configOptions": config_options()}
 
 
+def workspace_trusted():
+    """Like Cursor since late 2026: no session in a folder nobody trusted."""
+    return any(flag in sys.argv[1:] for flag in ("--trust", "--force"))
+
+
 def handle(message):
     method = message.get("method")
     params = message.get("params") or {}
@@ -260,6 +265,9 @@ def handle(message):
                   "authMethods": [{"id": "cursor_login", "name": "Cursor"}]}
     elif method == "authenticate":
         result = {}
+    elif method in ("session/new", "session/load") and not workspace_trusted():
+        error = {"code": -32600, "message": "Invalid request: Workspace Trust Required: "
+                 + params["cwd"] + " is not trusted."}
     elif method == "session/new":
         result = {"sessionId": "sess-1", "configOptions": config_options(),
                   "models": {"currentModelId": STATE["model"], "availableModels": []}}
