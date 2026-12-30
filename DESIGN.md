@@ -208,54 +208,18 @@ typography:
         letter_spacing: -0.01em,
         role: "Agent stream — user-section heading",
       }
-    h_section_agent:
-      {
-        size: 17px,
-        weight: 700,
-        role: "Agent stream — agent-section heading",
-      }
-    body:
-      {
-        size: 14px,
-        weight: 400,
-        line_height: 1.55,
-        role: "Default body — html/body",
-      }
-    body_stream:
-      {
-        size: 13.5px,
-        line_height: 1.55,
-        role: "Agent stream prose",
-      }
-    bubble:
-      { size: 14px, line_height: 22px, role: "Sent bubble (.user-message-markdown)" }
+    h_section_agent: { size: 17px, weight: 700, role: "Agent stream — agent-section heading" }
+    body: { size: 14px, weight: 400, line_height: 1.55, role: "Default body — html/body" }
+    body_stream: { size: 13.5px, line_height: 1.55, role: "Agent stream prose" }
+    bubble: { size: 14px, line_height: 22px, role: "Sent bubble (.user-message-markdown)" }
     tab: { size: 12.5px, weight: 500, role: "Tab strip label" }
     feature_row: { size: 12.5px, role: "Sidebar feature row" }
     chip: { size: 11.5px, weight: 500, role: "Action-bar chip" }
-    tool_call:
-      {
-        size: 11.5px,
-        family: mono,
-        role: "Collapsed tool-call row",
-      }
-    tool_term:
-      { size: 11px, family: mono, line_height: 1.65, role: "Bash tool output" }
-    diff:
-      {
-        size: 12px,
-        family: mono,
-        line_height: 1.7,
-        role: "Diff body / code blocks",
-      }
-    git_diff:
-      {
-        size: 11.5px,
-        family: mono,
-        line_height: 1.65,
-        role: "Git tab diff body",
-      }
-    editor:
-      { size: 11.5px, family: mono, line_height: 1.7, role: "Editor pane code" }
+    tool_call: { size: 11.5px, family: mono, role: "Collapsed tool-call row" }
+    tool_term: { size: 11px, family: mono, line_height: 1.65, role: "Bash tool output" }
+    diff: { size: 12px, family: mono, line_height: 1.7, role: "Diff body / code blocks" }
+    git_diff: { size: 11.5px, family: mono, line_height: 1.65, role: "Git tab diff body" }
+    editor: { size: 11.5px, family: mono, line_height: 1.7, role: "Editor pane code" }
     eyebrow:
       {
         size: 11px,
@@ -267,10 +231,8 @@ typography:
       }
     meta_user: { size: 10.5px, family: mono, role: "User/agent timestamp meta" }
     context_bar: { size: 10.5px, family: mono, role: "Context % footer" }
-    beta_badge:
-      { size: 8px, weight: 700, transform: uppercase, role: "BETA/dev badge" }
-    git_meta:
-      { size: 11px, family: mono, role: "Branch + +/- counters in tab strip" }
+    beta_badge: { size: 8px, weight: 700, transform: uppercase, role: "BETA/dev badge" }
+    git_meta: { size: 11px, family: mono, role: "Branch + +/- counters in tab strip" }
 
 # ─── Spacing scale ───────────────────── ───────────────────────────────
 spacing:
@@ -280,7 +242,6 @@ spacing:
     - 2px
     - 4px
     - 6px
-    - 7px # used for tab strip (padding 7px 14px) — reserved for tabs
     - 8px
     - 9px
     - 10px
@@ -404,7 +365,7 @@ one-dark      → One Dark
 | Trait     | Values                              | What it decides                                                                                                                                                                                                                                                                                       |
 | --------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `chassis` | `flat` · `rail` · `terminal`        | Flat puts the page under its own header. Rail tucks it into a continuous sidebar band on desktop. Terminal adds monospace text, square corners and a block caret to the flat layout.                                                                                                                  |
-| `tabs`    | `underline` · `segmented` · `block` | The active pane tab uses a hairline, a raised pill in a recessed track or a solid rectangular selection.                                                                                                                                                                                              |
+| `tabs`    | `underline` · `segmented` · `block` | The active pane tab uses a hairline, joins the surface of its pane, or is a solid rectangular selection.                                                                                                                                                                                              |
 | `texture` | layers                              | What is painted behind the app: a flat `base`, drifting blurred `halos`, an `image` from the theme's own folder, generated `grain`, and a `veil` that washes the field back down with `--background` so surfaces stay legible. The Frost pair is one instance of this vocabulary, not a special case. |
 
 `applyThemeToDocument` publishes the first two as `<html data-chassis data-tabs>`. The texture is rendered by `<AmbientBackground/>` and laid out by `ambient-background.css`, which must never contain a `data-theme` selector. The texture can set a shared `motion` mode and `drift` duration for all halos, plus an `intensity` multiplier for their opacity. Without a shared duration, only halos with a positive legacy `drift` move. When `motion` is omitted, moving halos drift near their authored anchors. Declaring `circular` also rotates them around the viewport centre and preserves their paint order. `lava` runs a small simulation (`useLavaMotion`) and holds the current positions while the shared duration is zero. A texture that declares a `base` also makes `:root` opaque and `body` transparent so `backdrop-filter` can paint.
@@ -412,7 +373,7 @@ one-dark      → One Dark
 **Terminal chrome.** The Terminal pair shares the CadencR Dark and Light palettes in `theme-cadencr.css`, including editor, syntax and diff colors. Both use CadencR Dark for the live terminal. The independent settings below are available to any theme through `theme-terminal.css`. Every color is optional and falls back to a semantic palette token.
 
 - `chrome.chassis: "terminal"` uses the selected `--font-mono` for the whole UI except the brand wordmark. Section labels use brackets and `--section-ink`. The composer takes `--prompt-surface`, `--prompt-border` on focus and `--prompt-marker` for the native block caret. The `$` button appears only in shell command mode and exits that mode without changing the command text. Delivered prompts use `--message-stripe` along the leading edge.
-- `chrome.tabs: "block"` uses `--tab-track-bg` and `--pane-border`. A root strip lowered beside a card in its row keeps its track on the tab row, so the page shows above its tabs, like the gutter above the card. When the root pane is itself a card, its strip lives inside it and the track runs edge to edge. The focused pane uses `--tab-block-bg` and `--tab-block-fg` for the selected tab. Other panes keep a neutral selection. Segmented tabs keep their own `--tab-active-bg`, so changing tab styles in a duplicate preserves contrast.
+- `chrome.tabs: "block"` uses `--tab-track-bg` and `--pane-border`. A root strip lowered beside a card in its row keeps its track on the tab row, so the page shows above its tabs, like the gutter above the card. When the root pane is itself a card, its strip lives inside it and the track runs edge to edge. The focused pane uses `--tab-block-bg` and `--tab-block-fg` for the selected tab. Other panes keep a neutral selection.
 
 Floating overlays above an opaque texture base share backdrop blur, including
 user and managed themes. Dialogs also blur the interface behind their scrim and
@@ -423,7 +384,7 @@ theme rules; Frost retains its own blur, modal tint and shadows.
 
 The CadencR pair's _material_ (pane elevation, machined wells, prompt chrome) stays theme-scoped in `theme-cadencr-material.css`: it depends on tokens only those themes declare, and it is a look rather than a structural choice. The root-pane lamplight (`radial-gradient` from `--primary` at 4% dark / 7% light) lives in `theme-chrome.css` under `data-chassis="rail"` so every rail-chassis theme — including duplicated and marketplace CadencR variants — keeps the top glow tinted with its own primary color.
 
-The required palette is shared by every theme. The optional colors for pane edges, tabs and terminal controls travel with duplicates. The chrome stylesheets derive defaults from the required palette, so earlier themes keep their appearance. The segmented track also accepts `--tab-track-border`. Unknown keys and shadow values such as `--tab-active-shadow` and `--page-shadow` stay outside the color vocabulary. The sixth chart color, `--chart-6`, defaults to `color-mix(in oklch, var(--chart-2), var(--chart-4))` for older themes.
+The required palette is shared by every theme. The optional colors for pane edges, tabs and terminal controls travel with duplicates. The chrome stylesheets derive defaults from the required palette, so earlier themes keep their appearance. `--tab-track-border` and `--tab-active-bg` stay valid for themes already published, though no tab style reads them. Unknown keys and shadow values such as `--page-shadow` stay outside the color vocabulary. The sixth chart color, `--chart-6`, defaults to `color-mix(in oklch, var(--chart-2), var(--chart-4))` for older themes.
 
 **A theme folder explains itself, and answers back.** A user theme is edited in its own project, which in practice means an agent with `theme.json` open and nothing else to go on — and the document is self-describing for colors and opaque for chrome. Worse, the verdict on what it writes lands on a settings card it cannot see, so a theme could be declared finished while the app quietly refused to apply it. Four files beside `theme.json` close that loop:
 
@@ -569,6 +530,24 @@ A ` ```cadencr-ui ` fence in a reply is a json-render spec drawn with the app's 
 - **Actions:** the agent's submit button sends the widget's state at once, with no preview and no user bubble in the transcript (the answer is a Cadencr-generated message the stream hides). From the press the widget locks: every control disabled, still showing the values sent, which it reads from the transcript on every device. One 12px muted line under it says `Sending…` (spinner), then `Sent to the agent at 14:32` (the stream's clock) with a `--acc-green` check; a send that failed, was refused, or that no receipt confirmed unlocks the widget and says so in a `--destructive` line. Only the agent's own reply runs a widget's actions: one drafted in thinking, pasted by the user or written by a sub-agent keeps its local state. A terminal command (one line, no control characters) always opens a confirmation dialog showing the command on `--code-bg`.
 - **Agent questions (`project_ask_ui`):** the same widget in a card above the composer (max 50vh, scrolls), titled with a `--acc-cyan` question icon and a `Dismiss` action; its submit returns the answer as the tool's result, so no message appears. Typing a message instead cancels the question. The sidebar shows the plain pending icon without a quick reply.
 
+### Pane tabs and view rows
+
+A pane says where you are in at most two rows, then shows the thing itself. Three levels, each with one look, so that a control's shape tells what it changes:
+
+| Level       | What it picks                                   | Look                                                                                                                                     |
+| ----------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Pane tab    | A tool: Agent, Git, Editor, Browser…            | The theme's `chrome.tabs`. Segmented: a 34px strip on `--sidebar`, a 30px tab (12.5px/500, 14px icon) that is one surface with its pane. |
+| View row    | What the tool shows: a Git view, a file, a page | One 34px row, 12px/500, a 2px mark on the row's line under the shown choice (`components/view-tabs/`). 44px on a phone.                  |
+| Tool button | How it is shown                                 | A 26px icon button, radius 6px, `--muted-foreground`; hovered or pressed, `--foreground` on a 7% wash of it (`TOOL_BUTTON_CLASS`).       |
+
+- **Row order:** the side panel's toggle, the choices, then the options, always in the view row. A view adds no second bar of its own; the Browser's address row is the one exception.
+- **Color:** `--primary` says one thing here, which pane has the keyboard: the pane's edge, its tab's icon and its row's mark. Pressed options stay neutral. Counts and states use the `--acc-*` colors.
+- **Segmented geometry:** a floating pane's border is around its body, and the tab covers the line it stands on. The root pane has the page for body. The "+" of plugin tabs follows the last tab. Dock (`−`) and close (`×`) have a place of their own at the end of a tab: always shown on the selected tab, on hover or keyboard focus on the others, and everywhere on a screen without hover. In a narrow pane (430px for the root, 350px for the others) the tabs not on screen keep their icon only. A click on a tab leaves no focus ring; the keyboard brings it back.
+- **Git's tab** has the count of the next action, never the branch, which the TopBar names: `●` in `--acc-yellow` to commit, `↑` in `--acc-orange` to push, `↑` in `--chip-blue-fg` to propose.
+- **Documents** (`DocTab`: files, pages) are at most 176px wide. Long names shrink down to ten characters before the row scrolls; the shown one never does and is always scrolled into view. An unsaved file has a dot where its cross comes.
+- **Keyboard:** one stop per list. ←/→, Home and End move along it and Enter picks; Delete (or the Mac's ⌫) closes a document, one per press, and the focus stays in the row: on the document shown instead, or on the next one if another was on screen. Only the pull request tabs pick on the arrow itself.
+- **Phone:** the bottom tab bar replaces the pane tabs, and Git's views are in a sheet.
+
 ### TerminalPanel
 
 Static terminal-style log. Always uses `--code-bg` and `--code-fg` regardless of theme — even Aurora's terminal stays dark. This is intentional: a terminal that flips to white-bg looks broken to developers.
@@ -578,15 +557,14 @@ Static terminal-style log. Always uses `--code-bg` and `--code-fg` regardless of
 
 ### GitPanel
 
-Three rows: head (file path + +/- stats + Viewed checkbox), body (diff hunks), foot (file count + view mode toggle).
+One view row (see "Pane tabs and view rows"), then the file list beside the diff. The row holds the file-list toggle, the views, the diff's size and the Unified/Split toggle. The views come in two ranks: Changes (with its count, or its conflicts in `--acc-red`), the target diff and the pull request are named; Commits, Branches and Stashes are icons, which fold into a "…" menu in a row under 27rem, except the one that is open. The file list's 32px header says how many files are viewed; with the list hidden, the row does if it has the room (38rem). A commit's or stash's own header holds the same diff controls (`DiffToolbarSlotProvider`).
 
-- **Structure:** header, body, footer.
-- **States:** Body rows are `.add` / `.del` / `.unchanged` / `.ctx`. Foot toggle is Unified (default) or Split.
+- **States:** Diff rows are `.add` / `.del` / `.unchanged` / `.ctx`. The toggle is Unified (default) or, pressed, Split.
 - **Tokens:** `--diff-add-bg`, `--diff-del-bg`, `--code-bg`, `--code-fg`, `--acc-green`/`--acc-red` for stats.
 
 ### EditorPanel
 
-Review-first two-column grid: 200px file explorer + writable code area with tab strip and footer. The Editor supports focused edits, including resolving Git conflict markers, through the existing save/auto-save and formatting flows. It is not the primary surface for broad code authoring. Syntax colors map to `--acc-*` accents.
+Review-first two-column grid: file explorer + writable code area, under one view row that lists the open files across the full width (see "Pane tabs and view rows"). The row starts with the explorer's toggle and ends with a menu of every open file. Split, each side lists its own files, the toggle goes to the top left one, and the mark of the side without the keyboard is muted. The Editor supports focused edits, including resolving Git conflict markers, through the existing save/auto-save and formatting flows. It is not the primary surface for broad code authoring. Syntax colors map to `--acc-*` accents.
 
 - **States:** Explorer item active/dim. Editor tab active. Ordinary large files begin behind the existing `Edit anyway` safety gate before becoming writable.
 - **Tokens:** `--code-bg`, `--code-fg`, `--primary` (active explorer item via 28% mix), `--acc-pink`/`--acc-cyan`/`--acc-green`/`--acc-yellow` for syntax.
@@ -634,12 +612,12 @@ Supported text hunks offer `Accept Current branch` and `Accept Incoming branch` 
 - **Pull request chip:** the meta line's PR/CI slot names the current branch's pull request (else another branch's) by number in its tone, plus a `+N` in the most urgent tone for the conversation's other open ones. While its checks run it breathes an orange halo; beside the title (uniform rows, or Fixed rows without a preview) the halo stays inside the chip, so a chip wrapped onto the clipped line never glows under the title. The row's details give every one of them its title and what stands between it and its merge. A click opens that pull request in the conversation's Git tab: the conversation, the Git tab focused, its PR view, that proposal's tab — without the row navigating on pointer-down first.
 - **Provider mark:** always a quiet mono silhouette, never animated or status-tinted. Normalize bundled marks to a 14px longest ink edge, compensating for transparent canvas padding in provider metadata. The Provider display option (logo · logo + model · hidden) changes branding only; "logo + model" adds the model id as 10.5px muted mono text on the meta line, so it never squeezes the title. Holding Command (macOS) or Control (Windows/Linux) replaces the mark with the numeric navigation hint in the same slot. The mark has no bubble of its own: the row's details (below) name the agent.
 - **Row details:** resting the pointer on a conversation row for 400ms (or moving the sidebar's keyboard focus to it, ⌘⌥↑/↓ or Tab) opens `RowDetailsPopover`, the conversation's dashboard: everything the sidebar knows about it, in full, its state understood at a glance. It hangs from the sidebar's right edge level with the row like the quick reply, 38rem wide (24rem when it has nothing for its right column), at most 46rem tall with its own scroll, and never over the sidebar: under 30rem it folds into one column. It is the row's only bubble: its chips, title and preview carry accessible labels, never a tooltip of their own. It shows a detail even when a display option leaves it out of the row.
-  - **On phone**, a long press on the row opens the same dashboard as a bottom sheet (`RowDetailsSheet`, under **Phone sheets**): `ConversationRowSurface` picks one or the other for every kind of row. One column, in order of priority, drawn at 1.2 times the desktop's size: state band, pending request, todos, the two messages, code, activity, plugins. It scrolls under the grab handle, which keeps the state's wash, over a bar that stays in reach: *Open*, or *Respond* first on a row that waits (it opens the quick reply once the sheet has gone; never "Approve": the button makes no choice, and a long press must not leave one under the finger), then "…", which turns the same sheet into the row's menu, with a back arrow. An unfolded phone gets the two columns.
+  - **On phone**, a long press on the row opens the same dashboard as a bottom sheet (`RowDetailsSheet`, under **Phone sheets**): `ConversationRowSurface` picks one or the other for every kind of row. One column, in order of priority, drawn at 1.2 times the desktop's size: state band, pending request, todos, the two messages, code, activity, plugins. It scrolls under the grab handle, which keeps the state's wash, over a bar that stays in reach: _Open_, or _Respond_ first on a row that waits (it opens the quick reply once the sheet has gone; never "Approve": the button makes no choice, and a long press must not leave one under the finger), then "…", which turns the same sheet into the row's menu, with a back arrow. An unfolded phone gets the two columns.
   - **Each kind of information keeps its place and its color**, so the eye goes straight to the one it wants; a section with nothing to say is left out. Headings are 11px muted medium, the values under them `--foreground`, and a color always names a kind or a state. The hues are the rows' own `--row-tone-*`, on whatever the Colors option says, mixed toward the popover's ink.
   - **State band**, full width: a 10% wash of the state's color (none when idle), its glyph in a 36px well of the same at 18%, the whole title (14px semibold), then the state's name in that color, the project with its badge, another machine, the label chip, and the last activity at the far end.
   - **Pending request**, full width under the band while the row waits (`RowDetailsRequest`): "The agent asks for permission" or "asks a question", then the request as the quick reply shows it: why the agent asks, the command in its mono well under the tool's name, or each question in 13px medium. It is read here, and answered in the quick reply or the conversation.
-  - **Left column, what the agent does and says:** *Todos*, with "3/7" at the far end, a bar of one segment per todo (green done, `--acc-yellow` under way, neutral to do; past 24 todos the segments merge) and the list (`TodoItems`, shared with the composer), the current item on a 12% `--acc-yellow` wash. The list takes 8 entries at most, on two lines each, and never scrolls: a longer one keeps what is left to do, the todos under way first, the done ones folded into a "✓ 9 done" line above and the ones that don't fit into a "○ 4 more to do" line below; then what was last said, so the user picks the thread up again: *Agent's last message* (the provider's mark; the last thing the agent wrote as text, mid-turn or not, never its thinking nor a tool call) on at most 4 lines, and under it *Your last message* (a person glyph) on at most 3. Both come cut from the service (`row-details` endpoint, 400 characters).
-  - **Right column, what surrounds it**, on a 3% `--foreground` tint: *Code* (branch in mono, 13px semibold line counts with the number of files, each open pull request with its number in its status color, each word of its status in its own, its failing checks; the Conversation details option `sidebar_details_pr`, on by default and left alone by the presets, takes the pull requests out of the dashboard, not out of the row); *Activity* (listening ports first, to open or copy, then sub-agents, shells, browser tabs and downloads, the number in `--foreground`); then one section per plugin that shows indicators, the most urgent first: every one of them as the plugin's tab draws it, with its meaning in words and its age.
+  - **Left column, what the agent does and says:** _Todos_, with "3/7" at the far end, a bar of one segment per todo (green done, `--acc-yellow` under way, neutral to do; past 24 todos the segments merge) and the list (`TodoItems`, shared with the composer), the current item on a 12% `--acc-yellow` wash. The list takes 8 entries at most, on two lines each, and never scrolls: a longer one keeps what is left to do, the todos under way first, the done ones folded into a "✓ 9 done" line above and the ones that don't fit into a "○ 4 more to do" line below; then what was last said, so the user picks the thread up again: _Agent's last message_ (the provider's mark; the last thing the agent wrote as text, mid-turn or not, never its thinking nor a tool call) on at most 4 lines, and under it _Your last message_ (a person glyph) on at most 3. Both come cut from the service (`row-details` endpoint, 400 characters).
+  - **Right column, what surrounds it**, on a 3% `--foreground` tint: _Code_ (branch in mono, 13px semibold line counts with the number of files, each open pull request with its number in its status color, each word of its status in its own, its failing checks; the Conversation details option `sidebar_details_pr`, on by default and left alone by the presets, takes the pull requests out of the dashboard, not out of the row); _Activity_ (listening ports first, to open or copy, then sub-agents, shells, browser tabs and downloads, the number in `--foreground`); then one section per plugin that shows indicators, the most urgent first: every one of them as the plugin's tab draws it, with its meaning in words and its age.
   - **Agent**, along the bottom: provider logo in its own colors, provider · model · effort, and at the far end the CPU and memory its processes use on this machine (`ConversationResources`), in the Processes page's two series colors, refreshed every 2s while they show. A click on the figures unfolds the table: process with its icon, CPU (100% is one core), memory, up to five groups in mono, heaviest first (`rustc ×4`; past five, the four heaviest and "N others"), "terminal" or "detached" after what the agent did not start or outlived it, and all conversations together under a hairline when several run. It stays unfolded from one row to the next until the app quits. No figure takes a color: a busy build is not an alert. A skeleton holds the first measure, "No running process" says the agent is stopped, and a conversation on another machine keeps the identity alone.
   - **Hovering only tells:** it never takes the focus nor consumes Escape, moving to another row switches it in 200ms, it stays 250ms for the pointer to reach it, and a press on the row, or Enter, closes it until the pointer comes back. A pull request or a port opens from it, which closes it. A row that waits for an answer opens its quick reply instead (Auto and Hover modes): answering comes before reading about the conversation, so the details sit one layer under every other popover (`z-[49]`), another conversation's quick reply included. With the quick reply on Click or Off, or for a plan, the details open. None on a phone, for a finger, or in the display options preview.
 - **Lost connection:** said once, in the footer (`InternetStatusIndicator` beside the version, `ConnectionStatusIndicator` under the Settings row), never on a conversation. While the service does not answer, a row keeps what it last showed, or its skeleton, and asks again (`UNTIL_ANSWERED`); while the forge is out of reach its pull request keeps its last known state (`unreachable`), and only the Git tab says why. A row's error is always about that conversation: an answer the service did give.
@@ -730,7 +708,7 @@ Answers "what is in this branch, and what is still only on my machine?". A 36px 
 
 ### Pull request tabs (Git sub-tab, PR view)
 
-A conversation with pull requests on more than one branch gets a row of tabs above the PR view's status band: one per branch, the conversation's current branch first (with a branch glyph), then the others in the order the poller lists them. Every tab carries the same weight: tone dot (`PR_TONE_DOT`) + mono `#number` + the branch name's last segment (mono, truncated), 12px, 36px tall, on the band's `bg-card/40` with a hairline bottom border; the shown tab is `--foreground` over a 2px rounded underline, the others muted until hovered. A current branch without a pull request keeps its tab (glyph + branch name) and shows the "No open pull request" state. Picking a tab swaps the whole pane — band, checks, description, review threads — and is remembered per conversation; ←/→ move between tabs. A single pull request draws no tabs. The Git sub-tab's PR tab names the current branch's pull request and counts the others as `+N` in the most urgent one's tone. Opening a pull request on its host stays the band's `Open` button.
+A conversation with pull requests on more than one branch gets a row of tabs above the PR view's status band: one per branch, the conversation's current branch first (with a branch glyph), then the others in the order the poller lists them. It is a view row (see "Pane tabs and view rows"). Every tab carries the same weight: tone dot (`PR_TONE_DOT`) + `#number` + the branch name's last segment, truncated. A current branch without a pull request keeps its tab (glyph + branch name) and shows the "No open pull request" state. Picking a tab swaps the whole pane — band, checks, description, review threads — and is remembered per conversation; ←/→ move between tabs. A single pull request draws no tabs. The Git sub-tab's PR tab names the current branch's pull request and counts the others as `+N` in the most urgent one's tone. Opening a pull request on its host stays the band's `Open` button.
 
 ### Notch island (`src/notch/`, macOS only)
 

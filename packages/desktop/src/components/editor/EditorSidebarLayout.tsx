@@ -11,6 +11,8 @@ interface EditorSidebarLayoutProps {
   sidebar: ReactNode;
   editor: ReactNode;
   onToggleSidebar: () => void;
+  /** The row of open files holds the tree's toggle: no rail to bring it back. */
+  toggleInTabs?: boolean;
   /** Active file in the focused pane — drives the mobile drawer auto-close. */
   activeFilePath?: string | null;
 }
@@ -24,6 +26,7 @@ function EditorSidebarLayoutImpl({
   sidebar,
   editor,
   onToggleSidebar,
+  toggleInTabs = false,
   activeFilePath = null,
 }: EditorSidebarLayoutProps): ReactElement {
   const { t } = useUiTranslation();
@@ -56,6 +59,7 @@ function EditorSidebarLayoutImpl({
   return (
     <ResizableSidebarLayout
       collapsed={collapsed}
+      showCollapsedRail={!toggleInTabs}
       sidebar={sidebar}
       content={editor}
       onCollapsedChange={handleCollapsedChange}

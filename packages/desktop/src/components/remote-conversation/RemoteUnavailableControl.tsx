@@ -8,6 +8,7 @@ import {
   type RemoteUnavailableShortcut,
 } from "@/lib/mesh/remote-unavailable-actions";
 import { notifyRemoteOnly, remoteOnlyReason } from "@/lib/mesh/remote-workspace";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -98,6 +99,8 @@ interface RemoteUnavailableButtonProps {
   variant?: "ghost" | "outline";
   /** Show the action's name beside the icon, as the local header's Git button does. */
   showLabel?: boolean;
+  /** In a tab strip: the size of the strip's own options. */
+  inStrip?: boolean;
   alignRight?: boolean;
 }
 
@@ -108,6 +111,7 @@ export function RemoteUnavailableButton({
   icon: Icon,
   variant = "ghost",
   showLabel = false,
+  inStrip = false,
   alignRight,
 }: RemoteUnavailableButtonProps): ReactElement {
   const label = remoteEntryLabel(entry);
@@ -123,11 +127,11 @@ export function RemoteUnavailableButton({
         onClick={() => notifyRemoteOnly(label, machineName)}
         className={cn(
           "text-muted-foreground",
-          showLabel ? "h-7 text-xs" : "size-7",
+          showLabel ? "h-7 text-xs" : inStrip ? TOOL_BUTTON_CLASS : "size-7",
           REMOTE_UNAVAILABLE_CLASS,
         )}
       >
-        <Icon className={showLabel ? "size-3.5" : "size-4"} />
+        <Icon className={showLabel || inStrip ? "size-3.5" : "size-4"} />
         {showLabel ? <span>{label}</span> : null}
       </Button>
     </RemoteEntryTooltip>

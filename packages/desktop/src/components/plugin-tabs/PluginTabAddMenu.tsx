@@ -17,6 +17,7 @@ import type { PluginTabSummary } from "@/api/generated";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { useOpenCustomTabProject } from "@/components/settings/custom-tabs/useOpenCustomTabProject";
 import { Button } from "@/components/ui/button";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -73,21 +74,20 @@ export function PluginTabAddMenu({ featureId, projectId }: PluginTabAddMenuProps
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <ShortcutTooltip
         label={t("customTabs.pluginTabAddMenu.addCustomTab", "Add custom tab")}
-        alignRight
         disabled={open}
       >
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className="size-7"
+            className={TOOL_BUTTON_CLASS}
             aria-label={t("customTabs.pluginTabAddMenu.addCustomTab", "Add custom tab")}
           >
-            <PlusIcon className="size-4" />
+            <PlusIcon className="size-3.5" />
           </Button>
         </DropdownMenuTrigger>
       </ShortcutTooltip>
-      <DropdownMenuContent align="end" className="w-72">
+      <DropdownMenuContent align="start" className="w-72">
         {/* The menu portals over the pane area, where a native guest would cover it. */}
         <SuppressBrowserViewWhileOpen />
         {open && (

@@ -8,6 +8,7 @@ import type {
   SplitOrientation,
   TabKind,
 } from "@/stores/feature-layout-schema";
+import type { GridEdges } from "@/stores/feature-layout-tree";
 
 /**
  * Per-tab metadata supplied by ws-session consumers.
@@ -81,6 +82,6 @@ export interface PaneSlot {
   onFoldedSize: (px: number) => void;
   /** While a pop pane slides in or out, its open size in pixels. */
   slidingPx: number | null;
-  /** The pane runs along the grid's top edge, under the page header. */
-  gridTop: boolean;
+  /** The grid's outer edges the pane runs along (the top one is under the page header). */
+  gridEdges: GridEdges;
 }

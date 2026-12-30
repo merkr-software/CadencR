@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { CheckIcon, ChevronsUpDownIcon, RotateCcwIcon, SearchIcon, XIcon } from "lucide-react";
+import { CheckIcon, RotateCcwIcon, SearchIcon, XIcon } from "lucide-react";
 
 import { KBD_HINT_PROPS, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import {
   type FilteredVirtualListRowContext,
 } from "@/hooks/useFilteredVirtualList";
 import type { BrowserTabMetadata } from "@/lib/desktop-bridge";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
 import { cn } from "@/lib/utils";
 import { BrowserPageIcon } from "./BrowserTabIcons";
 
@@ -132,8 +133,8 @@ function OverflowTrigger({ count }: { count: number }): ReactElement {
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
-        className="h-7 shrink-0"
+        size="icon"
+        className={cn(TOOL_BUTTON_CLASS, "shrink-0 self-center")}
         aria-label={t("workspace.tools.browserTabOverflow.searchAllCount", {
           count: count,
           defaultValue_one: "Search all {{count}} browser tabs",
@@ -141,7 +142,7 @@ function OverflowTrigger({ count }: { count: number }): ReactElement {
         })}
         title={t("workspace.tools.browserTabOverflow.searchAllTabs", "Search all tabs")}
       >
-        <ChevronsUpDownIcon className="size-3.5" />
+        <SearchIcon className="size-3.5" />
       </Button>
     </PopoverTrigger>
   );

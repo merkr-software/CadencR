@@ -71,9 +71,9 @@ describe("scrollbar CSS", () => {
     expect(cadencrMaterialCss).not.toContain("[data-has-floating-pane");
   });
 
-  it("reserves end padding on split-pane and closable tabs for their close control", () => {
+  it("reserves end padding on closable tabs for their close control", () => {
     const rule =
-      /\[data-pane-id\]:not\(\[data-pane-root\]\)\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\],\s*:root\[data-tabs="segmented"\]\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\]\[data-tab-closable\]\s*{[^}]*padding-inline-end:\s*2rem;/s;
+      /:root\[data-tabs="segmented"\]\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\]\[data-tab-closable\]\s*{[^}]*padding-inline-end:\s*26px;/s;
     expect(chromeCss).toMatch(rule);
   });
 
@@ -111,18 +111,10 @@ describe("scrollbar CSS", () => {
     expect(cadencrCss).not.toContain("--lamplight");
   });
 
-  it("gives a theme that opts into the rail or segmented tabs a fallback for every chrome token", () => {
-    // Four of these are optional *theme* tokens and two are shadows the app
-    // keeps. Either way a theme may leave them unset, and referenced bare, one
-    // asking for that shape would get a control with no track and no edge.
-    for (const token of [
-      "--pane-border",
-      "--page-shadow",
-      "--tab-track-bg",
-      "--tab-track-border",
-      "--tab-active-bg",
-      "--tab-active-shadow",
-    ]) {
+  it("gives a theme that opts into the rail a fallback for every chrome token", () => {
+    // A theme may leave these unset, and referenced bare, one asking for that
+    // shape would get panes with no edge.
+    for (const token of ["--pane-border", "--page-shadow"]) {
       // The formatter breaks a long `var()` across lines, so both patterns
       // have to tolerate whitespace around the token name.
       expect(chromeCss, `${token} must carry a fallback`).not.toMatch(
@@ -132,29 +124,22 @@ describe("scrollbar CSS", () => {
     }
   });
 
-  it("derives the segmented-tab fallbacks from --foreground, so a quiet theme is untinted", () => {
-    // These chrome tokens are the theme's to set (`THEME_OPTIONAL_TOKEN_KEYS`);
-    // what is asserted here is what a theme that sets *none* of them gets.
-    //
-    // Mixing `--foreground` into `--background` is the only pair guaranteed to
-    // be far apart in any palette — `--muted` and `--card` are the same color in
-    // the CadencR pair, and `--primary` would paint every quiet theme's tabs in
-    // an accent it never asked for. This is also the regression: an agent asked
-    // to recolor one theme's tabs edited these fallbacks instead, which is a
-    // change to every theme at once and one no installed Cadencr can receive.
-    // `--chart-6` is the optional palette slot, not chrome: the marketplace reads it.
-    for (const key of THEME_OPTIONAL_TOKEN_KEYS.filter((token) => token !== "--chart-6")) {
-      expect(chromeCss + terminalCss, `${key} must be a token a theme can set`).toMatch(
-        new RegExp(`var\\(\\s*${key}\\s*,`),
-      );
+  it("reads every optional token a theme can set, bar those kept for older themes", () => {
+    // `--chart-6` is the optional palette slot, not chrome: the marketplace
+    // reads it. The other two belonged to the pill the segmented tabs used to
+    // draw; published themes set them, so they stay valid.
+    const unread = ["--chart-6", "--tab-track-border", "--tab-active-bg"];
+    for (const key of THEME_OPTIONAL_TOKEN_KEYS) {
+      const reads = new RegExp(`var\\(\\s*${key}\\s*,`).test(chromeCss + terminalCss);
+      expect(reads, key).toBe(!unread.includes(key));
     }
-    const fallbacks = chromeRules.match(/var\(\s*--tab-(?:track-bg|active-bg)\s*,[^;]+;/gs) ?? [];
-    expect(fallbacks).toHaveLength(2);
-    for (const fallback of fallbacks) {
-      expect(fallback).toContain("var(--foreground)");
-      expect(fallback).toContain("var(--background)");
-      expect(fallback).not.toContain("var(--primary)");
-    }
+  });
+
+  it("draws the segmented tabs from the required palette, so no theme can break them", () => {
+    // The strip is the sidebar's ground and the selected tab the pane's own
+    // surface. A color of its own for either would detach the tab from its pane.
+    expect(chromeRules).toContain("--tab-band: var(--sidebar);");
+    expect(chromeRules).not.toMatch(/var\(\s*--tab-(?:track|active)/);
   });
 
   it("never sets an optional token on bare :root, where every other theme would inherit it", () => {

@@ -7,7 +7,12 @@ import {
   useFocusedPaneId,
   type SplitPath,
 } from "@/stores/feature-layout-store";
-import { keepsTopEdge, storedSplitPath } from "@/stores/feature-layout-tree";
+import {
+  ALL_GRID_EDGES,
+  childGridEdges,
+  storedSplitPath,
+  type GridEdges,
+} from "@/stores/feature-layout-tree";
 import { noteUserLayoutChange } from "@/lib/auto-layout/auto-layout-controller";
 import { useReplacementShownTabs } from "@/lib/plugin-tabs/builtin-fallback";
 
@@ -27,14 +32,16 @@ interface SplitTreeRendererProps extends FeatureTabActivationHandlers {
   rootPaneCard?: boolean;
   /** Trailing controls for the root pane's strip (see `FeatureLayoutShell`). */
   rootStripActions?: ReactNode;
+  /** Control right after the root pane's tabs (see `FeatureLayoutShell`). */
+  rootStripTabsEnd?: ReactNode;
   /** Leading title of the root pane's strip (see `FeatureLayoutShell`). */
   rootStripTitle?: ReactNode;
   /** Where the root pane's tabs sit (see `PaneChrome`). */
   tabPlacement?: TabPlacement;
   /** Where `node` sits in its parent split; absent for the tree's root node. */
   slot?: PaneSlot;
-  /** `node` runs along the grid's top edge (the tree's root node does). */
-  atTop?: boolean;
+  /** The grid's outer edges `node` runs along (the tree's root node: all). */
+  edges?: GridEdges;
 }
 
 /** Panel sizes are float percentages; anything finer than this is rounding. */
@@ -62,6 +69,7 @@ export function SplitTreeRenderer(props: SplitTreeRendererProps): ReactNode {
       splitsEnabled={props.splitsEnabled ?? true}
       rootPaneCard={props.rootPaneCard}
       rootStripActions={props.rootStripActions}
+      rootStripTabsEnd={props.rootStripTabsEnd}
       rootStripTitle={props.rootStripTitle}
       tabPlacement={props.tabPlacement}
       slot={props.slot}
@@ -73,7 +81,7 @@ function SplitRenderer({
   featureId,
   node,
   path,
-  atTop = true,
+  edges = ALL_GRID_EDGES,
   ...childProps
 }: SplitTreeRendererProps & { node: LayoutSplit }): ReactNode {
   const setSplitSizes = useFeatureLayoutStore((s) => s.setSplitSizes);
@@ -104,7 +112,7 @@ function SplitRenderer({
 
   const renderChild = (index: 0 | 1): ReactNode => {
     const popping = pop.index === index;
-    const childAtTop = atTop && keepsTopEdge(node.orientation, index);
+    const childEdges = childGridEdges(edges, node.orientation, index);
     return (
       <ResizablePanel
         id={ids[index]}
@@ -123,7 +131,7 @@ function SplitRenderer({
           featureId={featureId}
           node={node.children[index]}
           path={[...path, index]}
-          atTop={childAtTop}
+          edges={childEdges}
           slot={{
             orientation: node.orientation,
             index,
@@ -131,7 +139,7 @@ function SplitRenderer({
             popCollapsed: popping && pop.collapsed,
             slidingPx: popping ? pop.slidingPx : null,
             onFoldedSize: pop.onFoldedSize,
-            gridTop: childAtTop,
+            gridEdges: childEdges,
           }}
         />
       </ResizablePanel>

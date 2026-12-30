@@ -386,9 +386,9 @@ describe("FeaturePrView proposal tabs", () => {
     usePrStatusStore.getState().setStatus(withOtherPr());
     render(<FeaturePrView featureId={42} reviews={REVIEWS} />);
 
-    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("tab", { selected: true }), { key: "ArrowRight" });
     expect(screen.getByRole("heading", { name: "Bump setup-node" })).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("tab", { selected: true }), { key: "ArrowRight" });
     expect(screen.getByRole("heading", { name: "Pinned band" })).toBeInTheDocument();
   });
 

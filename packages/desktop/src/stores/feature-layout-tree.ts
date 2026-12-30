@@ -206,19 +206,34 @@ export function getFirstLeafId(node: LayoutNode): string {
   return node.type === "leaf" ? node.id : getFirstLeafId(node.children[0]);
 }
 
-/**
- * Whether a split's child keeps the split's top edge: both sides of a
- * side-by-side split do, only the upper side of a stacked one.
- */
-export function keepsTopEdge(orientation: SplitOrientation, index: 0 | 1): boolean {
-  return orientation === "horizontal" || index === 0;
+/** Which of the grid's outer edges a node runs along. */
+export interface GridEdges {
+  top: boolean;
+  right: boolean;
+  bottom: boolean;
+  left: boolean;
 }
 
-/** The leaves along the grid's top edge, left to right (see `keepsTopEdge`). */
+/** The tree's root node runs along all of them. */
+export const ALL_GRID_EDGES: GridEdges = { top: true, right: true, bottom: true, left: true };
+
+/** The outer edges a split's child keeps: all but the one facing its sibling. */
+export function childGridEdges(
+  edges: GridEdges,
+  orientation: SplitOrientation,
+  index: 0 | 1,
+): GridEdges {
+  if (orientation === "horizontal") {
+    return index === 0 ? { ...edges, right: false } : { ...edges, left: false };
+  }
+  return index === 0 ? { ...edges, bottom: false } : { ...edges, top: false };
+}
+
+/** The leaves along the grid's top edge, left to right. */
 export function getTopEdgeLeafIds(node: LayoutNode): string[] {
   if (node.type === "leaf") return [node.id];
   return ([0, 1] as const)
-    .filter((index) => keepsTopEdge(node.orientation, index))
+    .filter((index) => childGridEdges(ALL_GRID_EDGES, node.orientation, index).top)
     .flatMap((index) => getTopEdgeLeafIds(node.children[index]));
 }
 

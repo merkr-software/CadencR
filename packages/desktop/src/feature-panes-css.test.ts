@@ -86,6 +86,52 @@ describe("feature panes CSS", () => {
     return strip;
   }
 
+  it("gives a segmented split one gutter, on the sides of a card that face the window", () => {
+    document.documentElement.dataset.tabs = "segmented";
+    shell.dataset.rootBesideCard = "";
+    // The root pane's ground runs to the edges of the page.
+    expect(getComputedStyle(shell).padding).toMatch(/^0(px)?$/);
+    const ground = getComputedStyle(mountFrame("root", true));
+    expect(ground.padding).toMatch(/^0(px)?$/);
+    const card = mountFrame("floating", true);
+    card.dataset.gridRight = "";
+    card.dataset.gridBottom = "";
+    const style = getComputedStyle(card);
+    // Its tabs come first, on the line of the root pane's: no gutter above them.
+    expect(style.paddingTop).toMatch(/^0(px)?$/);
+    expect(style.paddingRight).toBe("calc(12px + 1px)");
+    expect(style.paddingBottom).toBe("calc(12px + 1px)");
+    expect(style.paddingLeft).toBe("");
+    expect(getComputedStyle(mountRootStrip(true)).paddingTop).toBe("4px");
+    expect(getComputedStyle(mountRootStrip(false)).paddingTop).toBe("calc(6px + 4px)");
+  });
+
+  it("marks the selected view with the primary only where the keyboard is", () => {
+    const mark = (focused: boolean, idleSplit = false): string => {
+      const pane = document.createElement("div");
+      pane.dataset.paneId = "p";
+      pane.dataset.paneFocused = String(focused);
+      const split = document.createElement("div");
+      if (idleSplit) split.dataset.editorSplitIdle = "";
+      const row = document.createElement("div");
+      row.dataset.viewTabs = "";
+      split.append(row);
+      pane.append(split);
+      shell.append(pane);
+      return getComputedStyle(row).getPropertyValue("--view-mark").trim();
+    };
+    document.documentElement.style.setProperty("--primary", "red");
+    document.documentElement.style.setProperty("--muted-foreground", "gray");
+    try {
+      expect(mark(true)).toBe("red");
+      expect(mark(false)).toBe("gray");
+      expect(mark(true, true)).toBe("gray");
+    } finally {
+      document.documentElement.style.removeProperty("--primary");
+      document.documentElement.style.removeProperty("--muted-foreground");
+    }
+  });
+
   it("keeps a block track behind the tabs of the root strip lowered beside a card", () => {
     const strip = mountRootStrip();
     document.documentElement.dataset.tabs = "block";

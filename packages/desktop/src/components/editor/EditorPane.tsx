@@ -9,6 +9,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ReactNode,
 } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { needsProtection } from "@/stores/editor-helpers";
@@ -42,6 +43,10 @@ interface EditorPaneProps {
   paneId: string;
   projectId: number;
   isActive?: boolean;
+  /** First in the row of open files: the file tree's toggle. */
+  leading?: ReactNode;
+  /** The open files are listed above, by `FeatureEditorTab`. */
+  hidesTabs?: boolean;
   onEditorViewChange?: (paneId: string, view: EditorView | null) => void;
 }
 
@@ -207,6 +212,8 @@ export default function EditorPane({
   paneId,
   projectId,
   isActive,
+  leading,
+  hidesTabs = false,
   onEditorViewChange,
 }: EditorPaneProps) {
   const activeFilePath = useEditorStore(
@@ -238,7 +245,14 @@ export default function EditorPane({
         if (!isActive) setActivePane(featureId, paneId);
       }}
     >
-      <EditorSubTabs featureId={featureId} paneId={paneId} projectId={projectId} />
+      {!hidesTabs && (
+        <EditorSubTabs
+          featureId={featureId}
+          paneId={paneId}
+          projectId={projectId}
+          leading={leading}
+        />
+      )}
       <div className="flex-1 overflow-hidden">
         {!activeFilePath && <EditorEmptyState />}
         {activeFilePath &&

@@ -150,6 +150,10 @@ describe("GitTabToggle", () => {
         vi.advanceTimersByTime(600);
       });
       expect(spinnerOn("Commits")).not.toBeNull();
+      // A narrow row has that tab in its menu: the menu's button says it too.
+      const more = screen.getByRole("button", { name: "More Git views" });
+      expect(more).toHaveAttribute("aria-busy", "true");
+      expect(more.querySelector(".animate-spin")).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -220,5 +224,32 @@ describe("GitTabToggle", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("moves the focus with the arrows, without opening a view", () => {
+    const onChange = vi.fn();
+    render(<GitTabToggle value="uncommitted" onChange={onChange} targetBranch="main" />);
+    const changes = screen.getByRole("tab", { name: "Changes" });
+    changes.focus();
+    fireEvent.keyDown(changes, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "vs main" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(screen.getByRole("tab", { name: "Stashes" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("names the occasional views that are not open in a menu, for a narrow row", async () => {
+    const onChange = vi.fn();
+    const { user } = render(<GitTabToggle value="graph" onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: "More Git views" }));
+    // Each with its shortcut's hint, as its tab's tooltip gives in a wide row.
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => item.firstElementChild?.nextSibling?.textContent)).toEqual([
+      "Branches",
+      "Stashes",
+    ]);
+    for (const item of items) expect(item.querySelector("kbd")).not.toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: /Stashes/ }));
+    expect(onChange).toHaveBeenCalledWith("stashes");
   });
 });

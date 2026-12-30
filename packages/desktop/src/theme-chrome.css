@@ -6,7 +6,7 @@
  * on <html>:
  *
  *   data-chassis="rail"      the page tucks into the sidebar rail
- *   data-tabs="segmented"    pane tabs are a segmented control, not an underline
+ *   data-tabs="segmented"    a pane's tab and body are one surface, on a band
  *   data-texture-base        the texture owns the backdrop root (see below)
  *
  * `ambient-background.css` handles the stacking and motion of the layers
@@ -126,111 +126,223 @@
 }
 
 /* ── Tabs: segmented ─────────────────────────────────────────────────────
- * Full segmented control — same vocabulary as GitTabToggle. The strip drops
- * the underline hairline-as-indicator; tabs sit in a left-aligned recessed
- * track; the active segment is a solid raised pill. The primary color marks
- * only the focused pane's active icon. Unfocused panes keep a solid active
- * pill (no ghost wash) so the selection stays readable.
+ * A pane's tabs stand on a band, the color of the sidebar and the page header,
+ * and the selected tab is the top of the pane's body: same surface, one outline
+ * around both. The shape alone says which view belongs to which tab, so there is
+ * no track, no pill and no fill to tune.
  *
- * The `--tab-track-*` and `--tab-active-bg` tokens are optional theme tokens: a
- * theme that asks for segmented tabs may color them, and one that doesn't gets
- * the fallbacks below, which derive the same relationship from tokens every
- * theme has. Change the fallbacks and you change every quiet theme at once —
- * to recolor one theme, set the tokens in its `theme.json`.
+ *   band     `--tab-band`: the page behind the panes, and the strips.
+ *   surface  `--pane-surface` (feature-panes.css): the body, and its tab.
+ *   edge     `--pane-edge`: the outline. The pane that has the keyboard takes
+ *            `--pane-edge-focused`, which leans to `--primary`, with the
+ *            selected tab's icon: one signal.
  *
- * The two surfaces are mixed from `--foreground` into `--background` rather
- * than taken from `--muted` and `--card`, which are the obvious choices and the
- * wrong ones: they are the SAME color in the CadencR pair (#1a1b1d both), so a
- * theme duplicated from it would draw its selected pill invisibly against its
- * own track. Mixing guarantees the two are a fixed distance apart in any
- * palette, and works in either direction — `--foreground` is by definition the
- * high-contrast opposite of `--background`. The 4% / 16% gap also clears the 6%
- * hover wash below, so hovering an inactive tab never reads as selecting it. */
-:root[data-tabs="segmented"] [data-pane-tab-strip] {
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-bottom-color: var(--pane-border, var(--border));
-  min-height: 0;
+ * All three derive from tokens every theme has, so there is no tab color to set.
+ * A root pane is the page's ground and its body has no sides: its strip draws
+ * the top line, which the selected tab interrupts. A floating pane is a card
+ * whose border starts under its tabs, on the body. */
+:root[data-tabs="segmented"] {
+  --tab-band: var(--sidebar);
 }
-/* Pad a folded pop pane's side rail like the strip's ends, and drop the strip
- * pop toggle's own inset, so a rail's toggle and a bottom strip's line up in
- * one column. */
+:root[data-tabs="segmented"]:where(:not([data-shell="phone"])) [data-feature-layout-shell],
+:root[data-tabs="segmented"]:where(:not([data-shell="phone"]))
+  [data-feature-chrome="standard"]
+  [data-feature-layout-shell] {
+  background-color: var(--tab-band);
+}
+
+/* The card moves from the pane to its body. */
+:root[data-tabs="segmented"] [data-pane-frame="floating"] > [data-pane-id][data-pane-focused] {
+  overflow: visible;
+  border-width: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+:root[data-tabs="segmented"] [data-pane-frame="floating"] > [data-pane-id] > [data-pane-body] {
+  border: 1px solid var(--pane-edge);
+  border-radius: var(--radius);
+  background-color: var(--pane-surface);
+  transition: border-color 150ms ease;
+}
+:root[data-tabs="segmented"]
+  [data-pane-frame="floating"]
+  > [data-pane-id][data-pane-focused="true"]
+  > [data-pane-body] {
+  border-color: var(--pane-edge-focused);
+}
+
+:root[data-tabs="segmented"] [data-pane-tab-strip] {
+  --strip-surface: var(--pane-surface, var(--background));
+  --strip-edge: var(--pane-edge, var(--pane-border, var(--border)));
+  position: relative;
+  /* Over the body's top border, which the selected tab covers. */
+  z-index: 1;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 8px 0;
+  border-bottom-color: var(--strip-edge);
+  container: pane-strip / inline-size;
+}
+:root[data-tabs="segmented"] [data-pane-id][data-pane-focused="true"] > [data-pane-tab-strip] {
+  --strip-edge: var(--pane-edge-focused);
+}
+:root[data-tabs="segmented"] [data-pane-tab-strip]:not([data-drop-over]) {
+  background-color: var(--tab-band);
+}
+:root[data-tabs="segmented"] [data-pane-frame="floating"] > [data-pane-id] > [data-pane-tab-strip] {
+  margin-bottom: -1px;
+  border-bottom-color: transparent;
+}
+:root[data-tabs="segmented"]
+  [data-pane-frame="floating"]
+  > [data-pane-id]
+  > [data-pane-tab-strip]:not([data-drop-over]) {
+  background-color: transparent;
+}
+:root[data-tabs="segmented"] [data-pane-tab-strip] > [data-pane-strip-tools] {
+  height: 30px;
+  padding-right: 0;
+}
+/* The Agents page puts the conversation's name in the strip: on the tabs' line. */
+:root[data-tabs="segmented"] [data-pane-tab-strip] > [data-agent-pane-title] {
+  height: 30px;
+}
+/* A folded pop pane's side rail stands on the band as well, padded like the
+ * strip's ends so its toggle and a bottom strip's line up in one column. */
 :root[data-tabs="segmented"] [data-pop-pane-rail] {
   padding-inline: 8px;
 }
-:root[data-tabs="segmented"] [data-pane-tab-strip] > [data-pop-toggle-slot] {
-  padding-right: 0;
-}
+
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs"] {
   flex: 0 1 auto;
   width: auto;
   min-width: 0;
+  /* The list reaches one pixel down, over the line under the strip. */
+  margin-bottom: -1px;
 }
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-list"] {
-  display: inline-flex;
   width: auto;
   height: auto;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--tab-track-border, var(--border));
-  border-radius: calc(var(--radius) - 2px);
-  background-color: var(
-    --tab-track-bg,
-    color-mix(in srgb, var(--foreground) 4%, var(--background))
-  );
-  color: var(--muted-foreground);
+  min-height: 31px;
+  align-items: flex-end;
+  gap: 1px;
+}
+:root[data-tabs="segmented"] [data-pane-tab] {
+  align-items: flex-end;
 }
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"] {
-  margin: 0;
-  height: auto;
-  min-height: 0;
-  padding: 5px 10px;
-  border-radius: calc(var(--radius) - 4px);
+  height: 30px;
+  margin-bottom: 1px;
+  padding: 0 10px;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-bottom-width: 0;
+  border-radius: 7px 7px 0 0;
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.2;
   transition:
     color 150ms ease,
-    background-color 150ms ease,
-    box-shadow 150ms ease;
-}
-/* Reserve end space for the absolute dock-close control on the panes that own
-   one (every pane but the root), and for the close control of a closable
-   (custom) tab in any pane. The root pane can be drawn as a card too, so
-   this keys on the pane rather than on its frame. */
-:root[data-tabs="segmented"]
-  [data-pane-id]:not([data-pane-root])
-  [data-pane-tab-strip]
-  [data-slot="tabs-trigger"],
-:root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-tab-closable] {
-  padding-inline-end: 2rem;
+    background-color 150ms ease;
 }
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"]::after {
   content: none;
 }
 :root[data-tabs="segmented"]
   [data-pane-tab-strip]
+  [data-slot="tabs-trigger"]
+  > :is(svg, span[aria-hidden]):first-child {
+  width: 14px;
+  height: 14px;
+}
+:root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+:root[data-tabs="segmented"]
+  [data-pane-tab-strip]
   [data-slot="tabs-trigger"]:not([data-state="active"]):hover {
   color: var(--foreground);
-  background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-state="active"] {
-  background-color: var(
-    --tab-active-bg,
-    color-mix(in srgb, var(--foreground) 16%, var(--background))
-  );
+  height: 31px;
+  margin-bottom: 0;
+  /* The label stays on the other tabs' line. */
+  padding-bottom: 1px;
+  border-color: var(--strip-edge);
+  background-color: var(--strip-surface);
   color: var(--foreground);
-  box-shadow: var(--tab-active-shadow, none);
 }
 :root[data-tabs="segmented"]
   [data-pane-id][data-pane-focused="true"]
   [data-pane-tab-strip]
   [data-slot="tabs-trigger"][data-state="active"]
-  svg {
+  > :is(svg, span[aria-hidden]):first-child {
   color: var(--primary);
+}
+
+/* Folded to its strip, a pop pane has no body for its tab to belong to. */
+:root[data-tabs="segmented"]
+  [data-pane-id][data-pop-folded="true"]
+  > [data-pane-tab-strip]
+  [data-slot="tabs-trigger"][data-state="active"] {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+/* Dock and close show on the selected tab, and on the others wait for the
+ * pointer or the keyboard. They have a place of their own at the end of the tab:
+ * showing one hides no letter and moves nothing. A touch screen, where nothing
+ * hovers, always shows them. */
+:root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-tab-closable] {
+  padding-inline-end: 26px;
+}
+:root[data-tabs="segmented"] [data-pane-tab] [data-tab-close] {
+  border-radius: 4px;
+  transition:
+    opacity 120ms ease,
+    color 150ms ease;
+}
+@media (hover: hover) {
+  :root[data-tabs="segmented"]
+    [data-pane-tab]:not(:hover, [data-active])
+    [data-tab-close]:not(:focus-visible) {
+    opacity: 0;
+  }
+}
+
+/* A narrow root pane names the tab on screen only. The others keep their name
+ * for a screen reader, and in their tooltip. */
+@container pane-strip (max-width: 430px) {
+  :root[data-tabs="segmented"]
+    [data-pane-root]
+    > [data-pane-tab-strip]
+    [data-slot="tabs-trigger"]:not([data-state="active"])
+    [data-tab-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* A popped pane has fewer tabs, and keeps their names longer. */
+@container pane-strip (max-width: 350px) {
+  :root[data-tabs="segmented"]
+    [data-pane-id]:not([data-pane-root])
+    > [data-pane-tab-strip]
+    [data-slot="tabs-trigger"]:not([data-state="active"])
+    [data-tab-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* ── Texture backdrop ────────────────────────────────────────────────────

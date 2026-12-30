@@ -101,24 +101,24 @@ These chrome tokens are optional. They color the shapes a theme opts into throug
 `chrome`, and each has a fallback derived from the palette, so leave them out
 unless the derived one is wrong.
 
-| Token                | Paints                                         | When it applies                      |
-| -------------------- | ---------------------------------------------- | ------------------------------------ |
-| `--tab-track-bg`     | tab strip background                           | segmented or block tabs              |
-| `--tab-track-border` | that strip's hairline                          | `chrome.tabs: "segmented"`           |
-| `--tab-active-bg`    | selected pill background                       | segmented tabs                       |
-| `--pane-border`      | the page edge or pane hairlines                | rail or terminal chassis, block tabs |
-| `--tab-block-bg`     | selected tab background in the focused pane    | block tabs                           |
-| `--tab-block-fg`     | selected tab text and icon in the focused pane | block tabs                           |
-| `--prompt-marker`    | input caret (block where supported)            | terminal chassis                     |
-| `--prompt-surface`   | composer input background                      | terminal chassis                     |
-| `--prompt-border`    | focused composer outline                       | terminal chassis                     |
-| `--section-ink`      | sidebar section headings                       | terminal chassis                     |
-| `--message-stripe`   | leading rule on user prompts                   | terminal chassis                     |
+| Token              | Paints                                         | When it applies                                   |
+| ------------------ | ---------------------------------------------- | ------------------------------------------------- |
+| `--tab-track-bg`   | tab strip background                           | block tabs                                        |
+| `--pane-border`    | the page edge or pane hairlines                | rail or terminal chassis, segmented or block tabs |
+| `--tab-block-bg`   | selected tab background in the focused pane    | block tabs                                        |
+| `--tab-block-fg`   | selected tab text and icon in the focused pane | block tabs                                        |
+| `--prompt-marker`  | input caret (block where supported)            | terminal chassis                                  |
+| `--prompt-surface` | composer input background                      | terminal chassis                                  |
+| `--prompt-border`  | focused composer outline                       | terminal chassis                                  |
+| `--section-ink`    | sidebar section headings                       | terminal chassis                                  |
+| `--message-stripe` | leading rule on user prompts                   | terminal chassis                                  |
 
-This is where tab colors live. If segmented tabs read as grey and you want them
-carrying the theme's accent, set these three — not the app's stylesheet, which
-would change every theme at once. Keep `--tab-active-bg` clearly lighter or
-darker than `--tab-track-bg`, or the selected tab disappears into the track.
+Segmented tabs have no color of their own: their strip is `--sidebar`, the
+selected tab is the surface of its pane (`--background`), and its outline is
+`--pane-border`, tinted with `--primary` in the pane that has the keyboard. To
+recolor them, change those — not the app's stylesheet, which would change every
+theme at once. `--tab-track-border` and `--tab-active-bg` are still accepted for
+themes written before that, and paint nothing.
 
 Block tabs and the terminal chassis work independently. For a terminal-style
 workspace, set `"chassis": "terminal"` and `"tabs": "block"` in `chrome`.
@@ -127,9 +127,9 @@ without recoloring the active tab. Check `--tab-block-fg` against `--tab-block-b
 against `--prompt-surface` when overriding their defaults. Unfocused panes
 use `--accent` and `--accent-foreground` for the selected tab.
 
-The two shadows the same chrome uses, `--tab-active-shadow` and `--page-shadow`,
-are _not_ theme tokens: they hold `box-shadow` values rather than colors, and a
-theme's vocabulary is colors. They stay Cadencr's.
+The shadow the same chrome uses, `--page-shadow`, is _not_ a theme token: it holds
+a `box-shadow` value rather than a color, and a theme's vocabulary is colors. It
+stays Cadencr's.
 
 #### Sixth chart color
 
@@ -163,11 +163,11 @@ the app — which is the right answer for most themes.
 | Key       | Values                            | Effect                                                                                                                                                                                                                                                                                                             |
 | --------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `chassis` | `flat`, `rail`, `terminal`        | `rail` tucks the page into the sidebar as a raised card with a rounded top-left corner, sharing one continuous header band. `flat` sits full-bleed under its own header. Only desktop uses the rail. `terminal` uses the selected monospace font across the UI, square corners, section markers and a block caret. |
-| `tabs`    | `underline`, `segmented`, `block` | Choose an underline, a recessed track or a solid rectangular selection. Block tabs default to `--primary` and `--primary-foreground`.                                                                                                                                                                              |
+| `tabs`    | `underline`, `segmented`, `block` | Choose an underline, a tab that joins its pane or a solid rectangular selection. Block tabs default to `--primary` and `--primary-foreground`.                                                                                                                                                                     |
 
-`segmented` draws its track and pill from `--foreground` mixed into
-`--background`, so it works on any palette without extra tokens. Set the
-`--tab-*` tokens above to override that.
+`segmented` draws the selected tab as part of the pane under it, on a strip in
+the sidebar's color, so `--sidebar` and `--background` need to differ enough for
+the tab to stand out.
 
 #### `texture`
 

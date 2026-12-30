@@ -146,7 +146,7 @@ function BrowserWorkspaceView({
   const snapshot = useSuppressedBrowserSnapshot(overlayActive && !pageError, model.activeTab);
   useSuppressBrowserView(snapshot.suppressNativeView);
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div className="flex h-full min-h-0 flex-col">
       <BrowserToolbar
         model={model}
         scopeId={scopeId}
@@ -283,10 +283,10 @@ function BrowserToolbar({
   onResponsiveOverlayOpenChange: (open: boolean) => void;
 }): ReactElement {
   return (
-    // z-30 lifts the toolbar's stacking context (created by backdrop-blur) above
-    // the page region, so the suggestions dropdown — trapped inside it — paints
-    // over the (suppressed) viewport instead of behind its click-catching div.
-    <div className="relative z-30 flex shrink-0 flex-col gap-1.5 border-b bg-card/95 px-2 pb-2 pt-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+    // z-30 lifts the toolbar above the page region, so the suggestions dropdown
+    // paints over the (suppressed) viewport instead of behind its
+    // click-catching div.
+    <div className="relative z-30 flex shrink-0 flex-col">
       <BrowserTabStrip model={model} onChromeOverlayOpenChange={onChromeOverlayOpenChange} />
       <BrowserAddressBar
         urlInput={model.urlInput}

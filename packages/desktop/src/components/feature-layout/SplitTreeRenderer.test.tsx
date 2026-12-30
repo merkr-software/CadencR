@@ -185,7 +185,7 @@ describe("SplitTreeRenderer", () => {
     for (const [node, gridTop] of cases) {
       slots.length = 0;
       const view = renderSplit(node);
-      expect(slots.at(-1)).toMatchObject({ gridTop });
+      expect(slots.at(-1)).toMatchObject({ gridEdges: { top: gridTop } });
       view.unmount();
     }
   });

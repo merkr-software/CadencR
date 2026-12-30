@@ -107,9 +107,17 @@ section.agent-pane[data-agent-pane] [data-pane-tab-strip] {
 /* The tabs only name themselves in their tooltip: the title gets the width.
  * (The long selector outweighs the tab styles of `theme-chrome.css`.) */
 .agent-pane [data-pane-tab-strip] [data-slot="tabs"] [data-feature-tab-kind] {
-  padding: 0.25rem 0.375rem;
+  padding-inline: 0.375rem;
 }
-.agent-pane [data-feature-tab-kind] :is([data-tab-label], [data-tab-branch]) {
+/* Segmented tabs have a height of their own instead (`theme-chrome.css`). */
+:root:not([data-tabs="segmented"])
+  .agent-pane
+  [data-pane-tab-strip]
+  [data-slot="tabs"]
+  [data-feature-tab-kind] {
+  padding-block: 0.25rem;
+}
+.agent-pane [data-feature-tab-kind] [data-tab-label] {
   display: none;
 }
 .agent-pane:not(.unified-agent-active) [data-slot="tabs"] {

@@ -30,13 +30,16 @@
 
 /* ── Pane elevation ──────────────────────────────────────────────────────
  * Every pane of a split (terminal / git / editor / browser, and the root pane
- * when the user draws it as a card) is a raised instrument card: card surface,
- * quiet hairline, machined top edge + soft drop. The focused pane's hairline
- * picks up a whisper of emerald so "where will my keystrokes go" is answerable
- * at a glance. */
+ * when the user draws it as a card) is an instrument card on the raised surface.
+ * With segmented tabs, that surface is all that shows here: the card is the
+ * pane's body, outlined by `theme-chrome.css`. With another tab style the pane
+ * keeps a quiet hairline, a machined top edge and a soft drop, and the focused
+ * one's hairline picks up a whisper of emerald, so "where will my keystrokes go"
+ * is answerable at a glance. */
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
   [data-pane-frame="floating"]
   > [data-pane-id] {
+  --pane-surface: var(--pane-bg);
   background-color: var(--pane-bg);
   border-color: var(--pane-border);
   box-shadow: var(--pane-shadow);

@@ -25,6 +25,8 @@ import { BrowserExternalButton } from "./BrowserExternalButton";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { KBD_HINT_PROPS } from "@/components/KbdShortcut";
 import { guideAnchor } from "@/lib/guides/guide-anchor";
+import { TOOL_BUTTON_CLASS } from "@/components/view-tabs/tool-button";
+import { cn } from "@/lib/utils";
 
 interface BrowserToolbarActionsProps {
   activeTab: BrowserTabMetadata | null;
@@ -96,8 +98,8 @@ function BrowserOverflowMenu(
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
-          className="hidden shrink-0 @max-[50rem]:inline-flex"
+          size="icon"
+          className={cn(TOOL_BUTTON_CLASS, "hidden shrink-0 @max-[50rem]:inline-flex")}
           // Stays enabled without a tab: Downloads belong to the scope, not the
           // tab. The Downloads popover returns focus here while its own button
           // is folded away.
@@ -107,7 +109,7 @@ function BrowserOverflowMenu(
             "More Browser actions",
           )}
         >
-          <MoreHorizontalIcon className="size-4" />
+          <MoreHorizontalIcon className="size-3.5" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onCloseAutoFocus={handleCloseAutoFocus}>
@@ -173,22 +175,24 @@ export const BrowserToolbarActions = memo(function BrowserToolbarActions(
   return (
     <>
       <BrowserZoomButtons {...props} />
-      <div className="flex shrink-0 items-center gap-1.5 @max-[50rem]:hidden">
+      <div className="flex shrink-0 items-center @max-[50rem]:hidden">
         <BrowserExternalButton disabled={disabled} onClick={props.onOpenExternal} />
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon"
+          className={TOOL_BUTTON_CLASS}
           disabled={disabled}
           onClick={props.onFind}
           aria-label={t("workspace.tools.browserToolbarActions.findInPage", "Find in page")}
         >
-          <SearchIcon className="size-4" />
+          <SearchIcon className="size-3.5" />
         </Button>
         <Button
           type="button"
-          variant={responsive ? "secondary" : "ghost"}
-          size="icon-sm"
+          variant="ghost"
+          size="icon"
+          className={TOOL_BUTTON_CLASS}
           disabled={disabled}
           onClick={props.onResponsive}
           aria-label={
@@ -204,12 +208,13 @@ export const BrowserToolbarActions = memo(function BrowserToolbarActions(
           }
           aria-pressed={responsive}
         >
-          <MonitorSmartphoneIcon className="size-4" />
+          <MonitorSmartphoneIcon className="size-3.5" />
         </Button>
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon"
+          className={TOOL_BUTTON_CLASS}
           disabled={disabled}
           onClick={props.onDevTools}
           aria-label={t("workspace.tools.browserToolbarActions.devTools", "DevTools")}
@@ -223,7 +228,7 @@ export const BrowserToolbarActions = memo(function BrowserToolbarActions(
               : t("workspace.tools.browserToolbarActions.devTools", "DevTools")
           }
         >
-          <BugIcon className="size-4" />
+          <BugIcon className="size-3.5" />
         </Button>
       </div>
       {/* Commenting is the main way to steer the agent from a page, so it stays
@@ -232,7 +237,7 @@ export const BrowserToolbarActions = memo(function BrowserToolbarActions(
         type="button"
         size="sm"
         {...guideAnchor("browser.comment")}
-        className="shrink-0 @max-[36rem]:px-2"
+        className="h-[26px] shrink-0 rounded-[6px] px-2.5 text-xs @max-[36rem]:px-2"
         disabled={disabled}
         onClick={props.onAddComment}
         aria-label={t("workspace.tools.browserToolbarActions.addComment", "Add comment")}
@@ -255,7 +260,7 @@ function BrowserZoomButtons(props: BrowserToolbarActionsProps): ReactElement {
   const { t } = useUiTranslation();
   const disabled = !props.activeTab;
   return (
-    <div className="flex shrink-0 items-center rounded-md bg-muted/50 p-0.5 @max-[28rem]:hidden">
+    <div className="flex shrink-0 items-center @max-[28rem]:hidden">
       <Button
         type="button"
         variant="ghost"

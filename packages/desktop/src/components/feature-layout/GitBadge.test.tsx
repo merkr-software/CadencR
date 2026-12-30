@@ -23,7 +23,7 @@ describe("pickIndicator", () => {
     ).toBeNull();
   });
 
-  it("surfaces uncommitted files first (amber `●N`)", () => {
+  it("surfaces uncommitted files first (yellow `●N`)", () => {
     const ind = pickIndicator({
       uncommitted: 3,
       // Even with un-pushed commits and un-merged commits, the user
@@ -34,7 +34,7 @@ describe("pickIndicator", () => {
     });
     expect(ind?.glyph).toBe("●");
     expect(ind?.count).toBe(3);
-    expect(ind?.colorClass).toBe("text-amber-500");
+    expect(ind?.colorClass).toBe("text-[var(--acc-yellow)]");
     expect(ind?.tooltip).toBe("3 uncommitted files");
   });
 
@@ -59,7 +59,7 @@ describe("pickIndicator", () => {
     expect(ind?.glyph).toBe("↑");
     expect(ind?.count).toBe(2);
     // Orange = "next action is push" — distinct from blue (ready for PR).
-    expect(ind?.colorClass).toBe("text-orange-400");
+    expect(ind?.colorClass).toBe("text-[var(--acc-orange)]");
     expect(ind?.tooltip).toBe("2 commits not pushed yet");
   });
 
@@ -72,7 +72,7 @@ describe("pickIndicator", () => {
     });
     expect(ind?.glyph).toBe("↑");
     expect(ind?.count).toBe(1);
-    expect(ind?.colorClass).toBe("text-blue-400");
+    expect(ind?.colorClass).toBe("text-[var(--chip-blue-fg)]");
     // Tooltip names the target so the user can immediately tell which
     // branch this is "ahead of" — solves the original confusion where
     // `↑1` after a push was ambiguous.

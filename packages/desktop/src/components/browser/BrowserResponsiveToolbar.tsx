@@ -114,7 +114,7 @@ export const BrowserResponsiveToolbar = memo(function BrowserResponsiveToolbar({
     setDraft((current) => ({ ...current, width: current.height, height: current.width }));
   }, []);
   return (
-    <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-1.5">
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-1.5 py-1">
       <BrowserResponsiveViewportControls
         draft={draft}
         pending={pending}

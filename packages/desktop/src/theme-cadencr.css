@@ -179,7 +179,6 @@
   --tab-track-bg: #0f1012;
   --tab-track-border: #2c2f33;
   --tab-active-bg: #26282c;
-  --tab-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 /* CadencR Light keeps the same hierarchy: the rail is a darker cool gray,
@@ -326,7 +325,6 @@
   --tab-track-bg: #f4f5f7;
   --tab-track-border: #e2e4e9;
   --tab-active-bg: #ffffff;
-  --tab-active-shadow: 0 1px 2px rgba(23, 27, 33, 0.06);
 }
 
 /* Duplication reads these resolved colors from the palette, independently

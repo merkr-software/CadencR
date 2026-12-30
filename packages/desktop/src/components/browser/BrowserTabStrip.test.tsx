@@ -78,6 +78,27 @@ describe("BrowserTabStrip", () => {
     }
   });
 
+  it("keeps the focus in the row when a tab past the visible limit takes the closed one's place", () => {
+    const workspace = model(3);
+    const { rerender } = render(<BrowserTabStrip model={workspace} />);
+    const shown = screen.getAllByRole("tab").length;
+    expect(shown).toBeLessThan(workspace.state.tabs.length);
+    const closed = screen.getByRole("tab", { selected: true });
+    closed.focus();
+    fireEvent.keyDown(closed, { key: "Delete" });
+    expect(workspace.closeTab).toHaveBeenCalledWith("tab-3");
+    const tabs = workspace.state.tabs
+      .filter(({ id }) => id !== "tab-3")
+      .map((entry) => ({ ...entry, isActive: entry.id === "tab-4" }));
+    rerender(
+      <BrowserTabStrip
+        model={{ ...workspace, state: { ...workspace.state, tabs, activeTabId: "tab-4" } }}
+      />,
+    );
+    expect(screen.getAllByRole("tab")).toHaveLength(shown);
+    expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
+  });
+
   it("keeps the tab context-menu trigger wired through the drag surface", () => {
     render(<BrowserTabStrip model={model(1)} />);
     const tabPill = screen.getByText("Tab 1").closest<HTMLElement>("[draggable='true']");
@@ -85,26 +106,18 @@ describe("BrowserTabStrip", () => {
     expect(screen.getByRole("menuitem", { name: "Pin tab" })).toBeInTheDocument();
   });
 
-  it("keeps creation controls outside the hidden-scrollbar tab rail and reveals the active tab", () => {
-    const scrollIntoView = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
-      configurable: true,
-      value: scrollIntoView,
-    });
-
+  it("keeps creation controls outside the tabs, and scrolls them with the wheel", () => {
     render(<BrowserTabStrip model={model(25)} />);
+    const list = screen.getByRole("tablist", { name: "Browser tabs" });
+    const active = screen.getByRole("tab", { selected: true });
+    expect(active).toHaveTextContent("Tab 25");
+    expect(list).toContainElement(active);
+    expect(list).not.toContainElement(screen.getByRole("button", { name: /New browser tab/ }));
 
-    const activePill = screen.getByText("Tab 25").closest<HTMLElement>("[aria-current='page']");
-    const tabRail = activePill?.parentElement;
-    const newTabButton = screen.getByRole("button", { name: /New browser tab/ });
-    expect(tabRail).not.toBeNull();
-    expect(tabRail?.contains(newTabButton)).toBe(false);
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
-
-    Object.defineProperty(tabRail, "scrollWidth", { configurable: true, value: 1_000 });
-    Object.defineProperty(tabRail, "clientWidth", { configurable: true, value: 300 });
-    fireEvent.wheel(tabRail as HTMLElement, { deltaX: 0, deltaY: 40 });
-    expect(tabRail?.scrollLeft).toBe(40);
+    Object.defineProperty(list, "scrollWidth", { configurable: true, value: 1_000 });
+    Object.defineProperty(list, "clientWidth", { configurable: true, value: 300 });
+    fireEvent.wheel(list, { deltaX: 0, deltaY: 40 });
+    expect(list.scrollLeft).toBe(40);
   });
 
   it("shows drag and drop-target feedback until a reorder is dropped", () => {

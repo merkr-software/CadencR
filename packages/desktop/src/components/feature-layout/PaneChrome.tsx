@@ -1,5 +1,11 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { useRef, type HTMLAttributes, type ReactNode, type RefObject } from "react";
+import {
+  useRef,
+  type HTMLAttributes,
+  type ReactNode,
+  type RefObject,
+  type SyntheticEvent,
+} from "react";
 import { useDroppable } from "@dnd-kit/core";
 
 import { Tabs, TabsList } from "@/components/ui/tabs";
@@ -39,6 +45,8 @@ export interface PaneChromeProps {
   rootPaneCard?: boolean;
   /** Root pane only: extra controls trailing the strip, before AutoLayoutToggle. */
   stripActions?: ReactNode;
+  /** Root pane only: a control that follows the last tab (the custom-tab "+"). */
+  stripTabsEnd?: ReactNode;
   /** Root pane only: a title before the tabs, which then keep to their own width. */
   stripTitle?: ReactNode;
   /** Where the pane sits in its parent split; absent for a lone root pane. */
@@ -95,7 +103,10 @@ export function PaneChrome(props: PaneChromeProps): ReactNode {
       // The split's gutters key on these: a floating card stands as far from
       // the page's top edge as from its other edges (feature-panes.css).
       data-pane-frame={floating ? "floating" : "root"}
-      data-grid-top={slot?.gridTop || undefined}
+      data-grid-top={slot?.gridEdges.top || undefined}
+      data-grid-right={slot?.gridEdges.right || undefined}
+      data-grid-bottom={slot?.gridEdges.bottom || undefined}
+      data-grid-left={slot?.gridEdges.left || undefined}
       className={cn(
         popCollapsed && slot ? foldedFrameClass(slot) : "h-full w-full",
         floating ? "p-1.5" : "pt-px",
@@ -151,6 +162,7 @@ function PaneTabsHeader({
   isFocused,
   splitsEnabled,
   stripActions,
+  stripTabsEnd,
   stripTitle,
   slot,
   onTabChange,
@@ -186,18 +198,23 @@ function PaneTabsHeader({
         onDockTab={onDockTab}
         onCloseTab={onCloseTab}
       />
+      {isRoot && stripTabsEnd && (
+        <div data-pane-strip-tools className="flex shrink-0 items-center">
+          {stripTabsEnd}
+        </div>
+      )}
       {stripTitle !== undefined && (
         <PaneTabsMenu leaf={leaf} tabs={tabs} onActivateTab={onActivateTab} />
       )}
       {isRoot && (splitsEnabled || stripActions) && (
-        <div className="ml-auto flex shrink-0 items-center gap-0.5 pr-2">
+        <div data-pane-strip-tools className="ml-auto flex shrink-0 items-center gap-0.5 pr-2">
           {stripActions}
           {splitsEnabled && <AutoLayoutToggle featureId={featureId} />}
           {splitsEnabled && <LayoutMenu featureId={featureId} />}
         </div>
       )}
       {!isRoot && splitsEnabled && slot && (
-        <div data-pop-toggle-slot className="ml-auto flex shrink-0 items-center pr-1">
+        <div data-pane-strip-tools className="ml-auto flex shrink-0 items-center pr-1">
           <PopPaneToggle slot={slot} pop={slot.pops} onToggle={onTogglePop} />
         </div>
       )}
@@ -260,6 +277,15 @@ interface PaneTabsProps {
   onCloseTab: (tab: TabKind) => void;
 }
 
+/** Set while the strip is used with a pointer; see feature-panes.css. */
+function markPointerFocus(event: SyntheticEvent<HTMLElement>): void {
+  event.currentTarget.dataset.pointerFocus = "";
+}
+/** A key moves along the tabs, or its release follows a Tab into the strip. */
+function clearPointerFocus(event: SyntheticEvent<HTMLElement>): void {
+  delete event.currentTarget.dataset.pointerFocus;
+}
+
 function PaneTabs({
   featureId,
   leaf,
@@ -282,7 +308,13 @@ function PaneTabs({
     <Tabs
       value={leaf.activeTabId ?? ""}
       onValueChange={onTabChange}
+      // Arrow keys move along the strip; Enter or Space opens the tab. Opening a
+      // terminal or an editor hands it the keyboard, which would end the walk.
+      activationMode="manual"
       className={cn("flex min-w-0", fitContent ? "shrink-0" : "flex-1")}
+      onPointerDownCapture={markPointerFocus}
+      onKeyDownCapture={clearPointerFocus}
+      onKeyUpCapture={clearPointerFocus}
     >
       <TabsList
         ref={listRef}
@@ -312,6 +344,7 @@ function PaneTabs({
               paneId={leaf.id}
               tab={tab}
               def={def}
+              active={tab === leaf.activeTabId}
               closeAction={closeAction}
               isFocusedPane={isFocused}
               onActivate={() => onActivateTab(tab)}
@@ -323,6 +356,7 @@ function PaneTabs({
               featureId={featureId}
               tab={tab}
               def={def}
+              active={tab === leaf.activeTabId}
               closeAction={closeAction}
               isFocusedPane={isFocused}
               onActivate={() => onActivateTab(tab)}

@@ -105,7 +105,7 @@ export function BrowserSiteInformation({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="shrink-0 text-muted-foreground"
+            className="size-5 shrink-0 text-muted-foreground"
             disabled={!activeTab}
             aria-label={t(
               "workspace.tools.browserSiteInformation.siteInformationAndPermissions",

@@ -12,6 +12,7 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { vim } from "@replit/codemirror-vim";
 import { cadencrEditorTheme } from "./editor-theme";
+import { focusKeptAfterClose } from "@/components/view-tabs/focus-after-close";
 import { ergonomicsExtensions } from "@/lib/editor/ergonomics-extensions";
 
 interface BaseCodeMirrorEditorProps {
@@ -206,7 +207,7 @@ export default function BaseCodeMirrorEditor({
     viewRef.current = view;
     if (editorViewRef) editorViewRef.current = view;
     onEditorViewChange?.(view);
-    if (!containerRef.current.closest("[hidden]")) view.focus();
+    if (!containerRef.current.closest("[hidden]") && !focusKeptAfterClose()) view.focus();
 
     return () => {
       view.destroy();

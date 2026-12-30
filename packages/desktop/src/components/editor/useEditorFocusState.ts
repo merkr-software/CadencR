@@ -4,6 +4,7 @@ import type { EditorView } from "@codemirror/view";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { editorNavigation } from "@/lib/editors/editor-runtime";
+import { focusKeptAfterClose } from "@/components/view-tabs/focus-after-close";
 import { registerCodeMirrorFocus } from "@/lib/editors/code-mirror-focus";
 import type { EditorTarget } from "@/lib/editors/editor-registry";
 
@@ -51,6 +52,7 @@ export function useEditorFocusState(
     [activePaneId, featureId],
   );
   const shouldRestoreEditorFocus = useCallback((): boolean => {
+    if (focusKeptAfterClose()) return false;
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest("[data-editor-file-tab]")) return true;
     return !(active instanceof HTMLElement && rootRef.current?.contains(active));

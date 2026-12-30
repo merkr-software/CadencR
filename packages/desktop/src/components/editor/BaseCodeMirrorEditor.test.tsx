@@ -4,6 +4,7 @@ import { createRef } from "react";
 import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { EditorView } from "@codemirror/view";
+import { focusTabAfterClose } from "@/components/view-tabs/focus-after-close";
 import BaseCodeMirrorEditor from "./BaseCodeMirrorEditor";
 
 describe("uncontrolled CodeMirror document", () => {
@@ -41,5 +42,23 @@ describe("uncontrolled CodeMirror document", () => {
     expect(editorViewRef.current).toBe(view);
     expect(view.state.doc).toBe(doc);
     expect(view.state.selection.main.head).toBe(4);
+  });
+});
+
+describe("focus on opening", () => {
+  it("goes to the code, unless a tab closed from the keyboard left it on the next one", () => {
+    const tab = document.createElement("button");
+    document.body.append(tab);
+    try {
+      tab.focus();
+      const { container, unmount } = render(<BaseCodeMirrorEditor initialContent="picked" />);
+      expect(container.querySelector(".cm-content")).toHaveFocus();
+      unmount();
+      focusTabAfterClose(tab);
+      render(<BaseCodeMirrorEditor initialContent="left by the closed one" />);
+      expect(tab).toHaveFocus();
+    } finally {
+      tab.remove();
+    }
   });
 });
