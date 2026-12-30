@@ -43,6 +43,29 @@ describe("QuotaDetails", () => {
     expect(screen.getByText(/61,363.3 left/)).toBeInTheDocument();
   });
 
+  it("says how each limit is going, and when one used too fast would run out", () => {
+    // Half of each 5-hour period has gone.
+    const half = { resets_at: NOW + 9000 };
+    const windows = [
+      quotaWindow("fast", 70, half),
+      quotaWindow("steady", 52, half),
+      quotaWindow("slow", 20, half),
+      quotaWindow("undated", 70, { resets_at: null }),
+    ];
+    render(<QuotaDetails view={view({ snapshot: { windows } })} />);
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Too fast: 20 points less left than at a steady pace");
+    expect(rows[0]).toHaveTextContent(/At this pace, runs out in 1 hour · /);
+    // Within the tolerance it can still run out early: no promise that it lasts.
+    expect(rows[1]).toHaveTextContent("Close to a steady pace");
+    expect(rows[1]).not.toHaveTextContent(/last|runs out/);
+    expect(rows[2]).toHaveTextContent("Room to spare: 30 points more left than at a steady pace");
+    expect(rows[2]).not.toHaveTextContent("runs out");
+    expect(rows[3]).not.toHaveTextContent(/pace|spare/);
+    const marks = rows.map((row) => row.querySelector<HTMLElement>("[data-quota-steady]"));
+    expect(marks.map((mark) => mark?.style.left)).toEqual(["50%", "50%", "50%", undefined]);
+  });
+
   it("keeps the last figures and says why they are old", async () => {
     const shown = view(
       { snapshot: { windows: [quotaWindow("short", 40)] }, read_at: NOW - 3600, error: "offline" },
@@ -51,8 +74,16 @@ describe("QuotaDetails", () => {
     const { user } = render(<QuotaDetails view={shown} />);
     expect(screen.getByText("60% left")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/last known limits. offline/);
+    expect(screen.queryByText(/pace/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     expect(shown.refresh).toHaveBeenCalled();
+  });
+
+  it("leaves the pace out after a failed refresh, however recent the figures", () => {
+    const snapshot = { windows: [quotaWindow("short", 90)] };
+    render(<QuotaDetails view={view({ snapshot }, { error: "unreachable" })} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/last known limits. unreachable/);
+    expect(screen.queryByText(/pace/)).not.toBeInTheDocument();
   });
 });
 

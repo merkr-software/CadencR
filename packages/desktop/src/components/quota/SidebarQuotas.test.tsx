@@ -449,6 +449,30 @@ describe("SidebarQuotas", () => {
       expect(mark.querySelector("[data-quota-blocked]")).not.toBeNull();
     });
 
+    it("marks a limit used too fast to last until its reset, and no other pace", async () => {
+      // 3 of the 5 hours have gone.
+      serveQuotas({ one: limits({ ...session, used_percent: 85 }), two: limits(session) });
+      render(<SidebarQuotas />);
+      const fast = await screen.findByRole("button", {
+        name: "ONE limits: 5-hour limit, 15% left, too fast to last until the reset",
+      });
+      expect(fast.querySelector("[data-quota-fast]")).not.toBeNull();
+      const slow = await screen.findByRole("button", {
+        name: "TWO limits: 5-hour limit, 90% left",
+      });
+      expect(slow.querySelector("[data-quota-fast]")).toBeNull();
+    });
+
+    it("leaves the pace out once another limit stops the account", async () => {
+      storeLimits('{"one":"five_hour"}');
+      const full = { ...weekly, used_percent: 100, reached: true };
+      serveQuotas({ one: limits({ ...session, used_percent: 85 }, full) });
+      render(<SidebarQuotas />);
+      const mark = await screen.findByRole("button", { name: /15% left, Weekly limit, Limit re/ });
+      expect(mark.querySelector("[data-quota-blocked]")).not.toBeNull();
+      expect(mark.querySelector("[data-quota-fast]")).toBeNull();
+    });
+
     it("has nothing to choose with a single limit", async () => {
       serveQuotas({ one: limits(session) });
       const { user } = render(<SidebarQuotas />);

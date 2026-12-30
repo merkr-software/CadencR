@@ -11328,6 +11328,13 @@
         "show": "Limits von {{account}} anzeigen",
         "catalogFailed": "Die Anbieter konnten nicht aufgelistet werden.",
         "none": "Auf diesem Rechner ist kein Anbieter verfügbar."
+      },
+      "pace": {
+        "fast": "Zu schnell: {{points}} Punkte weniger übrig als bei gleichmäßigem Tempo",
+        "steady": "Nahe an einem gleichmäßigen Tempo",
+        "slow": "Noch Spielraum: {{points}} Punkte mehr übrig als bei gleichmäßigem Tempo",
+        "empty": "Bei diesem Tempo {{relative}} aufgebraucht",
+        "fastShort": "zu schneller Verbrauch, um bis zur Zurücksetzung zu reichen"
       }
     },
     "customPages": {

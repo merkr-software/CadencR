@@ -1,6 +1,7 @@
 import type { QuotaUnavailable, QuotaWindow } from "@/api/generated";
 import { formatChartNumber, formatExactNumber } from "@/lib/format-number";
 import type { UiTranslator } from "@/lib/i18n/ui";
+import type { QuotaPace } from "./quota-pace";
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
@@ -33,6 +34,26 @@ export function quotaWindowLabel(t: UiTranslator, window: QuotaWindow, locale: s
 /** Rounded towards less: 0.4% left is not shown as spent, nor 99.6% used as room. */
 export function formatLeft(leftPercent: number): number {
   return leftPercent > 0 && leftPercent < 1 ? 1 : Math.floor(leftPercent);
+}
+
+/** Good or bad news first, then the gap, counted like the bar: in what is left. */
+export function quotaPaceText(t: UiTranslator, pace: QuotaPace, locale: string): string {
+  const points = formatExactNumber(pace.gapPoints, locale);
+  switch (pace.state) {
+    case "fast":
+      return t("quota.pace.fast", "Too fast: {{points}} points less left than at a steady pace", {
+        points,
+      });
+    // No promise: within the tolerance, it can still run out a little before the reset.
+    case "steady":
+      return t("quota.pace.steady", "Close to a steady pace");
+    case "slow":
+      return t(
+        "quota.pace.slow",
+        "Room to spare: {{points}} points more left than at a steady pace",
+        { points },
+      );
+  }
 }
 
 /** A plain number is shortened ("61363.3460200000"); a provider's own wording stays. */

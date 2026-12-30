@@ -13,6 +13,7 @@ import {
   isQuotaStale,
   type QuotaWindowView,
 } from "@/lib/quota/quota-model";
+import { quotaPace, type QuotaPace } from "@/lib/quota/quota-pace";
 import {
   formatBalance,
   formatLeft,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/quota/quota-text";
 import { formatAbsolute, formatRelative } from "@/lib/schedules/format";
 import { cn } from "@/lib/utils";
+import { QuotaPaceLine, SteadyMark } from "./QuotaPaceLine";
 import { QUOTA_TONE } from "./quota-tone";
 
 /** Every limit of an account: what is left, when it resets, how fresh it is. */
@@ -30,7 +32,7 @@ export function QuotaDetails({ view }: { view: AccountQuotaView }): ReactElement
   return (
     <div className="flex flex-col gap-3">
       {view.isLoading && <QuotaSkeleton />}
-      {quota?.snapshot && <QuotaWindows snapshot={quota.snapshot} now={view.now} />}
+      {quota?.snapshot && <QuotaWindows snapshot={quota.snapshot} account={view} />}
       {quota?.unavailable && (
         <p className="text-xs leading-5 text-muted-foreground">
           {quotaUnavailableText(t, quota.unavailable)}
@@ -42,7 +44,13 @@ export function QuotaDetails({ view }: { view: AccountQuotaView }): ReactElement
   );
 }
 
-function QuotaWindows({ snapshot, now }: { snapshot: QuotaSnapshot; now: number }): ReactElement {
+function QuotaWindows({
+  snapshot,
+  account,
+}: {
+  snapshot: QuotaSnapshot;
+  account: AccountQuotaView;
+}): ReactElement {
   const { t } = useUiTranslation();
   return (
     <>
@@ -52,8 +60,8 @@ function QuotaWindows({ snapshot, now }: { snapshot: QuotaSnapshot; now: number 
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {describeQuotaWindows(snapshot, now).map((view) => (
-            <QuotaWindowRow key={view.window.id} view={view} />
+          {describeQuotaWindows(snapshot, account.now).map((view) => (
+            <QuotaWindowRow key={view.window.id} view={view} pace={quotaPace(view, account)} />
           ))}
         </ul>
       )}
@@ -62,7 +70,13 @@ function QuotaWindows({ snapshot, now }: { snapshot: QuotaSnapshot; now: number 
   );
 }
 
-function QuotaWindowRow({ view }: { view: QuotaWindowView }): ReactElement {
+function QuotaWindowRow({
+  view,
+  pace,
+}: {
+  view: QuotaWindowView;
+  pace: QuotaPace | null;
+}): ReactElement {
   const { t, i18n } = useUiTranslation();
   const { window, leftPercent, level } = view;
   const name = quotaWindowName(t, window, i18n.language);
@@ -74,7 +88,7 @@ function QuotaWindowRow({ view }: { view: QuotaWindowView }): ReactElement {
           percent: formatExactNumber(formatLeft(leftPercent), i18n.language),
         });
   return (
-    <li className="flex flex-col gap-1.5" data-quota-window={level}>
+    <li className="flex flex-col gap-1.5" data-quota-window={level} data-quota-pace={pace?.state}>
       <div className="flex items-baseline justify-between gap-3 text-xs">
         <span className="min-w-0 truncate font-medium text-foreground">
           {name}
@@ -89,17 +103,23 @@ function QuotaWindowRow({ view }: { view: QuotaWindowView }): ReactElement {
           {left}
         </span>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-border/80" aria-hidden>
-        {leftPercent != null && level && (
-          <div
-            className="h-full rounded-full"
-            style={{ width: `${leftPercent}%`, backgroundColor: QUOTA_TONE[level] }}
-          />
-        )}
+      <div className="relative" aria-hidden>
+        <div className="h-1 overflow-hidden rounded-full bg-border/80">
+          {leftPercent != null && level && (
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${leftPercent}%`, backgroundColor: QUOTA_TONE[level] }}
+            />
+          )}
+        </div>
+        {pace && <SteadyMark pace={pace} />}
       </div>
-      <p className="text-[11px] leading-4 text-muted-foreground">
-        <QuotaReset view={view} />
-      </p>
+      <div className="text-[11px] leading-4 text-pretty text-muted-foreground">
+        {pace && <QuotaPaceLine pace={pace} />}
+        <p>
+          <QuotaReset view={view} />
+        </p>
+      </div>
     </li>
   );
 }

@@ -11575,6 +11575,13 @@
         "show": "Mostrar los límites de {{account}}",
         "catalogFailed": "No se pudieron listar los proveedores.",
         "none": "No hay ningún proveedor disponible en esta máquina."
+      },
+      "pace": {
+        "fast": "Demasiado rápido: quedan {{points}} puntos menos que a un ritmo constante",
+        "steady": "Cerca de un ritmo constante",
+        "slow": "Hay margen: quedan {{points}} puntos más que a un ritmo constante",
+        "empty": "A este ritmo, se agota {{relative}}",
+        "fastShort": "consumo demasiado rápido para llegar hasta el reinicio"
       }
     },
     "customPages": {
