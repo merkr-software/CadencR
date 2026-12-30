@@ -11349,6 +11349,13 @@
         "show": "Show the limits of {{account}}",
         "catalogFailed": "Couldn't list the providers.",
         "none": "No provider is available on this machine."
+      },
+      "pace": {
+        "fast": "Too fast: {{points}} points less left than at a steady pace",
+        "steady": "Close to a steady pace",
+        "slow": "Room to spare: {{points}} points more left than at a steady pace",
+        "empty": "At this pace, runs out {{relative}}",
+        "fastShort": "too fast to last until the reset"
       }
     },
     "customPages": {

@@ -1,5 +1,6 @@
 import { memo, type ReactElement } from "react";
 import { Link } from "@tanstack/react-router";
+import { Gauge } from "lucide-react";
 import { useAgentCatalog, type RuntimeProviderOption } from "@/api/agentRuntime";
 import {
   AdaptivePopover,
@@ -27,6 +28,7 @@ import {
   type QuotaWindowView,
   type ShownWindow,
 } from "@/lib/quota/quota-model";
+import { quotaPace } from "@/lib/quota/quota-pace";
 import { formatLeft, quotaWindowLabel } from "@/lib/quota/quota-text";
 import { QUOTA_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
 import { cn } from "@/lib/utils";
@@ -113,6 +115,9 @@ function ProviderQuotaMark({
     choice.chosen,
   );
   const level = reading.shown?.level;
+  // Once another limit stops the work, how fast this one goes no longer matters.
+  const isFast =
+    reading.shown != null && !reading.blocked && quotaPace(reading.shown, view)?.state === "fast";
   const isLoading = view.isLoading || choice.isLoading;
   const title = t("quota.account.title", "{{provider}} limits", { provider: provider.label });
   const account = profile
@@ -133,7 +138,7 @@ function ProviderQuotaMark({
             aria-label={`${account}: ${
               isLoading
                 ? t("quota.details.loading", "Reading limits")
-                : accessibleReading(t, reading, i18n.language)
+                : accessibleReading(t, reading, isFast, i18n.language)
             }`}
             className={cn(
               "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground tabular-nums outline-none transition-colors phone:min-h-11 phone:px-2.5",
@@ -148,7 +153,7 @@ function ProviderQuotaMark({
               scale={mark?.monoIconScale}
               className="shrink-0 opacity-70"
             />
-            {!isLoading && <QuotaFigure {...reading} />}
+            {!isLoading && <QuotaFigure {...reading} isFast={isFast} />}
           </button>
         </AdaptivePopoverTrigger>
         <AdaptivePopoverContent
@@ -176,8 +181,11 @@ function ProviderQuotaMark({
   );
 }
 
-/** The share left, and a red dot when another limit on the same models is reached. */
-function QuotaFigure({ shown, blocked }: ShownWindow): ReactElement {
+/**
+ * The share left, then a red dot when another limit on the same models is
+ * reached, or a gauge when this one is used too fast to last until its reset.
+ */
+function QuotaFigure({ shown, blocked, isFast }: ShownWindow & { isFast: boolean }): ReactElement {
   const { i18n } = useUiTranslation();
   const level = shown?.level;
   useGuideMoment("usage-limits", level !== undefined);
@@ -196,6 +204,7 @@ function QuotaFigure({ shown, blocked }: ShownWindow): ReactElement {
           style={{ backgroundColor: QUOTA_TONE.reached }}
         />
       )}
+      {isFast && <Gauge aria-hidden data-quota-fast className="size-3 shrink-0" />}
     </>
   );
 }
@@ -275,10 +284,12 @@ function QuotaHeading({ title, plan }: { title: string; plan?: string | null }):
 function accessibleReading(
   t: UiTranslator,
   { shown, blocked }: ShownWindow,
+  isFast: boolean,
   locale: string,
 ): string {
   if (!shown) return t("quota.account.unavailable", "unavailable");
   const main = windowReading(t, shown, locale);
+  if (isFast) return `${main}, ${t("quota.pace.fastShort", "too fast to last until the reset")}`;
   return blocked ? `${main}, ${windowReading(t, blocked, locale)}` : main;
 }
 

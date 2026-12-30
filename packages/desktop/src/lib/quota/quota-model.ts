@@ -1,6 +1,6 @@
 /**
  * What an account's limits mean for the person using it. The figures are the
- * provider's; nothing here estimates one.
+ * provider's; the one estimate made from them is in `quota-pace.ts`.
  */
 import type { AccountQuota, QuotaSnapshot, QuotaWindow } from "@/api/generated";
 
