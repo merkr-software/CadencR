@@ -13,6 +13,7 @@ import { type PermissionMode } from "@/types/permission-mode";
 import { makeErrorBlock } from "./ws-session-store-helpers";
 import { markPendingPromptsFailed, markPromptsReceived } from "./ws-pending-prompts";
 import type { StoreAccessors } from "./ws-envelope-types";
+import { returnRefusedFirstPrompt } from "./ws-first-prompt";
 import { notifyRateLimited, WS_RATE_LIMIT_RETRY_MS } from "@/lib/ws-reconnect";
 import { isRemoteSessionId } from "./ws-session-targets";
 import { isSettingsRepairError } from "@/lib/api-errors";
@@ -100,21 +101,27 @@ export function handleCommandError(
   });
 }
 
+/** Errors that say nothing of the turn: a toast is all they need. */
+function showAsToast(p: ReturnType<typeof parseErrorPayload>): boolean {
+  if (p?.code && TOAST_ERROR_CODES.has(p.code) && p.message) {
+    toast.error(p.message);
+    return true;
+  }
+  if (p?.code && TOAST_INFO_CODES.has(p.code)) {
+    // Keyed by code so a repeat (one per prompt while it waits) replaces it.
+    toast.info(p.message, { id: p.code });
+    return true;
+  }
+  return false;
+}
+
 export function handleError(ctx: StoreAccessors, sessionId: string, payload: unknown): void {
   const p = parseErrorPayload(payload);
 
   if (handleTransportError(ctx, sessionId, p)) return;
 
-  if (p?.code && TOAST_ERROR_CODES.has(p.code) && p.message) {
-    toast.error(p.message);
-    return;
-  }
-
-  if (p?.code && TOAST_INFO_CODES.has(p.code)) {
-    // Keyed by code so a repeat (one per prompt while it waits) replaces it.
-    toast.info(p.message, { id: p.code });
-    return;
-  }
+  if (showAsToast(p)) return;
+  if (returnRefusedFirstPrompt(ctx, sessionId, p)) return;
 
   const session = ctx.getSession(sessionId);
   if (isSettingsRepairError(p?.code ?? null) && p?.message) {

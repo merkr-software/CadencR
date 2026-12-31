@@ -34,7 +34,7 @@ import { PluginPageSidebarLinks } from "@/components/plugin-pages/PluginPageSide
 import { SchedulesSidebarLink } from "@/components/SchedulesSidebarLink";
 import { SidebarQuotas } from "@/components/quota/SidebarQuotas";
 import { UnifiedAgentsSidebarLink } from "@/components/UnifiedAgentsSidebarLink";
-import { SidebarNewConversationButton } from "@/components/NewConversationButton";
+import { NewConversationIconButton } from "@/components/NewConversationButton";
 import { RowSwipeHint } from "@/components/RowSwipeHint";
 import { ConnectionStatusIndicator } from "@/components/ConnectionStatusIndicator";
 import { InternetStatusIndicator } from "@/components/InternetStatusIndicator";
@@ -105,14 +105,15 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
               !isMobile && collapsed && "pointer-events-none -translate-x-2 opacity-0",
             )}
           >
-            <SidebarHeader isMobile={isMobile} onCollapse={() => setCollapsed(true)} />
+            <SidebarHeader onCollapse={() => setCollapsed(true)} />
             {/* Flex column so the scroller gets the *remaining* height (not 100%, which
           overflows past the search bar and clips the scroll area's bottom). */}
             <SidebarDisplayOptionsHost collapsed={!isMobile && collapsed}>
               <SidebarSampleProvider enabled={showsSamples}>
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2">
-                  <div className="mb-2 shrink-0 px-1">
+                  <div className="mb-2 flex shrink-0 items-stretch gap-1.5 px-1">
                     <SidebarSearchButton onSearch={onSearch} />
+                    <NewConversationIconButton className="size-8.5 phone:size-11" />
                   </div>
                   {/* The unified agents grid is desktop-only: a phone has this list. */}
                   <div data-sidebar-nav-links className="mb-2 flex shrink-0 flex-col gap-0.5 px-1">
@@ -166,7 +167,7 @@ function SidebarSearchButton({ onSearch }: { onSearch: () => void }): ReactEleme
       onClick={onSearch}
       title={title}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md border border-border/60 bg-background/40 px-2 py-1.5 phone:min-h-11",
+        "flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border/60 bg-background/40 px-2 py-1.5 phone:min-h-11",
         "text-sm text-muted-foreground outline-none transition-colors",
         "hover:bg-accent/50 hover:text-foreground focus-visible:bg-accent focus-visible:outline-none",
       )}
@@ -208,13 +209,7 @@ function useIsTerminalFocusActive(): boolean {
   return terminalFocused;
 }
 
-function SidebarHeader({
-  isMobile,
-  onCollapse,
-}: {
-  isMobile: boolean;
-  onCollapse: () => void;
-}): ReactElement {
+function SidebarHeader({ onCollapse }: { onCollapse: () => void }): ReactElement {
   const { t } = useUiTranslation();
   const toggleSidebarCombo = useShortcutLabel("toggle-sidebar");
   // Reserve a dedicated strip for the macOS traffic-light buttons (they sit
@@ -228,11 +223,6 @@ function SidebarHeader({
     >
       {HAS_MAC_WINDOW_CONTROLS && <div className="h-8 shrink-0" />}
       <div className="relative flex flex-1 items-center justify-center">
-        {isMobile && (
-          <div className="absolute inset-y-0 left-3 flex items-center">
-            <SidebarNewConversationButton />
-          </div>
-        )}
         <CadencrLogo className="mr-2 size-9 shrink-0 -translate-y-px" />
         <span className="font-brand text-xl font-extrabold uppercase tracking-widest leading-none">
           Cadencr

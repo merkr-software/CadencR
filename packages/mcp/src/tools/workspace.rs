@@ -265,7 +265,7 @@ fn search_json(row: SearchRow) -> serde_json::Value {
     })
 }
 
-async fn read_session(
+pub(super) async fn read_session(
     ctx: &McpContext,
     args: &serde_json::Value,
 ) -> Result<serde_json::Value, String> {
@@ -293,7 +293,7 @@ async fn read_session(
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
          JOIN projects p ON p.id = f.project_id
-         WHERE s.id = ?",
+         WHERE s.id = ? AND f.status <> 'provisional'",
     )
     .bind(session_id)
     .fetch_optional(&ctx.read_pool)

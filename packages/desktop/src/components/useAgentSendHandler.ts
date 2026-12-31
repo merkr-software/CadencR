@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCheckoutBranch, useSetFeatureSetting } from "@/api/generated";
 import {
   claudeProfileForPrompt,
@@ -15,7 +15,7 @@ import {
 } from "@/components/worktree-send-helpers";
 import { useLatestRef } from "@/hooks/useLatestRef";
 import { useLaunchOnMachine } from "@/hooks/useLaunchOnMachine";
-import { isNewConversation } from "@/hooks/ws-session-snapshot";
+import { holdsOnlyErrors, isNewConversation } from "@/hooks/ws-session-snapshot";
 import { toastError } from "@/lib/api-errors";
 import { compactionSendRefusal } from "@/lib/compaction-send-guard";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -26,6 +26,8 @@ import {
   sharedLaunchPlan,
   type LaunchPlan,
 } from "@/lib/mesh/launch-plan";
+import { whileSending } from "@/lib/provisional/leave";
+import { isKnownProvisional } from "@/lib/provisional/queries";
 import { isCompactActionPrompt } from "@/lib/provider-host-capabilities";
 import { resolveLaunchWorktreeChoice, resolveWorktreeChoice } from "@/lib/worktree-mode";
 import type { PromptDispatchOptions } from "@/lib/ws-envelope";
@@ -48,8 +50,12 @@ type AgentSend = (
 ) => Promise<void>;
 
 /** Read at send time: the workspace does not subscribe to the transcript. */
-function isFirstPromptOf(sessionId: string): boolean {
+function isFirstPromptOf(
+  client: QueryClient,
+  { sessionId, featureId }: Pick<AgentSendArgs, "sessionId" | "featureId">,
+): boolean {
   const entry = useWsSessionStore.getState().sessions[sessionId];
+  if (holdsOnlyErrors(entry) && isKnownProvisional(client, featureId)) return true;
   return isNewConversation(entry?.blocks.length ?? 0, entry?.historyLoadFailure != null);
 }
 
@@ -63,7 +69,7 @@ function useLaunchPlanner(latest: { readonly current: AgentSendArgs }): () => Pr
   const sessionId = latest.current.sessionId;
   const planner = useCallback((): Promise<LaunchPlan> => {
     const { featureId, projectId, controls } = latest.current;
-    if (!isFirstPromptOf(latest.current.sessionId)) return Promise.resolve({ kind: "here" });
+    if (!isFirstPromptOf(queryClient, latest.current)) return Promise.resolve({ kind: "here" });
     return planLaunch(queryClient, {
       featureId,
       projectId,
@@ -94,6 +100,8 @@ async function deliverHere(
     /** Runs right before delivery: the folder's unfinished worktree choice, retired. */
     beforeDelivery: (() => Promise<void>) | undefined;
     notSent: string;
+    /** A first prompt's: the project this composer shows. */
+    projectId: number | undefined;
   },
 ): Promise<void> {
   const { options } = prompt;
@@ -110,6 +118,7 @@ async function deliverHere(
       claudeProfile: prompt.claudeProfile,
       source: options?.source,
       messageUuid: options?.messageUuid,
+      projectId: prompt.projectId,
     });
   } catch (error) {
     // Widgets and the folder choice already explain the interruption inline.
@@ -143,7 +152,7 @@ export function useAgentSendHandler(args: AgentSendArgs): AgentSend {
         controls.ws.compactSession();
         return;
       }
-      const isFirstPrompt = isFirstPromptOf(sessionId);
+      const isFirstPrompt = isFirstPromptOf(queryClient, latest.current);
       const worktree = {
         mode: controls.worktreeMode,
         selectedBranch: controls.selectedBranch,
@@ -193,6 +202,7 @@ export function useAgentSendHandler(args: AgentSendArgs): AgentSend {
           ? () => skipPendingWorktree({ featureId, projectId, queryClient, setFeatureSetting })
           : undefined,
         notSent: t("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
+        projectId: isFirstPrompt ? projectId : undefined,
       });
     },
     [
@@ -210,7 +220,7 @@ export function useAgentSendHandler(args: AgentSendArgs): AgentSend {
   return useCallback<AgentSend>(
     async (...send) => {
       try {
-        await sendOnce(...send);
+        await whileSending(latest.current.featureId, () => sendOnce(...send));
       } finally {
         // Sent or failed, the next send plans again.
         endLaunchPlan(latest.current.sessionId);

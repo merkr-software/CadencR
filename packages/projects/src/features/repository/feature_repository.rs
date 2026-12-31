@@ -79,7 +79,7 @@ pub async fn list_by_project(
     include_archived: bool,
 ) -> Result<Vec<Feature>, AppError> {
     let filter = if include_archived {
-        "f.project_id = ?"
+        "f.project_id = ? AND f.status <> 'provisional'"
     } else {
         "f.project_id = ? AND f.status = 'active'"
     };
@@ -139,9 +139,11 @@ pub async fn filter_ids_by_project(
         let mut builder =
             sqlx::QueryBuilder::<sqlx::Sqlite>::new("SELECT id FROM features WHERE project_id = ");
         builder.push_bind(project_id);
-        if !include_archived {
-            builder.push(" AND status = 'active'");
-        }
+        builder.push(if include_archived {
+            " AND status <> 'provisional'"
+        } else {
+            " AND status = 'active'"
+        });
         builder.push(" AND id IN (");
         let mut separated = builder.separated(", ");
         for id in chunk {
@@ -196,17 +198,19 @@ pub async fn get_by_id(pool: &SqlitePool, id: i64) -> Result<Option<Feature>, Ap
     Ok(row)
 }
 
-pub async fn get_max_session_num(
+/// The placeholder title of the project's next conversation: "Session N".
+pub async fn next_session_title(
     conn: &mut sqlx::SqliteConnection,
     project_id: i64,
-) -> Result<i64, AppError> {
+) -> Result<String, AppError> {
     let row: Option<(Option<i64>,)> = sqlx::query_as(
         "SELECT MAX(CAST(REPLACE(title, 'Session ', '') AS INTEGER)) FROM features WHERE project_id = ? AND title LIKE 'Session %'",
     )
     .bind(project_id)
     .fetch_optional(conn)
     .await?;
-    Ok(row.and_then(|r| r.0).unwrap_or(0))
+    let last = row.and_then(|r| r.0).unwrap_or(0);
+    Ok(format!("Session {}", last + 1))
 }
 
 pub async fn update_title_manually(
@@ -294,12 +298,19 @@ pub async fn update_generated_title(
 ///
 /// Archiving pauses the feature's schedules in the same transaction; their ids
 /// are returned for the caller to announce. Unarchiving leaves them paused.
+///
+/// Refused for a provisional conversation: only its first prompt attaches it.
 pub async fn update_status(
     pool: &SqlitePool,
     id: i64,
     status: FeatureStatus,
     host: &dyn ProjectsHost,
 ) -> Result<Vec<i64>, AppError> {
+    if status == FeatureStatus::Provisional {
+        return Err(AppError::BadRequest(
+            "A conversation can't become provisional again.".into(),
+        ));
+    }
     let archive_clause = if status == FeatureStatus::Archived {
         // COALESCE so re-archiving an already-archived feature is idempotent
         // and doesn't silently extend its retention window.
@@ -309,13 +320,15 @@ pub async fn update_status(
     };
     let mut tx = pool.begin().await?;
     let result = sqlx::query(AssertSqlSafe(format!(
-        "UPDATE features SET status = ?, {archive_clause} WHERE id = ?"
+        "UPDATE features SET status = ?, {archive_clause} \
+         WHERE id = ? AND status <> 'provisional'"
     )))
     .bind(status.as_str())
     .bind(id)
     .execute(&mut *tx)
     .await?;
     if result.rows_affected() == 0 {
+        crate::features::provisional::ensure_attached(&mut tx, &[id]).await?;
         return Err(AppError::NotFound(format!("feature {id} not found")));
     }
     let paused = if status == FeatureStatus::Archived {

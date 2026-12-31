@@ -15,6 +15,7 @@
  *   - `saveDraft(null)` is called on success to drop the persisted draft;
  *     until then `sendInFlightRef` keeps the send-time clear from wiping it.
  *     On failure the restored prompt is saved as the draft.
+ *     `saveAttachments()` does the same for the files.
  *     The editor stays typeable while the send waits (a socket that is down
  *     can hold it for long): text typed meanwhile becomes the next draft on
  *     success, and follows the restored prompt on failure.
@@ -42,6 +43,8 @@ export interface RunSendDeps {
   clearAttachments: (options?: { revokeObjectUrls?: boolean }) => void;
   restoreAttachments: (attachments: ImageAttachment[]) => void;
   saveDraft: (text: string | null) => void;
+  /** Saves the attachments the composer holds now: the sent ones are dropped. */
+  saveAttachments: () => void;
   addHistoryEntry: (text: string) => void;
   getAttachments: () => ImageAttachment[];
   /** The editor's current text, read after the send settles. */
@@ -75,6 +78,7 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
     clearAttachments,
     restoreAttachments,
     saveDraft,
+    saveAttachments,
     addHistoryEntry,
     getAttachments,
     textRef,
@@ -114,6 +118,7 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
         attachments.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl));
         addHistoryEntry(trimmed);
         saveDraft(textRef.current.length > 0 ? textRef.current : null);
+        saveAttachments();
         if (takesFocusRef.current) requestAnimationFrame(() => editorRef.current?.focus());
       } catch {
         // Restore the prompt so the user can retry without retyping, ahead of
@@ -138,6 +143,7 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
       clearAttachments,
       restoreAttachments,
       saveDraft,
+      saveAttachments,
       addHistoryEntry,
       getAttachments,
       textRef,

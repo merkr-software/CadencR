@@ -1,4 +1,5 @@
-import { isNewConversation } from "@/hooks/ws-session-snapshot";
+import { useProvisional } from "@/hooks/useProvisionalConversation";
+import { holdsOnlyErrors, isNewConversation } from "@/hooks/ws-session-snapshot";
 import { historyReadText } from "@/lib/history-read-error";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement } from "react";
@@ -106,8 +107,14 @@ export function useHasHistoryLoadFailure(sessionId: string | undefined): boolean
 /**
  * Whether the conversation is new: no transcript, and not because its saved
  * history failed to load. Gates every first-prompt setup (launch manifest,
- * worktree chip and picker, branch provisioning).
+ * worktree chip and picker, branch provisioning). One not started yet stays
+ * new when its session fails to open: picking another project may be the way out.
  */
 export function useIsNewConversation(sessionId: string | undefined, blockCount: number): boolean {
-  return isNewConversation(blockCount, useHasHistoryLoadFailure(sessionId));
+  const historyFailed = useHasHistoryLoadFailure(sessionId);
+  const isProvisional = useProvisional() !== null;
+  const isWaiting = useWsSessionStore(
+    (state) => isProvisional && holdsOnlyErrors(state.sessions[sessionId ?? ""]),
+  );
+  return isWaiting || isNewConversation(blockCount, historyFailed);
 }

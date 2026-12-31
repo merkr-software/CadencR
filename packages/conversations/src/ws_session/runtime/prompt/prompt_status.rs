@@ -414,6 +414,7 @@ mod tests {
         let message_uuid = uuid::Uuid::new_v4().to_string();
         let payload = PromptSendPayload {
             session_id: session_id.to_string(),
+            project_id: None,
             text: "hello".to_string(),
             profile: None,
             claude_profile: None,
@@ -513,6 +514,7 @@ mod tests {
         registry.register(7, sender.clone()).await;
         let answer = |text: &str| PromptSendPayload {
             session_id: "3".to_string(),
+            project_id: None,
             text: text.to_string(),
             profile: None,
             claude_profile: None,
@@ -615,6 +617,7 @@ mod tests {
         registry.register(7, sender.clone()).await;
         let payload = PromptSendPayload {
             session_id: session_id.to_string(),
+            project_id: None,
             text: "legacy hello".to_string(),
             profile: None,
             claude_profile: None,

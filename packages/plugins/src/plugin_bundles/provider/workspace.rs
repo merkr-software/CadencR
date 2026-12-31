@@ -265,7 +265,8 @@ async fn ensure_project_and_feature(
         }
     };
     let feature_id: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM features WHERE project_id = ? AND type = 'ws-session' ORDER BY id LIMIT 1",
+        "SELECT id FROM features WHERE project_id = ? AND type = 'ws-session' \
+         AND status <> 'provisional' ORDER BY id LIMIT 1",
     )
     .bind(project_id)
     .fetch_optional(pool)

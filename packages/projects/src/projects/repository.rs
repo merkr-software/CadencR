@@ -15,6 +15,7 @@ pub async fn list_projects(pool: &SqlitePool) -> Result<Vec<Project>, AppError> 
                FROM features f
                LEFT JOIN agent_sessions s ON s.feature_id = f.id
                LEFT JOIN agent_messages um ON um.session_id = s.id AND um.role = 'user'
+               WHERE f.status <> 'provisional'
                GROUP BY f.project_id
            )
            SELECT p.id, p.name, p.path, p.branch_prefix, p.created_at,
@@ -286,7 +287,7 @@ mod tests {
         .unwrap();
 
         sqlx::query(
-            "CREATE TABLE features (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL, title TEXT, type TEXT NOT NULL DEFAULT 'ws-session', created_at TEXT DEFAULT (datetime('now')))"
+            "CREATE TABLE features (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL, title TEXT, type TEXT NOT NULL DEFAULT 'ws-session', status TEXT NOT NULL DEFAULT 'active', created_at TEXT DEFAULT (datetime('now')))"
         ).execute(&pool).await.unwrap();
 
         sqlx::query(

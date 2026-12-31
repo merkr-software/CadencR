@@ -26,6 +26,7 @@ import {
   type ShortcutId,
   type ShortcutScope,
 } from "@/lib/shortcuts/registry";
+import { useProvisional } from "@/hooks/useProvisionalConversation";
 import { SESSION_HINT_BEHAVIORS } from "./session-hint-behaviors";
 import { SessionUsageChart } from "./SessionUsageChart";
 
@@ -67,6 +68,7 @@ function pickHint(prev?: Hint): Hint {
 
 export function SessionHint() {
   const { t } = useUiTranslation();
+  const provisional = useProvisional() !== null;
   const [hint, setHint] = useState<Hint>(() => pickHint());
   // Separate from `hint` because it's a remount token, not part of the
   // hint's identity. Bumping it on every cycle drives the fade animation
@@ -91,13 +93,20 @@ export function SessionHint() {
           <Lightbulb className="size-6" strokeWidth={1.75} />
         </div>
         <h2 className="text-base font-semibold text-foreground">
-          {t("conversation.stream.sessionHint.startYourFirstTurn", "Start your first turn")}
+          {provisional
+            ? t("conversation.newConversation.emptyTitle", "What do you want to do?")
+            : t("conversation.stream.sessionHint.startYourFirstTurn", "Start your first turn")}
         </h2>
         <p data-session-hint-more className="text-xs text-muted-foreground">
-          {t(
-            "conversation.stream.sessionHint.aQuickTipWhileYouDraft",
-            "A quick tip while you draft.",
-          )}
+          {provisional
+            ? t(
+                "conversation.newConversation.emptyDescription",
+                "Git, Editor and Terminal open after the first message.",
+              )
+            : t(
+                "conversation.stream.sessionHint.aQuickTipWhileYouDraft",
+                "A quick tip while you draft.",
+              )}
         </p>
       </div>
 

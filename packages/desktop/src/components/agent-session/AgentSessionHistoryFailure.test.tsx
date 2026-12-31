@@ -5,7 +5,13 @@ import { uiI18n } from "@/lib/i18n/ui";
 import { act, fireEvent, render, screen } from "@/test-utils";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry } from "@/stores/ws-session-types";
+import {
+  ProvisionalConversationProvider,
+  type ProvisionalConversation,
+} from "@/hooks/useProvisionalConversation";
+import type { AgentBlockData } from "@/types/agent-block";
 import { AgentSessionFrame } from "./AgentSessionFrame";
+import { useIsNewConversation } from "./AgentSessionHistoryFailure";
 
 function renderEmptyFrame(collapsible = false) {
   return render(
@@ -87,5 +93,42 @@ describe("AgentSessionHistoryFailure", () => {
     renderEmptyFrame(true);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByText("No output yet")).toBeInTheDocument();
+  });
+});
+
+describe("useIsNewConversation", () => {
+  const error = { id: "e", type: "error", content: "No agent" } as AgentBlockData;
+  const message = { id: "m", type: "user_message", content: "Hi" } as AgentBlockData;
+
+  function Probe({ count }: { count: number }) {
+    return <p>{useIsNewConversation("s1", count) ? "new" : "started"}</p>;
+  }
+
+  function show(blocks: AgentBlockData[], provisional: ProvisionalConversation | null) {
+    useWsSessionStore.setState({ sessions: { s1: { ...createSessionEntry(), blocks } } });
+    render(
+      <ProvisionalConversationProvider value={provisional}>
+        <Probe count={blocks.length} />
+      </ProvisionalConversationProvider>,
+    );
+  }
+
+  const provisional: ProvisionalConversation = {
+    projectId: 1,
+    isChanging: false,
+    hasMoved: false,
+    isPane: false,
+    changeProject: () => {},
+  };
+
+  it.each([
+    // Its project can still be changed, which may be what lets it start.
+    { blocks: [error], stage: provisional, expected: "new" },
+    { blocks: [error, message], stage: provisional, expected: "started" },
+    { blocks: [error], stage: null, expected: "started" },
+    { blocks: [], stage: null, expected: "new" },
+  ])("is $expected with $blocks.length blocks", ({ blocks, stage, expected }) => {
+    show(blocks, stage);
+    expect(screen.getByText(expected)).toBeInTheDocument();
   });
 });

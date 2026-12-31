@@ -21,6 +21,14 @@ export function useRouteProjectId(): number | null {
   });
 }
 
+/** The project a router location shows, for a read at event time. */
+export function locationProjectId(location: {
+  pathname: string;
+  search?: { projectId?: unknown };
+}): number | null {
+  return routeId(location.pathname, 1, location.search?.projectId);
+}
+
 /** The conversation a router location shows, for a read at event time. */
 export function locationFeatureId(location: {
   pathname: string;

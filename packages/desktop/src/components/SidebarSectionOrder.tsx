@@ -8,6 +8,7 @@ import {
   HistoryIcon,
   InboxIcon,
   LoaderIcon,
+  PencilLineIcon,
   PinIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +34,12 @@ interface SectionMeta {
 }
 
 const SECTION_META: Record<SidebarSectionId, SectionMeta> = {
+  drafts: {
+    get label() {
+      return translateUi("sidebar.drafts.title", "Drafts");
+    },
+    icon: PencilLineIcon,
+  },
   "for-me": {
     get label() {
       return translateUi("sidebar.sectionOrder.forme.forMe.label", "For me");

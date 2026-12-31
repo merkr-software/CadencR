@@ -37,6 +37,8 @@ const ITEM_SCHEMA = z.object({
   language: z.string().optional(),
   /** Review comments this item carries; removed from the Git pane once it is sent. */
   commentIds: z.array(z.number()).optional(),
+  /** The project it was gathered in, once the conversation moved to another before its first prompt. */
+  projectId: z.number().int().optional(),
 });
 
 export type ComposerContextItem = z.infer<typeof ITEM_SCHEMA>;
@@ -49,6 +51,8 @@ interface ComposerContextStore {
   add: (key: string, item: Omit<ComposerContextItem, "id">) => void;
   /** Remove these items (by id), e.g. the ones a send just carried. */
   remove: (key: string, ...ids: string[]) => void;
+  /** Its conversation leaves `projectId` for another project: remember where its items are from. */
+  bindToProject: (key: string, projectId: number) => void;
   /** Load a composer's items from localStorage once; later calls are no-ops. */
   hydrate: (key: string) => void;
   /** Drops the composer altogether: its conversation was deleted. */
@@ -90,6 +94,13 @@ export const useComposerContextStore = create<ComposerContextStore>((set, get) =
   },
   remove: (key, ...ids) => {
     const next = (get().items[key] ?? read(key)).filter((item) => !ids.includes(item.id));
+    write(key, next);
+    set({ items: { ...get().items, [key]: next } });
+  },
+  bindToProject: (key, projectId) => {
+    const current = get().items[key] ?? read(key);
+    if (current.every((item) => item.projectId !== undefined)) return;
+    const next = current.map((item) => ({ ...item, projectId: item.projectId ?? projectId }));
     write(key, next);
     set({ items: { ...get().items, [key]: next } });
   },

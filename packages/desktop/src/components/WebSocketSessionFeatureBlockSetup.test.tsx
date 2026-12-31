@@ -30,6 +30,7 @@ function renderReadiness(activity: WorkspaceActivityController, initialProps: Pr
         embedded: false,
         featureId: FEATURE_ID,
         sessionId: "ws-feature-4",
+        sideTabsEnabled: true,
         ...props,
       }),
     {

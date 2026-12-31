@@ -71,6 +71,42 @@ async fn test_prompt_send_without_init_returns_session_not_found() {
     }
 }
 
+/// A changed project closes the session of a conversation not started yet: a
+/// first prompt racing it is refused for the project, not for that session. One
+/// closed for another reason is not blamed on the project.
+#[tokio::test]
+async fn a_first_prompt_racing_a_project_change_names_the_project() {
+    let app_state = make_test_app_state().await;
+    sqlx::raw_sql(
+        "INSERT INTO features (id, project_id, status) VALUES (71, 2, 'provisional'); \
+         INSERT INTO agent_sessions (id, feature_id, agent_type, status) \
+         VALUES (999, 71, 'session', 'idle')",
+    )
+    .execute(&app_state.write_pool)
+    .await
+    .unwrap();
+    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+    for (shown, profile, code) in [
+        (1, None, "FEATURE_PROJECT_CHANGED"),
+        (1, Some("work"), "FEATURE_PROJECT_CHANGED"),
+        (2, None, "SESSION_NOT_FOUND"),
+    ] {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let prompt = serde_json::json!({
+            "session_id": "999", "text": "hello", "project_id": shown, "claude_profile": profile,
+        });
+        let envelope = make_envelope("session", "prompt.send", prompt);
+        dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
+
+        let Message::Text(text) = rx.recv().await.unwrap() else {
+            panic!("expected text message");
+        };
+        let refused: WsEnvelope = serde_json::from_str(&text).unwrap();
+        assert_eq!(refused.payload["code"], code);
+        assert!(rx.try_recv().is_err(), "refused once");
+    }
+}
+
 /// Give `db_id` a live runtime on its spawned selection: a prompt steers it
 /// and the receiver gets what the runtime was sent.
 async fn activate_recording_session(

@@ -1,10 +1,15 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useListProjects, useListFeatures, type Project } from "../api/generated";
+import {
+  useListFeatureDrafts,
+  useListFeatures,
+  useListProjects,
+  type Project,
+} from "../api/generated";
 import { CenteredMessage, PhoneHomeFrame } from "@/components/PhoneHomeChrome";
 import { useStageLanding } from "@/components/app-stage/stage-landing";
-import { NewConversationButton } from "@/components/NewConversationButton";
+import { AddFirstProjectButton, NewConversationButton } from "@/components/NewConversationButton";
 import { PhoneListHome } from "@/components/PhoneListHome";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { useDockedSidebar } from "@/hooks/useDockedSidebar";
@@ -62,12 +67,7 @@ function HomePageStatus(props: HomePageStatusProps): ReactElement {
       return (
         <CenteredMessage
           title={t("home.emptyProject.phoneTitle", "No conversations in this project yet")}
-          action={
-            <NewConversationButton
-              projects={targetProject ? [targetProject] : []}
-              variant="button"
-            />
-          }
+          action={targetProject && <NewConversationButton projectId={targetProject.id} />}
         />
       );
     }
@@ -85,11 +85,11 @@ function HomePageStatus(props: HomePageStatusProps): ReactElement {
     return (
       <CenteredMessage
         title={t("home.noProjects.title", "No projects yet")}
-        detail={
-          phone
-            ? t("home.noProjects.hintPhone", "Open the menu and use its + button to add a project")
-            : t("home.noProjects.hint", "Use the + button in the sidebar to add a project")
-        }
+        detail={t(
+          "home.noProjects.start",
+          "Add one, and a new conversation opens in it. Nothing can be sent before that.",
+        )}
+        action={<AddFirstProjectButton />}
       />
     );
   }
@@ -164,6 +164,12 @@ function RestoreConversation({
     [featuresQuery.data],
   );
 
+  // The conversation left open may not have started: no project lists it then.
+  const draftsQuery = useListFeatureDrafts();
+  const savedDraft = searchProjectId
+    ? undefined
+    : draftsQuery.data?.find((draft) => draft.id === lastFeature?.featureId);
+
   const startupError =
     projectsQuery.error ?? (targetProjectId != null ? featuresQuery.error : null);
 
@@ -196,6 +202,9 @@ function RestoreConversation({
       }
     }
 
+    if (savedDraft) return openConversation(savedDraft.project_id, savedDraft.id);
+    if (lastFeature && !searchProjectId && draftsQuery.isLoading) return;
+
     // Fallback: first feature of target project
     const firstFeatureId = activeFeatures[0]?.id ?? null;
     if (targetProjectId != null && firstFeatureId != null) {
@@ -207,7 +216,9 @@ function RestoreConversation({
     searchProjectId,
     targetProjectId,
     featuresQuery.data,
+    draftsQuery.isLoading,
     openConversation,
+    savedDraft,
   ]);
 
   const status = (

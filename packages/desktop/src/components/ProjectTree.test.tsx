@@ -2,7 +2,7 @@ import { SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY } from "@/lib/sidebar-views"
 import type { ReactElement } from "react";
 import { ShortcutHintsProvider } from "@/hooks/useNavShortcutHints";
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
-import { act, fireEvent, screen } from "@/test-utils";
+import { act, createTestQueryClient, fireEvent, screen } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
 import { ProjectTree } from "./ProjectTree";
 import { resetMockIds } from "@/test-fixtures";
@@ -246,6 +246,25 @@ describe("ProjectTree", () => {
   it("expands active project to show features", () => {
     render(<ProjectTree activeProjectId={1} activeFeatureId={null} onSelectFeature={vi.fn()} />);
     expect(screen.getByText("Feature One")).toBeInTheDocument();
+  });
+
+  it("keeps the project of a draft folded until the draft joins it", async () => {
+    const queryClient = createTestQueryClient();
+    const queryKey = ["/api/features/7"];
+    const seed = (status: string) =>
+      queryClient.setQueryData(queryKey, { id: 7, project_id: 1, status });
+    queryClient.setQueryDefaults(queryKey, { staleTime: Infinity, gcTime: Infinity });
+    seed("provisional");
+    renderWithProviders(
+      <ShortcutHintsProvider enabled>
+        <ProjectTree activeProjectId={1} activeFeatureId={7} onSelectFeature={vi.fn()} />
+      </ShortcutHintsProvider>,
+      { queryClient },
+    );
+    expect(screen.queryByText("Feature One")).not.toBeInTheDocument();
+
+    act(() => void seed("active"));
+    expect(await screen.findByText("Feature One")).toBeInTheDocument();
   });
 
   it("does not auto-expand the active project when navigation came from a pinned row", () => {

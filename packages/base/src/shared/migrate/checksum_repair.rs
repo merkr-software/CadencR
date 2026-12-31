@@ -167,7 +167,7 @@ async fn assert_feature_status_postconditions(
 ) -> anyhow::Result<()> {
     if feature_columns.contains("status") {
         let invalid_statuses: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM features WHERE status NOT IN ('active', 'archived')",
+            "SELECT COUNT(*) FROM features WHERE status NOT IN ('active', 'archived', 'provisional')",
         )
         .fetch_one(pool)
         .await

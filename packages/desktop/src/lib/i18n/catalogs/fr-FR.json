@@ -752,7 +752,8 @@
           "side": "Poser une question annexe — l’agent n’est pas interrompu",
           "stash": "Mettre le brouillon de côté",
           "stop": "Arrêter l’agent",
-          "walk": "Parcourir l’historique des prompts"
+          "walk": "Parcourir l’historique des prompts",
+          "project": "Avant le premier message : choisir le projet"
         },
         "composerStack": {
           "foldItem": "Réduire {{label}}",
@@ -1225,6 +1226,11 @@
           "atLeast": "Il faut au moins {{min}} membres",
           "typed": "Membres saisis dans votre prompt",
           "unknown": "Non disponible ici"
+        },
+        "draftAttachments": {
+          "loadFailed": "Impossible de charger les pièces jointes du brouillon : {{error}}",
+          "loading": "Chargement des pièces jointes…",
+          "saveFailed": "Impossible d’enregistrer les pièces jointes du brouillon : {{error}}"
         }
       },
       "config": {
@@ -2557,6 +2563,27 @@
         "commandsLeft_many": "{{count}} autres commandes",
         "commandsLeft_other": "{{count}} autres commandes",
         "worktreeNotCreated": "Arbre de travail non créé"
+      },
+      "newConversation": {
+        "changeFailed": "Impossible de changer de projet",
+        "projectChangedElsewhere": "Le projet de cette conversation a été changé sur un autre appareil. Vérifiez le projet, puis renvoyez.",
+        "projectLabel": "Projet : {{project}}",
+        "pickProject": "Choisir un projet",
+        "noProjectMatch": "Aucun projet ne correspond.",
+        "searchProjects": "Rechercher un projet…",
+        "addProject": "Ajouter un projet…",
+        "projectFolder": "Dossier du projet",
+        "notFound": "{{item}} introuvable dans {{project}}",
+        "fromProject": "« {{item}} » vient de {{project}}",
+        "moreMissing_many": "et {{count}} de plus",
+        "moreMissing_one": "et {{count}} de plus",
+        "moreMissing_other": "et {{count}} de plus",
+        "draftNotSaved": "Impossible d’ajouter cette conversation aux brouillons",
+        "onMachine": "sur",
+        "worksIn": "Travaille dans",
+        "emptyTitle": "Que voulez-vous faire ?",
+        "emptyDescription": "Git, Éditeur et Terminal s’ouvrent après le premier message.",
+        "tabDisabled": "Disponible après le premier message"
       }
     },
     "customActions": {
@@ -3252,9 +3279,8 @@
       },
       "loading": "Chargement…",
       "noProjects": {
-        "hint": "Utilisez le bouton + de la barre latérale pour ajouter un projet",
         "title": "Aucun projet pour le moment",
-        "hintPhone": "Ouvrez le menu et utilisez son bouton + pour ajouter un projet"
+        "start": "Ajoutez-en un : une nouvelle conversation s’y ouvre. Rien ne peut être envoyé avant."
       }
     },
     "marketplace": {
@@ -6930,7 +6956,8 @@
         "agents-compose": "Choisir qui est dans la grille",
         "agents-new-grid": "Commencer une nouvelle grille",
         "agents-grid-1-9": "Aller à la grille 1–9",
-        "git-pr-create": "Créer ou ouvrir la pull request"
+        "git-pr-create": "Créer ou ouvrir la pull request",
+        "agent-launch-project": "Choisir le projet avant le premier message"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8202,6 +8229,14 @@
         "todosLeft_other": "{{count}} autres à faire",
         "todosLeft_many": "{{count}} autres à faire",
         "back": "Retour"
+      },
+      "drafts": {
+        "title": "Brouillons",
+        "loadFailed": "Impossible de charger les brouillons",
+        "attachment": "Pièce jointe",
+        "delete": "Supprimer le brouillon « {{title}} »",
+        "deleteShort": "Supprimer le brouillon",
+        "deleteFailed": "Impossible de supprimer le brouillon"
       }
     },
     "system": {
@@ -11403,7 +11438,6 @@
         "allActionsDescription": "Épingler, archiver, branche, arbre de travail, Git et actions personnalisées de cette conversation.",
         "noGitActionsDescription": "Épingler, archiver et actions personnalisées de cette conversation."
       },
-      "newConversationIn": "Nouvelle conversation dans",
       "swipeHint": {
         "text": "Balayez une conversation vers la gauche pour l’épingler ou l’archiver. Maintenez-la appuyée pour plus d’actions.",
         "close": "Fermer cette astuce"

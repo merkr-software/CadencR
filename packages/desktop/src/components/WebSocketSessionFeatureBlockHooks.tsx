@@ -78,7 +78,13 @@ export function useSessionFeatureData(
   cwd: string,
   featureId: number,
   projectId: number,
-  options?: { gitMetadataEnabled?: boolean; projectLookupEnabled?: boolean; embedded?: boolean },
+  options?: {
+    gitMetadataEnabled?: boolean;
+    projectLookupEnabled?: boolean;
+    embedded?: boolean;
+    /** The first prompt was not sent: the launch sentence needs the working copy at once. */
+    provisional?: boolean;
+  },
 ): SessionFeatureData {
   const gitMetadataEnabled = options?.gitMetadataEnabled ?? true;
   const projectLookupEnabled = options?.projectLookupEnabled ?? true;
@@ -92,7 +98,7 @@ export function useSessionFeatureData(
   // An embedded card normally defers side-tab work. Only a fresh
   // conversation also needs the working copy decision for its composer.
   const session = useWorkspaceSessionSelector(sessionId, selectWorkspaceSessionState);
-  const needsPlacement = options?.embedded && session.isNewConversation;
+  const needsPlacement = options?.provisional || (options?.embedded && session.isNewConversation);
   const { data: featureSettingsData } = useGetFeatureSettings(featureId);
   const featureSettings = useMemo(
     () => settingsArrayToMap(featureSettingsData),

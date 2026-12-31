@@ -14,7 +14,11 @@ import {
   useFeatureLayoutStore,
   useLayoutFullscreenStore,
 } from "@/stores/feature-layout-store";
-import { ROOT_LEAF_ID, flatLayoutState } from "@/stores/feature-layout-schema";
+import {
+  ROOT_LEAF_ID,
+  flatLayoutState,
+  type FeatureLayoutState,
+} from "@/stores/feature-layout-schema";
 import {
   getPluginTabs,
   getRowLeafIds,
@@ -46,6 +50,12 @@ interface FeatureLayoutShellProps extends FeatureTabActivationHandlers {
   rootStripTitle?: ReactNode;
   /** Where the root pane's tabs sit: the phone layout puts them in a bottom bar. */
   tabPlacement?: TabPlacement;
+  /**
+   * The agent alone, over a layout neither read nor written: the conversation
+   * has no project yet. The other tabs say why they are closed
+   * (`FeatureTabDef.disabledReason`); the saved layout applies once this is off.
+   */
+  agentOnly?: boolean;
 }
 
 /**
@@ -70,14 +80,17 @@ export function FeatureLayoutShell({
   tabs,
   onTerminalActivate,
   onEditorActivate,
-  splitsEnabled = true,
-  hotkeysEnabled = true,
+  splitsEnabled: splitsAllowed = true,
+  hotkeysEnabled: hotkeysAllowed = true,
   mountInactiveTabs = true,
   rootStripActions,
   rootStripTabsEnd,
   rootStripTitle,
   tabPlacement,
+  agentOnly = false,
 }: FeatureLayoutShellProps): ReactNode {
+  const splitsEnabled = splitsAllowed && !agentOnly;
+  const hotkeysEnabled = hotkeysAllowed && !agentOnly;
   useFeatureLayoutHydration(featureId, { enabled: splitsEnabled });
   useFeatureLayoutPersistence(featureId, { enabled: splitsEnabled });
   useFeatureLayoutHotkeys(featureId, {
@@ -90,30 +103,7 @@ export function FeatureLayoutShell({
   useAutoLayoutTarget(featureId, shellRef, viewSplits);
   useAgentBrowserActivityListener();
 
-  const layoutState = useFeatureLayoutStore(selectFeatureLayout(featureId));
-  // Wherever splits are off (mobile, embedded cards) we substitute a flat
-  // single-pane layout. That must be memoized: `selectFeatureLayout` returns a
-  // referentially stable value (see its CAUTION note), but a fresh flat layout
-  // per render would re-run `TabContentRegistry`'s pre-paint move effect and
-  // re-arm its `setVisitedTabs` effect every render — which is what drove the
-  // mobile "Maximum update depth exceeded" (#185) crash. See that component.
-  const effectiveLayout = useMemo(
-    () =>
-      viewSplits
-        ? layoutState
-        : flatLayoutState(
-            getFocusedTab(layoutState) ?? "agent",
-            getPluginTabs(layoutState.splitRoot),
-          ),
-    [layoutState, viewSplits],
-  );
-  // Same #185 rule: the ids are identity-stable (callers rebuild `tabs` every
-  // render), and the view is `effectiveLayout` itself when nothing is hidden.
-  const availableTabIds = useStableTabIds(tabs);
-  const visibleLayout = useMemo(
-    () => restrictLayoutToTabs(effectiveLayout, new Set(availableTabIds)),
-    [availableTabIds, effectiveLayout],
-  );
+  const visibleLayout = useVisibleLayout(featureId, tabs, { viewSplits, agentOnly });
   const splitRoot = visibleLayout.splitRoot;
   // The agent alone on screen, its pop panes folded: it gets margins (see
   // `[data-agent-solo]` in feature-panes.css). Any open split keeps every pixel.
@@ -194,6 +184,38 @@ export function FeatureLayoutShell({
 function useFullscreenView(splitsEnabled: boolean): { fullscreen: boolean; viewSplits: boolean } {
   const fullscreen = useLayoutFullscreenStore((s) => s.active) && splitsEnabled;
   return { fullscreen, viewSplits: splitsEnabled && !fullscreen };
+}
+
+/** The layout on screen: the stored one, or a flat one, limited to the tabs `tabs` defines. */
+function useVisibleLayout(
+  featureId: number,
+  tabs: FeatureTabs,
+  { viewSplits, agentOnly }: { viewSplits: boolean; agentOnly: boolean },
+): FeatureLayoutState {
+  const layoutState = useFeatureLayoutStore(selectFeatureLayout(featureId));
+  // Wherever splits are off (mobile, embedded cards) we substitute a flat
+  // single-pane layout. That must be memoized: `selectFeatureLayout` returns a
+  // referentially stable value (see its CAUTION note), but a fresh flat layout
+  // per render would re-run `TabContentRegistry`'s pre-paint move effect and
+  // re-arm its `setVisitedTabs` effect every render — which is what drove the
+  // mobile "Maximum update depth exceeded" (#185) crash. See that component.
+  const effectiveLayout = useMemo(
+    () =>
+      viewSplits
+        ? layoutState
+        : flatLayoutState(
+            agentOnly ? "agent" : (getFocusedTab(layoutState) ?? "agent"),
+            agentOnly ? [] : getPluginTabs(layoutState.splitRoot),
+          ),
+    [agentOnly, layoutState, viewSplits],
+  );
+  // Same #185 rule: the ids are identity-stable (callers rebuild `tabs` every
+  // render), and the view is `effectiveLayout` itself when nothing is hidden.
+  const availableTabIds = useStableTabIds(tabs);
+  return useMemo(
+    () => restrictLayoutToTabs(effectiveLayout, new Set(availableTabIds)),
+    [availableTabIds, effectiveLayout],
+  );
 }
 
 function withFullscreenToggle(actions: ReactNode, fullscreen: boolean): ReactNode {

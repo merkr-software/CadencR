@@ -33,6 +33,7 @@ describe("invalidateFeatureQueries", () => {
       "/api/features/pinned",
       "/api/features/recent",
       "/api/features/active",
+      "/api/features/drafts",
       "/api/features/archived-count",
       "/api/features/labels",
     ]);

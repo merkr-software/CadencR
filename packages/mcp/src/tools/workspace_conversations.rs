@@ -105,9 +105,11 @@ fn select(filters: &Filters) -> QueryBuilder<Sqlite> {
            FROM features f WHERE f.project_id = "
     ));
     query.push_bind(filters.project_id);
-    if !filters.include_archived {
-        query.push(" AND f.status = 'active'");
-    }
+    query.push(if filters.include_archived {
+        " AND f.status <> 'provisional'"
+    } else {
+        " AND f.status = 'active'"
+    });
     query.push(
         ") SELECT f.id, f.title, f.label, f.status = 'archived' AS archived, \
            a.last_activity_at, wt.value AS worktree_path, \
@@ -221,6 +223,7 @@ fn cursor(args: &Value) -> Result<Option<(String, i64)>, String> {
 mod tests {
     use super::*;
     use crate::shared::test_db::migrated_pool;
+    use crate::tools::{project, project_compare, project_tail, session_outcomes, workspace};
 
     /// The caller's project 1 with an open worker waiting on a permission, a
     /// labelled idle conversation, one never started and an archived one; and
@@ -310,6 +313,13 @@ mod tests {
     #[tokio::test]
     async fn filters_by_project_archive_and_activity() {
         let ctx = ctx().await;
+        // Not started yet: no filter shows it.
+        sqlx::query(
+            "INSERT INTO features (id, project_id, title, status) VALUES (15, 1, '', 'provisional')",
+        )
+        .execute(&ctx.read_pool)
+        .await
+        .unwrap();
         for (args, expected) in [
             (json!({ "project_id": 2 }), vec![20]),
             (
@@ -358,6 +368,38 @@ mod tests {
         ] {
             let error = list_conversations(&ctx, &args).await.unwrap_err();
             assert!(error.contains(named), "{args}: {error}");
+        }
+    }
+
+    /// A conversation not started yet is nobody's to read, by its session's id
+    /// either: another conversation's still is.
+    #[tokio::test]
+    async fn no_tool_reads_a_conversation_not_started_yet() {
+        let ctx = std::sync::Arc::new(ctx().await);
+        sqlx::raw_sql(
+            "INSERT INTO features (id, project_id, title, status) VALUES (15, 1, '', 'provisional');
+             INSERT INTO agent_sessions (id, feature_id, agent_type, status) \
+             VALUES (150, 15, 'session', 'idle');",
+        )
+        .execute(&ctx.read_pool)
+        .await
+        .unwrap();
+        for (id, is_found) in [(120, true), (150, false)] {
+            let one = json!({ "session_id": id });
+            let several = json!({ "session_ids": [id] });
+            let pair = json!({ "left_session_id": 100, "right_session_id": id });
+            let read = [
+                project_tail::read_session_tail(&ctx, &one).await,
+                project_compare::compare_sessions(&ctx, &pair).await,
+                workspace::read_session(&ctx, &one).await,
+                session_outcomes::workspace_outcomes(&ctx, &several, 100).await,
+            ];
+            for (index, result) in read.into_iter().enumerate() {
+                let said = result.map_or_else(|error| error, |body| body.to_string());
+                assert_eq!(!said.contains("was not found"), is_found, "{index}: {said}");
+            }
+            let scoped = project::ensure_current_project_session(&ctx, id, 1).await;
+            assert_eq!(scoped.is_ok(), is_found);
         }
     }
 }

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { desktopBridge, type FileDropItem } from "@/lib/desktop-bridge";
 import {
+  attachmentPreviewUrl,
   getAttachmentKindForProvider,
   IMAGE_MIME_TYPES,
   normalizeAttachmentMime,
@@ -47,14 +48,6 @@ const MAX_SIZE_BYTES = 20 * 1024 * 1024; // 20MB
 
 function filePreviewUrl(file: File, kind: PromptAttachmentKind): string {
   return kind === "image" ? URL.createObjectURL(file) : "";
-}
-
-function droppedFilePreviewUrl(
-  base64: string,
-  mimeType: string,
-  kind: PromptAttachmentKind,
-): string {
-  return kind === "image" ? `data:${mimeType};base64,${base64}` : "";
 }
 
 function useAttachmentAdders(
@@ -130,7 +123,7 @@ function useAttachmentAdders(
             base64,
             mimeType,
             kind,
-            previewUrl: droppedFilePreviewUrl(base64, mimeType, kind),
+            previewUrl: attachmentPreviewUrl({ base64, mimeType, kind }),
           });
         } catch (error) {
           const message = apiErrorMessage(error, String(error));

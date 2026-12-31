@@ -67,6 +67,7 @@ describe("parseSidebarConfig", () => {
 
   it("keeps every section once in the block order, missing ones at their default place", () => {
     expect(DEFAULT_SIDEBAR_CONFIG.sectionOrder).toEqual([
+      "drafts",
       "for-me",
       "working",
       "recent",
@@ -76,7 +77,15 @@ describe("parseSidebarConfig", () => {
     const config = parseSidebarConfig(
       reader({ sidebar_block_order: "projects,bogus,pinned,projects" }),
     );
-    expect(config.sectionOrder).toEqual(["projects", "pinned", "for-me", "working", "recent"]);
+    // Drafts came later than the others: an order saved before opens with them.
+    expect(config.sectionOrder).toEqual([
+      "drafts",
+      "projects",
+      "pinned",
+      "for-me",
+      "working",
+      "recent",
+    ]);
   });
 
   it("reads folded sections as a subset, empty by default", () => {

@@ -10,8 +10,9 @@ use sqlx::SqlitePool;
 
 use cadencr_projects::workflow::worktree::{self, WorktreeMode};
 
-/// A conversation older than this was not just created: it is being reopened
-/// (app launch, restored tab), so it gets no prewarm.
+/// A conversation older than this was not just created, nor its project just
+/// changed: it is being reopened (app launch, restored tab, old draft), so it
+/// gets no prewarm.
 const FRESH_FOR_SECONDS: f64 = 60.0;
 
 static SERVICE_START: OnceLock<Instant> = OnceLock::new();
@@ -78,10 +79,25 @@ pub async fn prewarm(
     Ok(Some(Prewarm { placement, source }))
 }
 
-pub async fn exists(pool: &SqlitePool, feature_id: i64) -> Result<bool, String> {
-    sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM features WHERE id = ?)")
+/// Which project a conversation is in, and since when if it was changed: what
+/// a prewarm is made for.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct Home {
+    project_id: i64,
+    project_chosen_at: Option<String>,
+}
+
+impl Home {
+    pub fn was_changed(&self) -> bool {
+        self.project_chosen_at.is_some()
+    }
+}
+
+/// `None` once the conversation is deleted.
+pub async fn home(pool: &SqlitePool, feature_id: i64) -> Result<Option<Home>, String> {
+    sqlx::query_as("SELECT project_id, project_chosen_at FROM features WHERE id = ?")
         .bind(feature_id)
-        .fetch_one(pool)
+        .fetch_optional(pool)
         .await
         .map_err(|error| format!("looking the conversation up: {error}"))
 }
@@ -96,7 +112,8 @@ async fn placement(
         .map(|start| start.elapsed().as_secs_f64());
     let fresh_for = uptime.map_or(FRESH_FOR_SECONDS, |uptime| uptime.min(FRESH_FOR_SECONDS));
     let fresh: Option<bool> = sqlx::query_scalar(
-        "SELECT (julianday('now') - julianday(created_at)) * 86400.0 <= ? FROM features WHERE id = ?",
+        "SELECT (julianday('now') - julianday(COALESCE(project_chosen_at, created_at))) * 86400.0 <= ? \
+         FROM features WHERE id = ?",
     )
     .bind(fresh_for)
     .bind(feature_id)

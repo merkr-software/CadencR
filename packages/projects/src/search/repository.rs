@@ -29,7 +29,7 @@ fn conversation_index_sql() -> String {
          JOIN features f ON f.id = activity.feature_id \
          {LATEST_SESSION_JOIN} \
          ORDER BY datetime(activity.last_activity_at) DESC, f.id DESC",
-        last_activity_cte("TRUE")
+        last_activity_cte("f.status <> 'provisional'")
     )
 }
 
@@ -226,6 +226,8 @@ mod tests {
     async fn conversation_index_lists_archived_conversations_with_their_branch() {
         let pool = migrated_pool().await;
         let project = project(&pool, "p").await;
+        // Not started yet: the palette does not know it.
+        conversation(&pool, project, "", "provisional").await;
         let (active, _) = conversation(&pool, project, "Active one", "active").await;
         let (archived, _) = conversation(&pool, project, "Old one", "archived").await;
         sqlx::query("INSERT INTO feature_settings (feature_id, key, value) VALUES (?, 'worktree_branch', 'feat/old')")

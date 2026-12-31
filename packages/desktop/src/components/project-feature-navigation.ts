@@ -12,6 +12,7 @@ import {
   FeatureStatus,
   getGetFeatureQueryKey,
   getListActiveFeaturesQueryKey,
+  getListFeatureDraftsQueryKey,
   getListFeaturesQueryKey,
   getListPinnedFeaturesQueryKey,
   getListRecentFeaturesQueryKey,
@@ -26,7 +27,7 @@ export function closeFeatureSession(featureId: number): void {
 
 /**
  * A deleted conversation leaves every cached list that holds it (the project
- * lists, pinned, active, recent) and its own feature query, so nothing reads it
+ * lists, pinned, active, recent, the drafts) and its own feature query, so nothing reads it
  * as existing (`conversationRoute`), nor writes to it (`isFeatureDeleted`).
  */
 export function removeFeatureFromCachedLists(queryClient: QueryClient, featureId: number): void {
@@ -36,9 +37,10 @@ export function removeFeatureFromCachedLists(queryClient: QueryClient, featureId
     getListPinnedFeaturesQueryKey(),
     getListActiveFeaturesQueryKey(),
     getListRecentFeaturesQueryKey(),
+    getListFeatureDraftsQueryKey(),
   ];
   for (const queryKey of listKeys) {
-    queryClient.setQueriesData<Feature[]>({ queryKey }, (old) =>
+    queryClient.setQueriesData<Array<{ id: number }>>({ queryKey }, (old) =>
       removeFeatureFromList(old, featureId),
     );
   }
@@ -84,9 +86,9 @@ export function isArchivedInCachedLists(queryClient: QueryClient, featureId: num
 }
 
 function removeFeatureFromList(
-  old: Feature[] | undefined,
+  old: Array<{ id: number }> | undefined,
   featureId: number,
-): Feature[] | undefined {
+): Array<{ id: number }> | undefined {
   if (!Array.isArray(old) || !old.some((feature) => feature.id === featureId)) return old;
   return old.filter((feature) => feature.id !== featureId);
 }

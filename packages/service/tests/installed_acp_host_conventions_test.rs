@@ -359,6 +359,7 @@ async fn next_action(socket: &mut TestWebSocket, actions: &[&str]) -> WsEnvelope
 fn prompt_payload(session_id: &str, text: &str) -> PromptSendPayload {
     PromptSendPayload {
         session_id: session_id.to_string(),
+        project_id: None,
         text: text.to_string(),
         profile: None,
         claude_profile: None,

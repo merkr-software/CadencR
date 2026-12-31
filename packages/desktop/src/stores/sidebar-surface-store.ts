@@ -10,8 +10,11 @@ export type SidebarSurface = "tree" | "for-me" | "working" | "recent" | "rail";
 /** The conversation blocks above the project list that are surfaces of their own. */
 export type SidebarBlockSurface = Extract<SidebarSurface, "for-me" | "working" | "recent">;
 
-/** Every block besides the project list; Pinned's rows belong to the tree's surface. */
-export type SidebarBlockId = SidebarBlockSurface | "pinned";
+/**
+ * Every block besides the project list. Pinned's rows belong to the tree's
+ * surface; a draft's are not a conversation's.
+ */
+export type SidebarBlockId = SidebarBlockSurface | "pinned" | "drafts";
 
 interface SidebarSurfaceState {
   /** For me's "Show more": every action shows, past the "For me shows" limit. */

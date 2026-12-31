@@ -66,6 +66,7 @@ vi.mock("@/stores/for-me-ack", () => ({
   useMarkFeatureRead: (featureId: number) => mocks.markRead(featureId),
 }));
 
+vi.mock("@/hooks/useFollowProject", () => ({ useFollowProject: vi.fn() }));
 vi.mock("@/hooks/useSaveLastOpenedFeature", () => ({
   useSaveLastOpenedFeature: (projectId: number, featureId: number) =>
     mocks.saveLastOpened(projectId, featureId),

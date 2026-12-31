@@ -104,7 +104,7 @@ async fn read_outcome(
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
          JOIN projects p ON p.id = f.project_id
-         WHERE s.id = ?",
+         WHERE s.id = ? AND f.status <> 'provisional'",
     )
     .bind(session_id)
     .fetch_optional(pool)

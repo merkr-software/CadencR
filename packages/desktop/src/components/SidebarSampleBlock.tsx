@@ -23,6 +23,8 @@ export function SidebarSampleBlock({ id }: { id: SidebarBlockId }): ReactElement
   const forMeOn = useSidebarOption("forMe");
   const workingOn = useSidebarOption("workingBlock");
   const recentOn = useSidebarOption("recentBlock");
+  // Drafts have no display option of their own to preview.
+  if (id === "drafts") return null;
   if (id === "for-me") return forMeOn ? <SampleForMeBlock actions={views.forMe} /> : null;
   if (id === "working") {
     return workingOn ? (
@@ -65,7 +67,7 @@ export function SidebarSampleBlock({ id }: { id: SidebarBlockId }): ReactElement
 
 interface SampleBlockProps {
   label: string;
-  block: SidebarBlockId;
+  block: Exclude<SidebarBlockId, "drafts">;
   icon: LucideIcon;
   rows: readonly SampleRow[];
   empty: string;

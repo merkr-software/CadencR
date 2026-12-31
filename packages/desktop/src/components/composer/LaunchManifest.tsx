@@ -21,6 +21,8 @@ const DEFAULT_BRANCH_PREFIX = "feature/";
  */
 export const LaunchManifest = memo(function LaunchManifest(
   props: WorktreeChipProps & {
+    /** The project token ("Works in [project] · …"), until the first prompt attaches it. */
+    projectPicker?: ReactNode;
     /** The machine token ("Runs on [machine] in …"), when other machines are paired. */
     machinePicker?: ReactNode;
     /** Below the sentence: a start on another machine, or why it failed. */
@@ -28,7 +30,8 @@ export const LaunchManifest = memo(function LaunchManifest(
   },
 ): ReactElement | null {
   const { t } = useUiTranslation();
-  const { worktreeProjectId, worktreeMode, machinePicker, machineStatus, ...chip } = props;
+  const { worktreeProjectId, worktreeMode, ...rest } = props;
+  const { projectPicker, machinePicker, machineStatus, ...chip } = rest;
   const { data: projectSettings } = useGetProjectSettings(worktreeProjectId ?? 0, {
     query: { enabled: worktreeProjectId != null && createsBranch(worktreeMode) },
   });
@@ -42,18 +45,23 @@ export const LaunchManifest = memo(function LaunchManifest(
   return (
     <>
       <div ref={sentenceRef} data-launch-manifest className={LAUNCH_SENTENCE_CLASS}>
+        {projectPicker && <ProjectLead>{projectPicker}</ProjectLead>}
         {machinePicker ? (
           <>
-            <span className="mr-0.5">
-              {t("conversation.composer.launchManifest.runsOn", "Runs on")}
+            <span className={projectPicker ? "mx-0.5" : "mr-0.5"}>
+              {projectPicker
+                ? t("conversation.newConversation.onMachine", "on")
+                : t("conversation.composer.launchManifest.runsOn", "Runs on")}
             </span>
             {machinePicker}
             <span className="mx-0.5">{t("conversation.composer.launchManifest.in", "in")}</span>
           </>
         ) : (
-          <span className="mr-0.5">
-            {t("conversation.composer.launchManifest.runsIn", "Runs in")}
-          </span>
+          !projectPicker && (
+            <span className="mr-0.5">
+              {t("conversation.composer.launchManifest.runsIn", "Runs in")}
+            </span>
+          )
         )}
         <WorktreeChip
           {...chip}
@@ -79,3 +87,15 @@ export const LaunchManifest = memo(function LaunchManifest(
     </>
   );
 });
+
+/** "Works in [project] ·", ahead of how it works there. */
+export function ProjectLead({ children }: { children: ReactNode }): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <>
+      <span className="mr-0.5">{t("conversation.newConversation.worksIn", "Works in")}</span>
+      {children}
+      <span aria-hidden>·</span>
+    </>
+  );
+}

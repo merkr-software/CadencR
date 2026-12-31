@@ -84,7 +84,7 @@ async fn sessions_for_project(
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
          LEFT JOIN feature_settings wt ON wt.feature_id = f.id AND wt.key = 'worktree_path'
-         WHERE f.project_id = ",
+         WHERE f.status <> 'provisional' AND f.project_id = ",
     );
     builder.push_bind(project_id);
     if let Some(cursor) = cursor {

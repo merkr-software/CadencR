@@ -75,7 +75,7 @@ const composer: ComposerContextValue = {
   isRunning: false,
   isFirstPrompt: false,
   editor: { focus: vi.fn(), getText: () => "", setText: vi.fn(), insertText: vi.fn() },
-  attachments: { items: [], add: vi.fn(), remove: vi.fn() },
+  attachments: { items: [], isRestoring: false, add: vi.fn(), remove: vi.fn() },
   contextUsage: null,
   slashCommands: undefined,
   send: vi.fn(),

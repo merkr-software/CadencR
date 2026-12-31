@@ -14,6 +14,7 @@ import {
   agentExtensionOperationTimeout,
   archiveOperationTimeout,
   autoNameOperationTimeout,
+  draftAttachmentOperationTimeout,
   isNoTimeoutPath,
   managedProviderOperationTimeout,
   meshOperationTimeout,
@@ -179,25 +180,27 @@ interface WorkspaceSettingValue {
   value: string | null;
 }
 
+/** How long to wait for this request; undefined for the default, 0 for no limit. */
+function operationTimeout(config: AxiosRequestConfig): number | undefined {
+  if (isNoTimeoutPath(config.url)) return 0;
+  return (
+    publicationOperationTimeout(config) ??
+    managedProviderOperationTimeout(config) ??
+    neovimOperationTimeout(config) ??
+    agentExtensionOperationTimeout(config) ??
+    archiveOperationTimeout(config) ??
+    autoNameOperationTimeout(config) ??
+    pullRequestOperationTimeout(config) ??
+    projectUpdateOperationTimeout(config) ??
+    worktreeRemovalOperationTimeout(config) ??
+    draftAttachmentOperationTimeout(config) ??
+    meshOperationTimeout(config)
+  );
+}
+
 export async function customInstance<T>(config: AxiosRequestConfig): Promise<T> {
-  let finalConfig: AxiosRequestConfig;
-  if (isNoTimeoutPath(config.url)) {
-    finalConfig = { ...config, timeout: 0 };
-  } else {
-    const operationTimeout =
-      publicationOperationTimeout(config) ??
-      managedProviderOperationTimeout(config) ??
-      neovimOperationTimeout(config) ??
-      agentExtensionOperationTimeout(config) ??
-      archiveOperationTimeout(config) ??
-      autoNameOperationTimeout(config) ??
-      pullRequestOperationTimeout(config) ??
-      projectUpdateOperationTimeout(config) ??
-      worktreeRemovalOperationTimeout(config) ??
-      meshOperationTimeout(config);
-    finalConfig =
-      operationTimeout === undefined ? config : { ...config, timeout: operationTimeout };
-  }
+  const timeout = operationTimeout(config);
+  const finalConfig = timeout === undefined ? config : { ...config, timeout };
   // A write makes the short-lived bulk snapshot stale: the refetch it triggers
   // must reach the server, not replay the values from before the write. A bulk
   // read sent before the write lands is dropped too, on both sides of it.

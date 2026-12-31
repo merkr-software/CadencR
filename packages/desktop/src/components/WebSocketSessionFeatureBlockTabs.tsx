@@ -76,6 +76,23 @@ export interface UseSessionTabsArgs {
   pluginTabsEnabled: boolean;
 }
 
+/** Closed until the first prompt attaches the conversation: greyed, saying why, and empty. */
+function closedUntilSent(def: FeatureTabDef, disabledReason: string): FeatureTabDef {
+  return { ...def, badge: undefined, barBadge: undefined, content: null, disabledReason };
+}
+
+/** `tabs` as they are before the first prompt: the agent, and the others closed. */
+export function tabsBeforeFirstPrompt(tabs: FeatureTabs, disabledReason: string): FeatureTabs {
+  return {
+    agent: tabs.agent,
+    terminal: closedUntilSent(tabs.terminal, disabledReason),
+    git: closedUntilSent(tabs.git, disabledReason),
+    editor: closedUntilSent(tabs.editor, disabledReason),
+    browser: closedUntilSent(tabs.browser, disabledReason),
+    preview: closedUntilSent(tabs.preview, disabledReason),
+  };
+}
+
 export function useSessionTabs(args: UseSessionTabsArgs): FeatureTabs {
   const agentTab = useAgentFileLinksTab(useAgentTab(args), args.openAgentFileInEditor);
   const terminalTab = useTerminalTab(args);

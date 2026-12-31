@@ -189,6 +189,7 @@ async fn settings_saved_before_the_origin_column_carry_no_origin() {
     sqlx::raw_sql(
         "PRAGMA foreign_keys = ON; \
          CREATE TABLE projects (id INTEGER PRIMARY KEY); \
+         CREATE TABLE features (id INTEGER PRIMARY KEY, status TEXT); \
          CREATE TABLE plugin_tab_config ( \
              id INTEGER PRIMARY KEY, plugin_id TEXT NOT NULL, \
              project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, \

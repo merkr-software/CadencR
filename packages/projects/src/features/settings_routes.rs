@@ -20,9 +20,14 @@ pub async fn get_feature_settings_handler(
     State(state): State<ProjectsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<Vec<FeatureSetting>>, AppError> {
-    Ok(Json(
-        service::get_feature_settings(&state.read_pool, id).await?,
-    ))
+    let mut settings = service::get_feature_settings(&state.read_pool, id).await?;
+    if super::draft_attachments::any(&state.read_pool, id).await? {
+        settings.push(FeatureSetting {
+            key: settings_allowlist::DRAFT_ATTACHMENTS_KEY.to_owned(),
+            value: "true".to_owned(),
+        });
+    }
+    Ok(Json(settings))
 }
 
 #[utoipa::path(put, path = "/api/features/{id}/settings",
@@ -42,7 +47,7 @@ pub async fn set_feature_setting_handler(
     }
     let value =
         normalize_feature_setting_value(&state.read_pool, id, &body.key, &body.value).await?;
-    service::set_feature_setting(&state.write_pool, id, &body.key, &value).await?;
+    super::provisional::drafts::save_setting(&state, id, &body.key, &value).await?;
     Ok(Json(SuccessResponse { success: true }))
 }
 

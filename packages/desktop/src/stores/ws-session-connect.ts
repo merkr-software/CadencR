@@ -19,6 +19,7 @@ import {
 } from "./ws-session-types";
 import { isTurnActive, transitionTurn } from "./ws-turn-lifecycle";
 import { abandonInFlight, expireQueuedCommands, queuedCommandHooks } from "./ws-session-commands";
+import { recoverFirstPrompt } from "./ws-first-prompt";
 import { resyncMessagesOnReconnect } from "./ws-session-resync";
 import { sessionSocketTarget, type SessionSocketTarget } from "./ws-session-targets";
 import { handleSocketMessage } from "./ws-session-socket-handler";
@@ -153,7 +154,11 @@ function createSessionConnection(
     // prompts and responses queued while the socket was down.
     replay: () => {
       reinitOnReconnect(ctx, sessionId);
-      ctx.transport.flush(sessionId, queuedCommandHooks(ctx, sessionId));
+      const flush = (): void => ctx.transport.flush(sessionId, queuedCommandHooks(ctx, sessionId));
+      // Another prompt leaving first would start the conversation, and hide that one was lost.
+      const recovering = recoverFirstPrompt(ctx, sessionId);
+      if (recovering) void recovering.then(flush);
+      else flush();
     },
     // Catch up on agent output streamed while the client was disconnected.
     resync: () => void resyncMessagesOnReconnect(ctx, sessionId),

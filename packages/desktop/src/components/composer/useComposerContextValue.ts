@@ -23,7 +23,7 @@ export function useComposerContextValue(
     }),
     [editorRef, interactedRef, restoringDraftRef, saveDraft, setText],
   );
-  const { attachments, addFiles, removeAttachment } = state.attachments;
+  const { attachments, isRestoring, addFiles, removeAttachment } = state.attachments;
   const onSend = props.onSend;
   const send = useCallback(
     (text: string) =>
@@ -36,8 +36,8 @@ export function useComposerContextValue(
   const handleSendRef = useLatestRef(controller.sending.handleSend);
   const submit = useCallback(() => handleSendRef.current(), []);
   const attachmentsApi = useMemo(
-    () => ({ items: attachments, add: addFiles, remove: removeAttachment }),
-    [attachments, addFiles, removeAttachment],
+    () => ({ items: attachments, isRestoring, add: addFiles, remove: removeAttachment }),
+    [attachments, isRestoring, addFiles, removeAttachment],
   );
   const { queueTarget } = state;
   return useMemo(

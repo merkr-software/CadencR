@@ -5,7 +5,9 @@
 use super::{SettingSpec, ValueKind, BOOL};
 
 /// The sidebar's sections: the blocks above the project list, and the list.
-const SIDEBAR_SECTIONS: &[&str] = &["for-me", "working", "recent", "pinned", "projects"];
+const SIDEBAR_SECTIONS: &[&str] = &[
+    "drafts", "for-me", "working", "recent", "pinned", "projects",
+];
 
 /// Spec for a sidebar display key, or `None` for any other key.
 pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
@@ -26,7 +28,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
         }
         "sidebar_block_order" => SettingSpec::new(
             ValueKind::IdList(SIDEBAR_SECTIONS),
-            Some("for-me,working,recent,pinned,projects"),
+            Some("drafts,for-me,working,recent,pinned,projects"),
         ),
         "sidebar_folded_blocks" => SettingSpec::new(ValueKind::IdList(SIDEBAR_SECTIONS), Some("")),
         "sidebar_title_source" => SettingSpec::new(

@@ -76,6 +76,7 @@ export function useMachinePromptDraft(
     () => ({
       initialDraft,
       draftFeatureId: uuid ? remoteRowId(uuid) : null,
+      hasAttachments: false,
       saveDraft,
     }),
     [initialDraft, saveDraft, uuid],

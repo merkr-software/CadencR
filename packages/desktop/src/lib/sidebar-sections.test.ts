@@ -8,6 +8,7 @@ const ORDER = DEFAULT_SIDEBAR_CONFIG.sectionOrder;
 describe("moveWithinGroup over sections", () => {
   it("drops a section before or after another", () => {
     expect(moveWithinGroup(ORDER, "projects", "for-me", "before")).toEqual([
+      "drafts",
       "projects",
       "for-me",
       "working",
@@ -15,6 +16,7 @@ describe("moveWithinGroup over sections", () => {
       "pinned",
     ]);
     expect(moveWithinGroup(ORDER, "pinned", "for-me", "after")).toEqual([
+      "drafts",
       "for-me",
       "pinned",
       "working",
@@ -33,13 +35,14 @@ describe("moveWithinGroup over sections", () => {
 describe("shiftSection", () => {
   it("moves a section one place, and stops at either end", () => {
     expect(shiftSection(ORDER, "pinned", "up")).toEqual([
+      "drafts",
       "for-me",
       "working",
       "pinned",
       "recent",
       "projects",
     ]);
-    expect(shiftSection(ORDER, "for-me", "up")).toBeNull();
+    expect(shiftSection(ORDER, "drafts", "up")).toBeNull();
     expect(shiftSection(ORDER, "projects", "down")).toBeNull();
   });
 });

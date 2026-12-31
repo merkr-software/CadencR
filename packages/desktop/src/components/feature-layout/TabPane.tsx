@@ -77,7 +77,7 @@ export function TabPane({
 
   const activateTab = useCallback(
     (tab: TabKind): void => {
-      if (activatedTabRef.current === tab) return;
+      if (tabs[tab]?.disabledReason || activatedTabRef.current === tab) return;
       activatedTabRef.current = tab;
       queueMicrotask(() => {
         if (activatedTabRef.current === tab) activatedTabRef.current = null;
@@ -99,7 +99,15 @@ export function TabPane({
         !splitsEnabled,
       );
     },
-    [featureId, leaf.activeTabId, leaf.id, markPaneFocused, notifyTabActivation, splitsEnabled],
+    [
+      featureId,
+      leaf.activeTabId,
+      leaf.id,
+      markPaneFocused,
+      notifyTabActivation,
+      splitsEnabled,
+      tabs,
+    ],
   );
 
   const handleTabChange = useCallback(

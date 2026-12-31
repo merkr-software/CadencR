@@ -805,7 +805,8 @@
           "side": "Ask on the side — the agent is not interrupted",
           "stash": "Stash the draft",
           "stop": "Stop the agent",
-          "walk": "Walk your prompt history"
+          "walk": "Walk your prompt history",
+          "project": "Before the first message: choose the project"
         },
         "composerStack": {
           "foldItem": "Fold {{label}}",
@@ -1263,6 +1264,11 @@
           "atLeast": "At least {{min}} members are needed",
           "typed": "Members typed in your prompt",
           "unknown": "Not available here"
+        },
+        "draftAttachments": {
+          "loadFailed": "Could not load the draft's attachments: {{error}}",
+          "loading": "Loading attachments…",
+          "saveFailed": "Could not save the draft's attachments: {{error}}"
         }
       },
       "config": {
@@ -2559,6 +2565,26 @@
         "commandsLeft_one": "{{count}} more command",
         "commandsLeft_other": "{{count}} more commands",
         "worktreeNotCreated": "Worktree not created"
+      },
+      "newConversation": {
+        "changeFailed": "Couldn't change the project",
+        "projectChangedElsewhere": "This conversation's project was changed on another device. Check the project, then send again.",
+        "projectLabel": "Project: {{project}}",
+        "pickProject": "Choose a project",
+        "noProjectMatch": "No project matches.",
+        "searchProjects": "Search projects…",
+        "addProject": "Add a project…",
+        "projectFolder": "Project folder",
+        "notFound": "{{item}} not found in {{project}}",
+        "fromProject": "“{{item}}” comes from {{project}}",
+        "moreMissing_one": "and {{count}} more",
+        "moreMissing_other": "and {{count}} more",
+        "draftNotSaved": "Couldn't add this conversation to Drafts",
+        "onMachine": "on",
+        "worksIn": "Works in",
+        "emptyTitle": "What do you want to do?",
+        "emptyDescription": "Git, Editor and Terminal open after the first message.",
+        "tabDisabled": "Available after the first message"
       }
     },
     "customActions": {
@@ -3250,9 +3276,8 @@
       },
       "loading": "Loading...",
       "noProjects": {
-        "hint": "Use the + button in the sidebar to add a project",
         "title": "No projects yet",
-        "hintPhone": "Open the menu and use its + button to add a project"
+        "start": "Add one, and a new conversation opens in it. Nothing can be sent before that."
       }
     },
     "marketplace": {
@@ -6804,7 +6829,8 @@
         "agents-compose": "Choose who is in the grid",
         "agents-new-grid": "Start a new grid",
         "agents-grid-1-9": "Go to grid 1–9",
-        "git-pr-create": "Create or open the pull request"
+        "git-pr-create": "Create or open the pull request",
+        "agent-launch-project": "Choose the project before the first message"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8038,6 +8064,14 @@
         "todosLeft_one": "{{count}} more to do",
         "todosLeft_other": "{{count}} more to do",
         "back": "Back"
+      },
+      "drafts": {
+        "title": "Drafts",
+        "loadFailed": "Could not load the drafts",
+        "attachment": "Attachment",
+        "delete": "Delete the draft “{{title}}”",
+        "deleteShort": "Delete the draft",
+        "deleteFailed": "Couldn't delete the draft"
       }
     },
     "system": {
@@ -11147,7 +11181,6 @@
         "allActionsDescription": "Pin, archive, branch, worktree, Git and custom actions for this conversation.",
         "noGitActionsDescription": "Pin, archive and custom actions for this conversation."
       },
-      "newConversationIn": "New conversation in",
       "swipeHint": {
         "text": "Swipe a conversation left to pin or archive it. Hold it for more.",
         "close": "Close this tip"

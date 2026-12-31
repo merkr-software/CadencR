@@ -32,7 +32,12 @@ const mocks = vi.hoisted(() => {
     isSuccess: false,
     error: null,
   }));
+  const mockDraftsQuery = vi.fn<() => { data?: unknown[]; isLoading: boolean }>(() => ({
+    data: [],
+    isLoading: false,
+  }));
   return {
+    mockDraftsQuery,
     phone,
     location,
     mockNavigate,
@@ -73,6 +78,7 @@ vi.mock("../api/generated", async (importOriginal) => ({
   useListProjects: () => mocks.mockProjectsListQuery(),
   getListProjectsQueryKey: vi.fn(() => ["projects"]),
   useListFeatures: () => mocks.mockFeaturesListQuery(),
+  useListFeatureDrafts: () => mocks.mockDraftsQuery(),
 }));
 
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => mocks.phone.isMobile }));
@@ -119,6 +125,7 @@ describe("HomePage route", () => {
     mocks.phone.isPending = false;
     mocks.phone.start.mockClear();
     mocks.mockUseSearch.mockReturnValue({});
+    mocks.mockDraftsQuery.mockReturnValue({ data: [], isLoading: false });
     mocks.mockProjectsListQuery.mockReturnValue({ data: [], isSuccess: true, error: null });
     mocks.mockFeaturesListQuery.mockReturnValue({ data: [], isSuccess: true, error: null });
   });
@@ -126,6 +133,32 @@ describe("HomePage route", () => {
   it("shows 'No projects yet' message when there are no projects", () => {
     render(<HomePage />);
     expect(screen.getByText("No projects yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a project…" })).toBeInTheDocument();
+  });
+
+  it("goes back to the draft left open, in the project it has now", () => {
+    seedSavedFeature({ projectId: 1, featureId: 9 });
+    mocks.mockProjectsListQuery.mockReturnValue({
+      data: [
+        { id: 1, name: "P1", path: "/p1" },
+        { id: 2, name: "P2", path: "/p2" },
+      ],
+      isSuccess: true,
+      error: null,
+    });
+    mocks.mockFeaturesListQuery.mockReturnValue({
+      data: [{ id: 5, title: "Feature 1" }],
+      isSuccess: true,
+      error: null,
+    });
+    mocks.mockDraftsQuery.mockReturnValueOnce({ data: undefined, isLoading: true });
+    const { rerender } = render(<HomePage />);
+    expect(mocks.mockNavigate).not.toHaveBeenCalled();
+    mocks.mockDraftsQuery.mockReturnValue({ data: [{ id: 9, project_id: 2 }], isLoading: false });
+    rerender(<HomePage />);
+    expect(mocks.mockNavigate).toHaveBeenCalledWith(
+      expect.objectContaining({ search: { cwd: "/p2", featureId: 9, projectId: 2 } }),
+    );
   });
 
   it("shows 'No features' message when project has no features", () => {

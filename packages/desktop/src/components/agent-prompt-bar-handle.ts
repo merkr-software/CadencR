@@ -5,6 +5,7 @@ import {
   type RefObject,
 } from "react";
 import type { ImageAttachment } from "@/hooks/useImageAttachments";
+import { attachmentPreviewUrl } from "@/lib/prompt-attachments";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
 import type { AgentPromptBarHandle } from "./agent-prompt-bar-types";
 import { setComposerDraft } from "./agent-prompt-draft-restore";
@@ -36,8 +37,7 @@ function composerAttachment(payload: PromptAttachmentPayload): ImageAttachment {
     base64: payload.base64,
     mimeType: payload.mimeType,
     kind: payload.kind,
-    // As a dropped file's: an image previews from its own bytes.
-    previewUrl: payload.kind === "image" ? `data:${payload.mimeType};base64,${payload.base64}` : "",
+    previewUrl: attachmentPreviewUrl(payload),
   };
 }
 

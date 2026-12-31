@@ -3,6 +3,7 @@ import { memo, useCallback, useMemo, type CSSProperties, type ReactElement } fro
 import { Link } from "@tanstack/react-router";
 import { PanelLeft, Settings } from "lucide-react";
 import type { Feature } from "@/api/generated";
+import { NewConversationIconButton } from "@/components/NewConversationButton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -75,6 +76,7 @@ export const SidebarRail = memo(function SidebarRail({
         >
           <PanelLeft className="size-4" />
         </Button>
+        <NewConversationIconButton toRight className="size-8 phone:size-11" />
         <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-1">
           {content === "projects" ? (
             <RailProjects onExpand={onExpand} />

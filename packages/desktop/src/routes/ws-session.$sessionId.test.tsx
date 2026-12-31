@@ -307,7 +307,13 @@ vi.mock("@/api/agentRuntime", () => ({
   })),
 }));
 
-vi.mock("@/api/generated", () => ({
+vi.mock("@/api/generated", async (importOriginal) => ({
+  // Keys and enums; every request the page makes is replaced below.
+  ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetFeature: (id: number, options?: { query?: { select?: (feature: object) => unknown } }) => {
+    const feature = { id, project_id: 1, status: "active" };
+    return { data: options?.query?.select?.(feature) ?? feature };
+  },
   useGetBranch: mocks.mockGetBranch,
   getGetBranchQueryOptions: (params: { project_id: number }) => ({
     queryKey: ["getBranch", params.project_id],
@@ -758,6 +764,7 @@ describe("WsSessionPage route", () => {
       data: { key: "worktree_mode", value: "reuse" },
     });
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
+      projectId: 1,
       attachments: undefined,
       branchSetup: { kind: "worktree" },
       claudeProfile: "default",
@@ -770,6 +777,7 @@ describe("WsSessionPage route", () => {
     // delays the first prompt.
     expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
+      projectId: 1,
       attachments: undefined,
       branchSetup: { kind: "new_worktree", baseBranch: "develop" },
       claudeProfile: "default",
@@ -782,6 +790,7 @@ describe("WsSessionPage route", () => {
     // auto-naming, signalled via the prompt's `branchSetup` (not a pre-send op).
     expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
+      projectId: 1,
       attachments: undefined,
       branchSetup: { kind: "project_branch", base: "develop" },
       claudeProfile: "default",
@@ -795,6 +804,7 @@ describe("WsSessionPage route", () => {
     });
     expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
+      projectId: 1,
       attachments: undefined,
       branchSetup: undefined,
       claudeProfile: "default",
@@ -806,6 +816,7 @@ describe("WsSessionPage route", () => {
     expect(mocks.mockCheckoutBranchMutateAsync).not.toHaveBeenCalled();
     expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
+      projectId: 1,
       attachments: undefined,
       branchSetup: undefined,
       claudeProfile: "default",
@@ -826,6 +837,7 @@ describe("WsSessionPage route", () => {
 
     // No saved project preference: a first prompt isolates in its own worktree.
     expect(mocks.mockDeliverPrompt).toHaveBeenCalledWith("hello", {
+      projectId: 1,
       attachments: undefined,
       branchSetup: { kind: "new_worktree", baseBranch: null },
       claudeProfile: "bedrock",

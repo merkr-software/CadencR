@@ -3,7 +3,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { useNavigate } from "@tanstack/react-router";
 
 import {
-  createFeature,
   deleteFeature,
   getFeature,
   linkForgeConversation,
@@ -16,6 +15,7 @@ import { navigateToConversation } from "@/lib/conversation-route";
 import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { errorFromAxios } from "@/lib/plugin-tabs/broker-errors";
 import type { PluginIdentity } from "@/lib/plugin-tabs/broker-runtime";
+import { createProvisional, DRAFT_EXTRAS_KEY, refreshDrafts } from "@/lib/provisional/queries";
 import { composerKeyFor, useComposerContextStore } from "@/stores/composer-context-store";
 import { usePreparedConversationStore } from "@/stores/prepared-conversation-store";
 
@@ -50,8 +50,9 @@ export async function discardPreparedConversation(
 
 /**
  * `conversations.prepare` (docs/CUSTOM_TABS.md §11.2): a new conversation with
- * its draft saved and the ticket in its context tray, then on screen. Sending
- * is the user's own action; the composer offers Cancel until then. A failure
+ * its draft saved and the ticket in its context tray, then on screen, in Drafts.
+ * It proposes the project: the user may pick another before sending, which is
+ * their own action; the composer offers Cancel until then. A failure
  * half way removes what was created.
  */
 export async function prepareConversation(
@@ -60,13 +61,15 @@ export async function prepareConversation(
   { projectId, draft, ticket, about }: PrepareConversationParams,
 ): Promise<void> {
   try {
-    const feature = await createFeature({ project_id: projectId, type: "ws-session" });
+    const feature = await createProvisional(app.queryClient, { project_id: projectId });
     try {
       if (about) await linkForgeConversation({ feature_id: feature.id, ...about });
       if (draft?.trim()) {
         await setFeatureSetting(feature.id, { key: FEATURE_DRAFT_KEY, value: draft });
       }
       if (ticket) {
+        // Only this computer holds the ticket: the draft it makes is said apart.
+        await setFeatureSetting(feature.id, { key: DRAFT_EXTRAS_KEY, value: "true" });
         useComposerContextStore
           .getState()
           .add(composerKeyFor(feature.id), externalTicketContext(plugin.name, ticket));
@@ -78,7 +81,7 @@ export async function prepareConversation(
       await discardPreparedConversation(app, feature.id, projectId);
       throw error;
     }
-    void invalidateFeatureLists(app.queryClient, projectId);
+    void refreshDrafts(app.queryClient);
     navigateToConversation(app.navigate, projectId, feature.id, { featureKnown: true });
   } catch (error) {
     throw errorFromAxios(error);

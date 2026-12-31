@@ -217,6 +217,7 @@ mod tests {
             worktree_mode: Some("skip".into()),
             reuse_branch: None,
             base_branch: None,
+            provisional: false,
         }
     }
 

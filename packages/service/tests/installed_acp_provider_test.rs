@@ -456,6 +456,7 @@ async fn exercise_installed_provider_gates(socket: &mut TestWebSocket, session_i
 fn prompt_payload(session_id: &str, text: &str) -> PromptSendPayload {
     PromptSendPayload {
         session_id: session_id.to_string(),
+        project_id: None,
         text: text.to_string(),
         profile: None,
         claude_profile: None,

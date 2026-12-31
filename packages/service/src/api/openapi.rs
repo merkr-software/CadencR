@@ -22,7 +22,11 @@ use crate::domain::editor::routes as editor_routes;
 use crate::domain::feature_layouts::models as feature_layouts_models;
 use crate::domain::feature_layouts::routes as feature_layouts_routes;
 use crate::domain::features::archive_routes as features_archive_routes;
+use crate::domain::features::draft_attachments as features_draft_attachments;
 use crate::domain::features::models as features_models;
+use crate::domain::features::provisional::{
+    drafts as features_drafts, routes as features_provisional,
+};
 use crate::domain::features::recent_routes as features_recent_routes;
 use crate::domain::features::routes as features_routes;
 use crate::domain::features::settings_routes as features_settings_routes;
@@ -171,6 +175,13 @@ use crate::domain::ws_session::routes as ws_routes;
         features_routes::update_feature_label_handler,
         features_routes::update_feature_pinned_handler,
         features_routes::is_empty_handler,
+        features_provisional::list_feature_drafts_handler,
+        features_provisional::change_feature_project_handler,
+        features_provisional::discard_empty_feature_handler,
+        features_draft_attachments::list_draft_attachments_handler,
+        features_draft_attachments::get_draft_attachment_handler,
+        features_draft_attachments::save_draft_attachment_handler,
+        features_draft_attachments::delete_draft_attachment_handler,
         features_settings_routes::get_feature_settings_handler,
         features_settings_routes::set_feature_setting_handler,
         features_settings_routes::set_feature_model_setting_handler,
@@ -779,6 +790,13 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::search::models::ConversationIndexEntry,
         crate::domain::search::models::MessageSearchHit,
         features_models::CreateFeatureRequest,
+        features_drafts::FeatureDraft,
+        features_draft_attachments::DraftAttachment,
+        features_draft_attachments::DraftAttachmentContent,
+        features_draft_attachments::DraftAttachmentKind,
+        features_draft_attachments::SaveDraftAttachmentRequest,
+        features_provisional::ChangeFeatureProjectRequest,
+        features_provisional::DiscardEmptyFeatureResponse,
         crate::domain::features::launch_branch::LaunchBranch,
         features_models::CreateFeatureResponse,
         features_models::ArchivePreview,

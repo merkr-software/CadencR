@@ -20,6 +20,15 @@ pub use keys::{
     WORKSPACE_ALLOWED_KEYS, WORKSPACE_MANAGED_KEYS,
 };
 
+/// Feature setting: the unsent text of the conversation's composer.
+pub const DRAFT_PROMPT_KEY: &str = "draft_prompt";
+/// Feature setting: "true" while a provisional conversation's composer holds
+/// something only its device knows: an excerpt, a plugin's ticket.
+pub const DRAFT_EXTRAS_KEY: &str = "draft_extras";
+/// Feature setting read only, never stored: "true" while files attached to the
+/// unsent prompt are saved (`draft_attachments`).
+pub const DRAFT_ATTACHMENTS_KEY: &str = "draft_attachments";
+
 /// Whether `suffix` is a plausible `<provider>_<model-id>` identifier: non-empty
 /// and free of whitespace and control characters.
 fn is_model_suffix(suffix: &str) -> bool {

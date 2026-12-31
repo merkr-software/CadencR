@@ -47,6 +47,7 @@ pub async fn archive_in(
     host: &dyn ProjectsHost,
 ) -> Result<Archived, AppError> {
     let ids = selection(tx, selected_id, request).await?;
+    super::provisional::ensure_attached(tx, &ids).await?;
     if let Archiver::Agent { caller_id } = archiver {
         if ids.contains(&caller_id) {
             return Err(AppError::BadRequest(format!(

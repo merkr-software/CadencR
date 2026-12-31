@@ -264,7 +264,7 @@
 }
 :root[data-tabs="segmented"]
   [data-pane-tab-strip]
-  [data-slot="tabs-trigger"]:not([data-state="active"]):hover {
+  [data-slot="tabs-trigger"]:not([data-state="active"], [aria-disabled="true"]):hover {
   color: var(--foreground);
   background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
 }

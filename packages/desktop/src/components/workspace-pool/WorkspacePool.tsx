@@ -9,6 +9,7 @@ import {
 } from "react";
 import { WebSocketSessionFeatureBlock } from "@/components/WebSocketSessionFeatureBlock";
 import { ResolvedModelProvider } from "@/contexts/ResolvedModelContext";
+import { useFollowProject } from "@/hooks/useFollowProject";
 import { useSaveLastOpenedFeature } from "@/hooks/useSaveLastOpenedFeature";
 import { useMarkFeatureRead } from "@/stores/for-me-ack";
 import {
@@ -97,6 +98,7 @@ function ActiveConversationEffects({
   projectId: number;
   featureId: number;
 }): null {
+  useFollowProject(projectId, featureId);
   // Opening a conversation reads it (unless For me clears only when done).
   useMarkFeatureRead(featureId);
   const focusedTabId = useFeatureLayoutStore(

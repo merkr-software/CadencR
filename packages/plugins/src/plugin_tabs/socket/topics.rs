@@ -17,7 +17,7 @@ use crate::shared::file_tree_watch::start_off_runtime;
 use crate::state::PluginsState;
 use cadencr_conversations::session_status::SessionStatusEvent;
 use cadencr_git::forge::PrStatusSnapshot;
-use cadencr_projects::feature_events::FeatureEvent;
+use cadencr_projects::feature_events::{FeatureEvent, FeatureEventAction};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Topic {
@@ -300,10 +300,19 @@ async fn feature_events(
     project_id: i64,
     emitter: Emitter,
 ) {
-    // A feature never changes project: remember what was looked up.
+    // A feature shown in a list never changes project: remember what was
+    // looked up. One not started yet can, and is announced once it is attached.
     let mut owners: HashMap<i64, Option<i64>> = HashMap::new();
     loop {
         let open = match rx.recv().await {
+            Ok(event)
+                if matches!(
+                    event.action,
+                    FeatureEventAction::Draft | FeatureEventAction::Attachments
+                ) =>
+            {
+                true
+            }
             Ok(event) => match owner(&state, &event, &mut owners).await {
                 Ok(owner) if owner == Some(project_id) => {
                     emitter.emit("app", "feature_event", &event)
@@ -331,6 +340,7 @@ async fn owner(
     owners: &mut HashMap<i64, Option<i64>>,
 ) -> Result<Option<i64>, crate::error::AppError> {
     if let Some(project_id) = event.project_id {
+        owners.insert(event.feature_id, Some(project_id));
         return Ok(Some(project_id));
     }
     if let Some(owner) = owners.get(&event.feature_id) {

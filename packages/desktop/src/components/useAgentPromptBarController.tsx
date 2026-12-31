@@ -49,11 +49,19 @@ function usePromptState(props: AgentPromptBarProps) {
     takesFocusRef,
   });
   const history = usePromptHistory(props.projectId ?? 0, props.wsSessionId);
+  const savedAttachments = useMemo(
+    () =>
+      props.machineConversation || props.featureId === undefined
+        ? undefined
+        : { featureId: props.featureId, hasSaved: draft.hasAttachments, sendInFlightRef },
+    [draft.hasAttachments, props.featureId, props.machineConversation],
+  );
   const attachments = usePromptAttachments({
     wsSessionId: props.wsSessionId,
     sessionId: props.sessionId,
     featureId: props.featureId,
     providerId: props.providerId,
+    saved: savedAttachments,
   });
   const { addEntry } = history;
   const addHistoryEntry = useCallback(

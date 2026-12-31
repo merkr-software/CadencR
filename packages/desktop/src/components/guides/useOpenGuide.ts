@@ -11,6 +11,7 @@ import { guideById } from "@/lib/guides/guide-catalog";
 import type { GuideId, GuidePlace } from "@/lib/guides/guide-types";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { isRestorableFeature, readSavedFeature, type SavedFeature } from "@/lib/saved-feature";
+import { isKnownProvisional } from "@/lib/provisional/queries";
 import { openSettingsSection } from "@/lib/settings-navigation";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import type { TabKind } from "@/stores/feature-layout-schema";
@@ -24,7 +25,10 @@ export interface OpenGuide {
   isPending: boolean;
 }
 
-/** The last conversation opened on this device, when the home page would still open it. */
+/**
+ * The last conversation opened on this device, when the home page would still
+ * open it. One not started has no tabs to show: another of its project then.
+ */
 async function lastConversation(
   queryClient: QueryClient,
   projects: readonly Project[],
@@ -35,7 +39,10 @@ async function lastConversation(
     getListFeaturesQueryOptions({ project_id: saved.projectId, include_archived: false }),
   );
   const last = features.find(({ id }) => id === saved.featureId);
-  return last && isRestorableFeature(last) ? saved : null;
+  if (last) return isRestorableFeature(last) ? saved : null;
+  if (!isKnownProvisional(queryClient, saved.featureId)) return null;
+  const started = features.find(isRestorableFeature);
+  return started ? { projectId: saved.projectId, featureId: started.id } : null;
 }
 
 /** Plays guides the user asks for. `onOpened`: one is about to show. */

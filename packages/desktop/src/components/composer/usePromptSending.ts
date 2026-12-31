@@ -81,6 +81,7 @@ export function usePromptSending(
     clearAttachments: state.attachments.clearAttachments,
     restoreAttachments: state.attachments.restoreAttachments,
     saveDraft: state.draft.saveDraft,
+    saveAttachments: state.attachments.saveAttachments,
     addHistoryEntry,
     getAttachments,
     textRef: state.textRef,
@@ -93,6 +94,7 @@ export function usePromptSending(
     hasSendableContent(state, isShellCommandMode, contextual.contextItemCount) &&
     !props.disabled &&
     !send.sending &&
+    !state.attachments.isRestoring &&
     !skillWizard.isBusy &&
     !special.permissionDeferred &&
     !special.permissionLater;

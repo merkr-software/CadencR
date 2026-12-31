@@ -16,13 +16,23 @@ pub(super) async fn forget_deleted_feature(
     state: &ProjectsContext,
     id: i64,
 ) -> Result<(), AppError> {
+    let forgotten = forget_unannounced_feature(state, id).await;
+    state
+        .feature_events_tx
+        .emit(id, None, FeatureEventAction::Deleted);
+    forgotten
+}
+
+/// [`forget_deleted_feature`] without telling the clients: for a conversation
+/// no list showed.
+pub(super) async fn forget_unannounced_feature(
+    state: &ProjectsContext,
+    id: i64,
+) -> Result<(), AppError> {
     let runtime_cleanup = state.host.retire_runtime(id).await;
     // Its custom tabs' backends stop now, not when their leases lapse.
     state.host.release_tabs(&[id]);
     state.host.forget_sessions(&[id]).await?;
-    state
-        .feature_events_tx
-        .emit(id, None, FeatureEventAction::Deleted);
     runtime_cleanup.map_err(|error| {
         AppError::internal(format!(
             "Feature was deleted, but runtime cleanup failed: {error}"

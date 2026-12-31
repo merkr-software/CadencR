@@ -34,6 +34,8 @@ pub async fn handle_init(
         .register(feature_id, sender.clone())
         .await;
 
+    // Its project stays the same until this session is installed.
+    let _project_held = cadencr_projects::features::provisional::hold_project(feature_id).await;
     let project_id =
         feature::require_feature_project_id(app_state, sender, &envelope.id, feature_id).await?;
 
@@ -359,6 +361,10 @@ pub async fn handle_init(
     };
     binding.initialize(row.as_ref(), Some(pending)).await;
     mode::report_warning(sender, &envelope.id, permission_mode_warning);
-    prompt_pending_prewarm::prewarm_new_conversation(app_state, &sdk_sessions, db_session_id);
+    prompt_pending_prewarm::prewarm_new_conversation(
+        app_state,
+        &sdk_sessions,
+        (feature_id, db_session_id),
+    );
     Some(db_session_id)
 }

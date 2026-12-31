@@ -7,6 +7,8 @@ import {
   type RefObject,
 } from "react";
 import { hydratePreloadedConversation } from "@/lib/conversation-preload";
+import { isKnownProvisional } from "@/lib/provisional/queries";
+import { queryClient } from "@/lib/queryClient";
 import { scheduleIdle, scheduleIdleAfter } from "@/lib/schedule-idle";
 import {
   activateFeatureTab,
@@ -123,7 +125,8 @@ export function useDropClosedWorkspaces(
  * the one focused in the conversation being left) each time a workspace is
  * shown. The workspace reads the request only when it mounts; a workspace
  * that was already mounted gets it from here, without its entry changing.
- * A layout that is not in the store yet gets it as soon as it arrives.
+ * A layout that is not in the store yet gets it as soon as it arrives. A
+ * conversation without its first prompt has no tab but its composer's.
  */
 export function useApplyFocusRequest(target: WorkspaceTarget | null): void {
   const sessionId = target?.sessionId;
@@ -131,6 +134,7 @@ export function useApplyFocusRequest(target: WorkspaceTarget | null): void {
   const focusTab = target?.focusTab;
   useLayoutEffect(() => {
     if (featureId === undefined || focusTab === undefined) return undefined;
+    if (isKnownProvisional(queryClient, featureId)) return undefined;
     const apply = (): boolean => {
       const layout = useFeatureLayoutStore.getState().features[featureId];
       if (layout === undefined) return false;

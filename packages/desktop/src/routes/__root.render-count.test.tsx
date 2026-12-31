@@ -63,6 +63,7 @@ vi.mock("@tanstack/react-router", () => ({
   Outlet: () => <div data-testid="outlet" />,
   useMatch: () => undefined,
   useNavigate: () => mocks.navigate,
+  useRouter: () => ({ state: mocks.getState() }),
   // Like the real hook: one subscription, compared by identity of the selection.
   useRouterState: (options?: { select?: (state: MockRouterSnapshot) => unknown }) =>
     useSyncExternalStore(mocks.subscribe, () => {

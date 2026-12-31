@@ -29,7 +29,8 @@ pub const FEATURE_ALLOWED_KEYS: &[&str] = &[
     // workspace `layout_auto_mode_default`. See
     // packages/desktop/src/lib/auto-layout/auto-layout-mode.ts.
     "layout_auto_mode",
-    "draft_prompt",
+    super::DRAFT_PROMPT_KEY,
+    super::DRAFT_EXTRAS_KEY,
     // Git workflow (per-feature). `worktree_mode` selects how the worktree is
     // provisioned at feature creation: "new" (default), "reuse" (attach to an
     // existing branch / its worktree), or "skip". `worktree_reuse_branch`

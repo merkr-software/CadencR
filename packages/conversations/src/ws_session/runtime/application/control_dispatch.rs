@@ -57,6 +57,8 @@ async fn dispatch_control_prompt_inner(
     }
     require_session_row(&app_state.read_pool, feature_id, session_id).await?;
     McpSettings::read()?;
+    // Before the launch is claimed: a change of project waits for that claim.
+    cadencr_projects::features::provisional::attach(&app_state.projects, feature_id, None).await?;
     if dispatch_to_active_owner(app_state, sender, session_id, payload.clone(), origin).await? {
         return Ok(());
     }

@@ -6,12 +6,15 @@ import { PaletteInputRow } from "./PaletteInputRow";
 import { PalettePreview } from "./PalettePreview";
 import { PaletteResults } from "./PaletteResults";
 import { usePaletteView, type PaletteSurfaceProps } from "./usePaletteView";
+import { useStartedFeatureId } from "@/hooks/useProvisionalConversation";
 import { getCoarsePointerSnapshot } from "@/lib/form-factor";
 
 export type { PaletteSurfaceProps } from "./usePaletteView";
 
 /** The palette's body: input, results beside the selection's preview, footer. */
-export function PaletteSurface(props: PaletteSurfaceProps): ReactElement {
+export function PaletteSurface(surface: PaletteSurfaceProps): ReactElement {
+  const activeFeatureId = useStartedFeatureId(surface.activeFeatureId);
+  const props = { ...surface, activeFeatureId };
   const view = usePaletteView(props);
   const { flow, sources, now, sections, selected } = view;
   const { t } = useUiTranslation();

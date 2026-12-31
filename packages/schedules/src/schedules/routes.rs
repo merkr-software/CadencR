@@ -11,6 +11,7 @@ use super::service;
 use crate::error::AppError;
 use crate::state::{SchedulesContext, SchedulesState};
 use cadencr_mesh::launch_queue::announce_schedule_launches;
+use cadencr_projects::features::provisional::attach;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct ListSchedulesParams {
@@ -51,10 +52,21 @@ pub async fn list_schedules_handler(
     responses((status = 200, body = Schedule))
 )]
 pub async fn create_schedule_handler(
-    State(state): State<SchedulesState>,
+    State(state): State<SchedulesContext>,
     Json(body): Json<SaveScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
-    Ok(Json(repository::insert(&state.write_pool, body).await?))
+    let created = repository::insert(&state.write_pool, body).await?;
+    attach_target(&state, &created).await?;
+    Ok(Json(created))
+}
+
+/// A first message left for later is a first message: its conversation joins
+/// its project now, since nobody may be there to choose one when it leaves.
+async fn attach_target(state: &SchedulesContext, schedule: &Schedule) -> Result<(), AppError> {
+    match schedule.target.feature_id {
+        Some(feature_id) => attach(&state.projects, feature_id, None).await,
+        None => Ok(()),
+    }
 }
 
 /// Replace a schedule's rule. Run history is preserved.
@@ -71,6 +83,7 @@ pub async fn update_schedule_handler(
     Json(body): Json<SaveScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
     let saved = repository::update(&state.write_pool, id, body).await?;
+    attach_target(&state, &saved.schedule).await?;
     announce_schedule_launches(&state.mesh, &saved.launches).await?;
     Ok(Json(saved.schedule))
 }
@@ -139,4 +152,49 @@ pub fn schedules_router() -> Router<SchedulesContext> {
             put(set_schedule_enabled_handler),
         )
         .route("/api/schedules/{id}/run", post(run_schedule_handler))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::repository::test_support::{daily_new_conversation, once_into_conversation};
+    use super::*;
+    use cadencr_projects::features::models::FeatureStatus;
+
+    /// Conversation 5 has not started; its project can still change.
+    async fn context() -> SchedulesContext {
+        let pool = crate::shared::test_db::migrated_pool().await;
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (1, 'P', '/tmp/p'); \
+             INSERT INTO features (id, project_id, title, status) VALUES (5, 1, '', 'provisional')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        SchedulesContext::quiet(pool)
+    }
+
+    async fn status(context: &SchedulesContext) -> FeatureStatus {
+        sqlx::query_scalar("SELECT status FROM features WHERE id = 5")
+            .fetch_one(&context.read_pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_first_message_left_for_later_joins_the_conversation_to_its_project() {
+        let context = context().await;
+        let later = once_into_conversation(5, "2999-01-01T09:00:00Z");
+        let created = create_schedule_handler(State(context.clone()), Json(later)).await;
+        assert!(created.is_ok());
+        assert_eq!(status(&context).await, FeatureStatus::Active);
+    }
+
+    #[tokio::test]
+    async fn a_schedule_of_the_project_leaves_a_new_conversation_alone() {
+        let context = context().await;
+        let daily = daily_new_conversation(1, "09:00");
+        let created = create_schedule_handler(State(context.clone()), Json(daily)).await;
+        assert!(created.is_ok());
+        assert_eq!(status(&context).await, FeatureStatus::Provisional);
+    }
 }

@@ -556,17 +556,18 @@ describe("session status lifecycle sync", () => {
     invalidateSpy.mockRestore();
   });
 
-  it("refetches only the lists for a created/deleted feature_event", () => {
+  it("refetches only the lists, drafts included, for a deleted feature_event", () => {
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
 
-    handleAppEnvelope("app", "feature_event", { feature_id: 7, action: "created" });
+    handleAppEnvelope("app", "feature_event", { feature_id: 7, action: "deleted" });
 
-    // No single-feature refetch — create/delete only reshape the lists, and a
-    // delete's per-feature fetch would 404.
+    // No single-feature refetch: it would 404.
     const keys = invalidateSpy.mock.calls.map(
       (c) => (c[0] as { queryKey?: unknown[] } | undefined)?.queryKey?.[0],
     );
     expect(keys).toContain("/api/features");
+    const lists = getInvalidatePredicate(invalidateSpy.mock.calls.at(-1)?.[0]);
+    expect(lists({ queryKey: ["/api/features/drafts"] })).toBe(true);
     expect(keys).not.toContain("/api/features/7");
     invalidateSpy.mockRestore();
   });
@@ -581,7 +582,32 @@ describe("session status lifecycle sync", () => {
     );
     expect(keys).toContainEqual(["/api/features", { project_id: 4 }]);
     expect(keys).not.toContainEqual(["/api/features"]);
-    expect(keys).not.toContainEqual(["/api/features/9"]);
+    // A draft whose first prompt was sent is created too: its screen must know.
+    expect(keys).toContainEqual(["/api/features/9"]);
+    const lists = getInvalidatePredicate(invalidateSpy.mock.calls.at(-1)?.[0]);
+    expect(lists({ queryKey: ["/api/features/drafts"] })).toBe(true);
+    invalidateSpy.mockRestore();
+  });
+
+  it("refetches the drafts and the conversation, never the lists, for a draft feature_event", async () => {
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+
+    handleAppEnvelope("app", "feature_event", { feature_id: 9, project_id: 4, action: "draft" });
+
+    const keys = () =>
+      invalidateSpy.mock.calls.map(
+        (c) => (c[0] as { queryKey?: unknown[] } | undefined)?.queryKey?.[0],
+      );
+    await vi.waitFor(() => expect(keys()).toContain("/api/features/drafts"));
+    expect(keys()).toContain("/api/features/9");
+    expect(keys()).not.toContain("/api/features");
+    invalidateSpy.mockRestore();
+  });
+
+  it("refetches only the conversation's settings when its attached files come or go", () => {
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    handleAppEnvelope("app", "feature_event", { feature_id: 9, action: "attachments" });
+    expect(invalidateSpy.mock.calls).toEqual([[{ queryKey: ["/api/features/9/settings"] }]]);
     invalidateSpy.mockRestore();
   });
 });

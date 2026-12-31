@@ -1,15 +1,8 @@
 /**
- * Unsent prompt attachments, held per feature for the lifetime of the window.
- *
- * Draft *text* is persisted server-side in `feature_settings.draft_prompt`, but
- * attachments cannot follow it there: a single pasted screenshot is megabytes
- * of base64, and `feature_settings` is fetched whole every time a feature is
- * opened — persisting it would put that payload on the critical path of every
- * feature switch, and grow the database by a copy per draft.
- *
- * So attachments live in memory instead, which is what the missing behaviour
- * actually needs: leaving a conversation and coming back keeps the image, since
- * that only unmounts the prompt bar. A full app restart still drops them.
+ * Unsent prompt attachments, handed from one mount of a prompt bar to the next
+ * within this window: a pasted screenshot is megabytes, not to be read again
+ * each time its conversation comes back on screen. What outlives the window is
+ * the service's copy (`draft-attachment-saves`), read when there is none here.
  *
  * Ownership is a hand-off, not a copy: `takeAttachmentDraft` removes the entry,
  * so a stored draft is by construction one that no mounted prompt bar is
