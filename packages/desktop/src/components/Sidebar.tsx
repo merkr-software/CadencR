@@ -113,7 +113,8 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2">
                   <div className="mb-2 flex shrink-0 items-stretch gap-1.5 px-1">
                     <SidebarSearchButton onSearch={onSearch} />
-                    <NewConversationIconButton className="size-8.5 phone:size-11" />
+                    {/* The search field's hairline, the fill kept inside it: edge to edge, a solid square looks taller. */}
+                    <NewConversationIconButton className="size-8.5 border border-border/60 bg-clip-padding phone:size-11" />
                   </div>
                   {/* The unified agents grid is desktop-only: a phone has this list. */}
                   <div data-sidebar-nav-links className="mb-2 flex shrink-0 flex-col gap-0.5 px-1">
