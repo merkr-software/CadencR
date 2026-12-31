@@ -40,7 +40,7 @@ vi.mock("@/components/SidebarAttentionProvider", () => ({
 }));
 
 vi.mock("@/lib/feature-focus-handoff", () => ({
-  getFocusedTabForFeature: () => undefined,
+  getTabToKeep: () => undefined,
 }));
 
 vi.mock("@/lib/project-auto-expand", () => ({

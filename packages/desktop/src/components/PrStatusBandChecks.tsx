@@ -143,7 +143,7 @@ const CHECK_URGENCY: Record<CiState, number> = { failing: 0, running: 1, none: 2
  * people will ever read — and on a repo with thirty green checks, alphabetical
  * order buries the single red one below the fold.
  */
-function byUrgency(checks: readonly CiCheck[]): CiCheck[] {
+export function byUrgency(checks: readonly CiCheck[]): CiCheck[] {
   return [...checks].sort((left, right) => CHECK_URGENCY[left.state] - CHECK_URGENCY[right.state]);
 }
 
@@ -160,7 +160,7 @@ function ciTone(state: CiState): PrIndicatorTone {
  * one job broke. The failing and running counts are the numbers a developer is
  * asking for; the total is context, not the headline.
  */
-function checkSummary(state: CiState, checks: readonly CiCheck[], t: UiTranslator): string {
+export function checkSummary(state: CiState, checks: readonly CiCheck[], t: UiTranslator): string {
   const total = checks.length;
   const failing = checks.filter((check) => check.state === "failing").length;
   if (failing > 0)
@@ -275,7 +275,14 @@ function Fact({
  * stays visible and muted rather than hover-revealed — touch layouts force
  * hover reveals on anyway, and a link nobody can see is not an affordance.
  */
-function CiCheckRow({ check }: { check: CiCheck }): ReactElement {
+export function CiCheckRow({
+  check,
+  terse = false,
+}: {
+  check: CiCheck;
+  /** Its icon says how it went; the word stays for a screen reader. */
+  terse?: boolean;
+}): ReactElement {
   const [opening, setOpening] = useState(false);
   const handleOpen = useCallback(async (): Promise<void> => {
     if (!check.url) return;
@@ -308,7 +315,7 @@ function CiCheckRow({ check }: { check: CiCheck }): ReactElement {
       </span>
       <span
         className={cn(
-          "shrink-0 text-[11px] capitalize",
+          terse ? "sr-only" : "shrink-0 text-[11px] capitalize",
           settled ? "text-muted-foreground" : TONE_TEXT[tone],
         )}
       >
@@ -320,7 +327,11 @@ function CiCheckRow({ check }: { check: CiCheck }): ReactElement {
   return (
     <button
       type="button"
-      className={cn(rowClass, "transition-colors hover:bg-accent/60 disabled:opacity-60")}
+      className={cn(
+        rowClass,
+        "transition-colors hover:bg-accent/60 disabled:opacity-60",
+        terse && "phone:h-11",
+      )}
       disabled={opening}
       onClick={() => void handleOpen()}
     >

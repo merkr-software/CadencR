@@ -2361,6 +2361,9 @@
           "version": "v{{version}}",
           "show": "Mostrar",
           "hide": "Ocultar"
+        },
+        "transcriptReveal": {
+          "notShown": "La vista actual de esta conversación no muestra ese mensaje."
         }
       },
       "subagent-presentation": {
@@ -2434,7 +2437,8 @@
         "editorTab": "Editor",
         "gitTab": "Git",
         "previewTab": "Vista previa",
-        "terminalTab": "Terminal"
+        "terminalTab": "Terminal",
+        "homeTab": "Inicio"
       },
       "worktree-send-helpers": {
         "couldNotSaveWorktreeSettings": "No se han podido guardar los ajustes del árbol de trabajo: {{message}}"
@@ -4578,7 +4582,8 @@
         "agents-next-calling": "pregunta, aprobación, fallo, atención, ir",
         "agents-refresh": "actualizar, recargar, limpiar, vaciar, quitar, terminado, ocultar",
         "agents-compose": "componer, editar, seguir, añadir, quitar, cuadrícula, selección",
-        "agents-new-grid": "pestaña, crear, componer, misión, proyecto"
+        "agents-new-grid": "pestaña, crear, componer, misión, proyecto",
+        "pane-home": "resumen, vista general, panel, estado, overview"
       },
       "shortcuts": {
         "agent-model-picker": "Cambiar de modelo…",
@@ -4616,7 +4621,8 @@
         "agents-next-calling": "Siguiente agente que te espera",
         "agents-refresh": "Actualizar la cuadrícula y ordenar los agentes terminados",
         "agents-compose": "Elegir los agentes de la cuadrícula…",
-        "agents-new-grid": "Nueva cuadrícula de agentes"
+        "agents-new-grid": "Nueva cuadrícula de agentes",
+        "pane-home": "Mostrar la pestaña Inicio"
       },
       "status": {
         "archived": "Archivada",
@@ -6957,7 +6963,8 @@
         "agents-new-grid": "Empezar una nueva cuadrícula",
         "agents-grid-1-9": "Ir a la cuadrícula 1–9",
         "git-pr-create": "Crear o abrir la solicitud de integración",
-        "agent-launch-project": "Elegir el proyecto antes del primer mensaje"
+        "agent-launch-project": "Elegir el proyecto antes del primer mensaje",
+        "pane-home": "Pestaña Inicio"
       },
       "keyCap": {
         "alt": "Alt",
@@ -10162,7 +10169,6 @@
           "youCanKeepThisOpen": "Puedes dejar este diálogo abierto o continuar en segundo plano.",
           "mergeRunningHint": "La integración está en curso. Puedes continuar en segundo plano."
         },
-        "openPullRequestError": "No se ha podido abrir la vista de la solicitud de integración.",
         "prApprovalsFact": {
           "changesRequested": "· cambios solicitados",
           "noReviewersYet": "Todavía no hay revisores.",
@@ -10806,7 +10812,8 @@
           "useAiText": "Usar el texto de la IA",
           "view": "Ver",
           "viewPush": "Ver salida"
-        }
+        },
+        "openViewError": "No se pudo abrir esta vista de la pestaña Git."
       },
       "links": {
         "openFailed": "No se ha podido abrir el enlace externo"
@@ -11382,6 +11389,122 @@
         "paneTabsMenu": {
           "label": "Pestaña: {{name}}"
         }
+      },
+      "home": {
+        "section": {
+          "status": "Estado",
+          "changes": "Cambios",
+          "pullRequests": "Pull requests",
+          "tasks": "Tareas",
+          "agents": "Subagentes",
+          "objects": "Objetos",
+          "branches": "Ramas",
+          "resources": "CPU y memoria",
+          "ports": "Puertos",
+          "plugins": "Plugins",
+          "schedules": "Programaciones",
+          "messages": "Últimos mensajes"
+        },
+        "showInConversation": "Mostrar la conversación",
+        "hideSection": "Ocultar «{{section}}»",
+        "showLess": "Mostrar menos",
+        "showMore_one": "Mostrar {{count, number}} más",
+        "showMore_many": "Mostrar {{count, number}} más",
+        "showMore_other": "Mostrar {{count, number}} más",
+        "openGit": "Abrir la pestaña Git",
+        "nothingYet": "Nada que mostrar todavía: {{sections}}.",
+        "status": {
+          "context": "Contexto",
+          "contextFigures": "{{used}} de {{window}} tokens",
+          "contextTokens": "{{used}} tokens usados",
+          "answer": "Responder en la conversación",
+          "turnElapsed": "Tiempo desde el inicio de este turno",
+          "waitingFor": "Tiempo que lleva esperándote"
+        },
+        "changes": {
+          "uncommitted": "Sin confirmar",
+          "wholeBranch": "Toda la rama",
+          "versus": "Comparado con {{branch}}",
+          "comparedTo": "Cambios que mostrar",
+          "toCommit": "por confirmar",
+          "toPush": "por enviar",
+          "aheadOf": "por delante de {{branch}}",
+          "none": "Aquí no ha cambiado nada.",
+          "loadFailed": "No se pudieron leer los cambios",
+          "conflicts_one": "{{count, number}} archivo en conflicto",
+          "conflicts_many": "{{count, number}} archivos en conflicto",
+          "conflicts_other": "{{count, number}} archivos en conflicto",
+          "filesToCommit_one": "{{count, number}} archivo por confirmar",
+          "filesToCommit_many": "{{count, number}} archivos por confirmar",
+          "filesToCommit_other": "{{count, number}} archivos por confirmar",
+          "restInGit_one": "Ver el otro en la pestaña Git",
+          "restInGit_many": "Ver los otros {{count, number}} en la pestaña Git",
+          "restInGit_other": "Ver los otros {{count, number}} en la pestaña Git",
+          "showDiff": "Ver los cambios de {{file}}",
+          "openInEditor": "Abrir {{file}} en el editor",
+          "openInEditorShort": "Abrir en el editor"
+        },
+        "pullRequests": {
+          "open": "Abrir la pull request en la pestaña Git",
+          "resolveConflicts": "Resolver los conflictos",
+          "conflictsWith": "En conflicto con {{branch}}",
+          "push_one": "Enviar {{count, number}} commit",
+          "push_many": "Enviar {{count, number}} commits",
+          "push_other": "Enviar {{count, number}} commits",
+          "notPushed": "Aún no está en el remoto",
+          "behind": "Por detrás de {{branch}}",
+          "markReady": "Marcar como lista para revisión",
+          "stillDraft": "Todavía es un borrador",
+          "checksRunning": "Comprobaciones en curso",
+          "checksDone": "{{done, number}} de {{total, number}} terminadas",
+          "waitingForReview": "Esperando la revisión",
+          "into": "En {{branch}}",
+          "sentToAgent": "Enviado al agente",
+          "seeReview": "Ver la revisión",
+          "openInBrowser": "Abrir en el navegador",
+          "aheadOf_one": "{{count, number}} commit por delante de {{branch}}",
+          "aheadOf_many": "{{count, number}} commits por delante de {{branch}}",
+          "aheadOf_other": "{{count, number}} commits por delante de {{branch}}",
+          "notProposed": "Aún sin proponer"
+        },
+        "branches": {
+          "open": "Abrir las ramas en la pestaña Git"
+        },
+        "agents": {
+          "show": "Mostrar en la conversación"
+        },
+        "objects": {
+          "loadFailed": "No se pudieron leer los objetos",
+          "answerInConversation": "La respuesta completa está en la conversación.",
+          "waiting": "Te espera",
+          "unanswered": "Sin respuesta",
+          "answered": "Respondida",
+          "dismissed": "Descartada",
+          "interrupted": "Interrumpida",
+          "timedOut": "Caducada",
+          "failed": "Con error"
+        },
+        "resources": {
+          "ago": "hace {{time}}",
+          "processes_one": "{{count, number}} proceso",
+          "processes_many": "{{count, number}} procesos",
+          "processes_other": "{{count, number}} procesos"
+        },
+        "ports": {
+          "open": "Abrir la pestaña Navegador"
+        },
+        "schedules": {
+          "open": "Abrir las programaciones",
+          "enabled": "{{title}}: activada",
+          "failed": "No se pudieron leer las programaciones"
+        },
+        "customize": {
+          "title": "Personalizar Inicio",
+          "scope": "Se aplica a todas las conversaciones.",
+          "sections": "Secciones de Inicio",
+          "show": "Mostrar «{{section}}»"
+        },
+        "settingsFailed": "No se pudo leer tu selección de secciones: {{error}}"
       }
     },
     "lazy": {

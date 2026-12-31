@@ -5,6 +5,7 @@ import {
   GitCompareArrowsIcon,
   FileTextIcon,
   GlobeIcon,
+  HouseIcon,
   TerminalIcon,
 } from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
@@ -27,7 +28,7 @@ import {
 } from "@/stores/feature-layout-store";
 import { makeTabHostKey, useTabHostRegistry } from "@/stores/tab-host-registry";
 
-import { ALL_GRID_EDGES } from "@/stores/feature-layout-tree";
+import { ALL_GRID_EDGES, getLeaves } from "@/stores/feature-layout-tree";
 import { TabPane } from "./TabPane";
 import type { FeatureTabs, PaneSlot } from "./types";
 
@@ -49,6 +50,7 @@ const leaf: LayoutLeaf = {
 
 const tabs: FeatureTabs = {
   agent: { label: "Agent", Icon: AgentIcon, content: null },
+  home: { label: "Home", Icon: HouseIcon, content: null },
   terminal: { label: "Terminal", Icon: TerminalIcon, content: null },
   git: { label: "Git", Icon: GitCompareArrowsIcon, content: null },
   editor: { label: "Editor", Icon: CodeIcon, content: null },
@@ -418,7 +420,12 @@ describe("TabPane", () => {
 
       expect(noteUserLayoutChange).toHaveBeenCalledWith(FEATURE_ID, { structural: true });
       const stored = useFeatureLayoutStore.getState().features[FEATURE_ID];
-      expect(stored?.splitRoot).toMatchObject({ tabIds: [...BUILTIN_TAB_KINDS] });
+      expect(
+        stored &&
+          getLeaves(stored.splitRoot)
+            .flatMap((leaf) => leaf.tabIds)
+            .sort(),
+      ).toEqual([...BUILTIN_TAB_KINDS].sort());
     });
 
     it("closes rather than docks from a floating pane", () => {

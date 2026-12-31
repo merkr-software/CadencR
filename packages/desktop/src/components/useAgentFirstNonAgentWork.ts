@@ -183,11 +183,13 @@ export function useAgentFirstNonAgentWork({
 
 /**
  * Priority order in which non-agent tabs are progressively enabled once the
- * agent has painted. Editor first, then git, terminal, browser, preview — the order the
- * user is most likely watching for in a split layout, and it staggers the
+ * agent has painted. Home first, which the default layout shows beside the agent, then
+ * editor, git, terminal, browser, preview — the order the user is most likely
+ * watching for in a split layout, and it staggers the
  * expensive panels (editor/diff) so no single frame hydrates two at once.
  */
 const STAGGER_ORDER: readonly Exclude<TabKind, "agent">[] = [
+  "home",
   "editor",
   "git",
   "terminal",
@@ -267,11 +269,12 @@ export function useStaggeredTabReadiness({
     const ready = (kind: Exclude<TabKind, "agent">, index: number): boolean =>
       enabled && (kind === immediateTab || stage > index);
     return {
-      editor: ready("editor", 0),
-      git: ready("git", 1),
-      terminal: ready("terminal", 2),
-      browser: ready("browser", 3),
-      preview: ready("preview", 4),
+      home: ready("home", 0),
+      editor: ready("editor", 1),
+      git: ready("git", 2),
+      terminal: ready("terminal", 3),
+      browser: ready("browser", 4),
+      preview: ready("preview", 5),
     };
   }, [enabled, immediateTab, stage]);
 }

@@ -27,8 +27,13 @@
 [data-row-details] {
   --row-tone-ink: var(--popover-foreground);
 }
+/* The conversation's Home tab shows the same facts, on the pane's own ground. */
+[data-home] {
+  --row-tone-ink: var(--foreground);
+}
 [data-sidebar-color="increased"],
-[data-row-details] {
+[data-row-details],
+[data-home] {
   --row-tone-working: color-mix(in oklab, var(--color-blue-500) 65%, var(--row-tone-ink));
   --row-tone-waiting: color-mix(in oklab, var(--acc-yellow) 65%, var(--row-tone-ink));
   --row-tone-unread: color-mix(in oklab, var(--acc-green) 65%, var(--row-tone-ink));

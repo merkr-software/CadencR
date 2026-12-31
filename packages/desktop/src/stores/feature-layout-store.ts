@@ -28,7 +28,7 @@ import {
   type SplitEdge,
   type SplitPath,
 } from "./feature-layout-tree";
-import { rememberAutoShares } from "./feature-layout-reveal";
+import { DEFAULT_AUTO_SHARE, rememberAutoShares } from "./feature-layout-reveal";
 
 export { findLeafById, findPaneContaining, getLeaves, type SplitPath };
 
@@ -44,6 +44,29 @@ export { findLeafById, findPaneContaining, getLeaves, type SplitPath };
  *  - The root leaf may be empty (placeholder strip in the UI).
  */
 
+/**
+ * `state` with Home in a pane of its own, on the right of the root pane. It gets
+ * the share auto layout gives a pane by default: the tabs that one shows beside
+ * the agent join this pane.
+ */
+export function withHomeBeside(state: FeatureLayoutState): FeatureLayoutState {
+  const others = pluckTab(state.splitRoot, "home");
+  const home = makeLeaf(["home"], "home");
+  return {
+    ...state,
+    splitRoot: splitLeafAt(others, ROOT_LEAF_ID, "right", home, DEFAULT_AUTO_SHARE),
+  };
+}
+
+/**
+ * The layout a conversation starts on, and goes back to on reset: the agent
+ * with every other tab in the root pane, and Home beside it, which sums the
+ * conversation up. Where splits are off, the shell shows `flatLayoutState`.
+ */
+export function defaultLayoutState(): FeatureLayoutState {
+  return withHomeBeside(flatLayoutState());
+}
+
 // ---------------------------------------------------------------------------
 // Store
 // ---------------------------------------------------------------------------
@@ -52,7 +75,7 @@ interface FeatureLayoutStore {
   features: Record<number, FeatureLayoutState>;
   // ---- bootstrap / replace ----
   setState(featureId: number, state: FeatureLayoutState): void;
-  resetToFlat(featureId: number): void;
+  resetToDefault(featureId: number): void;
   ensureInitialized(featureId: number): FeatureLayoutState;
   // ---- moves ----
   /** Drag a tab onto a pane edge; creates a new sibling pane next to `targetPaneId`. */
@@ -101,7 +124,7 @@ function update(
   fn: (state: FeatureLayoutState) => FeatureLayoutState,
 ): void {
   set((s) => {
-    const current = s.features[featureId] ?? flatLayoutState();
+    const current = s.features[featureId] ?? defaultLayoutState();
     const next = fn(current);
     // No-op: the action computed an identical state. Skip the features-map
     // rebuild so consumers subscribed via selectors don't rerender.
@@ -115,17 +138,17 @@ export const useFeatureLayoutStore = create<FeatureLayoutStore>((set, get) => ({
 
   setState: (featureId, state) => set((s) => ({ features: { ...s.features, [featureId]: state } })),
 
-  resetToFlat: (featureId) =>
+  resetToDefault: (featureId) =>
     set((s) => {
       // Resetting is about panes: auto layout's size memory survives it.
       const autoShares = s.features[featureId]?.autoShares;
-      return { features: { ...s.features, [featureId]: { ...flatLayoutState(), autoShares } } };
+      return { features: { ...s.features, [featureId]: { ...defaultLayoutState(), autoShares } } };
     }),
 
   ensureInitialized: (featureId) => {
     const existing = get().features[featureId];
     if (existing) return existing;
-    const initial = flatLayoutState();
+    const initial = defaultLayoutState();
     set((s) => ({ features: { ...s.features, [featureId]: initial } }));
     return initial;
   },
@@ -259,14 +282,16 @@ export function findHostFor(state: FeatureLayoutState, tab: TabKind): string | n
 }
 
 export function activateFeatureTab(featureId: number, tab: TabKind): boolean {
-  // `selectFeatureLayout` falls back to `EMPTY_LAYOUT_STATE`, so this also
-  // works for features whose layout hasn't been hydrated yet (e.g. embedded
-  // cards in the unified agent view). `setPaneActiveTab` seeds the entry on
-  // first write.
-  const state = selectFeatureLayout(featureId)(useFeatureLayoutStore.getState());
+  // Also works for features whose layout hasn't been hydrated yet (e.g.
+  // embedded cards in the unified agent view): they start on the default one,
+  // stored only once it changes. Else it would pass for the user's own layout,
+  // and the saved one would never be read.
+  const store = useFeatureLayoutStore.getState();
+  const state = store.features[featureId] ?? defaultLayoutState();
   const paneId = findHostFor(state, tab);
   if (!paneId) return false;
-  useFeatureLayoutStore.getState().setPaneActiveTab(featureId, paneId, tab);
+  const next = withPaneActiveTab(state, paneId, tab);
+  if (next !== state) store.setState(featureId, next);
   return true;
 }
 

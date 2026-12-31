@@ -3,12 +3,9 @@ import type { ReactElement } from "react";
 import { History, MousePointerClick } from "lucide-react";
 import { contextMeterDisplayLabel, type ContextMeterDisplay } from "@/lib/context-meter-display";
 import { getContextUsageAppearance } from "@/lib/context-usage-appearance";
-import { cn } from "@/lib/utils";
 import { totalTokens, type ContextUsageState } from "@/types/agent";
 import { formatCompactTokens } from "@/components/usage/usage-chart-palette";
-
-/** Cells of the segmented gauge; each one is 5% of the window. */
-const CELLS = 20;
+import { ContextCells } from "./ContextCells";
 
 /**
  * The context meter's hover card: how much of the model's window this
@@ -49,7 +46,6 @@ export function ContextWindowCard({
     );
   }
   const { glowColor: tone, verdict } = getContextUsageAppearance(ratio, t);
-  const filled = Math.min(CELLS, Math.round(ratio * CELLS));
   const free = Math.max(0, usage.contextWindow - used);
   return (
     <div className="flex w-60 flex-col gap-2 p-3">
@@ -59,15 +55,7 @@ export function ContextWindowCard({
           {Math.round(ratio * 100)}%
         </span>
       </div>
-      <div aria-hidden className="grid grid-cols-[repeat(20,1fr)] gap-[2px]">
-        {Array.from({ length: CELLS }, (_, cell) => (
-          <span
-            key={cell}
-            className={cn("h-1.5 rounded-[1px]", cell >= filled && "bg-border")}
-            style={cell < filled ? { backgroundColor: tone } : undefined}
-          />
-        ))}
-      </div>
+      <ContextCells ratio={ratio} tone={tone} />
       <dl className="grid grid-cols-3 gap-2 text-[11px] leading-4">
         <Figure
           label={t("conversation.composer.contextWindowCard.used", "Used")}

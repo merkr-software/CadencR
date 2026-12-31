@@ -2233,6 +2233,9 @@
           "version": "v{{version}}",
           "show": "表示",
           "hide": "非表示"
+        },
+        "transcriptReveal": {
+          "notShown": "この会話の現在の表示では、そのメッセージは表示されません。"
         }
       },
       "subagent-presentation": {
@@ -2304,7 +2307,8 @@
         "editorTab": "エディター",
         "gitTab": "Git",
         "previewTab": "プレビュー",
-        "terminalTab": "ターミナル"
+        "terminalTab": "ターミナル",
+        "homeTab": "ホーム"
       },
       "worktree-send-helpers": {
         "couldNotSaveWorktreeSettings": "ワークツリーの設定を保存できませんでした：{{message}}"
@@ -4384,7 +4388,8 @@
         "agents-next-calling": "質問, 承認, 失敗, 要対応, 移動",
         "agents-refresh": "更新, 再読み込み, 片付け, クリア, 削除, 完了, 非表示",
         "agents-compose": "編成, 編集, フォロー, 追加, 削除, グリッド, 選択",
-        "agents-new-grid": "タブ, 作成, 編成, ミッション, プロジェクト"
+        "agents-new-grid": "タブ, 作成, 編成, ミッション, プロジェクト",
+        "pane-home": "概要, まとめ, ダッシュボード, 状態, パネル, overview"
       },
       "shortcuts": {
         "agent-model-picker": "モデルを切り替え…",
@@ -4422,7 +4427,8 @@
         "agents-next-calling": "あなたの対応を待つ次のエージェント",
         "agents-refresh": "グリッドを更新し、完了したエージェントを整理",
         "agents-compose": "グリッドのエージェントを選ぶ…",
-        "agents-new-grid": "新しいエージェントグリッド"
+        "agents-new-grid": "新しいエージェントグリッド",
+        "pane-home": "ホームタブを表示"
       },
       "status": {
         "archived": "アーカイブ済み",
@@ -6703,7 +6709,8 @@
         "agents-new-grid": "新しいグリッドを作成",
         "agents-grid-1-9": "グリッド 1–9 へ移動",
         "git-pr-create": "プルリクエストを作成または開く",
-        "agent-launch-project": "最初のメッセージの前にプロジェクトを選択"
+        "agent-launch-project": "最初のメッセージの前にプロジェクトを選択",
+        "pane-home": "ホームタブ"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9722,7 +9729,6 @@
           "youCanKeepThisOpen": "この画面を開いたまま待つことも、バックグラウンドで処理を続けることもできます。",
           "mergeRunningHint": "マージを実行中です。バックグラウンドで安全に処理を続けられます。"
         },
-        "openPullRequestError": "プルリクエストの画面を開けませんでした。",
         "prApprovalsFact": {
           "changesRequested": "· 変更依頼あり",
           "noReviewersYet": "レビュアーはまだいません。",
@@ -10322,7 +10328,8 @@
           "useAiText": "AI の文章を使う",
           "view": "表示",
           "viewPush": "出力を表示"
-        }
+        },
+        "openViewError": "Git タブのこの表示を開けませんでした。"
       },
       "links": {
         "openFailed": "外部リンクを開けませんでした"
@@ -10870,6 +10877,108 @@
         "paneTabsMenu": {
           "label": "タブ: {{name}}"
         }
+      },
+      "home": {
+        "section": {
+          "status": "状態",
+          "changes": "変更",
+          "pullRequests": "プルリクエスト",
+          "tasks": "タスク",
+          "agents": "サブエージェント",
+          "objects": "オブジェクト",
+          "branches": "ブランチ",
+          "resources": "CPU とメモリ",
+          "ports": "ポート",
+          "plugins": "プラグイン",
+          "schedules": "スケジュール",
+          "messages": "最新のメッセージ"
+        },
+        "showInConversation": "会話を表示",
+        "hideSection": "「{{section}}」を隠す",
+        "showLess": "折りたたむ",
+        "showMore_other": "さらに {{count, number}} 件を表示",
+        "openGit": "Git タブを開く",
+        "nothingYet": "まだ表示するものがありません: {{sections}}。",
+        "status": {
+          "context": "コンテキスト",
+          "contextFigures": "{{window}} トークン中 {{used}}",
+          "contextTokens": "{{used}} トークン使用済み",
+          "answer": "会話で回答",
+          "turnElapsed": "このターンの開始からの時間",
+          "waitingFor": "あなたを待っている時間"
+        },
+        "changes": {
+          "uncommitted": "未コミット",
+          "wholeBranch": "ブランチ全体",
+          "versus": "{{branch}} との比較",
+          "comparedTo": "表示する変更",
+          "toCommit": "コミット待ち",
+          "toPush": "プッシュ待ち",
+          "aheadOf": "{{branch}} より先行",
+          "none": "ここに変更はありません。",
+          "loadFailed": "変更を読み取れませんでした",
+          "conflicts_other": "{{count, number}} 件のファイルが競合中",
+          "filesToCommit_other": "コミット待ちのファイル {{count, number}} 件",
+          "restInGit_other": "残り {{count, number}} 件を Git タブで見る",
+          "showDiff": "{{file}} の変更を表示",
+          "openInEditor": "{{file}} をエディターで開く",
+          "openInEditorShort": "エディターで開く"
+        },
+        "pullRequests": {
+          "open": "プルリクエストを Git タブで開く",
+          "resolveConflicts": "競合を解決",
+          "conflictsWith": "{{branch}} と競合しています",
+          "push_other": "{{count, number}} 件のコミットをプッシュ",
+          "notPushed": "まだリモートにありません",
+          "behind": "{{branch}} の最新の変更が反映されていません",
+          "markReady": "レビュー可能にする",
+          "stillDraft": "まだドラフトです",
+          "checksRunning": "チェック実行中",
+          "checksDone": "{{total, number}} 件中 {{done, number}} 件が完了",
+          "waitingForReview": "レビュー待ち",
+          "into": "{{branch}} へ",
+          "sentToAgent": "エージェントに送信済み",
+          "seeReview": "レビューを見る",
+          "openInBrowser": "ブラウザーで開く",
+          "aheadOf_other": "{{branch}} より {{count, number}} 件のコミットが先行",
+          "notProposed": "まだ提案されていません"
+        },
+        "branches": {
+          "open": "ブランチを Git タブで開く"
+        },
+        "agents": {
+          "show": "会話内で表示"
+        },
+        "objects": {
+          "loadFailed": "オブジェクトを読み取れませんでした",
+          "answerInConversation": "回答の全文は会話にあります。",
+          "waiting": "回答待ち",
+          "unanswered": "未回答",
+          "answered": "回答済み",
+          "dismissed": "却下",
+          "interrupted": "中断",
+          "timedOut": "タイムアウト",
+          "failed": "失敗"
+        },
+        "resources": {
+          "ago": "{{time}} 前",
+          "processes_other": "{{count, number}} 個のプロセス"
+        },
+        "ports": {
+          "open": "ブラウザータブを開く"
+        },
+        "schedules": {
+          "open": "スケジュールを開く",
+          "enabled": "{{title}} は有効です",
+          "failed": "スケジュールを読み込めませんでした"
+        },
+        "customize": {
+          "title": "ホームをカスタマイズ",
+          "scope": "すべての会話に適用されます。",
+          "sections": "ホームのセクション",
+          "show": "「{{section}}」を表示"
+        },
+        "settingsFailed": "セクションの設定を読み込めませんでした: {{error}}"
       }
     },
     "lazy": {

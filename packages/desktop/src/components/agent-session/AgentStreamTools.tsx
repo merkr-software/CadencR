@@ -6,6 +6,7 @@ import { ConversationSearch } from "./ConversationSearch";
 import { MessageNavigator } from "./MessageNavigator";
 import type { MessageNavigatorControls } from "./useMessageNavigator";
 import { useSubagentCardsStream } from "./subagent-reveal";
+import { useTranscriptReveal } from "./useTranscriptReveal";
 
 interface AgentStreamToolsProps {
   items: DisplayItem[];
@@ -15,13 +16,15 @@ interface AgentStreamToolsProps {
   shortcutsEnabled: boolean;
   /** Null hides the prompt rail (Settings → Appearance → Agent transcript). */
   messageNavigator: MessageNavigatorControls | null;
+  /** Loads a message still in unloaded history, for a reveal; null when nothing can. */
+  loadMessage: ((messageId: number) => Promise<boolean>) | null;
   /** Block holding the active search match, or null. */
   onSearchBlockChange: (blockId: string | null) => void;
 }
 
 /**
- * What finds and jumps through the transcript: ⌘F search, the prompt rail,
- * and the cards' link behind the composer's agent list.
+ * What finds and jumps through the transcript: ⌘F search, the prompt rail, the
+ * cards' link behind the composer's agent list, and what the Home tab asks to see.
  */
 export const AgentStreamTools = memo(function AgentStreamTools({
   items,
@@ -29,9 +32,11 @@ export const AgentStreamTools = memo(function AgentStreamTools({
   transcript,
   shortcutsEnabled,
   messageNavigator,
+  loadMessage,
   onSearchBlockChange,
 }: AgentStreamToolsProps): ReactElement {
   useSubagentCardsStream(items);
+  useTranscriptReveal({ items, transcript, loadMessage });
   return (
     <>
       {shortcutsEnabled && (

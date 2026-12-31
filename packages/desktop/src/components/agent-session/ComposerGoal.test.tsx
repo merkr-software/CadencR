@@ -6,6 +6,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@/test-utils";
 import { ComposerStack, StackSection } from "@/components/composer/ComposerStack";
 import { ComposerGoal } from "./ComposerGoal";
 
+const inHome = vi.hoisted(() => ({ current: new Set<string>() }));
+vi.mock("@/components/home/home-beside", () => ({ useHomeBeside: () => inHome.current }));
+
 const GOAL: SessionGoal = {
   session_id: 7,
   objective: "Make every test pass",
@@ -55,7 +58,10 @@ const show = (shown: Shown = {}) => render(stack({ sessionId: 7, ...shown }));
 
 const section = () => screen.findByRole("region", { name: "Goal" });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  inHome.current = new Set();
+});
 
 describe("ComposerGoal", () => {
   it("shows the goal, its state and what it used, and no share without a budget", async () => {
@@ -233,6 +239,17 @@ describe("ComposerGoal", () => {
       await waitFor(() => expect(asked).toEqual([{ action: "pause" }, { action: "stop" }]));
       unmount();
     }
+  });
+
+  it("keeps only its keys while Home shows the goal right beside", async () => {
+    inHome.current = new Set(["status"]);
+    const asked = serve({}, { status: "paused", actions: ["resume", "stop"] });
+    show({ working: true });
+    await waitFor(() => {
+      fireEvent.keyDown(document.body, { key: "g", code: "KeyG", metaKey: true, altKey: true });
+      expect(asked).toEqual([{ action: "pause" }]);
+    });
+    expect(screen.queryByRole("region", { name: "Goal" })).not.toBeInTheDocument();
   });
 
   it("says when the goal could not be read, until a retry answers", async () => {

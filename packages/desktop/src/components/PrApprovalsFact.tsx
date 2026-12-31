@@ -51,7 +51,7 @@ export function PrApprovalsFact({ approvals }: { approvals: PrApprovals }): Reac
           type="button"
           className={cn(
             factShellClass(tone),
-            "transition-colors hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "transition-colors phone:hit-area hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
           {approvers.length > 0 ? (

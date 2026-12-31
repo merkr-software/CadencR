@@ -54,6 +54,24 @@ describe("useFeatureRowSummary", () => {
     expect(result.current?.todos?.done).toBe(4);
   });
 
+  it("keeps what it showed and asks for nothing while its view is off screen", async () => {
+    request.mockResolvedValue(answer(3));
+    const client = createTestQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result, rerender } = renderHook(
+      ({ onScreen }) => useFeatureRowSummary(5, "working", true, onScreen),
+      { wrapper, initialProps: { onScreen: true } },
+    );
+    await elapse(0);
+    const asked = request.mock.calls.length;
+    rerender({ onScreen: false });
+    await elapse(60_000);
+    expect(request).toHaveBeenCalledTimes(asked);
+    expect(result.current?.todos?.done).toBe(3);
+  });
+
   it("still loads, rather than fails, when it never got an answer", async () => {
     request.mockRejectedValue(LOST);
     const { result } = readSummary(2);

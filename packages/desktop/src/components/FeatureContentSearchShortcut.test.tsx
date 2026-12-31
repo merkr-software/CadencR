@@ -47,7 +47,7 @@ describe("FeatureContentSearchShortcut", () => {
   });
 
   beforeEach((): void => {
-    useFeatureLayoutStore.getState().resetToFlat(42);
+    useFeatureLayoutStore.getState().resetToDefault(42);
     useFeatureLayoutStore.getState().setPaneActiveTab(42, ROOT_LEAF_ID, "agent");
   });
 

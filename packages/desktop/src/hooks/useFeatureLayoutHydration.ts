@@ -24,7 +24,7 @@ export function useFeatureLayoutHydration(
 
   useEffect(() => {
     if (!enabled || layoutsQuery.isLoading || settingsQuery.isLoading) return;
-    hydrateFeatureLayout(featureId, settingsQuery.data ?? [], layoutsQuery.data ?? []);
+    hydrateFeatureLayout(featureId, settingsQuery.data ?? [], layoutsQuery.data);
   }, [
     enabled,
     featureId,

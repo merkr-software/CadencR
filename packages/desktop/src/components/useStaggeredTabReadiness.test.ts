@@ -16,6 +16,7 @@ function advanceFrames(count: number): void {
 }
 
 const NONE: NonAgentTabReadiness = {
+  home: false,
   editor: false,
   git: false,
   terminal: false,
@@ -42,11 +43,14 @@ describe("useStaggeredTabReadiness", () => {
 
     expect(result.current).toEqual(NONE);
     advanceFrames(1);
+    expect(result.current).toMatchObject({ home: true, editor: false });
+    advanceFrames(1);
     expect(result.current).toMatchObject({ editor: true, git: false });
     advanceFrames(1);
     expect(result.current).toMatchObject({ editor: true, git: true, terminal: false });
     advanceFrames(3);
     expect(result.current).toEqual({
+      home: true,
       editor: true,
       git: true,
       terminal: true,
@@ -67,7 +71,7 @@ describe("useStaggeredTabReadiness", () => {
     const { result, rerender } = renderHook((props) => useStaggeredTabReadiness(props), {
       initialProps: { enabled: true, immediateTab: null, resetKey: "a" },
     });
-    advanceFrames(4);
+    advanceFrames(5);
     expect(result.current).toMatchObject({ editor: true, browser: true });
 
     // Switching conversation must reset readiness on the very next render — no
@@ -77,6 +81,6 @@ describe("useStaggeredTabReadiness", () => {
 
     // ...and the stagger restarts for the new conversation.
     advanceFrames(1);
-    expect(result.current).toMatchObject({ editor: true, git: false });
+    expect(result.current).toMatchObject({ home: true, editor: false });
   });
 });

@@ -38,17 +38,20 @@ export interface PrMergeStatusQuery {
  * moves `updated_at`, the head sha, or the rollup, and each of those refetches
  * here at once instead of waiting out the poll. Polling stops while the Git tab
  * or the window is hidden: the tab stays mounted behind the others.
+ *
+ * Outside the Git tab, `onScreen` says whether the caller is shown: the merge
+ * status is then only asked for while it is.
  */
-export function usePrMergeStatus(status: PrStatusSnapshot): PrMergeStatusQuery {
+export function usePrMergeStatus(status: PrStatusSnapshot, onScreen?: boolean): PrMergeStatusQuery {
   const { t } = useUiTranslation();
   const pr = status.pr;
-  const enabled = pr != null && isOpenPr(pr);
+  const enabled = pr != null && isOpenPr(pr) && onScreen !== false;
   const layoutFeatureId = useFeatureLayoutContext()?.featureId ?? status.feature_id;
-  const tabVisible = useFeatureLayoutStore((state) =>
+  const gitVisible = useFeatureLayoutStore((state) =>
     isTabVisible(selectFeatureLayout(layoutFeatureId)(state), "git"),
   );
   const documentVisible = useDocumentVisible();
-  const polling = enabled && tabVisible && documentVisible;
+  const polling = enabled && (onScreen ?? gitVisible) && documentVisible;
   const query = useGetPrMergeStatus(
     { feature_id: status.feature_id, pr_number: pr?.number ?? 0 },
     {

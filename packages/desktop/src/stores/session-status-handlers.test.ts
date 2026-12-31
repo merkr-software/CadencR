@@ -147,11 +147,14 @@ describe("handleAppEnvelope · app/ui_asks_changed", () => {
     const spy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
 
     expect(handleAppEnvelope("app", "ui_asks_changed", { feature_id: 3 })).toBe(true);
-    expect(spy).toHaveBeenLastCalledWith({ queryKey: ["/api/features/3/ui-asks"] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["/api/features/3/ui-asks"] });
+    // Its Home tab lists the same asks among the conversation's objects.
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["/api/features/3/objects"] });
 
     expect(handleAppEnvelope("app", "ui_asks_changed", {})).toBe(true);
-    const predicate = getInvalidatePredicate(spy.mock.calls[1]?.[0]);
+    const predicate = getInvalidatePredicate(spy.mock.lastCall?.[0]);
     expect(predicate({ queryKey: ["/api/features/9/ui-asks", "req-1"] })).toBe(true);
+    expect(predicate({ queryKey: ["/api/features/9/objects"] })).toBe(true);
     expect(predicate({ queryKey: ["/api/sessions/9/prompt-queue"] })).toBe(false);
   });
 });

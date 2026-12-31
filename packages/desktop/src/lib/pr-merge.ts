@@ -318,10 +318,7 @@ export function approvalsTone(approvals: PrApprovals): PrIndicatorTone {
 }
 
 /** Why the viewer has no button, when the status alone does not say. */
-export function noActionExplanation(
-  status: PrMergeStatus,
-  t: UiTranslator = translateUi,
-): string | null {
+function noActionExplanation(status: PrMergeStatus, t: UiTranslator): string | null {
   if (status.actions.length > 0 || status.cancellable) return null;
   if (status.readiness === "closed") return null;
   if (status.can_merge === false)
@@ -330,4 +327,9 @@ export function noActionExplanation(
       "You don't have permission to merge into the target.",
     );
   return null;
+}
+
+/** What holds the merge, the viewer's own permission included; empty when nothing does. */
+export function mergeDetail(status: PrMergeStatus, t: UiTranslator = translateUi): string {
+  return [...status.reasons, noActionExplanation(status, t)].filter(Boolean).join(" · ");
 }

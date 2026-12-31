@@ -14,8 +14,9 @@ import { BUILTIN_TAB_KINDS, flatLayoutState, ROOT_LEAF_ID } from "./feature-layo
 
 const FEATURE = 42;
 
+/** From a single pane, unless a test is about the default layout. */
 function reset(): void {
-  useFeatureLayoutStore.setState({ features: {} });
+  useFeatureLayoutStore.setState({ features: { [FEATURE]: flatLayoutState() } });
 }
 
 function getState() {
@@ -25,21 +26,18 @@ function getState() {
 describe("feature-layout-store", () => {
   beforeEach(reset);
 
-  it("starts in flat state with all six tabs in the root pane", () => {
-    const state = getState();
-    expect(state.splitRoot.type).toBe("leaf");
-    if (state.splitRoot.type === "leaf") {
-      expect(state.splitRoot.id).toBe(ROOT_LEAF_ID);
-      expect(state.splitRoot.tabIds).toEqual([
-        "agent",
-        "terminal",
-        "git",
-        "editor",
-        "browser",
-        "preview",
-      ]);
-      expect(state.splitRoot.activeTabId).toBe("agent");
-    }
+  it("starts on the agent, with Home beside it and the other tabs behind it", () => {
+    useFeatureLayoutStore.setState({ features: {} });
+    const state = useFeatureLayoutStore.getState().ensureInitialized(FEATURE);
+    expect(getLeaves(state.splitRoot)).toMatchObject([
+      {
+        id: ROOT_LEAF_ID,
+        tabIds: ["agent", "terminal", "git", "editor", "browser", "preview"],
+        activeTabId: "agent",
+      },
+      { tabIds: ["home"], activeTabId: "home" },
+    ]);
+    expect(state.focusedPaneId).toBe(ROOT_LEAF_ID);
   });
 
   it("splitTabAt extracts a tab into a new sibling pane", () => {
@@ -49,7 +47,7 @@ describe("feature-layout-store", () => {
     const leaves = getLeaves(state.splitRoot);
     expect(leaves).toHaveLength(2);
     const root = findLeafById(state.splitRoot, ROOT_LEAF_ID);
-    expect(root?.tabIds).toEqual(["agent", "git", "editor", "browser", "preview"]);
+    expect(root?.tabIds).toEqual(["agent", "home", "git", "editor", "browser", "preview"]);
     const newLeaf = leaves.find((l) => l.id !== ROOT_LEAF_ID);
     expect(newLeaf?.tabIds).toEqual(["terminal"]);
   });
@@ -62,7 +60,7 @@ describe("feature-layout-store", () => {
     const state = getState();
     expect(getLeaves(state.splitRoot)).toHaveLength(3);
     const root = findLeafById(state.splitRoot, ROOT_LEAF_ID);
-    expect(root?.tabIds).toEqual(["agent", "editor", "browser", "preview"]);
+    expect(root?.tabIds).toEqual(["agent", "home", "editor", "browser", "preview"]);
   });
 
   it("dockTab returns a tab to the root pane and collapses empty source", () => {
@@ -90,7 +88,7 @@ describe("feature-layout-store", () => {
 
   it("dockTab activates the tab when the root strip was empty", () => {
     const store = useFeatureLayoutStore.getState();
-    for (const tab of ["agent", "terminal", "git", "editor", "browser", "preview"] as const) {
+    for (const tab of BUILTIN_TAB_KINDS) {
       store.splitTabAt(FEATURE, tab, ROOT_LEAF_ID, "right");
     }
     store.dockTab(FEATURE, "terminal");
@@ -101,7 +99,7 @@ describe("feature-layout-store", () => {
 
   it("root leaf survives even when emptied", () => {
     const store = useFeatureLayoutStore.getState();
-    for (const tab of ["agent", "terminal", "git", "editor", "browser", "preview"] as const) {
+    for (const tab of BUILTIN_TAB_KINDS) {
       store.splitTabAt(FEATURE, tab, ROOT_LEAF_ID, "right");
     }
     const state = getState();
@@ -121,7 +119,7 @@ describe("feature-layout-store", () => {
     expect(pane!.tabIds).toEqual(["terminal", "git"]);
     expect(pane!.activeTabId).toBe("git");
     const root = findLeafById(state.splitRoot, ROOT_LEAF_ID);
-    expect(root?.tabIds).toEqual(["agent", "editor", "browser", "preview"]);
+    expect(root?.tabIds).toEqual(["agent", "home", "editor", "browser", "preview"]);
   });
 
   it("setPaneActiveTab only switches when the tab lives in the pane", () => {
@@ -168,29 +166,22 @@ describe("feature-layout-store", () => {
     expect(isTabVisible(state, "agent")).toBe(true);
   });
 
-  it("resetToFlat brings everything back to the root pane", () => {
+  it("resetToDefault puts Home beside the agent and the rest behind it", () => {
     const store = useFeatureLayoutStore.getState();
     store.splitTabAt(FEATURE, "terminal", ROOT_LEAF_ID, "right");
-    store.resetToFlat(FEATURE);
-    const state = getState();
-    expect(state.splitRoot.type).toBe("leaf");
-    if (state.splitRoot.type === "leaf") {
-      expect(state.splitRoot.tabIds).toEqual([
-        "agent",
-        "terminal",
-        "git",
-        "editor",
-        "browser",
-        "preview",
-      ]);
-    }
+    store.resetToDefault(FEATURE);
+    const panes = getLeaves(getState().splitRoot).map((leaf) => [leaf.activeTabId, leaf.tabIds]);
+    expect(panes).toEqual([
+      ["agent", ["agent", "terminal", "git", "editor", "browser", "preview"]],
+      ["home", ["home"]],
+    ]);
   });
 
-  it("resetToFlat keeps auto layout's size memory", () => {
+  it("resetToDefault keeps auto layout's size memory", () => {
     const store = useFeatureLayoutStore.getState();
     store.setState(FEATURE, { ...flatLayoutState(), autoShares: { browser: 35 } });
     store.splitTabAt(FEATURE, "browser", ROOT_LEAF_ID, "right");
-    store.resetToFlat(FEATURE);
+    store.resetToDefault(FEATURE);
     expect(getState().autoShares).toEqual({ browser: 35 });
   });
 
@@ -241,17 +232,21 @@ describe("feature-layout-store", () => {
     expect(newLeaf.id).not.toBe(ROOT_LEAF_ID);
   });
 
-  it("activateFeatureTab works for an unhydrated feature by falling back to the empty layout", () => {
+  it("activateFeatureTab works for an unhydrated feature by falling back to the default layout", () => {
+    useFeatureLayoutStore.setState({ features: {} });
     // Regression test: the unified agent view skips layout hydration for its
     // embedded cards, so `features[featureId]` is missing when the hotkey
     // fires. The helper must still locate the tab and update state.
     expect(useFeatureLayoutStore.getState().features[FEATURE]).toBeUndefined();
     expect(activateFeatureTab(FEATURE, "terminal")).toBe(true);
     const layout = getState();
-    expect(layout.splitRoot.type).toBe("leaf");
-    if (layout.splitRoot.type === "leaf") {
-      expect(layout.splitRoot.activeTabId).toBe("terminal");
-    }
+    expect(findLeafById(layout.splitRoot, ROOT_LEAF_ID)?.activeTabId).toBe("terminal");
+  });
+
+  it("activateFeatureTab leaves an unhydrated feature to its saved layout when it changes nothing", () => {
+    useFeatureLayoutStore.setState({ features: {} });
+    expect(activateFeatureTab(FEATURE, "agent")).toBe(true);
+    expect(useFeatureLayoutStore.getState().features[FEATURE]).toBeUndefined();
   });
 
   it("activateFeatureTab switches the active tab for a hydrated feature", () => {

@@ -113,6 +113,7 @@ tracked_features! {
     BrowserResponsive => "browser_responsive",
     BrowserDownloads => "browser_downloads",
     // Workspace layout and navigation
+    PaneHome => "pane_home",
     PaneTerminal => "pane_terminal",
     PaneGit => "pane_git",
     PaneBrowser => "pane_browser",

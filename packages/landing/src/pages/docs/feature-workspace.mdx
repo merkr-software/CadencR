@@ -47,6 +47,7 @@ Once the agent answers, the drawing folds into one line under your message. Sele
 | Pane     | What you can do                                                                          |
 | -------- | ---------------------------------------------------------------------------------------- |
 | Agent    | Read the conversation, send prompts, answer requests, and go back to earlier messages    |
+| Home     | See the state of the whole task at a glance, and jump to the right place                 |
 | Editor   | Open files, follow file-and-line links, use language tooling, or run Neovim              |
 | Terminal | Run commands in the conversation's working folder                                        |
 | Browser  | Preview pages, manage browser state, and send visual comments to the agent               |
@@ -54,6 +55,18 @@ Once the agent answers, the drawing folds into one line under your message. Sele
 | Preview  | Read a PDF, Office, or CSV file; the tab opens with the document                         |
 
 Plugins can add [tabs of their own](../marketplace/), or take the place of a built-in one in **Settings → Plugins**.
+
+## See the whole task on Home
+
+From your first prompt, the **Home** tab sits to the right of the agent. It sums up the conversation: what the agent is doing and for how long, how full its context is, the changed files, the pull requests and their checks, the tasks, the sub-agents, the forms and visuals the agent made, the branches, the CPU and memory in use, the open ports, and the schedules.
+
+Select a section's name to open the tab that holds the details, on the right view. Select a file to see its diff. Sub-agents, visuals and the finished tasks open in place. A goal can be paused or stopped there, and a schedule changed or sent right away.
+
+For a pull request, Home shows what to do next, with a button that does it: send the failed checks, the review or the conflicts to the agent, push, update the branch, or merge. The steps that come after are listed below it. When there is only to wait, it says for what.
+
+While Home is open beside the agent, the composer no longer repeats what Home shows: the goal, the schedules, the running sub-agents, the tasks, and the context meter. They come back when you close or fold Home, or hide their section. The mode, the model, the thinking effort, and Fast always stay in the composer, and your queued messages above it.
+
+The button at the top right chooses which sections show, and in which order, for every conversation. You can also right-click a section and choose **Hide**. Sections with nothing to show are named in one line at the bottom.
 
 ## Arrange the panes
 

@@ -212,6 +212,11 @@ function threadHeading(thread: CommentThread, toAgentPath: AgentPathMapper): str
   return `### ${location}${sideNote}${outdatedNote}`;
 }
 
+/** A pull request as every briefing names it to the agent. */
+export function prSubject({ pr_label, number, title }: PrSummary): string {
+  return `${pr_label} #${number} — ${title}`;
+}
+
 /**
  * Renders unresolved threads as a briefing an agent can act on. Attribution is
  * part of the payload on purpose: "the reviewer asked for X" reads differently
@@ -228,7 +233,7 @@ export function formatPrThreadsForAgent(
 ): string {
   const open = unresolvedThreads(threads);
   if (open.length === 0) return "";
-  const subject = pr ? `${pr.pr_label} #${pr.number} — ${pr.title}` : "the open pull request";
+  const subject = pr ? prSubject(pr) : "the open pull request";
   const parts: string[] = [
     `Open review feedback on ${subject}. Please address each selected thread in the code.`,
   ];

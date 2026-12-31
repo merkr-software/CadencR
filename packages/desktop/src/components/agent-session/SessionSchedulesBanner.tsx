@@ -1,15 +1,6 @@
 import { UiTrans, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { memo, useMemo, useState, type ReactElement } from "react";
-import {
-  CalendarClock,
-  ChevronDown,
-  Loader2,
-  Pencil,
-  Repeat,
-  Send,
-  SquareTerminal,
-  X,
-} from "lucide-react";
+import { CalendarClock, ChevronDown, Loader2, Pencil, Send, X } from "lucide-react";
 import type { Schedule } from "@/api/generated";
 import {
   STACK_ROW_CLASS,
@@ -25,6 +16,7 @@ import {
   formatRelative,
   scheduleTitle,
 } from "@/lib/schedules/format";
+import { scheduleIcon } from "@/lib/schedules/icon";
 import { cn } from "@/lib/utils";
 
 export interface SessionSchedulesBannerProps {
@@ -181,7 +173,7 @@ function ScheduleRow({
   useCountdownTick(nextRun);
   const repeats = schedule.recurrence.kind !== "once";
   const condition = schedule.condition;
-  const Icon = condition ? SquareTerminal : repeats ? Repeat : CalendarClock;
+  const Icon = scheduleIcon(schedule);
   const when = scheduleTiming(schedule, nextRun, i18n.language);
 
   return (

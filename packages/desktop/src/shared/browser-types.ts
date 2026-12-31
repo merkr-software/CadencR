@@ -339,7 +339,7 @@ export interface BrowserAutomationState extends BrowserStateSnapshot {
  * Chords forwarded from a focused guest page (a native `WebContentsView`
  * swallows keydown before the renderer can see it, so the main process
  * intercepts these via `before-input-event` and relays them). Covers both
- * browser-chrome chords, the feature-pane switches (⌘⇧A/T/G/E/B) and the
+ * browser-chrome chords, the feature-pane switches (⌘⇧A/H/T/G/E/B) and the
  * ⌘[ / ⌘] history jumps, which must still work while the guest page holds
  * keyboard focus.
  */
@@ -360,6 +360,7 @@ export type BrowserShortcut =
   | "zoom-out"
   | "zoom-reset"
   | "pane-agent"
+  | "pane-home"
   | "pane-terminal"
   | "pane-git"
   | "pane-editor"
@@ -367,9 +368,10 @@ export type BrowserShortcut =
   | "navigate-back"
   | "navigate-forward";
 
-/** The feature-pane switches (⌘⇧A/T/G/E/B): the only chords a custom-tab guest relays. */
+/** The feature-pane switches (⌘⇧A/H/T/G/E/B): the only chords a custom-tab guest relays. */
 const PANE_SHORTCUTS = [
   "pane-agent",
+  "pane-home",
   "pane-terminal",
   "pane-git",
   "pane-editor",

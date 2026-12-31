@@ -19,10 +19,12 @@ use cadencr_base::{error, shared};
 mod assembly;
 
 pub mod blobs;
+pub mod conversation_objects;
 pub mod forge_conversations;
 pub mod gate_registry;
 pub mod goals;
 pub mod host;
+mod markdown_fences;
 pub mod permission_bridge;
 pub mod prompt_queue;
 pub mod pull_request_text;

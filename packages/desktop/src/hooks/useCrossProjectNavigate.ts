@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useListProjects, type Feature, type Project } from "@/api/generated";
 import { navigateToConversation } from "@/lib/conversation-route";
 import {
-  getFocusedTabForFeature,
+  getTabToKeep,
   type FeatureNavigate,
   type FeatureNavigateOptions,
 } from "@/lib/feature-focus-handoff";
@@ -36,7 +36,7 @@ export function useCrossProjectNavigate(
       if (!project) return;
       onSelectFeature(feature.id);
       navigateToConversation(navigate, project.id, feature.id, {
-        focusTab: options?.focusTab ?? getFocusedTabForFeature(activeFeatureIdRef.current),
+        focusTab: options?.focusTab ?? getTabToKeep(activeFeatureIdRef.current, feature.id),
         cwd: project.path,
         featureKnown: true,
       });

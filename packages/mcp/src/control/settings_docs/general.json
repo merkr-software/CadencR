@@ -264,6 +264,12 @@
     "layout_shortcuts": {
       "description": "Keyboard shortcuts of saved layouts, as JSON from layout id to keys: {\"3\":[\"mod\",\"alt\",\"1\"]}."
     },
+    "home_section_order": {
+      "description": "Order of the Home tab's sections, top to bottom, after the status, which stays first. A section left out follows the one it follows by default."
+    },
+    "home_hidden_sections": {
+      "description": "Sections the Home tab does not show. By default only the last messages, which the agent's pane has in full."
+    },
     "custom_tab_replacements": {
       "description": "Installed custom tabs shown in place of built-in ones, as JSON from built-in tab (terminal, git, editor, preview) to custom tab id: {\"git\":\"my-vcs\"}."
     }

@@ -10,7 +10,7 @@ import {
 import { FeatureSubtree, type RenderFeature } from "@/components/FeatureSubtree";
 import { ProjectFeatureRow } from "@/components/ProjectFeatureRow";
 import { navigateToConversation } from "@/lib/conversation-route";
-import { getFocusedTabForFeature, type FeatureNavigateOptions } from "@/lib/feature-focus-handoff";
+import { getTabToKeep, type FeatureNavigateOptions } from "@/lib/feature-focus-handoff";
 import { partitionActiveFeatures } from "@/lib/feature-grouping";
 import { buildFeatureForest } from "@/lib/feature-hierarchy";
 import { sortConversations } from "@/lib/sidebar-lens";
@@ -227,7 +227,7 @@ function useProjectFeatureActions(props: ProjectFeaturesProps, data: ProjectFeat
     (feature: Feature, options?: FeatureNavigateOptions): void => {
       onSelectFeature(feature.id);
       navigateToConversation(navigate, projectId, feature.id, {
-        focusTab: options?.focusTab ?? getFocusedTabForFeature(activeFeatureIdRef.current),
+        focusTab: options?.focusTab ?? getTabToKeep(activeFeatureIdRef.current, feature.id),
         cwd: projectPath,
         featureKnown: true,
       });

@@ -22,10 +22,17 @@
 import { PLUGIN_TAB_ID_PATTERN } from "@/shared/plugin-tab-host";
 
 /**
- * The six first-party tabs every feature page always carries. A layout saved
+ * The first-party tabs every feature page always carries. A layout saved
  * while the custom actions had a `runs` tab drops it on parse (see `parseLeaf`).
  */
-export type BuiltinTabKind = "agent" | "terminal" | "git" | "editor" | "browser" | "preview";
+export type BuiltinTabKind =
+  | "agent"
+  | "home"
+  | "terminal"
+  | "git"
+  | "editor"
+  | "browser"
+  | "preview";
 /**
  * A custom (plugin) tab, `plugin:<id>`. The id follows the manifest rule in
  * docs/CUSTOM_TABS.md §3 — see `isPluginTabKind`. A layout may hold plugin tabs
@@ -38,6 +45,7 @@ export type TabKind = BuiltinTabKind | PluginTabKind;
 /** Built-in tabs in their canonical (flat layout) order. */
 export const BUILTIN_TAB_KINDS: readonly BuiltinTabKind[] = Object.freeze([
   "agent",
+  "home",
   "terminal",
   "git",
   "editor",
@@ -77,7 +85,7 @@ export interface LayoutSplit {
 export type LayoutNode = LayoutLeaf | LayoutSplit;
 
 export interface FeatureLayoutState {
-  /** Schema version. Bump when layout shape changes; old payloads fall back to flat. */
+  /** Schema version. Bump when layout shape changes; old payloads fall back to the default layout. */
   version: 1;
   /** Always non-null. Always contains a leaf with id `ROOT_LEAF_ID`. */
   splitRoot: LayoutNode;
@@ -114,7 +122,7 @@ export function clampAutoShare(share: number): number {
 // ---------------------------------------------------------------------------
 
 /**
- * The default single-pane layout: every built-in tab in one root leaf, then
+ * The single-pane layout: every built-in tab in one root leaf, then
  * any `pluginTabs` (callers flattening an existing layout pass its plugin tabs
  * so they survive the substitution).
  */
@@ -298,12 +306,11 @@ function appendTabsToRoot(node: LayoutNode, tabs: readonly TabKind[]): LayoutNod
   return newB === b ? node : { ...node, children: [a, newB] };
 }
 
-/** Append the built-ins a payload lacks to the root leaf (plugin tabs are never added). */
-function normalizeLayoutNode(node: LayoutNode): LayoutNode {
+/** The built-ins a payload lacks: it was saved before they existed. */
+function missingBuiltins(node: LayoutNode): BuiltinTabKind[] {
   const presentTabs = new Set<TabKind>();
   collectTabs(node, presentTabs);
-  const missingTabs = BUILTIN_TAB_KINDS.filter((tab) => !presentTabs.has(tab));
-  return appendTabsToRoot(node, missingTabs);
+  return BUILTIN_TAB_KINDS.filter((tab) => !presentTabs.has(tab));
 }
 
 function parseAutoShares(value: unknown): AutoShares | undefined {
@@ -316,12 +323,23 @@ function parseAutoShares(value: unknown): AutoShares | undefined {
   return Object.keys(shares).length > 0 ? shares : undefined;
 }
 
+/** A layout as it was saved, and the built-in tabs added to its root pane since. */
+interface ParsedLayout {
+  state: FeatureLayoutState;
+  added: readonly BuiltinTabKind[];
+}
+
 /**
  * Parse + validate a serialized FeatureLayoutState. Returns `null` when the
- * payload is malformed so callers can fall back to a flat default and surface
+ * payload is malformed so callers can fall back to the default layout and surface
  * a toast (we never silently swallow — see `error-handling.md`).
  */
 export function parseLayoutState(input: unknown): FeatureLayoutState | null {
+  return parseLayoutWithAdded(input)?.state ?? null;
+}
+
+/** `parseLayoutState`, for a caller that asks how old the layout is. */
+export function parseLayoutWithAdded(input: unknown): ParsedLayout | null {
   let value: unknown = input;
   if (typeof value === "string") {
     try {
@@ -366,13 +384,16 @@ export function parseLayoutState(input: unknown): FeatureLayoutState | null {
   if (appliedLayoutId === undefined) return null;
 
   const autoShares = parseAutoShares(value.autoShares);
-  return {
+  // Plugin tabs are never added.
+  const added = missingBuiltins(splitRoot);
+  const state: FeatureLayoutState = {
     version: 1,
-    splitRoot: normalizeLayoutNode(splitRoot),
+    splitRoot: appendTabsToRoot(splitRoot, added),
     focusedPaneId,
     appliedLayoutId,
     ...(autoShares ? { autoShares } : {}),
   };
+  return { state, added };
 }
 
 /**

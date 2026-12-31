@@ -123,7 +123,8 @@ function Figure({
   );
 }
 
-function ResourceTable({
+/** Each process of a conversation, heaviest first, then what all the conversations use. */
+export function ResourceTable({
   own,
   all,
 }: {

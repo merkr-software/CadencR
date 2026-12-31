@@ -113,6 +113,8 @@ interface AgentStreamProps {
    * that comes and goes with the focus must not wrap the text anew.
    */
   railLane?: boolean;
+  /** Loads a message still in unloaded history, for a "show in the conversation". */
+  loadMessage?: ((messageId: number) => Promise<boolean>) | null;
   /** Tell under the first prompt how the conversation gets ready (`LaunchRow`). */
   showsLaunch?: boolean;
 }
@@ -307,6 +309,7 @@ export const AgentStream = memo(function AgentStream({
   searchEnabled = false,
   messageNavigator = null,
   railLane = false,
+  loadMessage = null,
   showsLaunch = false,
 }: AgentStreamProps) {
   const { t } = useUiTranslation();
@@ -352,6 +355,7 @@ export const AgentStream = memo(function AgentStream({
         transcript={transcript}
         shortcutsEnabled={searchEnabled}
         messageNavigator={messageNavigator}
+        loadMessage={loadMessage}
         onSearchBlockChange={setSearchBlockId}
       />
       <TranscriptList

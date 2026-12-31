@@ -4,6 +4,7 @@ import {
   displayGitTreePath,
   parseGitDisplayPath,
   parseGitTreePath,
+  splitGitPath,
 } from "./git-display-path";
 
 describe("displayGitPath", () => {
@@ -45,6 +46,17 @@ describe("displayGitPath", () => {
       "",
     ];
     for (const name of names) expect(parseGitDisplayPath(displayGitPath(name))).toBe(name);
+  });
+});
+
+describe("splitGitPath", () => {
+  it.each([
+    ["src/lib/a.ts", "a.ts", "src/lib"],
+    ["README.md", "README.md", ""],
+    ["build/cache/", "cache/", "build"],
+    ["data/", "data/", ""],
+  ])("splits %s", (path, name, folder) => {
+    expect(splitGitPath(path)).toEqual({ name, folder });
   });
 });
 

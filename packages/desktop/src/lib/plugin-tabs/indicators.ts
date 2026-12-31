@@ -77,6 +77,18 @@ export function useFeatureIndicators(
   return (sample ? sample.indicators.get(featureId) : data) ?? NO_INDICATORS;
 }
 
+/** Whether a conversation has plugin indicators; undefined until the list is read. */
+export function useHasIndicators(featureId: number, enabled: boolean): boolean | undefined {
+  const { data } = usePluginIndicators({
+    query: {
+      enabled,
+      staleTime: Number.POSITIVE_INFINITY,
+      select: (list) => indicatorsByFeature(list).has(featureId),
+    },
+  });
+  return data;
+}
+
 const changedSchema = z.object({
   feature_id: z.number(),
   plugin_id: z.string(),

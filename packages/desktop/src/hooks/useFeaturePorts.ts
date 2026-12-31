@@ -15,6 +15,16 @@ import { useSidebarLiveSources } from "@/hooks/useSidebarLiveSources";
 /** Stable reference so a row with no ports keeps its memoized props. */
 export const NO_PORTS: readonly AllocatedPort[] = [];
 
+type PortsByFeature = Map<number, readonly AllocatedPort[]>;
+
+/** What `useFeaturePorts` returns until a scan says who holds what. */
+const NOT_SCANNED: PortsByFeature = new Map();
+
+/** Whether a conversation holds a port; undefined until a scan has looked. */
+export function holdsPort(ports: PortsByFeature, featureId: number): boolean | undefined {
+  return ports === NOT_SCANNED ? undefined : ports.has(featureId);
+}
+
 /**
  * Just under the backend's 5 s scan cache TTL: a focus or mount refetch
  * within 4 s of a scan would only be served that same cached scan.
@@ -43,7 +53,9 @@ function retryTransientScanFailure(failureCount: number, error: unknown): boolea
 export function useFeaturePorts(
   /** A shell or background run is shown: it may open a port any moment. */
   shellsShown = false,
-): Map<number, readonly AllocatedPort[]> {
+  /** Whether they are on screen, for a caller outside the sidebar; the sidebar's own by default. */
+  shown?: boolean,
+): PortsByFeature {
   const connected = useConnectionStatusStore((s) => s.status === "connected");
   const lastConnectedAt = useConnectionStatusStore((s) => s.lastConnectedAt);
   const { collapsed } = useSidebarCollapsed();
@@ -54,7 +66,7 @@ export function useFeaturePorts(
       // A late response from a previous connection cannot populate this scan.
       queryKey: [...getListFeaturePortsQueryKey(), lastConnectedAt],
       // Skip polling while the sidebar is hidden (closed phone drawer or collapsed rail).
-      enabled: connected && !collapsed,
+      enabled: connected && (shown ?? !collapsed),
       gcTime: 0,
       staleTime: PORT_STALE_TIME_MS,
       retry: retryTransientScanFailure,
@@ -101,8 +113,8 @@ export function useFeaturePorts(
     connected && portsQuery.isSuccess && portsQuery.dataUpdatedAt + PORT_STALE_TIME_MS > mountedAt;
 
   return useMemo(() => {
-    const byFeatureId = new Map<number, readonly AllocatedPort[]>();
-    if (!confirmed) return byFeatureId;
+    if (!confirmed) return NOT_SCANNED;
+    const byFeatureId: PortsByFeature = new Map();
     for (const entry of portsQuery.data ?? []) {
       if (entry.ports.length > 0) byFeatureId.set(entry.feature_id, entry.ports);
     }

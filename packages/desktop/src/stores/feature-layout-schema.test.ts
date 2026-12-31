@@ -18,12 +18,13 @@ function flatTabIds(): TabKind[] {
 }
 
 describe("parseLayoutState", () => {
-  it("includes browser and preview in the flat default tab ids", () => {
+  it("includes every built-in in the flat default tab ids", () => {
     const state = flatLayoutState();
     expect(state.splitRoot.type).toBe("leaf");
     if (state.splitRoot.type === "leaf") {
       expect(state.splitRoot.tabIds).toEqual([
         "agent",
+        "home",
         "terminal",
         "git",
         "editor",
@@ -54,7 +55,7 @@ describe("parseLayoutState", () => {
     expect(parsed?.splitRoot).toEqual({
       type: "leaf",
       id: "root",
-      tabIds: ["agent", "terminal", "git", "editor", "browser", "preview"],
+      tabIds: ["agent", "terminal", "git", "editor", "home", "browser", "preview"],
       activeTabId: "agent",
     });
   });
@@ -71,7 +72,7 @@ describe("parseLayoutState", () => {
     });
 
     expect(parsed?.splitRoot).toMatchObject({
-      tabIds: ["agent", "terminal", "git", "editor", "browser", "preview"],
+      tabIds: ["agent", "terminal", "git", "editor", "browser", "preview", "home"],
       activeTabId: "agent",
     });
   });
@@ -109,7 +110,7 @@ describe("parseLayoutState", () => {
           {
             type: "leaf",
             id: "root",
-            tabIds: ["agent", "browser", "preview"],
+            tabIds: ["agent", "home", "browser", "preview"],
             activeTabId: "agent",
           },
           state.splitRoot.children[1],
@@ -162,7 +163,7 @@ describe("parseLayoutState", () => {
     expect(parsed?.splitRoot).toEqual({
       type: "leaf",
       id: "root",
-      tabIds: ["agent", "terminal", "git", "editor", "browser", "preview"],
+      tabIds: ["agent", "terminal", "git", "editor", "browser", "home", "preview"],
       activeTabId: "agent",
     });
   });
@@ -249,7 +250,7 @@ describe("parseLayoutState", () => {
         {
           type: "leaf",
           id: "root",
-          tabIds: ["agent", "git", "editor", "preview"],
+          tabIds: ["agent", "git", "editor", "home", "preview"],
           activeTabId: "agent",
         },
         { type: "leaf", id: "b", tabIds: ["terminal", "browser"], activeTabId: "terminal" },
@@ -323,7 +324,15 @@ describe("parseLayoutState", () => {
 
 describe("tab kinds", () => {
   it("recognizes built-in and well-formed plugin tabs only", () => {
-    expect(BUILTIN_TAB_KINDS).toEqual(["agent", "terminal", "git", "editor", "browser", "preview"]);
+    expect(BUILTIN_TAB_KINDS).toEqual([
+      "agent",
+      "home",
+      "terminal",
+      "git",
+      "editor",
+      "browser",
+      "preview",
+    ]);
     expect(Object.isFrozen(BUILTIN_TAB_KINDS)).toBe(true);
     expect(isTabKind("agent")).toBe(true);
     expect(isTabKind("plugin:changed-files-graph")).toBe(true);

@@ -8,6 +8,7 @@ const def = (label: string) => ({ label, Icon: TerminalIcon, content: null });
 
 const tabs: FeatureTabs = {
   agent: def("Agent"),
+  home: def("Home"),
   terminal: def("Terminal"),
   git: def("Git"),
   editor: { label: "Editor", Icon: CodeIcon, content: null },

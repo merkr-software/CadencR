@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 
+import { HomeBesideProvider } from "@/components/home/home-beside";
 import { useFeatureLayoutHotkeys } from "@/hooks/useFeatureLayoutHotkeys";
 import { useFeatureLayoutHydration } from "@/hooks/useFeatureLayoutHydration";
 import { useFeatureLayoutPersistence } from "@/hooks/useFeatureLayoutPersistence";
@@ -10,6 +11,7 @@ import { useAutoLayoutTarget } from "@/lib/auto-layout/useAutoLayoutTarget";
 import {
   getFocusedTab,
   isAgentAlone,
+  isTabVisible,
   selectFeatureLayout,
   useFeatureLayoutStore,
   useLayoutFullscreenStore,
@@ -63,7 +65,7 @@ interface FeatureLayoutShellProps extends FeatureTabActivationHandlers {
  *   - DnD context (one per page) with sensors, collision detection, overlay.
  *   - Tab content registry (mounts every tab body once, portals it).
  *   - Layout hydration on mount (`useFeatureLayoutHydration`).
- *   - Keyboard shortcuts (preserves Mod+Shift+A/T/G/E).
+ *   - Keyboard shortcuts (Mod+Shift+A/H/T/G/E/B).
  *   - Auto layout registration (splits only) and the agent browser listener.
  *   - Fullscreen mode (splits only): the flat view of the focused tab, as
  *     with splits off, over a stored layout left untouched.
@@ -108,6 +110,8 @@ export function FeatureLayoutShell({
   // The agent alone on screen, its pop panes folded: it gets margins (see
   // `[data-agent-solo]` in feature-panes.css). Any open split keeps every pixel.
   const agentSolo = isAgentAlone(visibleLayout);
+  // Home open next to the agent: the composer leaves it what both would say.
+  const homeBeside = isTabVisible(visibleLayout, "home") && isTabVisible(visibleLayout, "agent");
   // The root pane sits in the page's top-left corner and paints it itself, so
   // the rail chassis need not clip the page to its rounded corner (see
   // rail-page-corner.css). Drawn as a card in a split, it is inset from the
@@ -134,12 +138,14 @@ export function FeatureLayoutShell({
       onDragEnd={dnd.handleDragEnd}
       onDragCancel={dnd.handleDragCancel}
     >
-      <TabContentRegistry
-        featureId={featureId}
-        tabs={tabs}
-        layoutState={visibleLayout}
-        mountVisibleOnly={!mountInactiveTabs}
-      />
+      <HomeBesideProvider beside={homeBeside}>
+        <TabContentRegistry
+          featureId={featureId}
+          tabs={tabs}
+          layoutState={visibleLayout}
+          mountVisibleOnly={!mountInactiveTabs}
+        />
+      </HomeBesideProvider>
       <div
         ref={shellRef}
         data-feature-layout-shell

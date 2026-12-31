@@ -1,8 +1,14 @@
 import type { SessionGoal } from "@/api/generated";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useScopedShortcut } from "@/hooks/useShortcut";
 import { useGoalActions, type GoalActions } from "./useGoalActions";
 
+/** A provider may report each turn of a goal: a gap this short isn't the agent stopping. */
+const BETWEEN_TURNS_MS = 1_500;
+
 export interface GoalControls extends GoalActions {
+  /** The agent works, or did a moment ago. */
+  working: boolean;
   /** The agent is on the goal now. */
   running: boolean;
   /** What the one button for both does, when the provider takes either. */
@@ -10,12 +16,18 @@ export interface GoalControls extends GoalActions {
   canStop: boolean;
 }
 
-/** What the user can do about the goal now, from its buttons or the keyboard. */
+/**
+ * What the user can do about the goal now, from its buttons or the keyboard.
+ * Its keys act while `scope` has the focus.
+ */
 export function useGoalControls(
   goal: SessionGoal,
-  working: boolean,
+  isAgentWorking: boolean,
   shortcutsEnabled: boolean,
+  scope: "agent" | "home",
 ): GoalControls {
+  const workedJustNow = useDebouncedValue(isAgentWorking, BETWEEN_TURNS_MS);
+  const working = isAgentWorking || workedJustNow;
   const { pending, act } = useGoalActions(goal, working);
   const running = goal.status === "active" && working;
   const canPause = running && goal.actions.includes("pause");
@@ -27,12 +39,12 @@ export function useGoalControls(
     () => {
       if (toggle) act(toggle);
     },
-    "agent",
+    scope,
     { enabled: shortcutsEnabled && toggle !== null, preventDefault: true },
   );
-  useScopedShortcut("agent-goal-stop", () => act("stop"), "agent", {
+  useScopedShortcut("agent-goal-stop", () => act("stop"), scope, {
     enabled: shortcutsEnabled && canStop,
     preventDefault: true,
   });
-  return { pending, act, running, toggle, canStop };
+  return { pending, act, working, running, toggle, canStop };
 }

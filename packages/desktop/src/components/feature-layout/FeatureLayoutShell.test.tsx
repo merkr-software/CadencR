@@ -4,6 +4,7 @@ import {
   GitCompareArrowsIcon,
   FileTextIcon,
   GlobeIcon,
+  HouseIcon,
   TerminalIcon,
 } from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
@@ -18,24 +19,27 @@ import {
 } from "@/stores/feature-layout-schema";
 import { useFeatureLayoutStore, useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 
+import { useHomeBeside } from "@/components/home/home-beside";
 import { FeatureLayoutShell } from "./FeatureLayoutShell";
 import type { FeatureTabs } from "./types";
 
 const seenLayoutStates: Array<FeatureLayoutState | undefined> = [];
 const setting = vi.hoisted(() => ({ value: null as string | null }));
 const settingReads = vi.hoisted((): Array<{ key: string; enabled: boolean }> => []);
+const homeBeside = vi.hoisted(() => ({ current: new Set<string>() as ReadonlySet<string> }));
 const splitTreeProps = vi.hoisted(() => ({ rootPaneCard: undefined as boolean | undefined }));
 
 vi.mock("@/hooks/useSetting", () => ({
   useSetting: (key: string, { enabled = true }: { enabled?: boolean } = {}) => {
     settingReads.push({ key, enabled });
-    return { value: enabled ? setting.value : null };
+    return { value: enabled ? setting.value : null, isFetched: enabled };
   },
 }));
 
 vi.mock("./TabContentRegistry", () => ({
   TabContentRegistry: ({ layoutState }: { layoutState?: FeatureLayoutState }): null => {
     seenLayoutStates.push(layoutState);
+    homeBeside.current = useHomeBeside();
     return null;
   },
 }));
@@ -57,12 +61,19 @@ const FEATURE_ID = 11;
 
 const tabs: FeatureTabs = {
   agent: { label: "Agent", Icon: AgentIcon, content: null },
+  home: { label: "Home", Icon: HouseIcon, content: null },
   terminal: { label: "Terminal", Icon: TerminalIcon, content: null },
   git: { label: "Git", Icon: GitCompareArrowsIcon, content: null },
   editor: { label: "Editor", Icon: CodeIcon, content: null },
   browser: { label: "Browser", Icon: GlobeIcon, content: null },
   preview: { label: "Preview", Icon: FileTextIcon, content: null },
 };
+
+interface BesideCase {
+  pop?: true;
+  focused?: string;
+  splitsEnabled?: boolean;
+}
 
 describe("FeatureLayoutShell", () => {
   beforeEach(() => {
@@ -226,14 +237,51 @@ describe("FeatureLayoutShell", () => {
     const shell = (splitsEnabled: boolean): ReactElement => (
       <FeatureLayoutShell featureId={FEATURE_ID} tabs={tabs} splitsEnabled={splitsEnabled} />
     );
+    const lastRead = (): boolean | undefined =>
+      settingReads.findLast(({ key }) => key === "layout_root_pane_card")?.enabled;
     render(shell(true)).unmount();
-    expect(settingReads.at(-1)).toEqual({ key: "layout_root_pane_card", enabled: true });
+    expect(lastRead()).toBe(true);
     render(shell(false)).unmount();
-    expect(settingReads.at(-1)).toEqual({ key: "layout_root_pane_card", enabled: false });
+    expect(lastRead()).toBe(false);
     useLayoutFullscreenStore.setState({ active: true });
     render(shell(true)).unmount();
-    expect(settingReads.at(-1)).toEqual({ key: "layout_root_pane_card", enabled: false });
+    expect(lastRead()).toBe(false);
     expect(splitTreeProps.rootPaneCard).toBe(false);
+  });
+
+  it("says what Home shows only while it is open right beside the agent", () => {
+    const beside = (
+      second: "home" | "git",
+      { pop, focused = ROOT_LEAF_ID, splitsEnabled = true }: BesideCase = {},
+    ): boolean => {
+      const stored: FeatureLayoutState = {
+        ...flatLayoutState(),
+        focusedPaneId: focused,
+        splitRoot: {
+          type: "split",
+          orientation: "horizontal",
+          children: [
+            { type: "leaf", id: ROOT_LEAF_ID, tabIds: ["agent"], activeTabId: "agent" },
+            { type: "leaf", id: "side", tabIds: ["home", "git"], activeTabId: second, pop },
+          ],
+        },
+      };
+      useFeatureLayoutStore.setState({ features: { [FEATURE_ID]: stored } });
+      render(
+        <FeatureLayoutShell featureId={FEATURE_ID} tabs={tabs} splitsEnabled={splitsEnabled} />,
+      ).unmount();
+      const shown = homeBeside.current;
+      return shown.has("status") && shown.has("tasks") && !shown.has("messages");
+    };
+
+    expect(beside("home")).toBe(true);
+    // Behind another tab of its pane, folded in a pop pane, or one tab at a time.
+    expect(beside("git")).toBe(false);
+    expect(beside("home", { pop: true })).toBe(false);
+    expect(beside("home", { pop: true, focused: "side" })).toBe(true);
+    expect(beside("home", { splitsEnabled: false })).toBe(false);
+    useLayoutFullscreenStore.setState({ active: true });
+    expect(beside("home")).toBe(false);
   });
 
   it("shows only the focused tab in fullscreen and leaves the stored split untouched", () => {

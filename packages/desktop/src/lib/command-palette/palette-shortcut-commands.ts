@@ -144,6 +144,16 @@ export const PALETTE_SHORTCUT_COMMANDS = {
     keywords: (t) =>
       localizedSearchKeywords(t, "palette.shortcutKeywords.pane-agent", "chat, pane"),
   },
+  "pane-home": {
+    title: (t) => t("palette.shortcuts.pane-home", "Show Home tab"),
+    group: "Conversation",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.pane-home",
+        "overview, summary, dashboard, status, pane",
+      ),
+  },
   "pane-terminal": {
     title: (t) => t("palette.shortcuts.pane-terminal", "Show Terminal tab"),
     group: "Conversation",

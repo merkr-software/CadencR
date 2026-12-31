@@ -1,8 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
-import { useEffect, useRef, type ReactElement, type RefObject } from "react";
+import type { ReactElement } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
   Folder,
   GripVertical,
   HistoryIcon,
@@ -12,7 +10,7 @@ import {
   PinIcon,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { MoveButtons } from "@/components/MoveButtons";
 import type { SidebarDisplayForm } from "@/components/SidebarDisplayOptions";
 import { useSetSidebarSectionOrder, useSidebarSectionReorder } from "@/hooks/useSidebarSections";
 import type { SidebarConfig, SidebarSectionId } from "@/lib/sidebar-config";
@@ -124,9 +122,6 @@ function SectionOrderItem({
   const { label, icon: Icon } = SECTION_META[id];
   const reorder = useSidebarSectionReorder(id);
   const setOrder = useSetSidebarSectionOrder();
-  const { upRef, downRef, move } = useArrowMoves(order, first, last, (direction) =>
-    setOrder(shiftSection(order, id, direction)),
-  );
   return (
     <li
       {...reorder.handle}
@@ -144,69 +139,13 @@ function SectionOrderItem({
           {t("sidebar.sectionOrder.off", "Off")}
         </span>
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        ref={upRef}
-        disabled={first}
-        aria-label={t("sidebar.sectionOrder.moveBlockUp", "Move {{label}} up", { label })}
-        title={t("sidebar.sectionOrder.moveUp", "Move up")}
-        onClick={() => move("up")}
-      >
-        <ArrowUp />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        ref={downRef}
-        disabled={last}
-        aria-label={t("sidebar.sectionOrder.moveBlockDown", "Move {{label}} down", { label })}
-        title={t("sidebar.sectionOrder.moveDown", "Move down")}
-        onClick={() => move("down")}
-      >
-        <ArrowDown />
-      </Button>
+      <MoveButtons
+        label={label}
+        order={order}
+        first={first}
+        last={last}
+        onMove={(direction) => setOrder(shiftSection(order, id, direction))}
+      />
     </li>
   );
-}
-
-type Direction = "up" | "down";
-
-/**
- * Keeps the focus on a section's arrows as it moves, so they can be pressed
- * again: moving the list item (or disabling the button at either end) would
- * drop it to the page. Once the saved order arrives, the pressed arrow takes
- * it back, or the other one when the section reached the end.
- */
-function useArrowMoves(
-  order: readonly SidebarSectionId[],
-  first: boolean,
-  last: boolean,
-  shift: (direction: Direction) => void,
-): {
-  upRef: RefObject<HTMLButtonElement | null>;
-  downRef: RefObject<HTMLButtonElement | null>;
-  move: (direction: Direction) => void;
-} {
-  const upRef = useRef<HTMLButtonElement>(null);
-  const downRef = useRef<HTMLButtonElement>(null);
-  const pressed = useRef<Direction | null>(null);
-  useEffect(() => {
-    const direction = pressed.current;
-    if (!direction) return;
-    pressed.current = null;
-    const atEnd = direction === "up" ? first : last;
-    const keepsUp = direction === "up" ? !atEnd : atEnd;
-    (keepsUp ? upRef : downRef).current?.focus();
-  }, [order, first, last]);
-  return {
-    upRef,
-    downRef,
-    move: (direction) => {
-      pressed.current = direction;
-      shift(direction);
-    },
-  };
 }

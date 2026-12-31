@@ -5,9 +5,9 @@ import { TodoItems } from "@/components/TodoItems";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { useFeatureRowDetails } from "@/hooks/useFeatureRowDetails";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { cn } from "@/lib/utils";
 import type { TodoItem } from "@/types/agent";
 import { DetailsSection } from "./DetailsSection";
+import { TodoBar } from "./TodoBar";
 
 /** Entries at most, the counts included: past that they would push the messages under them out of sight. */
 const MAX_ENTRIES = 8;
@@ -124,42 +124,5 @@ function TodoCount({ icon, text }: { icon: ReactElement; text: string }): ReactE
       {icon}
       {text}
     </p>
-  );
-}
-
-/** Past this many, a segment is too thin to be counted. */
-const MAX_SEGMENTS = 24;
-
-/** How far the list is: a segment per todo, done, then under way, then to do. */
-function TodoBar({
-  done,
-  active,
-  total,
-}: {
-  done: number;
-  active: number;
-  total: number;
-}): ReactElement {
-  const parts = [
-    { count: done, color: "bg-[var(--acc-green)]" },
-    { count: active, color: "bg-[var(--acc-yellow)]" },
-    { count: Math.max(0, total - done - active), color: "bg-foreground/[0.12]" },
-  ].filter(({ count }) => count > 0);
-  const segments =
-    total > MAX_SEGMENTS
-      ? parts
-      : parts.flatMap(({ count, color }) =>
-          Array.from({ length: count }, () => ({ count: 1, color })),
-        );
-  return (
-    <div aria-hidden data-todo-bar className="flex h-1.5 gap-0.5">
-      {segments.map(({ count, color }, index) => (
-        <span
-          key={index}
-          className={cn("min-w-px basis-0 rounded-[2px]", color)}
-          style={{ flexGrow: count }}
-        />
-      ))}
-    </div>
   );
 }

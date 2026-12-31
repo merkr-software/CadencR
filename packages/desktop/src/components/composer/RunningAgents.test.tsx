@@ -18,6 +18,8 @@ vi.mock("@/hooks/useFeatureSubagents", () => ({
 vi.mock("@/hooks/useIsMobile", () => ({
   useIsMobile: () => mobile.current,
 }));
+const inHome = vi.hoisted(() => ({ current: new Set<string>() }));
+vi.mock("@/components/home/home-beside", () => ({ useHomeBeside: () => inHome.current }));
 vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
 
 function run(overrides: Partial<SubagentRun>): SubagentRun {
@@ -81,6 +83,7 @@ function settle(ms: number = LIST_AFTER_MS): void {
 describe("RunningAgents", () => {
   beforeEach(() => {
     mobile.current = false;
+    inHome.current = new Set();
     vi.stubGlobal("IntersectionObserver", ShowingObserver);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-10-31T10:05:30Z"));
@@ -94,6 +97,13 @@ describe("RunningAgents", () => {
 
   it("is absent while no sub-agent runs", () => {
     runs.current = [];
+    renderList(vi.fn(() => true));
+    expect(screen.queryByRole("region", { name: "Running agents" })).not.toBeInTheDocument();
+  });
+
+  it("leaves them to Home while it lists them right beside", () => {
+    runs.current = [run({ toolUseId: "a", agentType: "Explore" })];
+    inHome.current = new Set(["agents"]);
     renderList(vi.fn(() => true));
     expect(screen.queryByRole("region", { name: "Running agents" })).not.toBeInTheDocument();
   });

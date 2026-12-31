@@ -14,12 +14,15 @@ import { translateUi } from "@/lib/i18n/ui";
 import type { ThemeDefinition } from "@/lib/themes";
 import { copiedTheme } from "@/lib/themes/copy";
 import {
-  flatLayoutState,
   LAYOUT_STATE_KEY,
   pluginTabKind,
   serializeCurrentLayoutState,
 } from "@/stores/feature-layout-schema";
-import { useFeatureLayoutStore, withTabAdded } from "@/stores/feature-layout-store";
+import {
+  defaultLayoutState,
+  useFeatureLayoutStore,
+  withTabAdded,
+} from "@/stores/feature-layout-store";
 import { createdKind, type CreatedKind, type PluginPart } from "./plugin-parts";
 import { refreshCustomTabLists } from "./refresh-lists";
 import { goToCustomTabWorkspace, type AuthoringWorkspace } from "./useOpenCustomTabProject";
@@ -133,7 +136,7 @@ function pluginRequest(
 async function seedStarterLayout(featureId: number, tabId: string): Promise<void> {
   const tab = pluginTabKind(tabId);
   const current = useFeatureLayoutStore.getState().features[featureId];
-  const layout = withTabAdded(current ?? flatLayoutState(), tab, { activate: false });
+  const layout = withTabAdded(current ?? defaultLayoutState(), tab, { activate: false });
   try {
     await setFeatureSetting(featureId, {
       key: LAYOUT_STATE_KEY,

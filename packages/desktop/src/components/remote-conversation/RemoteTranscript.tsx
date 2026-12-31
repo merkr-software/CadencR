@@ -5,6 +5,7 @@ import {
 } from "@/components/agent-session/AgentSessionHistoryFailure";
 import { StreamSessionProvider } from "@/components/agent-session/agent-session-context";
 import { AgentSessionStreamContent } from "@/components/agent-session/AgentSessionStreamContent";
+import { NO_TRANSCRIPT_JUMPS } from "@/components/agent-session/useTranscriptJumps";
 import { STATUS_BADGE } from "@/components/agent-session/constants";
 import { STREAM_DISSOLVE_PROPS } from "@/components/agent-session/stream-fade";
 import { TranscriptLoading } from "@/components/agent-session/TranscriptLoading";
@@ -91,8 +92,7 @@ export const RemoteTranscript = memo(function RemoteTranscript({
             verbosityMode={verbosityMode}
             summaryMode={summaryMode}
             searchEnabled={false}
-            messageNavigator={null}
-            railLane={false}
+            jumps={NO_TRANSCRIPT_JUMPS}
           />
         </StreamSessionProvider>
       </div>

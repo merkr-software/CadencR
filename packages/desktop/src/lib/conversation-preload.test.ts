@@ -9,7 +9,7 @@ import {
 import { queryClient } from "@/lib/queryClient";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
-import { flatLayoutState } from "@/stores/feature-layout-schema";
+import { getLeaves } from "@/stores/feature-layout-tree";
 import {
   CONVERSATION_SNAPSHOT_PARAMS,
   SNAPSHOT_MAX_AGE_MS,
@@ -135,7 +135,10 @@ describe("conversation preload", () => {
     hydratePreloadedConversation(FEATURE_ID);
 
     const hydrated = useFeatureLayoutStore.getState().features[FEATURE_ID];
-    expect(hydrated).toEqual(flatLayoutState());
+    expect(hydrated && getLeaves(hydrated.splitRoot).map((leaf) => leaf.activeTabId)).toEqual([
+      "agent",
+      "home",
+    ]);
 
     hydratePreloadedConversation(FEATURE_ID);
     expect(useFeatureLayoutStore.getState().features[FEATURE_ID]).toBe(hydrated);

@@ -3,6 +3,7 @@ import { memo, useMemo, useState, type ReactElement } from "react";
 import { AgentIcon } from "@/components/AgentIcon";
 import type { SubagentRun } from "@/api/generated";
 import { useSubagentCards } from "@/components/agent-session/subagent-reveal";
+import { useHomeBeside } from "@/components/home/home-beside";
 import { useRunningSubagents } from "@/hooks/useFeatureSubagents";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { subagentView } from "@/lib/subagents/subagent-presentation";
@@ -27,7 +28,7 @@ const EMPTY_RUNS: readonly SubagentRun[] = [];
  * every frame a card dips out. A row scrolls the transcript to that agent's
  * card; nothing else happens from here.
  */
-export const RunningAgents = memo(function RunningAgents(): ReactElement | null {
+const RunningAgentsSection = memo(function RunningAgentsSection(): ReactElement | null {
   const { t } = useUiTranslation();
   const isMobile = useIsMobile();
   const { featureId, sessionId } = useComposerContext();
@@ -100,6 +101,11 @@ export const RunningAgents = memo(function RunningAgents(): ReactElement | null 
     </StackSection>
   );
 });
+
+/** `RunningAgentsSection`, unless Home lists the same agents right beside. */
+export function RunningAgents(): ReactElement | null {
+  return useHomeBeside().has("agents") ? null : <RunningAgentsSection />;
+}
 
 function agentsSummary(runs: readonly SubagentRun[], t: UiTranslator): string {
   const views = runs.map((run) => subagentView(run, undefined, t));

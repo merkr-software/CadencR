@@ -849,6 +849,17 @@ export interface ArchivedFeatureCount {
   count: number;
 }
 
+export type AskStatus = (typeof AskStatus)[keyof typeof AskStatus];
+
+export const AskStatus = {
+  waiting: "waiting",
+  submitted: "submitted",
+  dismissed: "dismissed",
+  interrupted: "interrupted",
+  timed_out: "timed_out",
+  failed: "failed",
+} as const;
+
 export interface ForgeUser {
   /** @nullable */
   avatar_url?: string | null;
@@ -1924,6 +1935,125 @@ export interface ConversationIndexEntry {
    * @nullable
    */
   worktree_branch?: string | null;
+}
+
+export type ConversationObjectOneOfKind =
+  (typeof ConversationObjectOneOfKind)[keyof typeof ConversationObjectOneOfKind];
+
+export const ConversationObjectOneOfKind = {
+  visual: "visual",
+} as const;
+
+/**
+ * A versioned visual (`project_visual_create`), at its latest version.
+ */
+export type ConversationObjectOneOf = {
+  created_at: string;
+  kind: ConversationObjectOneOfKind;
+  /**
+   * The call that made its latest version; none when no saved call
+   * names it (a provider that kept no result, a rewound message).
+   * @nullable
+   */
+  message_id?: number | null;
+  title: string;
+  updated_at: string;
+  version: number;
+  visual_id: number;
+};
+
+export type ConversationObjectOneOfThreeKind =
+  (typeof ConversationObjectOneOfThreeKind)[keyof typeof ConversationObjectOneOfThreeKind];
+
+export const ConversationObjectOneOfThreeKind = {
+  drawing: "drawing",
+} as const;
+
+/**
+ * A visual written in a reply (a `cadencr-html` fence), which has no
+ * version nor title of its own.
+ */
+export type ConversationObjectOneOfThree = {
+  created_at: string;
+  kind: ConversationObjectOneOfThreeKind;
+  message_id: number;
+  /** The fence's HTML. */
+  source: string;
+};
+
+export type ConversationObjectOneOfFiveKind =
+  (typeof ConversationObjectOneOfFiveKind)[keyof typeof ConversationObjectOneOfFiveKind];
+
+export const ConversationObjectOneOfFiveKind = {
+  widget: "widget",
+} as const;
+
+/**
+ * An interactive UI written in a reply (a `cadencr-ui` fence). Whether it
+ * was answered is in `answers`.
+ */
+export type ConversationObjectOneOfFive = {
+  created_at: string;
+  kind: ConversationObjectOneOfFiveKind;
+  message_id: number;
+  /** The fence's body: its hash names the widget in its answers. */
+  source: string;
+};
+
+export type ConversationObjectOneOfSevenKind =
+  (typeof ConversationObjectOneOfSevenKind)[keyof typeof ConversationObjectOneOfSevenKind];
+
+export const ConversationObjectOneOfSevenKind = {
+  ask: "ask",
+} as const;
+
+/**
+ * A question the agent waited on (`project_ask_ui`).
+ */
+export type ConversationObjectOneOfSeven = {
+  /**
+   * The submit button pressed, when the widget had several.
+   * @nullable
+   */
+  button?: string | null;
+  created_at: string;
+  kind: ConversationObjectOneOfSevenKind;
+  /**
+   * None while the call that raised it is not saved yet.
+   * @nullable
+   */
+  message_id?: number | null;
+  status: AskStatus;
+  /** @nullable */
+  title?: string | null;
+};
+
+/**
+ * One thing the conversation shows besides text: a visual, an interactive
+ * widget or a question. `message_id` is the `agent_messages.id` it hangs from,
+ * which the transcript can scroll to.
+ */
+export type ConversationObject =
+  | ConversationObjectOneOf
+  | ConversationObjectOneOfThree
+  | ConversationObjectOneOfFive
+  | ConversationObjectOneOfSeven;
+
+/**
+ * A widget's answer as the conversation stores it: the client reads which
+ * widget it names, as it does for the transcript.
+ */
+export interface WidgetAnswer {
+  /** The `<cadencr-ui-submit>` envelope. */
+  content: string;
+  created_at: string;
+}
+
+export interface ConversationObjects {
+  /** Oldest first: a widget's last answer is the one it locks on. */
+  answers: WidgetAnswer[];
+  /** Oldest first. */
+  objects: ConversationObject[];
 }
 
 export interface ConversationReferenceCandidate {
@@ -3516,6 +3646,7 @@ export const TrackedFeature = {
   browser_devtools: "browser_devtools",
   browser_responsive: "browser_responsive",
   browser_downloads: "browser_downloads",
+  pane_home: "pane_home",
   pane_terminal: "pane_terminal",
   pane_git: "pane_git",
   pane_browser: "pane_browser",
@@ -21821,6 +21952,136 @@ export const useOpenFileRoute = <TError = ErrorType<unknown>, TContext = unknown
 > => {
   return useMutation(getOpenFileRouteMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary What the conversation's agents drew or asked in it: visuals, interactive
+widgets and questions, oldest first, with the widgets' answers.
+ */
+export const listFeatureObjects = (featureId: number, signal?: AbortSignal) => {
+  return customInstance<ConversationObjects>({
+    url: `/api/features/${featureId}/objects`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getListFeatureObjectsQueryKey = (featureId: number) => {
+  return [`/api/features/${featureId}/objects`] as const;
+};
+
+export const getListFeatureObjectsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFeatureObjects>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureObjects>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFeatureObjectsQueryKey(featureId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFeatureObjects>>> = ({ signal }) =>
+    listFeatureObjects(featureId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: featureId !== null && featureId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listFeatureObjects>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type ListFeatureObjectsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFeatureObjects>>
+>;
+export type ListFeatureObjectsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary What the conversation's agents drew or asked in it: visuals, interactive
+widgets and questions, oldest first, with the widgets' answers.
+ */
+export function useListFeatureObjects<
+  TData = Awaited<ReturnType<typeof listFeatureObjects>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureObjects>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureObjects>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureObjects>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary What the conversation's agents drew or asked in it: visuals, interactive
+widgets and questions, oldest first, with the widgets' answers.
+ */
+export function useListFeatureObjects<
+  TData = Awaited<ReturnType<typeof listFeatureObjects>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFeatureObjects>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureObjects>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureObjects>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary What the conversation's agents drew or asked in it: visuals, interactive
+widgets and questions, oldest first, with the widgets' answers.
+ */
+export function useListFeatureObjects<
+  TData = Awaited<ReturnType<typeof listFeatureObjects>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureObjects>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary What the conversation's agents drew or asked in it: visuals, interactive
+widgets and questions, oldest first, with the widgets' answers.
+ */
+export function useListFeatureObjects<
+  TData = Awaited<ReturnType<typeof listFeatureObjects>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureObjects>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListFeatureObjectsQueryOptions(featureId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 /**
  * @summary The resume offered to a conversation a spent limit stopped, if any.

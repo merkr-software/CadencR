@@ -7,6 +7,7 @@ use percent_encoding::percent_decode_str;
 use regex_lite::Regex;
 
 use super::agent_images::{image_path, ImagePath};
+use crate::markdown_fences::OpenFence;
 use crate::shared::image_file::image_or_svg_mime_for_path;
 
 #[derive(Debug, PartialEq)]
@@ -58,18 +59,18 @@ pub(super) fn local_images(markdown: &str) -> Vec<MarkdownImage> {
 }
 
 /// `markdown` with its fenced blocks blanked: they show their source. One never
-/// closed runs to the end.
+/// closed runs to the end of what holds it.
 fn without_fences(markdown: &str) -> String {
     let mut shown = String::with_capacity(markdown.len());
-    let mut open: Option<(char, usize)> = None;
+    let mut open: Option<OpenFence<'_>> = None;
     for line in markdown.split_inclusive('\n') {
-        if let Some((mark, length)) = open {
-            let fence = line.trim_start_matches([' ', '\t', '>']).trim_end();
-            if fence.len() >= length && fence.chars().all(|c| c == mark) {
+        open = open.filter(|fence| !fence.left_by(line));
+        if let Some(fence) = open {
+            if fence.closed_by(line) {
                 open = None;
             }
         } else {
-            open = opened_fence(line);
+            open = OpenFence::opened_by(line);
             if open.is_none() {
                 shown.push_str(line);
                 continue;
@@ -78,33 +79,6 @@ fn without_fences(markdown: &str) -> String {
         shown.push('\n');
     }
     shown
-}
-
-/// The mark and length of the fence `line` opens, in a list or a quote too.
-fn opened_fence(line: &str) -> Option<(char, usize)> {
-    let mut text = line.trim_start();
-    while let Some(inner) = text.strip_prefix('>').or_else(|| list_item(text)) {
-        text = inner.trim_start();
-    }
-    let mark = text.chars().next().filter(|c| matches!(c, '`' | '~'))?;
-    let info = text.trim_start_matches(mark);
-    let length = text.len() - info.len();
-    // With a backtick in its info string, it is an inline span.
-    let opens = length >= 3 && !(mark == '`' && info.contains('`'));
-    opens.then_some((mark, length))
-}
-
-/// What follows the bullet or the number of a list item.
-fn list_item(text: &str) -> Option<&str> {
-    let unnumbered = text.trim_start_matches(|c: char| c.is_ascii_digit());
-    let marks: &[char] = if unnumbered.len() == text.len() {
-        &['-', '*', '+']
-    } else {
-        &['.', ')']
-    };
-    unnumbered
-        .strip_prefix(marks)
-        .filter(|item| item.starts_with([' ', '\t']))
 }
 
 /// `markdown` without its HTML comments, nor the code spans that would read as
@@ -241,6 +215,14 @@ mod tests {
                 ImagePath::Absolute("/tmp/my shot.png".into()),
                 ImagePath::Relative("qa/a.png".into()),
             ]
+        );
+    }
+
+    #[test]
+    fn an_image_after_the_quote_of_an_open_block_is_shown() {
+        assert_eq!(
+            sources("> ```md\n> ![x](/a/in.png)\n\n![y](/a/after.png)"),
+            ["/a/after.png"]
         );
     }
 

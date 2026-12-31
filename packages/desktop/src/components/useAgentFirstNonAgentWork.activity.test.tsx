@@ -12,6 +12,7 @@ import {
   useAgentFirstNonAgentWork,
   useStaggeredTabReadiness,
 } from "./useAgentFirstNonAgentWork";
+import { BUILTIN_TAB_KINDS } from "@/stores/feature-layout-schema";
 
 /** One `act` per frame: each step is scheduled by the commit before it. */
 function advanceFrames(count: number): void {
@@ -58,6 +59,9 @@ function renderReadiness(activity: WorkspaceActivityController, immediateTab: Ta
 const revealedCount = (ready: Record<string, boolean>): number =>
   Object.values(ready).filter(Boolean).length;
 
+/** Every built-in but the agent. */
+const SIDE_TABS = BUILTIN_TAB_KINDS.length - 1;
+
 describe("side tabs of a workspace kept mounted but hidden", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -95,29 +99,29 @@ describe("side tabs of a workspace kept mounted but hidden", () => {
     expect(result.current.workEnabled).toBe(true);
     expect(revealedCount(result.current.tabReady)).toBe(0);
     advanceFrames(1);
-    expect(result.current.tabReady).toMatchObject({ editor: true, git: false });
+    expect(result.current.tabReady).toMatchObject({ home: true, editor: false });
   });
 
   it("stop staggering while hidden and resume when shown", () => {
     const activity = createWorkspaceActivity(true);
     const { result } = renderReadiness(activity, null);
     advanceFrames(3);
-    expect(result.current.tabReady).toMatchObject({ editor: true, git: true, terminal: false });
+    expect(result.current.tabReady).toMatchObject({ home: true, editor: true, git: false });
 
     act(() => activity.set(false));
     advanceFrames(10);
     expect(revealedCount(result.current.tabReady)).toBe(2);
 
     act(() => activity.set(true));
-    advanceFrames(3);
-    expect(revealedCount(result.current.tabReady)).toBe(5);
+    advanceFrames(4);
+    expect(revealedCount(result.current.tabReady)).toBe(SIDE_TABS);
   });
 
   it("change nothing when shown again within the grace", () => {
     const activity = createWorkspaceActivity(true);
     const { result, renders } = renderReadiness(activity, null);
     advanceFrames(10);
-    expect(revealedCount(result.current.tabReady)).toBe(5);
+    expect(revealedCount(result.current.tabReady)).toBe(SIDE_TABS);
     const rendersBefore = renders();
 
     act(() => activity.set(false));
@@ -128,14 +132,14 @@ describe("side tabs of a workspace kept mounted but hidden", () => {
 
     expect(renders()).toBe(rendersBefore);
     expect(result.current.workEnabled).toBe(true);
-    expect(revealedCount(result.current.tabReady)).toBe(5);
+    expect(revealedCount(result.current.tabReady)).toBe(SIDE_TABS);
   });
 
   it("close after the grace, then open and stagger again like a first open", () => {
     const activity = createWorkspaceActivity(true);
     const { result } = renderReadiness(activity, null);
     advanceFrames(10);
-    expect(revealedCount(result.current.tabReady)).toBe(5);
+    expect(revealedCount(result.current.tabReady)).toBe(SIDE_TABS);
 
     act(() => activity.set(false));
     act(() => void vi.advanceTimersByTime(PAST_GRACE_MS));
@@ -148,14 +152,14 @@ describe("side tabs of a workspace kept mounted but hidden", () => {
     expect(result.current.workEnabled).toBe(true);
     expect(revealedCount(result.current.tabReady)).toBe(0);
     advanceFrames(1);
-    expect(result.current.tabReady).toMatchObject({ editor: true, git: false });
+    expect(result.current.tabReady).toMatchObject({ home: true, editor: false });
   });
 
   it("stay open when shown while the close is in flight", () => {
     const activity = createWorkspaceActivity(true);
     const { result } = renderReadiness(activity, null);
     advanceFrames(10);
-    expect(revealedCount(result.current.tabReady)).toBe(5);
+    expect(revealedCount(result.current.tabReady)).toBe(SIDE_TABS);
 
     act(() => activity.set(false));
     act(() => {
@@ -167,7 +171,7 @@ describe("side tabs of a workspace kept mounted but hidden", () => {
     advanceFrames(10);
 
     expect(result.current.workEnabled).toBe(true);
-    expect(revealedCount(result.current.tabReady)).toBe(5);
+    expect(revealedCount(result.current.tabReady)).toBe(SIDE_TABS);
   });
 
   it("reopen at once after the grace when shown on a focused side tab", () => {
