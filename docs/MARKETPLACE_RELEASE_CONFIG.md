@@ -582,8 +582,9 @@ The channel is live. Another registry activates it in this order:
    stay on `marketplace-v2`. `scripts/validate-marketplace-build-env.mjs`
    accepts the media branch for the catalog feeds only and refuses it for the
    revocation policies.
-5. Admit submissions with media. Publish each one to every live channel with
-   the same submission; only the media-channel request
+5. Admit submissions with media. Publish each one to the media channel and,
+   unless it is a page, to `marketplace-v2-admin` with the same submission; only
+   the media-channel request
    (`discovery_branch: "marketplace-v2-media"`) signs its media. For a manual
    `sign-publication-catalog` run, `"listing_media": true` in the publication
    manifest does the same, and `advance-catalog` refuses such a catalog on any

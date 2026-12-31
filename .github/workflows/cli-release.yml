@@ -2,11 +2,10 @@ name: Release CLI
 run-name: Release CLI${{ inputs.dry_run && ' (dry run)' || '' }}
 
 # Manual stable release of the `cadencr` CLI, on its own semver (independent of
-# the app version and of desktop-release.yml). Bump `version` in
-# packages/cli/Cargo.toml and packages/cli/package.json, and the cadencr-cli
-# entry of Cargo.lock, by hand in a normal PR first; once it is on main and its
-# CI is green, dispatch this from main with that exact main-tip SHA. It refuses
-# a version whose `cli/v<version>` tag or release already exists.
+# the app version and of desktop-release.yml). Bump it first with
+# `pnpm release:prepare --tool cli=X.Y.Z`; once it is on main and its CI is
+# green, dispatch this from main with that exact main-tip SHA. It refuses a
+# version whose `cli/v<version>` tag or release already exists.
 #
 # The build job is read-only and secret-free: it re-checks the gate, tests,
 # builds and packages the Linux x86_64 asset. Leave `dry_run` on to stop there.

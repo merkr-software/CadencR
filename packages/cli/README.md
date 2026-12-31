@@ -602,12 +602,12 @@ tags.
 
 ## Stable CLI releases
 
-The CLI has its own semver, independent of the desktop app: an app release
-neither bumps it nor publishes the standalone binary (app releases up to `v0.14.0`
-carried a Linux CLI asset, which stays on those releases). To release a CLI version, bump `version`
-in `packages/cli/Cargo.toml` and `packages/cli/package.json` (and the
-`cadencr-cli` entry of `Cargo.lock`) in a normal PR; `scripts/cli-version.test.mjs`
-keeps the three equal. Once it is on `main` with green CI, launch **Release CLI**
+The CLI has its own semver, independent of the desktop app: an app release never
+sets it to the app version, and `desktop-release.yml` does not publish it (app releases up to `v0.14.0`
+carried a Linux CLI asset, which stays on those releases). To release a CLI version, run
+`pnpm release:prepare --tool cli=X.Y.Z`: it bumps `packages/cli/Cargo.toml`,
+`packages/cli/package.json` and the `cadencr-cli` entry of `Cargo.lock`, which
+`scripts/cli-version.test.mjs` keeps equal. Once it is on `main` with green CI, launch **Release CLI**
 (`.github/workflows/cli-release.yml`) on `main` with that full main-tip SHA:
 
 ```bash
