@@ -5,6 +5,7 @@ import { ActivityTime } from "@/components/ActivityTime";
 import {
   attentionBandClass,
   AttentionMark,
+  attentionToneClass,
   useAttentionPendingKind,
 } from "@/components/row-details/AttentionMark";
 import { RowDetailsRequest } from "@/components/row-details/RowDetailsRequest";
@@ -72,31 +73,45 @@ export function HomeStatus({
     >
       <div
         className={cn(
-          "px-5 py-4 transition-colors duration-200 phone:px-4",
-          attentionBandClass(state, pendingKind),
-          state === "idle" && "bg-foreground/[0.03]",
+          "relative isolate px-5 py-4 phone:px-4",
+          attentionToneClass(state, pendingKind),
         )}
       >
+        {/* Rises from the pane's own ground, which a segmented tab above continues. */}
+        <div
+          aria-hidden
+          className={cn(
+            "absolute inset-0 -z-10 transition-colors duration-200 [mask-image:linear-gradient(to_bottom,transparent,black_4rem)]",
+            attentionBandClass(state, pendingKind),
+            state === "idle" && "bg-foreground/[0.03]",
+          )}
+        />
         <header className="flex items-start gap-3">
-          <AttentionMark state={state} pendingKind={pendingKind} />
-          <div className="min-w-0 flex-1">
-            <p className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-              <span className="text-[19px] leading-6 font-semibold tracking-[-0.01em] text-foreground">
-                {ATTENTION_LABEL[state]}
-              </span>
-              {clock ? (
-                <TurnTimer clock={clock} />
-              ) : (
-                <ActivityTime
-                  iso={lastActivity}
-                  mode="ago"
-                  className="text-[12.5px] text-muted-foreground tabular-nums"
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <AttentionMark state={state} pendingKind={pendingKind} />
+            <div className="min-w-0 flex-1">
+              <p className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+                <span className="text-[19px] leading-6 font-semibold tracking-[-0.01em] text-foreground">
+                  {ATTENTION_LABEL[state]}
+                </span>
+                {clock ? (
+                  <TurnTimer clock={clock} />
+                ) : (
+                  <ActivityTime
+                    iso={lastActivity}
+                    mode="ago"
+                    className="text-[12.5px] text-muted-foreground tabular-nums"
+                  />
+                )}
+              </p>
+              {selection && (
+                <AgentLine
+                  selection={selection}
+                  effort={effort}
+                  providers={conversation.providers}
                 />
               )}
-            </p>
-            {selection && (
-              <AgentLine selection={selection} effort={effort} providers={conversation.providers} />
-            )}
+            </div>
           </div>
           {actions}
         </header>
