@@ -28,7 +28,7 @@ import {
   type SplitEdge,
   type SplitPath,
 } from "./feature-layout-tree";
-import { rememberAutoShares } from "./feature-layout-reveal";
+import { DEFAULT_AUTO_SHARE, rememberAutoShares } from "./feature-layout-reveal";
 
 export { findLeafById, findPaneContaining, getLeaves, type SplitPath };
 
@@ -44,14 +44,18 @@ export { findLeafById, findPaneContaining, getLeaves, type SplitPath };
  *  - The root leaf may be empty (placeholder strip in the UI).
  */
 
-/** Percent of the width Home opens on: a summary, beside a conversation that keeps the room. */
-const HOME_SHARE = 30;
-
-/** `state` with Home in a pane of its own, on the right of the root pane. */
+/**
+ * `state` with Home in a pane of its own, on the right of the root pane. It gets
+ * the share auto layout gives a pane by default: the tabs that one shows beside
+ * the agent join this pane.
+ */
 export function withHomeBeside(state: FeatureLayoutState): FeatureLayoutState {
   const others = pluckTab(state.splitRoot, "home");
   const home = makeLeaf(["home"], "home");
-  return { ...state, splitRoot: splitLeafAt(others, ROOT_LEAF_ID, "right", home, HOME_SHARE) };
+  return {
+    ...state,
+    splitRoot: splitLeafAt(others, ROOT_LEAF_ID, "right", home, DEFAULT_AUTO_SHARE),
+  };
 }
 
 /**

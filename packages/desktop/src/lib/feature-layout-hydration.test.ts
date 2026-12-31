@@ -43,9 +43,9 @@ function opened(
 const panes = (state: FeatureLayoutState) => getLeaves(state.splitRoot).map((leaf) => leaf.tabIds);
 
 describe("hydrateFeatureLayout", () => {
-  it("opens a conversation without a saved layout on the agent, with Home on 30%", () => {
+  it("opens a conversation without a saved layout on the agent, with Home on 40%", () => {
     const state = opened(null);
-    expect(state.splitRoot).toMatchObject({ orientation: "horizontal", sizes: [70, 30] });
+    expect(state.splitRoot).toMatchObject({ orientation: "horizontal", sizes: [60, 40] });
     expect(panes(state)[1]).toEqual(["home"]);
   });
 
@@ -53,7 +53,7 @@ describe("hydrateFeatureLayout", () => {
     const state = opened(saved({ autoShares: { browser: 55 } }));
     expect(state.splitRoot).toMatchObject({
       orientation: "horizontal",
-      sizes: [70, 30],
+      sizes: [60, 40],
       children: [SINGLE_PANE, { tabIds: ["home"], activeTabId: "home" }],
     });
     expect(state).toMatchObject({ focusedPaneId: ROOT_LEAF_ID, autoShares: { browser: 55 } });
