@@ -36,7 +36,7 @@ export function useAttentionPendingKind({ state, sourceFeatureId }: Attention): 
 }
 
 /** Sets `--tone` to the state's color. */
-function attentionToneClass(state: Attention["state"], pendingKind: PendingKind): string {
+export function attentionToneClass(state: Attention["state"], pendingKind: PendingKind): string {
   return TONE[state === "waiting" ? pendingKind : state];
 }
 
@@ -48,7 +48,7 @@ export function attentionBandClass(state: Attention["state"], pendingKind: Pendi
   );
 }
 
-/** The state's glyph on a square of its color. Under `attentionBandClass`, which names the color. */
+/** The state's glyph on a square of `--tone`, which a parent sets: `attentionToneClass` or `attentionBandClass`. */
 export function AttentionMark({
   state,
   pendingKind,
