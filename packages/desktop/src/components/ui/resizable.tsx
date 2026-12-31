@@ -8,6 +8,7 @@ import {
   type GroupProps,
   type PanelProps,
   type SeparatorProps,
+  type SizeUnit,
 } from "react-resizable-panels";
 
 import { cn } from "@/lib/utils";
@@ -23,7 +24,15 @@ function ResizablePanelGroup({ className, ...props }: GroupProps) {
   );
 }
 
-function ResizablePanel({ ...props }: PanelProps) {
+/**
+ * A double-click on a handle resets the first of its two panels that has a
+ * `defaultSize` to it. It takes a string with its unit: the library reads a bare
+ * number as pixels, which mounts right (sizes are scaled to fill the group) and
+ * then shrinks the panel to a sliver on the double-click.
+ */
+function ResizablePanel({
+  ...props
+}: Omit<PanelProps, "defaultSize"> & { defaultSize?: `${number}${SizeUnit}` }) {
   return <Panel data-slot="resizable-panel" {...props} />;
 }
 

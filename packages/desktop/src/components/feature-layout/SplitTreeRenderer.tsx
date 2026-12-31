@@ -1,5 +1,5 @@
-import { type ReactNode } from "react";
-import type { GroupProps } from "react-resizable-panels";
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import type { GroupImperativeHandle, GroupProps } from "react-resizable-panels";
 
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { ROOT_LEAF_ID, type LayoutNode, type LayoutSplit } from "@/stores/feature-layout-schema";
@@ -80,6 +80,23 @@ export function SplitTreeRenderer(props: SplitTreeRendererProps): ReactNode {
   );
 }
 
+/**
+ * Moves the panels when other sizes are stored under a mounted split (a saved
+ * layout applied, a pane moved to its other side): the group reads
+ * `defaultLayout` only as it mounts. `usePopPanel` sizes a split with a pop pane.
+ */
+function useStoredLayout(
+  [idA, idB]: readonly [string, string],
+  [sizeA, sizeB]: readonly [number, number],
+  pops: boolean,
+): RefObject<GroupImperativeHandle | null> {
+  const groupRef = useRef<GroupImperativeHandle>(null);
+  useLayoutEffect(() => {
+    if (!pops) groupRef.current?.setLayout({ [idA]: sizeA, [idB]: sizeB });
+  }, [idA, idB, sizeA, sizeB, pops]);
+  return groupRef;
+}
+
 function SplitRenderer({
   featureId,
   node,
@@ -94,6 +111,7 @@ function SplitRenderer({
   const pathKey = path.join("-");
   const ids = [`panel-${pathKey}-0`, `panel-${pathKey}-1`] as const;
   const [defaultA, defaultB] = node.sizes ?? [50, 50];
+  const groupRef = useStoredLayout(ids, [defaultA, defaultB], pop.index !== null);
 
   // `onLayoutChanged` fires after the user releases (or keyboard-nudges) a
   // resize handle, and we persist the result so it survives reloads. It also
@@ -123,7 +141,9 @@ function SplitRenderer({
     return (
       <ResizablePanel
         id={ids[index]}
-        defaultSize={index === 0 ? defaultA : defaultB}
+        // What a double-click on the handle goes back to. The split's own sizes
+        // are the group's `defaultLayout`.
+        defaultSize="50%"
         minSize={popping ? pop.minSize : 10}
         panelRef={pop.panelRefs[index]}
         elementRef={pop.elementRefs[index]}
@@ -161,7 +181,9 @@ function SplitRenderer({
 
   return (
     <ResizablePanelGroup
+      groupRef={groupRef}
       orientation={node.orientation}
+      defaultLayout={{ [ids[0]]: defaultA, [ids[1]]: defaultB }}
       onLayoutChanged={onLayoutChanged}
       data-pop-motion={pop.slidingPx !== null || undefined}
       className="h-full"

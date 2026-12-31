@@ -45,7 +45,7 @@ export default function EditorSplitTree({
 
   return (
     <ResizablePanelGroup orientation={orientation} className="h-full">
-      <ResizablePanel defaultSize={50}>
+      <ResizablePanel defaultSize="50%">
         <EditorSplitTree
           node={node.children[0]}
           featureId={featureId}
@@ -55,7 +55,7 @@ export default function EditorSplitTree({
         />
       </ResizablePanel>
       <ResizableHandle />
-      <ResizablePanel defaultSize={50}>
+      <ResizablePanel defaultSize="50%">
         <EditorSplitTree
           node={node.children[1]}
           featureId={featureId}

@@ -62,11 +62,11 @@ export const TerminalSplitTree = memo(function TerminalSplitTree(
   const [a, b] = node.children;
   return (
     <ResizablePanelGroup orientation={node.orientation} className="h-full">
-      <ResizablePanel minSize={10}>
+      <ResizablePanel defaultSize="50%" minSize={10}>
         <TerminalSplitTree {...props} node={a} />
       </ResizablePanel>
       <ResizableHandle className={handleClassName} />
-      <ResizablePanel minSize={10}>
+      <ResizablePanel defaultSize="50%" minSize={10}>
         <TerminalSplitTree {...props} node={b} />
       </ResizablePanel>
     </ResizablePanelGroup>

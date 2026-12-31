@@ -206,8 +206,8 @@ function usePhoneSidebarState(isMobile: boolean, docked: boolean): PhoneSidebarS
  * phone layout has no panel, so it mounts at what it will show: `0px`
  * (collapsed) or the stored width.
  */
-function usePanelMountSize(isMobile: boolean, width: number): string {
-  const next = `${width}px`;
+function usePanelMountSize(isMobile: boolean, width: number): `${number}px` {
+  const next = `${width}px` as const;
   const [size, setSize] = useState(next);
   if (isMobile && size !== next) setSize(next);
   return size;
