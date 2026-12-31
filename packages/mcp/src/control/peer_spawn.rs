@@ -111,6 +111,7 @@ pub(super) async fn prepare(
         worktree_mode: Some(worktree_mode.to_string()),
         reuse_branch: reuse_branch.clone(),
         base_branch,
+        provisional: false,
     }
     .validated(&state.read_pool)
     .await?;

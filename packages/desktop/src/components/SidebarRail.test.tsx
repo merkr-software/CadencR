@@ -33,6 +33,7 @@ vi.mock("@tanstack/react-router", () => ({
     return React.createElement("a", { ...props, href: to }, children);
   },
   useNavigate: () => vi.fn(),
+  useRouter: () => ({ state: { location: { pathname: "/", search: {} } } }),
   useRouterState: (options?: {
     select?: (state: {
       location: { pathname: string; search?: Record<string, unknown> };

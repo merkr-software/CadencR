@@ -714,7 +714,8 @@
           "side": "サイド質問をする（エージェントは中断されません）",
           "stash": "下書きを退避",
           "stop": "エージェントを停止する",
-          "walk": "プロンプト履歴をたどる"
+          "walk": "プロンプト履歴をたどる",
+          "project": "最初のメッセージの前: プロジェクトを選択"
         },
         "composerStack": {
           "foldItem": "{{label}} を折りたたむ",
@@ -1157,6 +1158,11 @@
           "atLeast": "メンバーは少なくとも {{min}} 人必要です",
           "typed": "プロンプトに入力されたメンバー",
           "unknown": "ここでは利用できません"
+        },
+        "draftAttachments": {
+          "loadFailed": "下書きの添付ファイルを読み込めませんでした: {{error}}",
+          "loading": "添付ファイルを読み込み中…",
+          "saveFailed": "下書きの添付ファイルを保存できませんでした: {{error}}"
         }
       },
       "config": {
@@ -2417,6 +2423,25 @@
         "commandsDone_other": "{{count}}件のコマンドが完了",
         "commandsLeft_other": "ほか{{count}}件のコマンド",
         "worktreeNotCreated": "ワークツリーを作成できませんでした"
+      },
+      "newConversation": {
+        "changeFailed": "プロジェクトを変更できませんでした",
+        "projectChangedElsewhere": "この会話のプロジェクトは別のデバイスで変更されました。プロジェクトを確認してから、もう一度送信してください。",
+        "projectLabel": "プロジェクト: {{project}}",
+        "pickProject": "プロジェクトを選択",
+        "noProjectMatch": "一致するプロジェクトはありません。",
+        "searchProjects": "プロジェクトを検索…",
+        "addProject": "プロジェクトを追加…",
+        "projectFolder": "プロジェクトフォルダー",
+        "notFound": "{{project}} に {{item}} が見つかりません",
+        "fromProject": "「{{item}}」は {{project}} のものです",
+        "moreMissing_other": "ほか {{count}} 件",
+        "draftNotSaved": "この会話を下書きに追加できませんでした",
+        "onMachine": "実行先",
+        "worksIn": "作業場所",
+        "emptyTitle": "何をしますか？",
+        "emptyDescription": "Git、エディター、ターミナルは最初のメッセージの後に開きます。",
+        "tabDisabled": "最初のメッセージの後に利用できます"
       }
     },
     "customActions": {
@@ -3104,9 +3129,8 @@
       },
       "loading": "読み込み中…",
       "noProjects": {
-        "hint": "サイドバーの + ボタンからプロジェクトを追加できます",
         "title": "プロジェクトはまだありません",
-        "hintPhone": "メニューを開き、+ ボタンからプロジェクトを追加してください"
+        "start": "プロジェクトを追加すると、そこで新しい会話が開きます。それまでは何も送信できません。"
       }
     },
     "marketplace": {
@@ -6678,7 +6702,8 @@
         "agents-compose": "グリッドに入れるエージェントを選ぶ",
         "agents-new-grid": "新しいグリッドを作成",
         "agents-grid-1-9": "グリッド 1–9 へ移動",
-        "git-pr-create": "プルリクエストを作成または開く"
+        "git-pr-create": "プルリクエストを作成または開く",
+        "agent-launch-project": "最初のメッセージの前にプロジェクトを選択"
       },
       "keyCap": {
         "alt": "Alt",
@@ -7874,6 +7899,14 @@
         "todosDone_other": "{{count}} 件が完了",
         "todosLeft_other": "ほか {{count}} 件が未完了",
         "back": "戻る"
+      },
+      "drafts": {
+        "title": "下書き",
+        "loadFailed": "下書きを読み込めませんでした",
+        "attachment": "添付",
+        "delete": "下書き「{{title}}」を削除",
+        "deleteShort": "下書きを削除",
+        "deleteFailed": "下書きを削除できませんでした"
       }
     },
     "system": {
@@ -10891,7 +10924,6 @@
         "allActionsDescription": "この会話のピン留め、アーカイブ、ブランチ、ワークツリー、Git、カスタムアクション。",
         "noGitActionsDescription": "この会話のピン留め、アーカイブ、カスタムアクション。"
       },
-      "newConversationIn": "新しい会話の作成先",
       "swipeHint": {
         "text": "会話を左にスワイプすると、ピン留めやアーカイブができます。長押しでその他の操作を表示します。",
         "close": "このヒントを閉じる"

@@ -9,6 +9,7 @@ import { type useSessionControls } from "@/components/WebSocketSessionFeatureBlo
 import type { UseSessionTabsArgs } from "./WebSocketSessionFeatureBlockTabs";
 
 import type { AgentSessionProps, SessionConfigControls } from "./agent-session/types";
+import { useProvisional } from "@/hooks/useProvisionalConversation";
 import { useSessionTranscript } from "@/hooks/useWebSocketSession";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
 import { useAgentSendHandler } from "./useAgentSendHandler";
@@ -124,6 +125,7 @@ function AgentTabContent({
   // this tab's content, not the workspace that holds it.
   const transcript = useSessionTranscript(sessionId, controls.ws.sessionDbId);
   const { t } = useUiTranslation();
+  const isChangingProject = useProvisional()?.isChanging ?? false;
   return (
     <SessionInfoMcpServersProvider
       mcpServers={controls.ws.mcpServers}
@@ -149,6 +151,7 @@ function AgentTabContent({
           needsFolderChoice={data.needsFolderChoice}
           disabled={
             data.needsFolderChoice ||
+            isChangingProject ||
             (hasAccessModes && controls.isAccessModePending) ||
             (data.session.isNewConversation !== false && data.git.hasGit === undefined)
           }

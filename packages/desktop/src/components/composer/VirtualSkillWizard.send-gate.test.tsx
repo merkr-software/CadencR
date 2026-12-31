@@ -60,6 +60,8 @@ vi.mock("@/hooks/usePromptAttachments", () => ({
   usePromptAttachments: () => ({
     attachments: [],
     clearAttachments: vi.fn(),
+    saveAttachments: vi.fn(),
+    isRestoring: false,
     restoreAttachments: vi.fn(),
   }),
 }));

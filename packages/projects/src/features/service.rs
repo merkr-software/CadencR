@@ -106,6 +106,7 @@ pub async fn create_feature_with_worktree(
         worktree_mode,
         reuse_branch,
         base_branch,
+        provisional: false,
     };
     create_new_feature(pool, feature).await
 }
@@ -132,6 +133,8 @@ pub struct NewFeature {
     pub worktree_mode: Option<String>,
     pub reuse_branch: Option<String>,
     pub base_branch: Option<String>,
+    /// See [`super::provisional`].
+    pub provisional: bool,
 }
 
 impl NewFeature {
@@ -169,6 +172,7 @@ pub async fn insert_feature_with_worktree(
         worktree_mode,
         reuse_branch,
         base_branch,
+        provisional,
     } = feature;
     // After the ws-feature removal the only valid feature type is ws-session.
     // Reject any other value defensively in case an old client tries to
@@ -181,16 +185,21 @@ pub async fn insert_feature_with_worktree(
     }
     let title = match title {
         Some(t) if !t.trim().is_empty() => t,
-        _ => {
-            let max_num = repository::get_max_session_num(&mut *tx, project_id).await?;
-            format!("Session {}", max_num + 1)
-        }
+        // Numbered once it joins its project.
+        _ if provisional => String::new(),
+        _ => repository::next_session_title(&mut *tx, project_id).await?,
+    };
+    let status = if provisional {
+        FeatureStatus::Provisional
+    } else {
+        FeatureStatus::Active
     };
     let result = sqlx::query(
-        "INSERT INTO features (project_id, title, status, type, uuid) VALUES (?, ?, 'active', ?, ?)",
+        "INSERT INTO features (project_id, title, status, type, uuid) VALUES (?, ?, ?, ?, ?)",
     )
     .bind(project_id)
     .bind(&title)
+    .bind(status)
     .bind(type_str)
     .bind(crate::shared::cross_machine_id::new_uuid())
     .execute(&mut *tx)

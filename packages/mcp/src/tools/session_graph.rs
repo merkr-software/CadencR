@@ -96,7 +96,7 @@ async fn query_nodes(ctx: &McpContext, session_ids: &[i64]) -> Result<Vec<Sessio
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
          JOIN projects p ON p.id = f.project_id
-         WHERE s.id IN (",
+         WHERE f.status <> 'provisional' AND s.id IN (",
     );
     for (index, session_id) in session_ids.iter().enumerate() {
         if index > 0 {

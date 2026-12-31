@@ -93,6 +93,11 @@ pub async fn create_feature_handler(
     Json(body): Json<CreateFeatureRequest>,
 ) -> Result<Json<CreateFeatureResponse>, AppError> {
     let (_, reuse_branch) = validate_worktree_mode(&body.worktree_mode, &body.reuse_branch)?;
+    if body.provisional && (body.launch_key.is_some() || body.launch_branch.is_some()) {
+        return Err(AppError::BadRequest(
+            "A conversation launched from another machine can't be provisional.".into(),
+        ));
+    }
     // Before the creation's own checks: a folder gone here is refused typed.
     let reuse = reuse_branch.as_deref();
     if let Some(made) = check_composer_launch(&state.read_pool, &body, reuse).await? {
@@ -105,6 +110,7 @@ pub async fn create_feature_handler(
         worktree_mode: body.worktree_mode,
         reuse_branch,
         base_branch: None,
+        provisional: body.provisional,
     };
     let created = match body.launch_key.as_deref() {
         Some(raw) => {
@@ -119,6 +125,10 @@ pub async fn create_feature_handler(
         }
         None => service::create_new_feature(&state.write_pool, feature).await?,
     };
+    // In no list yet: it is announced when its first prompt attaches it.
+    if body.provisional {
+        return Ok(Json(created));
+    }
     // Tell every connected client (including remote devices) to refresh their
     // sidebar feature lists so the new conversation appears without a manual
     // refresh.
@@ -356,5 +366,7 @@ pub fn features_router() -> Router<ProjectsContext> {
             get(get_working_dir_handler),
         )
         .merge(crate::features::archive_routes::archive_routes())
+        .merge(crate::features::provisional::routes::provisional_routes())
+        .merge(crate::features::draft_attachments::draft_attachment_routes())
         .merge(crate::features::settings_routes::settings_routes())
 }

@@ -63,6 +63,10 @@ pub struct NewWorktreePayload {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PromptSendPayload {
     pub session_id: String,
+    /// The project the composer showed, for a conversation not started yet:
+    /// the prompt is refused when another device changed it meanwhile.
+    #[serde(default)]
+    pub project_id: Option<i64>,
     pub text: String,
     #[serde(default)]
     pub profile: Option<String>,

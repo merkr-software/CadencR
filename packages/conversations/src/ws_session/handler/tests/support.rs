@@ -406,6 +406,7 @@ pub(super) async fn make_test_pool() -> sqlx::SqlitePool {
                 id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
                 project_id INTEGER NOT NULL DEFAULT 1,
                 title TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'active',
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))
             )"#,
     )

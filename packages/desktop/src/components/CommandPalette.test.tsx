@@ -66,6 +66,9 @@ vi.mock("@/components/command-palette/usePaletteData", () => ({
   usePaletteFiles: () => ({ items: [], loading: false, error: null }),
 }));
 
+vi.mock("@/hooks/useProvisionalConversation", () => ({
+  useStartedFeatureId: (featureId: number | null) => featureId,
+}));
 vi.mock("@/hooks/useTheme", () => ({
   useTheme: () => ({ themeId: "cadencr-dark", followSystemTheme: false, setTheme: vi.fn() }),
 }));

@@ -67,7 +67,7 @@ async fn load_summary(ctx: &McpContext, session_id: i64) -> Result<SessionSummar
         " AS branch
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
-         WHERE s.id = ",
+         WHERE f.status <> 'provisional' AND s.id = ",
     )
     .push_bind(session_id)
     .build_query_as()

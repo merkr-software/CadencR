@@ -752,7 +752,8 @@
           "side": "Hacer una pregunta secundaria sin interrumpir al agente",
           "stash": "Guardar el borrador",
           "stop": "Detener al agente",
-          "walk": "Recorrer el historial de prompts"
+          "walk": "Recorrer el historial de prompts",
+          "project": "Antes del primer mensaje: elegir el proyecto"
         },
         "composerStack": {
           "foldItem": "Plegar {{label}}",
@@ -1225,6 +1226,11 @@
           "atLeast": "Se necesitan al menos {{min}} miembros",
           "typed": "Miembros escritos en tu prompt",
           "unknown": "No disponible aquí"
+        },
+        "draftAttachments": {
+          "loadFailed": "No se pudieron cargar los archivos adjuntos del borrador: {{error}}",
+          "loading": "Cargando archivos adjuntos…",
+          "saveFailed": "No se pudieron guardar los archivos adjuntos del borrador: {{error}}"
         }
       },
       "config": {
@@ -2557,6 +2563,27 @@
         "commandsLeft_many": "{{count}} comandos más",
         "commandsLeft_other": "{{count}} comandos más",
         "worktreeNotCreated": "Árbol de trabajo no creado"
+      },
+      "newConversation": {
+        "changeFailed": "No se ha podido cambiar el proyecto",
+        "projectChangedElsewhere": "El proyecto de esta conversación se ha cambiado en otro dispositivo. Comprueba el proyecto y vuelve a enviar.",
+        "projectLabel": "Proyecto: {{project}}",
+        "pickProject": "Elegir un proyecto",
+        "noProjectMatch": "Ningún proyecto coincide.",
+        "searchProjects": "Buscar proyectos…",
+        "addProject": "Añadir un proyecto…",
+        "projectFolder": "Carpeta del proyecto",
+        "notFound": "{{item}} no se encuentra en {{project}}",
+        "fromProject": "«{{item}}» viene de {{project}}",
+        "moreMissing_many": "y {{count}} más",
+        "moreMissing_one": "y {{count}} más",
+        "moreMissing_other": "y {{count}} más",
+        "draftNotSaved": "No se ha podido añadir esta conversación a los borradores",
+        "onMachine": "en",
+        "worksIn": "Trabaja en",
+        "emptyTitle": "¿Qué quieres hacer?",
+        "emptyDescription": "Git, Editor y Terminal se abren después del primer mensaje.",
+        "tabDisabled": "Disponible después del primer mensaje"
       }
     },
     "customActions": {
@@ -3252,9 +3279,8 @@
       },
       "loading": "Cargando…",
       "noProjects": {
-        "hint": "Usa el botón + de la barra lateral para añadir un proyecto",
         "title": "Todavía no hay proyectos",
-        "hintPhone": "Abre el menú y usa su botón + para añadir un proyecto"
+        "start": "Añade uno y se abrirá en él una nueva conversación. No se puede enviar nada antes."
       }
     },
     "marketplace": {
@@ -6930,7 +6956,8 @@
         "agents-compose": "Elegir quién está en la cuadrícula",
         "agents-new-grid": "Empezar una nueva cuadrícula",
         "agents-grid-1-9": "Ir a la cuadrícula 1–9",
-        "git-pr-create": "Crear o abrir la solicitud de integración"
+        "git-pr-create": "Crear o abrir la solicitud de integración",
+        "agent-launch-project": "Elegir el proyecto antes del primer mensaje"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8202,6 +8229,14 @@
         "todosLeft_other": "{{count}} más por hacer",
         "todosLeft_many": "{{count}} más por hacer",
         "back": "Atrás"
+      },
+      "drafts": {
+        "title": "Borradores",
+        "loadFailed": "No se han podido cargar los borradores",
+        "attachment": "Adjunto",
+        "delete": "Eliminar el borrador «{{title}}»",
+        "deleteShort": "Eliminar el borrador",
+        "deleteFailed": "No se ha podido eliminar el borrador"
       }
     },
     "system": {
@@ -11403,7 +11438,6 @@
         "allActionsDescription": "Fijar, archivar, rama, árbol de trabajo, Git y acciones personalizadas de esta conversación.",
         "noGitActionsDescription": "Fijar, archivar y acciones personalizadas de esta conversación."
       },
-      "newConversationIn": "Nueva conversación en",
       "swipeHint": {
         "text": "Desliza una conversación a la izquierda para fijarla o archivarla. Mantenla pulsada para ver más.",
         "close": "Cerrar este consejo"

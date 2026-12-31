@@ -13,6 +13,7 @@ import type {
   WsEnvelope,
 } from "@/lib/ws-envelope";
 import type { AccessMode } from "@/types/access-mode";
+import type { PromptAttachmentPayload } from "@/types/agent-types";
 import type { RuntimeSessionConfigValue } from "@/api/generated";
 import type {
   PermissionMode,
@@ -30,11 +31,17 @@ interface BranchConfirmState {
   reason: string;
 }
 
-/** One-shot signal to prefill a session's composer: a rewound or forked draft, a guide's example. */
+/**
+ * One-shot signal to prefill a session's composer: a rewound or forked draft,
+ * a guide's example, a first prompt the service refused.
+ */
 interface ComposerPrefill {
   /** Store key of the session whose composer should receive the text. */
   sessionId: string;
   text: string;
+  attachments?: readonly PromptAttachmentPayload[];
+  /** A prompt that comes back: it goes before what was typed since. Otherwise replaces it. */
+  restores?: boolean;
 }
 
 /**
@@ -90,6 +97,8 @@ export interface WsSessionStore {
 
   send: (sessionId: string, envelope: WsEnvelope) => void;
   initSession: (sessionId: string, config: SessionConfig) => void;
+  /** Its project changed: drop the previous folder's session, so the next init opens the new one. */
+  reopenInProject: (sessionId: string) => void;
   sendPrompt: (sessionId: string, text: string, options?: PromptDispatchOptions) => void;
   /**
    * `sendPrompt` that settles once the prompt is on the wire: immediately when

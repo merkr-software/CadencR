@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import {
   getGetFeatureQueryOptions,
   getListFeaturesQueryOptions,
-  useCreateFeature,
   useDeleteFeature,
   type Feature,
 } from "@/api/generated";
@@ -19,6 +18,7 @@ import { useConnectionWatchdog } from "@/hooks/useConnectionWatchdog";
 import { useDockedSidebar } from "@/hooks/useDockedSidebar";
 import { useFullscreenConversationScope } from "@/hooks/useFullscreenConversationScope";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useNewConversation } from "@/hooks/useNewConversation";
 import { usePowerBusySignal } from "@/hooks/usePowerBusySignal";
 import { usePowerEvents } from "@/hooks/usePowerEvents";
 import { useRemotePairingToast } from "@/hooks/useRemotePairingToast";
@@ -29,7 +29,6 @@ import { locationFeatureId, useRouteFeatureIds } from "@/hooks/useRouteFeatureId
 import { useVisualViewportHeight } from "@/hooks/useVisualViewportHeight";
 import { useAppZoom } from "@/hooks/useZoom";
 import { onConversationOpened } from "@/lib/conversation-opened";
-import { navigateToConversation } from "@/lib/conversation-route";
 import { parseRemoteConversationPath } from "@/lib/mesh/remote-conversation-route";
 import { resolveFeatureArchiveAction } from "@/lib/feature-archive-decision";
 import {
@@ -174,26 +173,6 @@ function useRootFeatureActions(route: RootRouteIds) {
   const [confirmAction, setConfirmAction] = useState<ConfirmFeatureAction | null>(null);
   const [archiveActiveFeatures, setArchiveActiveFeatures] = useState<Feature[]>([]);
   const deleteNavTargetRef = useRef<number | null>(null);
-  const createSessionPendingRef = useRef(false);
-  const createSessionMutation = useCreateFeature({
-    mutation: {
-      onSuccess: (session, variables) => {
-        void invalidateFeatureLists(queryClient, variables.data.project_id);
-        if (route.activeProjectId == null) return;
-        navigateToConversation(navigate, route.activeProjectId, session.id, {
-          featureKnown: true,
-        });
-      },
-      onError: (error) =>
-        toastError(
-          error,
-          translateUi("projects.conversation.createFailed", "Failed to create conversation"),
-        ),
-      onSettled: () => {
-        createSessionPendingRef.current = false;
-      },
-    },
-  });
   const { mutateAsync: deleteFeatureMutate } = useDeleteFeature({
     mutation: {
       onError: () =>
@@ -222,28 +201,20 @@ function useRootFeatureActions(route: RootRouteIds) {
     [deleteFeatureMutate],
   );
   const appClose = useAppClose(route.activeFeatureId);
-  const { mutate: createSessionMutate } = createSessionMutation;
-  const createSession = useCallback(
-    (projectId: number): void => {
-      if (createSessionPendingRef.current) return;
-      createSessionPendingRef.current = true;
-      createSessionMutate({ data: { project_id: projectId, type: "ws-session" } });
-    },
-    [createSessionMutate],
-  );
+  const { open: openNewConversation } = useNewConversation();
   // Stable across navigations: RootOverlays is memoized on these.
   return useMemo(
     () => ({
       appClose,
       archiveFeature,
       confirmAction,
-      createSession,
+      openNewConversation,
       deleteFeature,
       deleteNavTargetRef,
       setConfirmAction,
       setArchiveActiveFeatures,
     }),
-    [appClose, archiveFeature, confirmAction, createSession, deleteFeature],
+    [appClose, archiveFeature, confirmAction, deleteFeature, openNewConversation],
   );
 }
 
@@ -327,15 +298,10 @@ function useRootShortcuts(
     event.preventDefault();
     setCommandPaletteOpen((open) => !open);
   });
-  useShortcut(
-    "new-session",
-    (event) => {
-      event.preventDefault();
-      if (event.repeat || route.activeProjectId == null) return;
-      features.createSession(route.activeProjectId);
-    },
-    { enabled: route.activeProjectId != null },
-  );
+  useShortcut("new-session", (event) => {
+    event.preventDefault();
+    if (!event.repeat) features.openNewConversation();
+  });
   useShortcut("delete-feature", async (event) => {
     event.preventDefault();
     if (route.activeProjectId == null || route.activeFeatureId == null) return;

@@ -787,6 +787,11 @@ pub(super) async fn persisted_stream_outcome(
 
 async fn assert_unexpected_stream_close(db_session_id: i64, first_event: Option<RuntimeEvent>) {
     let app_state = make_test_app_state().await;
+    // An archived conversation is not resumed by itself: the error is final.
+    sqlx::query("UPDATE features SET status = 'archived'")
+        .execute(&app_state.write_pool)
+        .await
+        .unwrap();
     insert_running_session(&app_state, db_session_id, STREAM_CLOSE_FEATURE_ID).await;
 
     let terminal = read_closed_stream(&app_state, db_session_id, first_event).await;

@@ -133,7 +133,9 @@
 :root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-trigger"]::after {
   content: none;
 }
-:root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-trigger"]:hover {
+:root[data-tabs="block"]
+  [data-pane-tab-strip]
+  [data-slot="tabs-trigger"]:not(:where([aria-disabled="true"])):hover {
   background-color: var(--accent);
 }
 :root[data-tabs="block"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-state="active"] {

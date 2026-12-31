@@ -14,6 +14,7 @@ import {
   ClipboardPaste,
   FileText,
   GitPullRequest,
+  Loader2,
   MessageSquareCode,
   SquareTerminal,
   TextSelect,
@@ -66,6 +67,12 @@ export const ContextTray = memo(function ContextTray(): ReactElement | null {
     </>
   );
   const hasContent = attachments.items.length > 0 || items.length > 0;
+  const loading = attachments.isRestoring && (
+    <Chip
+      icon={<Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+      label={t("conversation.composer.draftAttachments.loading", "Loading attachments…")}
+    />
+  );
   return (
     <div
       data-context-tray
@@ -76,6 +83,7 @@ export const ContextTray = memo(function ContextTray(): ReactElement | null {
       className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 empty:hidden"
     >
       <PreparedConversationNotice />
+      {loading}
       {hasContent && (
         <ChipRow count={attachments.items.length + items.length}>
           <AttachmentChips items={attachments.items} onRemove={attachments.remove} />

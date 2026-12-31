@@ -22,6 +22,8 @@ import { isFeatureDeleted } from "@/lib/saved-feature";
 
 /** The conversation setting its unsent prompt is kept in. */
 export const FEATURE_DRAFT_KEY = "draft_prompt";
+/** Read only: "true" while the service holds files attached to that prompt. */
+const DRAFT_ATTACHMENTS_KEY = "draft_attachments";
 
 interface UsePromptDraftOptions {
   featureId: number | undefined;
@@ -30,6 +32,8 @@ interface UsePromptDraftOptions {
 export interface UsePromptDraftResult {
   initialDraft: string | null;
   draftFeatureId: number | null;
+  /** Whether files attached to the draft are saved too (`draft-attachment-saves`). */
+  hasAttachments: boolean;
   saveDraft: (text: string | null) => void;
 }
 
@@ -82,6 +86,8 @@ export function usePromptDraft({ featureId }: UsePromptDraftOptions): UsePromptD
     () => draftFromSettings(featureSettingsQuery.data),
     [featureSettingsQuery.data],
   );
+  const hasAttachments =
+    settingsArrayToMap(featureSettingsQuery.data)[DRAFT_ATTACHMENTS_KEY] === "true";
   const pendingRef = useRef<{ value: string | null; seq: number } | undefined>(undefined);
   const requestSeqRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -157,8 +163,9 @@ export function usePromptDraft({ featureId }: UsePromptDraftOptions): UsePromptD
     () => ({
       initialDraft: restoredFromSettings,
       draftFeatureId: featureSettingsQuery.data ? (featureId ?? null) : null,
+      hasAttachments,
       saveDraft,
     }),
-    [featureId, featureSettingsQuery.data, restoredFromSettings, saveDraft],
+    [featureId, featureSettingsQuery.data, hasAttachments, restoredFromSettings, saveDraft],
   );
 }

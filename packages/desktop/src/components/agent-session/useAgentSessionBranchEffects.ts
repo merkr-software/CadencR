@@ -9,7 +9,7 @@ import type { AgentPromptBarHandle } from "../AgentPromptBar";
  * One-shot reactions to store signals scoped to this session:
  *
  * - **composerPrefill** — a text to drop into the composer: a rewound or forked
- *   draft, a guide's example.
+ *   draft, a guide's example, a first prompt the service refused.
  * - **forkNavigation** — navigate this (source) client to the just-created fork,
  *   once this conversation is the one on screen; dropped if it goes first.
  *
@@ -28,7 +28,9 @@ export function useAgentSessionBranchEffects(
   const consumeComposerPrefill = useWsSessionStore((s) => s.consumeComposerPrefill);
   useEffect(() => {
     if (!wsSessionId || !composerPrefill) return;
-    promptBarRef.current?.setDraft(composerPrefill.text);
+    const { text, attachments = [], restores } = composerPrefill;
+    if (restores) promptBarRef.current?.restorePrompt({ text, attachments });
+    else promptBarRef.current?.setDraft(text);
     consumeComposerPrefill(wsSessionId);
   }, [composerPrefill, wsSessionId, consumeComposerPrefill, promptBarRef]);
 

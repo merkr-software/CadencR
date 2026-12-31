@@ -43,10 +43,6 @@ impl Reader {
 
     async fn spawn_for(db_id: i64, started: bool, provider: &str) -> Self {
         let app_state = make_test_app_state().await;
-        sqlx::query("ALTER TABLE features ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
-            .execute(&app_state.write_pool)
-            .await
-            .unwrap();
         insert_running_session(&app_state, db_id, FEATURE_ID).await;
         let sessions: SdkSessions = Arc::new(Mutex::new(HashMap::from([(
             db_id,

@@ -21,9 +21,9 @@ pub enum GeneratedTitlePolicy<'a> {
 }
 
 /// Whether a title is one of the placeholders assigned before the first
-/// prompt is named.
+/// prompt is named, or still empty, as it is until that prompt is sent.
 pub fn is_default_title(title: &str) -> bool {
-    if title == "Untitled Feature" {
+    if title.trim().is_empty() || title == "Untitled Feature" {
         return true;
     }
     let mut parts = title.split(' ');
@@ -45,6 +45,7 @@ mod tests {
         assert!(is_default_title("Session 1"));
         assert!(is_default_title("session 42"));
         assert!(is_default_title("Untitled Feature"));
+        assert!(is_default_title(""));
         assert!(!is_default_title("Fix Login Bug"));
         assert!(!is_default_title("Session about logins"));
         assert!(!is_default_title("Session 1 extra"));

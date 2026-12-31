@@ -752,7 +752,8 @@
           "side": "Perguntar em paralelo sem interromper o agente",
           "stash": "Guardar rascunho",
           "stop": "Parar o agente",
-          "walk": "Navegar pelo histórico de prompts"
+          "walk": "Navegar pelo histórico de prompts",
+          "project": "Antes da primeira mensagem: escolher o projeto"
         },
         "composerStack": {
           "foldItem": "Recolher {{label}}",
@@ -1225,6 +1226,11 @@
           "atLeast": "São necessários pelo menos {{min}} membros",
           "typed": "Membros digitados no seu prompt",
           "unknown": "Não disponível aqui"
+        },
+        "draftAttachments": {
+          "loadFailed": "Não foi possível carregar os anexos do rascunho: {{error}}",
+          "loading": "Carregando anexos…",
+          "saveFailed": "Não foi possível salvar os anexos do rascunho: {{error}}"
         }
       },
       "config": {
@@ -2557,6 +2563,27 @@
         "commandsLeft_many": "mais {{count}} comandos",
         "commandsLeft_other": "mais {{count}} comandos",
         "worktreeNotCreated": "Worktree não criada"
+      },
+      "newConversation": {
+        "changeFailed": "Não foi possível trocar o projeto",
+        "projectChangedElsewhere": "O projeto desta conversa foi trocado em outro dispositivo. Confira o projeto e envie novamente.",
+        "projectLabel": "Projeto: {{project}}",
+        "pickProject": "Escolher um projeto",
+        "noProjectMatch": "Nenhum projeto corresponde.",
+        "searchProjects": "Buscar projetos…",
+        "addProject": "Adicionar um projeto…",
+        "projectFolder": "Pasta do projeto",
+        "notFound": "{{item}} não encontrado em {{project}}",
+        "fromProject": "“{{item}}” vem de {{project}}",
+        "moreMissing_many": "e mais {{count}}",
+        "moreMissing_one": "e mais {{count}}",
+        "moreMissing_other": "e mais {{count}}",
+        "draftNotSaved": "Não foi possível adicionar esta conversa aos rascunhos",
+        "onMachine": "em",
+        "worksIn": "Trabalha em",
+        "emptyTitle": "O que você quer fazer?",
+        "emptyDescription": "Git, Editor e Terminal abrem depois da primeira mensagem.",
+        "tabDisabled": "Disponível depois da primeira mensagem"
       }
     },
     "customActions": {
@@ -3252,9 +3279,8 @@
       },
       "loading": "Carregando…",
       "noProjects": {
-        "hint": "Use o botão + na barra lateral para adicionar um projeto",
         "title": "Ainda não há projetos",
-        "hintPhone": "Abra o menu e use o botão + para adicionar um projeto"
+        "start": "Adicione um e uma nova conversa será aberta nele. Nada pode ser enviado antes disso."
       }
     },
     "marketplace": {
@@ -6930,7 +6956,8 @@
         "agents-compose": "Escolher quem está na grade",
         "agents-new-grid": "Começar uma nova grade",
         "agents-grid-1-9": "Ir para a grade 1–9",
-        "git-pr-create": "Criar ou abrir o pull request"
+        "git-pr-create": "Criar ou abrir o pull request",
+        "agent-launch-project": "Escolher o projeto antes da primeira mensagem"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8202,6 +8229,14 @@
         "todosLeft_other": "mais {{count}} a fazer",
         "todosLeft_many": "mais {{count}} a fazer",
         "back": "Voltar"
+      },
+      "drafts": {
+        "title": "Rascunhos",
+        "loadFailed": "Não foi possível carregar os rascunhos",
+        "attachment": "Anexo",
+        "delete": "Excluir o rascunho “{{title}}”",
+        "deleteShort": "Excluir o rascunho",
+        "deleteFailed": "Não foi possível excluir o rascunho"
       }
     },
     "system": {
@@ -11403,7 +11438,6 @@
         "allActionsDescription": "Fixar, arquivar, branch, worktree, Git e ações personalizadas desta conversa.",
         "noGitActionsDescription": "Fixar, arquivar e ações personalizadas desta conversa."
       },
-      "newConversationIn": "Nova conversa em",
       "swipeHint": {
         "text": "Deslize uma conversa para a esquerda para fixá-la ou arquivá-la. Mantenha-a pressionada para ver mais.",
         "close": "Fechar esta dica"

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { ProjectTree } from "@/components/ProjectTree";
+import { SidebarDraftsSection } from "@/components/SidebarDraftsSection";
 import { SidebarForMeSection } from "@/components/SidebarForMeSection";
 import { SidebarPinnedConversations } from "@/components/SidebarPinnedConversations";
 import { SidebarRecentSection } from "@/components/SidebarRecentSection";
@@ -58,6 +59,7 @@ function SidebarSection({
       </div>
     );
   }
+  if (id === "drafts") return <SidebarDraftsSection activeFeatureId={activeFeatureId} />;
   const rowProps = { activeFeatureId, onSelectFeature };
   if (id === "for-me") return <SidebarForMeSection {...rowProps} />;
   if (id === "working") return <SidebarWorkingSection {...rowProps} />;

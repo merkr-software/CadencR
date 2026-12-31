@@ -39,6 +39,8 @@ interface FeatureTabDefBase {
    * floating pane docks them back to the root strip instead.
    */
   closable?: boolean;
+  /** Why the tab cannot be opened yet: it stays in the strip, greyed, and says so. */
+  disabledReason?: string;
 }
 
 /**

@@ -25,6 +25,7 @@ import { invalidateQuotas } from "@/lib/quota/invalidate";
 import { optionalNumber } from "@/stores/ws-envelope-payload-primitives";
 import { applyCustomActionEvent } from "@/lib/custom-actions/events";
 import { invalidateFeatureLists, invalidateFeatureQueries } from "@/lib/featureUpdated";
+import { refreshAfterProjectChange, refreshDrafts } from "@/lib/provisional/queries";
 import {
   isViewingFeature,
   notifyAgentDone,
@@ -319,10 +320,21 @@ function handleFeatureEvent(payload: Record<string, unknown>): void {
   // individual record shows too (the "For me" rows read it).
   // create/delete reshape the lists too — scoped to `project_id` when the
   // event carries it, falling back to every project's list otherwise. The
-  // single-feature refetch (a guaranteed 404 after a delete) is skipped for
-  // all but "updated".
+  // single-feature refetch is a guaranteed 404 after a delete: skipped there.
   const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
   const eventProjectId = typeof payload.project_id === "number" ? payload.project_id : null;
+  if (payload.action === "draft") {
+    // A conversation not started yet: in no list but the drafts.
+    if (featureId != null && eventProjectId != null) {
+      void refreshAfterProjectChange(queryClient, featureId);
+    } else void refreshDrafts(queryClient);
+    return;
+  }
+  if (payload.action === "attachments" && featureId != null) {
+    // Sent, or attached, from another screen: the settings say whether there are some.
+    invalidateFeatureQueries(featureId, ["settings"]);
+    return;
+  }
   if (payload.action === "updated" && featureId != null) {
     invalidateFeatureQueries(featureId, ["title"]);
     return;
@@ -334,6 +346,10 @@ function handleFeatureEvent(payload: Record<string, unknown>): void {
       eventProjectId ?? lookupFeature(featureId)?.project_id,
     );
     return;
+  }
+  // A draft whose first prompt was sent is "created" too: it joins its project.
+  if (payload.action === "created" && featureId != null) {
+    void queryClient.invalidateQueries({ queryKey: getGetFeatureQueryKey(featureId) });
   }
   void invalidateFeatureLists(queryClient, eventProjectId);
 }

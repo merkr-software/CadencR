@@ -1145,6 +1145,10 @@ export interface BundleMachine {
   urls: string[];
 }
 
+export interface ChangeFeatureProjectRequest {
+  project_id: number;
+}
+
 /**
  * Porcelain-v2 unmerged `XY` state. Variant names preserve Git's canonical
  * seven conflict combinations while the wire values remain lowercase.
@@ -1881,6 +1885,7 @@ export type FeatureStatus = (typeof FeatureStatus)[keyof typeof FeatureStatus];
 export const FeatureStatus = {
   active: "active",
   archived: "archived",
+  provisional: "provisional",
 } as const;
 
 /**
@@ -2063,6 +2068,13 @@ export interface CreateFeatureRequest {
    */
   launch_key?: string | null;
   project_id: number;
+  /**
+   * Keep the conversation out of every list, and its project changeable,
+   * until its first prompt is sent. For a client that opens a composer; not
+   * with a launch key or branch, whose conversation is already placed. A
+   * machine whose build predates it creates an ordinary conversation.
+   */
+  provisional?: boolean;
   /**
    * Branch name to attach to when `worktree_mode == "reuse"`. Validated as
    * non-empty and non-flag-prefixed in the handler.
@@ -2717,6 +2729,40 @@ export interface DiffViewedFile {
   viewed_at: string;
 }
 
+export interface DiscardEmptyFeatureResponse {
+  /**
+   * `false` when it was kept: it holds something, it started, or another
+   * device has it open.
+   */
+  discarded: boolean;
+}
+
+/**
+ * How the prompt will carry the file.
+ */
+export type DraftAttachmentKind = (typeof DraftAttachmentKind)[keyof typeof DraftAttachmentKind];
+
+export const DraftAttachmentKind = {
+  image: "image",
+  document: "document",
+  text: "text",
+  audio: "audio",
+  resource: "resource",
+} as const;
+
+export interface DraftAttachment {
+  file_name: string;
+  /** The one its composer gave it. */
+  id: string;
+  kind: DraftAttachmentKind;
+  mime_type: string;
+}
+
+export interface DraftAttachmentContent {
+  /** Base64. */
+  data: string;
+}
+
 export interface DuplicateManagedThemeRequest {
   label: string;
 }
@@ -3029,7 +3075,7 @@ export interface Feature {
   spawn_link_type?: string | null;
   /** @nullable */
   spawned_by_feature_id?: number | null;
-  /** Feature archive state. Only `active` and `archived` are valid. */
+  /** `active`, `archived`, or `provisional` until its first prompt is sent. */
   status: FeatureStatus;
   /**
    * Thinking effort on the latest agent session, when set.
@@ -3125,6 +3171,22 @@ export interface FeatureAutoNamingPayload {
 
 export interface FeatureBranchBody {
   branch: string;
+}
+
+/**
+ * A provisional conversation shown in the list of drafts.
+ */
+export interface FeatureDraft {
+  created_at: string;
+  id: number;
+  /**
+   * First line of its unsent text; empty when it only holds something else
+   * (an image, an excerpt, a ticket).
+   */
+  preview: string;
+  project_id: number;
+  /** Empty unless it was given one ahead, by a plugin for instance. */
+  title: string;
 }
 
 export type FeatureGateDecisionOneOfType =
@@ -7869,6 +7931,12 @@ export interface PromptSendPayload {
   new_worktree?: PromptSendPayloadNewWorktree;
   /** @nullable */
   profile?: string | null;
+  /**
+   * The project the composer showed, for a conversation not started yet:
+   * the prompt is refused when another device changed it meanwhile.
+   * @nullable
+   */
+  project_id?: number | null;
   session_id: string;
   source?: PromptSendPayloadSource;
   text: string;
@@ -8970,6 +9038,14 @@ export interface RuntimeSessionIdPayload {
   runtime_session_id: string;
   /** Canonical Cadencr session binding, required when this event is mirrored by feature. */
   session_id: string;
+}
+
+export interface SaveDraftAttachmentRequest {
+  /** Base64. */
+  data: string;
+  file_name: string;
+  kind: DraftAttachmentKind;
+  mime_type: string;
 }
 
 /**
@@ -20134,6 +20210,107 @@ export function useGetFeatureByUuid<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+/**
+ * @summary The conversations not started yet whose composer holds something.
+ */
+export const listFeatureDrafts = (signal?: AbortSignal) => {
+  return customInstance<FeatureDraft[]>({ url: `/api/features/drafts`, method: "GET", signal });
+};
+
+export const getListFeatureDraftsQueryKey = () => {
+  return [`/api/features/drafts`] as const;
+};
+
+export const getListFeatureDraftsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFeatureDrafts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureDrafts>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFeatureDraftsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFeatureDrafts>>> = ({ signal }) =>
+    listFeatureDrafts(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFeatureDrafts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListFeatureDraftsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFeatureDrafts>>
+>;
+export type ListFeatureDraftsQueryError = ErrorType<unknown>;
+
+/** @summary The conversations not started yet whose composer holds something. */
+export function useListFeatureDrafts<
+  TData = Awaited<ReturnType<typeof listFeatureDrafts>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureDrafts>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureDrafts>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The conversations not started yet whose composer holds something. */
+export function useListFeatureDrafts<
+  TData = Awaited<ReturnType<typeof listFeatureDrafts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureDrafts>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureDrafts>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The conversations not started yet whose composer holds something. */
+export function useListFeatureDrafts<
+  TData = Awaited<ReturnType<typeof listFeatureDrafts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureDrafts>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The conversations not started yet whose composer holds something. */
+export function useListFeatureDrafts<
+  TData = Awaited<ReturnType<typeof listFeatureDrafts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureDrafts>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListFeatureDraftsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
 export const listFeatureLabels = (params: ListFeatureLabelsParams, signal?: AbortSignal) => {
   return customInstance<string[]>({ url: `/api/features/labels`, method: "GET", params, signal });
 };
@@ -23491,6 +23668,493 @@ export const useUnlinkFeatureBranch = <TError = ErrorType<unknown>, TContext = u
   return useMutation(getUnlinkFeatureBranchMutationOptions(options), queryClient);
 };
 
+/**
+ * @summary The client leaves a new conversation it put nothing in: delete it unless it
+holds something after all, or another device has it open.
+ */
+export const discardEmptyFeature = (id: number, signal?: AbortSignal) => {
+  return customInstance<DiscardEmptyFeatureResponse>({
+    url: `/api/features/${id}/discard-empty`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getDiscardEmptyFeatureMutationKey = () => ["discardEmptyFeature"] as const;
+
+export const getDiscardEmptyFeatureMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof discardEmptyFeature>>,
+    TError,
+    DiscardEmptyFeatureMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof discardEmptyFeature>>,
+  TError,
+  DiscardEmptyFeatureMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDiscardEmptyFeatureMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof discardEmptyFeature>>,
+    DiscardEmptyFeatureMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return discardEmptyFeature(id);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DiscardEmptyFeatureMutationResult = NonNullable<
+  Awaited<ReturnType<typeof discardEmptyFeature>>
+>;
+
+export type DiscardEmptyFeatureMutationError = ErrorType<unknown>;
+export type DiscardEmptyFeatureMutationVariables = { id: number };
+
+/**
+ * @summary The client leaves a new conversation it put nothing in: delete it unless it
+holds something after all, or another device has it open.
+ */
+export const useDiscardEmptyFeature = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof discardEmptyFeature>>,
+      TError,
+      DiscardEmptyFeatureMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof discardEmptyFeature>>,
+  TError,
+  DiscardEmptyFeatureMutationVariables,
+  TContext
+> => {
+  return useMutation(getDiscardEmptyFeatureMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary The files attached to a conversation's unsent prompt, without their content.
+ */
+export const listDraftAttachments = (id: number, signal?: AbortSignal) => {
+  return customInstance<DraftAttachment[]>({
+    url: `/api/features/${id}/draft-attachments`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getListDraftAttachmentsQueryKey = (id: number) => {
+  return [`/api/features/${id}/draft-attachments`] as const;
+};
+
+export const getListDraftAttachmentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listDraftAttachments>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listDraftAttachments>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListDraftAttachmentsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listDraftAttachments>>> = ({ signal }) =>
+    listDraftAttachments(id, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listDraftAttachments>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type ListDraftAttachmentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listDraftAttachments>>
+>;
+export type ListDraftAttachmentsQueryError = ErrorType<unknown>;
+
+/** @summary The files attached to a conversation's unsent prompt, without their content. */
+export function useListDraftAttachments<
+  TData = Awaited<ReturnType<typeof listDraftAttachments>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listDraftAttachments>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDraftAttachments>>,
+          TError,
+          Awaited<ReturnType<typeof listDraftAttachments>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The files attached to a conversation's unsent prompt, without their content. */
+export function useListDraftAttachments<
+  TData = Awaited<ReturnType<typeof listDraftAttachments>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listDraftAttachments>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDraftAttachments>>,
+          TError,
+          Awaited<ReturnType<typeof listDraftAttachments>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The files attached to a conversation's unsent prompt, without their content. */
+export function useListDraftAttachments<
+  TData = Awaited<ReturnType<typeof listDraftAttachments>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listDraftAttachments>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The files attached to a conversation's unsent prompt, without their content. */
+export function useListDraftAttachments<
+  TData = Awaited<ReturnType<typeof listDraftAttachments>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listDraftAttachments>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListDraftAttachmentsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary The content of a file attached to a conversation's unsent prompt.
+ */
+export const getDraftAttachment = (id: number, attachmentId: string, signal?: AbortSignal) => {
+  return customInstance<DraftAttachmentContent>({
+    url: `/api/features/${id}/draft-attachments/${attachmentId}`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetDraftAttachmentQueryKey = (id: number, attachmentId: string) => {
+  return [`/api/features/${id}/draft-attachments/${attachmentId}`] as const;
+};
+
+export const getGetDraftAttachmentQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDraftAttachment>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  attachmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftAttachment>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDraftAttachmentQueryKey(id, attachmentId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDraftAttachment>>> = ({ signal }) =>
+    getDraftAttachment(id, attachmentId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined && attachmentId !== null && attachmentId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getDraftAttachment>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetDraftAttachmentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDraftAttachment>>
+>;
+export type GetDraftAttachmentQueryError = ErrorType<void>;
+
+/** @summary The content of a file attached to a conversation's unsent prompt. */
+export function useGetDraftAttachment<
+  TData = Awaited<ReturnType<typeof getDraftAttachment>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  attachmentId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftAttachment>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDraftAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof getDraftAttachment>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The content of a file attached to a conversation's unsent prompt. */
+export function useGetDraftAttachment<
+  TData = Awaited<ReturnType<typeof getDraftAttachment>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  attachmentId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getDraftAttachment>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDraftAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof getDraftAttachment>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The content of a file attached to a conversation's unsent prompt. */
+export function useGetDraftAttachment<
+  TData = Awaited<ReturnType<typeof getDraftAttachment>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  attachmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftAttachment>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The content of a file attached to a conversation's unsent prompt. */
+export function useGetDraftAttachment<
+  TData = Awaited<ReturnType<typeof getDraftAttachment>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  attachmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftAttachment>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetDraftAttachmentQueryOptions(id, attachmentId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Save a file attached to a conversation's unsent prompt.
+ */
+export const saveDraftAttachment = (
+  id: number,
+  attachmentId: string,
+  saveDraftAttachmentRequest: SaveDraftAttachmentRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<FeaturesSuccessResponse>({
+    url: `/api/features/${id}/draft-attachments/${attachmentId}`,
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    data: saveDraftAttachmentRequest,
+    signal,
+  });
+};
+
+export const getSaveDraftAttachmentMutationKey = () => ["saveDraftAttachment"] as const;
+
+export const getSaveDraftAttachmentMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveDraftAttachment>>,
+    TError,
+    SaveDraftAttachmentMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof saveDraftAttachment>>,
+  TError,
+  SaveDraftAttachmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSaveDraftAttachmentMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof saveDraftAttachment>>,
+    SaveDraftAttachmentMutationVariables
+  > = (props) => {
+    const { id, attachmentId, data } = props ?? {};
+
+    return saveDraftAttachment(id, attachmentId, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SaveDraftAttachmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof saveDraftAttachment>>
+>;
+export type SaveDraftAttachmentMutationBody = SaveDraftAttachmentRequest;
+export type SaveDraftAttachmentMutationError = ErrorType<void>;
+export type SaveDraftAttachmentMutationVariables = {
+  id: number;
+  attachmentId: string;
+  data: SaveDraftAttachmentRequest;
+};
+
+/** @summary Save a file attached to a conversation's unsent prompt. */
+export const useSaveDraftAttachment = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof saveDraftAttachment>>,
+      TError,
+      SaveDraftAttachmentMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof saveDraftAttachment>>,
+  TError,
+  SaveDraftAttachmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getSaveDraftAttachmentMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Forget a file no longer attached: removed, or sent. One already gone is a success.
+ */
+export const deleteDraftAttachment = (id: number, attachmentId: string, signal?: AbortSignal) => {
+  return customInstance<FeaturesSuccessResponse>({
+    url: `/api/features/${id}/draft-attachments/${attachmentId}`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getDeleteDraftAttachmentMutationKey = () => ["deleteDraftAttachment"] as const;
+
+export const getDeleteDraftAttachmentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteDraftAttachment>>,
+    TError,
+    DeleteDraftAttachmentMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteDraftAttachment>>,
+  TError,
+  DeleteDraftAttachmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteDraftAttachmentMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteDraftAttachment>>,
+    DeleteDraftAttachmentMutationVariables
+  > = (props) => {
+    const { id, attachmentId } = props ?? {};
+
+    return deleteDraftAttachment(id, attachmentId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteDraftAttachmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteDraftAttachment>>
+>;
+
+export type DeleteDraftAttachmentMutationError = ErrorType<unknown>;
+export type DeleteDraftAttachmentMutationVariables = { id: number; attachmentId: string };
+
+/** @summary Forget a file no longer attached: removed, or sent. One already gone is a success. */
+export const useDeleteDraftAttachment = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteDraftAttachment>>,
+      TError,
+      DeleteDraftAttachmentMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteDraftAttachment>>,
+  TError,
+  DeleteDraftAttachmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteDraftAttachmentMutationOptions(options), queryClient);
+};
+
 export const isFeatureEmpty = (id: number, signal?: AbortSignal) => {
   return customInstance<IsEmptyResponse>({
     url: `/api/features/${id}/empty`,
@@ -23935,6 +24599,94 @@ export const useUpdateFeaturePinned = <TError = ErrorType<unknown>, TContext = u
   TContext
 > => {
   return useMutation(getUpdateFeaturePinnedMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Change the project of a conversation not started yet. Runs in its own task:
+a client that goes away must not leave the old project's agent running.
+ */
+export const changeFeatureProject = (
+  id: number,
+  changeFeatureProjectRequest: ChangeFeatureProjectRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<FeaturesSuccessResponse>({
+    url: `/api/features/${id}/project`,
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    data: changeFeatureProjectRequest,
+    signal,
+  });
+};
+
+export const getChangeFeatureProjectMutationKey = () => ["changeFeatureProject"] as const;
+
+export const getChangeFeatureProjectMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeFeatureProject>>,
+    TError,
+    ChangeFeatureProjectMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changeFeatureProject>>,
+  TError,
+  ChangeFeatureProjectMutationVariables,
+  TContext
+> => {
+  const mutationKey = getChangeFeatureProjectMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changeFeatureProject>>,
+    ChangeFeatureProjectMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return changeFeatureProject(id, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangeFeatureProjectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changeFeatureProject>>
+>;
+export type ChangeFeatureProjectMutationBody = ChangeFeatureProjectRequest;
+export type ChangeFeatureProjectMutationError = ErrorType<void>;
+export type ChangeFeatureProjectMutationVariables = {
+  id: number;
+  data: ChangeFeatureProjectRequest;
+};
+
+/**
+ * @summary Change the project of a conversation not started yet. Runs in its own task:
+a client that goes away must not leave the old project's agent running.
+ */
+export const useChangeFeatureProject = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof changeFeatureProject>>,
+      TError,
+      ChangeFeatureProjectMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof changeFeatureProject>>,
+  TError,
+  ChangeFeatureProjectMutationVariables,
+  TContext
+> => {
+  return useMutation(getChangeFeatureProjectMutationOptions(options), queryClient);
 };
 
 export const setFeatureProviderSetting = (

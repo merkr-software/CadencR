@@ -1,67 +1,85 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getGetFeatureQueryKey } from "@/api/generated";
+import { renderHookWithQueries } from "@/test-fixtures/render-with-queries";
+import { createTestQueryClient } from "@/test-utils";
 import { useStartConversation } from "./useStartConversation";
-
-interface MutationOptions {
-  mutation: {
-    onSuccess: (session: { id: number }, variables: { data: { project_id: number } }) => void;
-    onError: (error: unknown) => void;
-  };
-}
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   navigateToConversation: vi.fn(),
-  invalidate: vi.fn(async () => {}),
+  createFeature: vi.fn(),
   toastError: vi.fn(),
-  options: null as MutationOptions | null,
-  mutate: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
-vi.mock("@/lib/featureUpdated", () => ({ invalidateFeatureLists: mocks.invalidate }));
-vi.mock("@/lib/api-errors", () => ({ toastError: mocks.toastError }));
+vi.mock("@/lib/api-errors", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api-errors")>()),
+  toastError: mocks.toastError,
+}));
 vi.mock("@/lib/conversation-route", () => ({
   navigateToConversation: mocks.navigateToConversation,
 }));
-vi.mock("@/api/generated", () => ({
-  useCreateFeature: (options: MutationOptions) => {
-    mocks.options = options;
-    return { mutate: mocks.mutate, isPending: false };
-  },
-}));
+vi.mock("@/api/generated", async (importOriginal) => {
+  const api = await importOriginal<typeof import("@/api/generated")>();
+  return {
+    ...api,
+    createFeature: mocks.createFeature,
+    getGetFeatureQueryOptions: (id: number) => ({
+      queryKey: api.getGetFeatureQueryKey(id),
+      queryFn: async () => ({ id, project_id: 3, status: "provisional" }),
+    }),
+  };
+});
+
+function start(onStarted?: (id: number) => void) {
+  const queryClient = createTestQueryClient();
+  const known: unknown[] = [];
+  mocks.navigateToConversation.mockImplementation((_navigate, _project, id: number) =>
+    known.push(queryClient.getQueryData(getGetFeatureQueryKey(id))),
+  );
+  const { result } = renderHookWithQueries(() => useStartConversation({ onStarted }), {
+    queryClient,
+  });
+  act(() => result.current.start(3));
+  return known;
+}
 
 describe("useStartConversation", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("creates a conversation in the project, then opens it", () => {
-    const { result } = renderHook(() => useStartConversation());
-    act(() => result.current.start(3));
-    expect(mocks.mutate).toHaveBeenCalledWith({ data: { project_id: 3, type: "ws-session" } });
-
-    mocks.options?.mutation.onSuccess({ id: 41 }, { data: { project_id: 3 } });
-    expect(mocks.invalidate).toHaveBeenCalledWith({}, 3);
-    // The project's path comes from the projects cache; the feature was just created.
-    expect(mocks.navigateToConversation).toHaveBeenCalledWith(mocks.navigate, 3, 41, {
-      featureKnown: true,
-    });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.createFeature.mockResolvedValue({ id: 41 });
   });
 
-  it("says when the conversation is opening, and not after a failure", () => {
+  it("creates a conversation that proposes the project, then opens it", async () => {
     const onStarted = vi.fn();
-    renderHook(() => useStartConversation({ onStarted }));
-    mocks.options?.mutation.onError(new Error("nope"));
-    expect(onStarted).not.toHaveBeenCalled();
-    mocks.options?.mutation.onSuccess({ id: 41 }, { data: { project_id: 3 } });
-    expect(onStarted).toHaveBeenCalledOnce();
+    const known = start(onStarted);
+    // The project's path comes from the projects cache; the feature was just created.
+    await waitFor(() =>
+      expect(mocks.navigateToConversation).toHaveBeenCalledWith(mocks.navigate, 3, 41, {
+        featureKnown: true,
+      }),
+    );
+    expect(mocks.createFeature).toHaveBeenCalledWith({
+      project_id: 3,
+      type: "ws-session",
+      provisional: true,
+    });
+    // Its screen knows from its first frame that the project can still change.
+    expect(known).toMatchObject([{ status: "provisional" }]);
+    expect(onStarted).toHaveBeenCalledExactlyOnceWith(41);
   });
 
-  it("reports a failure", () => {
-    renderHook(() => useStartConversation());
+  it("reports a failure, and opens nothing", async () => {
     const error = new Error("nope");
-    mocks.options?.mutation.onError(error);
-    expect(mocks.toastError).toHaveBeenCalledWith(error, "Failed to create conversation");
+    mocks.createFeature.mockRejectedValue(error);
+    const onStarted = vi.fn();
+    start(onStarted);
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith(error, "Failed to create conversation"),
+    );
+    expect(onStarted).not.toHaveBeenCalled();
+    expect(mocks.navigateToConversation).not.toHaveBeenCalled();
   });
 });

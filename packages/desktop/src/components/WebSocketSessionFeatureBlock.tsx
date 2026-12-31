@@ -25,13 +25,6 @@ import { PluginTabAddMenu } from "@/components/plugin-tabs/PluginTabAddMenu";
 import { pluginTabsAvailable } from "@/lib/plugin-tabs/availability";
 import type { TabKind } from "@/stores/feature-layout-schema";
 import {
-  getFocusedTab,
-  isTabVisible,
-  selectFeatureLayout,
-  useFeatureLayoutStore,
-} from "@/stores/feature-layout-store";
-import { useRequestedFeatureFocus } from "@/hooks/useRequestedFeatureFocus";
-import {
   useSessionControls,
   useSessionFeatureData,
   useSessionRefs,
@@ -41,13 +34,19 @@ import {
 import { useCliPendingFileOpen } from "@/components/useCliPendingFileOpen";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
+  ProvisionalConversationProvider,
+  useProvisionalConversation,
+  type ProvisionalConversation,
+} from "@/hooks/useProvisionalConversation";
+import {
   focusTabTrigger,
   useFeatureBlockTabs,
   useOpenDiffFileInEditor,
   useSessionFeatureActions,
 } from "./WebSocketSessionFeatureBlockLocalHooks";
+import { useShownTabs, useTabsForStage } from "./WebSocketSessionFeatureBlockFocus";
 import {
-  useNonAgentTabReadiness,
+  useReopenInNewProject,
   useSessionPromptDropZone,
 } from "./WebSocketSessionFeatureBlockSetup";
 
@@ -122,6 +121,7 @@ interface SessionFeatureViewProps {
   promptDropTargetId: string;
   agentDropZone: ReturnType<typeof useSessionPromptDropZone>["agentDropZone"];
   splitsEnabled: boolean;
+  provisional: ProvisionalConversation | null;
 }
 
 function SessionFeatureView({
@@ -136,7 +136,9 @@ function SessionFeatureView({
   promptDropTargetId,
   agentDropZone,
   splitsEnabled,
+  provisional,
 }: SessionFeatureViewProps): ReactElement {
+  const started = provisional === null;
   const {
     featureId,
     projectId,
@@ -175,19 +177,7 @@ function SessionFeatureView({
             className="group/agent-section flex h-full min-h-0 flex-col outline-none"
           >
             <FeatureGitStatusSync featureId={featureId} enabled={gitMetadataEnabled} />
-            {!embedded && (
-              <FeatureContentSearchShortcut
-                featureId={featureId}
-                projectId={projectId}
-                layoutFeatureId={layoutFeatureId}
-                enabled={hotkeysEnabled}
-              />
-            )}
-            <EditorFuzzyShortcut
-              featureId={featureId}
-              projectId={projectId}
-              enabled={hotkeysEnabled}
-            />
+            {started && <ProjectSearchShortcuts {...props} />}
             {!embedded && (
               <FeatureTopBar
                 featureId={featureId}
@@ -196,11 +186,13 @@ function SessionFeatureView({
                 className="shrink-0"
                 sessionId={props.sessionId}
                 onRetryWorktreeSetup={data.handleRetryWorktreeSetup}
+                provisional={!started}
               />
             )}
             <FeatureLayoutShell
               featureId={layoutFeatureId}
               tabs={tabs}
+              agentOnly={!started}
               splitsEnabled={splitsEnabled}
               hotkeysEnabled={hotkeysEnabled}
               mountInactiveTabs={false}
@@ -209,7 +201,7 @@ function SessionFeatureView({
               tabPlacement={!embedded && !splitsEnabled ? "bottom" : "top"}
               rootStripTitle={stripTitle}
               rootStripTabsEnd={
-                splitsEnabled && pluginTabsAvailable() ? (
+                splitsEnabled && started && pluginTabsAvailable() ? (
                   <PluginTabAddMenu featureId={layoutFeatureId} projectId={projectId} />
                 ) : undefined
               }
@@ -221,6 +213,29 @@ function SessionFeatureView({
         </OpenDiffInEditorProvider>
       </LinkRoutingProvider>
     </WorkspaceGitContext>
+  );
+}
+
+/** The search of the project's files, by content and by name. */
+function ProjectSearchShortcuts({
+  featureId,
+  projectId,
+  layoutFeatureId,
+  embedded = false,
+  hotkeysEnabled = true,
+}: SessionFeatureViewProps["props"]): ReactElement {
+  return (
+    <>
+      {!embedded && (
+        <FeatureContentSearchShortcut
+          featureId={featureId}
+          projectId={projectId}
+          layoutFeatureId={layoutFeatureId}
+          enabled={hotkeysEnabled}
+        />
+      )}
+      <EditorFuzzyShortcut featureId={featureId} projectId={projectId} enabled={hotkeysEnabled} />
+    </>
   );
 }
 
@@ -242,40 +257,33 @@ function WebSocketSessionFeatureBody(
   props: WebSocketSessionFeatureBlockProps & { layoutFeatureId: number },
 ): ReactElement {
   const { sessionId, cwd, featureId, projectId, layoutFeatureId } = props;
-  const { embedded = false, hotkeysEnabled = true, requestedFocusTab } = props;
+  const { embedded = false, hotkeysEnabled = true } = props;
   const isMobile = useIsMobile();
   const splitsEnabled = !embedded && !isMobile;
-  // Primitive slices only: the whole layout state changes on every pane focus
-  // and resize, and this block renders the entire workspace.
-  const layoutOf = selectFeatureLayout(layoutFeatureId);
-  const focusedTabId = useFeatureLayoutStore((s) => getFocusedTab(layoutOf(s)) ?? "agent");
-  const gitVisible = useFeatureLayoutStore((s) => isTabVisible(layoutOf(s), "git"));
-  const agentVisible = useFeatureLayoutStore((s) => isTabVisible(layoutOf(s), "agent"));
-  // An embedded view has no saved layout to wait for: it opens on its agent.
-  const requestedFocusPending = useRequestedFeatureFocus(
-    layoutFeatureId,
-    requestedFocusTab,
-    !embedded,
-  );
-  const readiness = useNonAgentTabReadiness({
-    embedded,
-    featureId,
-    focusedTabId,
-    requestedFocusTab,
-    requestedFocusPending,
-    sessionId,
-  });
+  const { stage, provisional } = useProvisionalConversation(featureId, projectId, embedded);
+  const started = provisional === null;
+  const { focusedTabId, requestedFocusTab, requestedFocusPending, readiness, ...shown } =
+    useShownTabs({
+      layoutFeatureId,
+      featureId,
+      sessionId,
+      embedded,
+      requestedTab: props.requestedFocusTab,
+      stage,
+    });
 
-  const gitMetadataEnabled = readiness.workEnabled && (!embedded || gitVisible);
+  const gitMetadataEnabled = readiness.workEnabled && (!embedded || shown.gitVisible);
   const data = useSessionFeatureData(sessionId, cwd, featureId, projectId, {
     embedded,
     gitMetadataEnabled: gitMetadataEnabled || (embedded && focusedTabId === "editor"),
     projectLookupEnabled: readiness.workEnabled,
+    provisional: provisional !== null,
   });
   useRefreshOnGitFocus(data.git, focusedTabId === "git");
   const controls = useSessionControls(sessionId, featureId, projectId, data.effectiveCwd, {
     agentCatalogEnabled: !embedded && readiness.workEnabled,
   });
+  useReopenInNewProject(props, controls);
   const refs = useSessionRefs();
   const sectionRef = useRef<HTMLElement>(null);
   const { openInPlace: openDiffFileInEditor, openBesideAgent: openAgentFileInEditor } =
@@ -287,7 +295,7 @@ function WebSocketSessionFeatureBody(
       refs,
     });
   const revealFile = useRevealInFileManager(projectId, featureId);
-  useCliPendingFileOpen(featureId, !embedded, openDiffFileInEditor);
+  useCliPendingFileOpen(featureId, !embedded && stage === "started", openDiffFileInEditor);
 
   const { sendFromGitTab } = useSessionFeatureActions({ layoutFeatureId, controls, refs });
 
@@ -315,7 +323,7 @@ function WebSocketSessionFeatureBody(
 
   const { agentDropZone, promptDropTargetId } = useSessionPromptDropZone(sessionId, featureId);
 
-  const tabs = useFeatureBlockTabs({
+  const openTabs = useFeatureBlockTabs({
     sessionId,
     featureId,
     layoutFeatureId,
@@ -323,28 +331,33 @@ function WebSocketSessionFeatureBody(
     data,
     controls,
     refs,
-    agentVisible,
+    agentVisible: shown.agentVisible,
     tabReady: readiness.tabReady,
     pluginTabsReady: readiness.workEnabled,
     hotkeysEnabled,
     sendFromGitTab,
     openAgentFileInEditor,
-    pluginTabsEnabled: !embedded,
+    pluginTabsEnabled: !embedded && stage !== "provisional",
   });
 
+  const tabs = useTabsForStage(openTabs, provisional !== null);
+
   return (
-    <SessionFeatureView
-      props={props}
-      data={data}
-      gitMetadataEnabled={gitMetadataEnabled && data.git.hasGit === true}
-      refs={refs}
-      tabs={tabs}
-      sectionRef={sectionRef}
-      openDiffFileInEditor={openDiffFileInEditor}
-      revealFileInFileManager={isDesktopShell() ? revealFile : undefined}
-      promptDropTargetId={promptDropTargetId}
-      agentDropZone={agentDropZone}
-      splitsEnabled={splitsEnabled}
-    />
+    <ProvisionalConversationProvider value={provisional}>
+      <SessionFeatureView
+        props={props}
+        data={data}
+        gitMetadataEnabled={gitMetadataEnabled && started && data.git.hasGit === true}
+        refs={refs}
+        tabs={tabs}
+        sectionRef={sectionRef}
+        openDiffFileInEditor={openDiffFileInEditor}
+        revealFileInFileManager={isDesktopShell() ? revealFile : undefined}
+        promptDropTargetId={promptDropTargetId}
+        agentDropZone={agentDropZone}
+        splitsEnabled={splitsEnabled}
+        provisional={provisional}
+      />
+    </ProvisionalConversationProvider>
   );
 }

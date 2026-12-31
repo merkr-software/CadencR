@@ -91,6 +91,11 @@ impl ProjectsHost for AppState {
         retired
     }
 
+    async fn viewers(&self, feature_id: i64) -> usize {
+        let viewers = &self.conversations.ws_feature_senders;
+        viewers.get_senders(feature_id).await.len()
+    }
+
     async fn forget_sessions(&self, feature_ids: &[i64]) -> Result<(), AppError> {
         for feature_id in feature_ids {
             self.conversations

@@ -733,7 +733,8 @@
           "side": "Nebenfrage stellen, ohne den Agenten zu unterbrechen",
           "stash": "Entwurf speichern",
           "stop": "Agenten stoppen",
-          "walk": "Durch frühere Prompts blättern"
+          "walk": "Durch frühere Prompts blättern",
+          "project": "Vor der ersten Nachricht: Projekt wählen"
         },
         "composerStack": {
           "foldItem": "{{label}} einklappen",
@@ -1191,6 +1192,11 @@
           "atLeast": "Mindestens {{min}} Mitglieder sind nötig",
           "typed": "Mitglieder aus deinem Prompt",
           "unknown": "Hier nicht verfügbar"
+        },
+        "draftAttachments": {
+          "loadFailed": "Die Anhänge des Entwurfs konnten nicht geladen werden: {{error}}",
+          "loading": "Anhänge werden geladen…",
+          "saveFailed": "Die Anhänge des Entwurfs konnten nicht gespeichert werden: {{error}}"
         }
       },
       "config": {
@@ -2487,6 +2493,26 @@
         "commandsLeft_one": "{{count}} weiterer Befehl",
         "commandsLeft_other": "{{count}} weitere Befehle",
         "worktreeNotCreated": "Worktree nicht erstellt"
+      },
+      "newConversation": {
+        "changeFailed": "Das Projekt konnte nicht gewechselt werden",
+        "projectChangedElsewhere": "Das Projekt dieser Unterhaltung wurde auf einem anderen Gerät gewechselt. Prüfe das Projekt und sende erneut.",
+        "projectLabel": "Projekt: {{project}}",
+        "pickProject": "Projekt wählen",
+        "noProjectMatch": "Kein Projekt passt dazu.",
+        "searchProjects": "Projekte suchen …",
+        "addProject": "Projekt hinzufügen …",
+        "projectFolder": "Projektordner",
+        "notFound": "{{item}} in {{project}} nicht gefunden",
+        "fromProject": "„{{item}}“ stammt aus {{project}}",
+        "moreMissing_one": "und {{count}} weitere",
+        "moreMissing_other": "und {{count}} weitere",
+        "draftNotSaved": "Diese Unterhaltung konnte nicht zu den Entwürfen hinzugefügt werden",
+        "onMachine": "auf",
+        "worksIn": "Arbeitet in",
+        "emptyTitle": "Was möchtest du tun?",
+        "emptyDescription": "Git, Editor und Terminal öffnen sich nach der ersten Nachricht.",
+        "tabDisabled": "Nach der ersten Nachricht verfügbar"
       }
     },
     "customActions": {
@@ -3178,9 +3204,8 @@
       },
       "loading": "Wird geladen …",
       "noProjects": {
-        "hint": "Über die Schaltfläche + in der Seitenleiste kannst du ein Projekt hinzufügen",
         "title": "Noch keine Projekte",
-        "hintPhone": "Öffne das Menü und füge über die Schaltfläche + ein Projekt hinzu"
+        "start": "Füge eines hinzu, dann öffnet sich darin eine neue Unterhaltung. Vorher kann nichts gesendet werden."
       }
     },
     "marketplace": {
@@ -6804,7 +6829,8 @@
         "agents-compose": "Auswählen, wer im Raster ist",
         "agents-new-grid": "Ein neues Raster beginnen",
         "agents-grid-1-9": "Zum Raster 1–9 wechseln",
-        "git-pr-create": "Pull-Request erstellen oder öffnen"
+        "git-pr-create": "Pull-Request erstellen oder öffnen",
+        "agent-launch-project": "Projekt vor der ersten Nachricht wählen"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8038,6 +8064,14 @@
         "todosLeft_one": "{{count}} weitere offen",
         "todosLeft_other": "{{count}} weitere offen",
         "back": "Zurück"
+      },
+      "drafts": {
+        "title": "Entwürfe",
+        "loadFailed": "Die Entwürfe konnten nicht geladen werden",
+        "attachment": "Anhang",
+        "delete": "Entwurf „{{title}}“ löschen",
+        "deleteShort": "Entwurf löschen",
+        "deleteFailed": "Der Entwurf konnte nicht gelöscht werden"
       }
     },
     "system": {
@@ -11147,7 +11181,6 @@
         "allActionsDescription": "Anheften, Archivieren, Branch, Worktree, Git und eigene Aktionen für diese Unterhaltung.",
         "noGitActionsDescription": "Anheften, Archivieren und eigene Aktionen für diese Unterhaltung."
       },
-      "newConversationIn": "Neue Unterhaltung in",
       "swipeHint": {
         "text": "Wische eine Unterhaltung nach links, um sie anzuheften oder zu archivieren. Halte sie gedrückt für mehr.",
         "close": "Tipp schließen"

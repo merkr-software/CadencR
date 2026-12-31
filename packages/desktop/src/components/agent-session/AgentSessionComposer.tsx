@@ -1,8 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { SessionFolderChoice } from "./SessionFolderChoice";
-import { ProjectGitNotice } from "../ProjectGitNotice";
-import { memo, useContext, useCallback, useMemo, type RefObject, type ReactElement } from "react";
+import { memo, useCallback, useMemo, type RefObject, type ReactElement } from "react";
 import { parseThinkingEffort } from "@/shared/thinking-effort";
 import { contextUsageToShow } from "@/types/agent";
 import { AgentPromptBar, type AgentPromptBarHandle } from "../AgentPromptBar";
@@ -12,7 +10,7 @@ import type { AgentSessionProps } from "./types";
 import { MetaBar, type MetaBarHandle, type MetaBarSection } from "./MetaBar";
 import { modeIncompatibleReason } from "./mode-incompatible-reason";
 import { useSessionSchedules } from "./SessionSchedules";
-import { MachineLaunchManifest } from "../launch-machine/MachineLaunchManifest";
+import { ComposerLaunchManifest } from "../new-conversation/ComposerLaunchManifest";
 import { useIsNewConversation } from "./AgentSessionHistoryFailure";
 import { AgentTodoList } from "../AgentTodoList";
 import { AutoScrollChip } from "./AutoScrollChip";
@@ -279,7 +277,6 @@ function AgentSessionPrompt(
   const session = props.sessionProps;
   const { referencedWorktreeSelection, openModelPicker, sideConversations, isNewConversation } =
     useAgentSessionPromptInputs(props);
-  const git = useContext(WorkspaceGitContext);
   return (
     <AgentPromptBar
       ref={props.promptBarRef}
@@ -318,13 +315,9 @@ function AgentSessionPrompt(
       instrumentTrailing={composerUtilities(props)}
       steeringAcknowledged={session.steeringAcknowledged}
       launchManifest={
-        isNewConversation && git && !git.branch && !session.needsFolderChoice ? (
-          <div className="mx-1.5 border-b border-border/60 px-1.5 py-2">
-            <ProjectGitNotice git={git} />
-          </div>
-        ) : (
-          launchManifest(props)
-        )
+        isNewConversation ? (
+          <ComposerLaunchManifest session={session} showWorktreeChip={props.showWorktreeChip} />
+        ) : undefined
       }
       sideConversations={sideConversations}
       schedules={props.schedules}
@@ -337,25 +330,6 @@ function AgentSessionPrompt(
       referencedWorktreeSelection={referencedWorktreeSelection}
       onPermissionDecision={session.onPermissionDecision}
       isSubmittingPermission={session.isSubmittingPermission}
-    />
-  );
-}
-
-/** Where the first prompt will run (branch/worktree), atop the composer card. */
-function launchManifest(props: AgentSessionComposerProps): ReactElement | undefined {
-  const session = props.sessionProps;
-  if (!props.showWorktreeChip) return undefined;
-  return (
-    <MachineLaunchManifest
-      featureId={session.featureId}
-      providerId={session.selection?.providerId ?? null}
-      worktreeProjectId={session.worktreeProjectId}
-      worktreeDefaultBranch={session.worktreeDefaultBranch}
-      worktreeProjectPath={session.worktreeProjectPath}
-      worktreeMode={session.worktreeMode}
-      onWorktreeModeChange={session.onWorktreeModeChange}
-      worktreeSelectedBranch={session.worktreeSelectedBranch}
-      onWorktreeBranchChange={session.onWorktreeBranchChange}
     />
   );
 }

@@ -149,7 +149,7 @@ async fn session_scope(ctx: &McpContext, session_id: i64) -> Result<SessionScope
         "SELECT s.id AS session_id, f.project_id
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
-         WHERE s.id = ?",
+         WHERE s.id = ? AND f.status <> 'provisional'",
     )
     .bind(session_id)
     .fetch_optional(&ctx.read_pool)

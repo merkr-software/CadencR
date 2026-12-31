@@ -15,6 +15,7 @@ pub(in crate::ws_session) fn replay_payload(
     };
     PromptSendPayload {
         session_id: session_id.to_string(),
+        project_id: None,
         text: text.to_string(),
         profile: None,
         claude_profile: None,

@@ -190,11 +190,13 @@ pub async fn ensure_conversation(
     project_id: i64,
     title: &str,
 ) -> Result<(i64, bool), AppError> {
-    let existing: Option<i64> =
-        sqlx::query_scalar("SELECT id FROM features WHERE project_id = ? ORDER BY id LIMIT 1")
-            .bind(project_id)
-            .fetch_optional(pool)
-            .await?;
+    let existing: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM features WHERE project_id = ? AND status <> 'provisional' \
+         ORDER BY id LIMIT 1",
+    )
+    .bind(project_id)
+    .fetch_optional(pool)
+    .await?;
     if let Some(id) = existing {
         return Ok((id, false));
     }

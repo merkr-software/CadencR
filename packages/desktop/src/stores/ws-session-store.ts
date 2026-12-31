@@ -1,3 +1,4 @@
+import { followFirstPrompt, holdFirstPrompt } from "./ws-first-prompt";
 import { launchWorkspaceOf } from "./ws-launch-state";
 import { createStatusSync } from "./ws-session-status-sync";
 import { translateUi } from "@/lib/i18n/ui";
@@ -144,8 +145,12 @@ function dispatchPrompt(
   }
   // A follow-up sent before the first prompt shows asks for no branch: it does
   // not move the launch.
-  if (session.blocks.length === 0 && (options.branchSetup || session.launchWorkspace === null)) {
+  const isFirst = session.blocks.length === 0 || options.projectId !== undefined;
+  if (isFirst && (options.branchSetup || session.launchWorkspace === null)) {
     set(updateSession(get(), sessionId, { launchWorkspace: launchWorkspaceOf(options) }));
+  }
+  if (options.projectId !== undefined) {
+    holdFirstPrompt(ctx.transport.ensure(sessionId), text, options.attachments);
   }
   const messageUuid = options.messageUuid ?? crypto.randomUUID();
   if (session.serverSessionId) {
@@ -182,9 +187,12 @@ function createPromptActions(
         );
       }
       const pendingKey = dispatchPrompt(ctx, presentation, sessionId, text, options);
-      return pendingKey
+      const delivery = pendingKey
         ? transport.ensure(sessionId).delivery.await(pendingKey)
         : Promise.resolve();
+      return options.projectId === undefined
+        ? delivery
+        : followFirstPrompt(transport.ensure(sessionId), delivery);
     },
     sendPrompt(sessionId, text, options: PromptDispatchOptions = {}) {
       dispatchPrompt(ctx, presentation, sessionId, text, options);

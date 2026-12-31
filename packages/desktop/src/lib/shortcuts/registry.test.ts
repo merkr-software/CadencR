@@ -301,6 +301,34 @@ describe("agent-launch-branch shortcut", () => {
   });
 });
 
+describe("agent-launch-project shortcut", () => {
+  it("collides with nothing live at the same time in the agent tab", () => {
+    expect(shortcutKeys("agent-launch-project")).toEqual(["mod", "alt", "o"]);
+    expect(
+      clashesWith("agent-launch-project", [
+        "global",
+        "sidebar",
+        "unified-agents",
+        "feature-panes",
+        "feature",
+        "agent",
+      ]),
+    ).toEqual([]);
+  });
+
+  it("fires on a layout where Option turns the letter into a symbol", () => {
+    const shortcut = SHORTCUTS.find((entry) => entry.id === "agent-launch-project");
+    if (!shortcut) throw new Error("Shortcut not found");
+    const press = new KeyboardEvent("keydown", {
+      key: "ø",
+      code: "KeyO",
+      metaKey: true,
+      altKey: true,
+    });
+    expect(compileHotkeyMatcher(resolveHotkeyTrigger(shortcut), "mac")(press)).toBe(true);
+  });
+});
+
 describe("sidebar reorder shortcuts", () => {
   it("add Shift to the focus moves and collide with no global or sidebar chord", () => {
     expect(shortcutKeys("sidebar-reorder-up")).toEqual(["mod", "alt", "shift", "up"]);

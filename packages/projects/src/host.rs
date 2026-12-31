@@ -66,8 +66,13 @@ pub trait ProjectsHost: Send + Sync {
     async fn close_browser_tabs(&self, feature_id: i64) -> Result<Option<u64>, String>;
 
     /// Close the runtime of a deleted conversation, or the one warmed for its
-    /// first prompt. The error is what the runtime said on its way out.
+    /// first prompt. The error is what the runtime said on its way out. Also
+    /// for a conversation not started yet whose project changes: its session
+    /// opens again in the new one.
     async fn retire_runtime(&self, feature_id: i64) -> Result<(), String>;
+
+    /// How many clients opened the conversation and are still connected.
+    async fn viewers(&self, feature_id: i64) -> usize;
 
     /// Forget the live state kept for deleted conversations' sessions.
     async fn forget_sessions(&self, feature_ids: &[i64]) -> Result<(), AppError>;
@@ -156,6 +161,10 @@ pub mod test_support {
 
         async fn retire_runtime(&self, _: i64) -> Result<(), String> {
             Ok(())
+        }
+
+        async fn viewers(&self, _: i64) -> usize {
+            0
         }
 
         async fn forget_sessions(&self, _: &[i64]) -> Result<(), AppError> {

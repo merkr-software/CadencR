@@ -327,6 +327,8 @@ export function handleCanonicalUserMessage(
     );
     return;
   }
+  const transport = ctx.transport.get(sessionId);
+  if (transport) transport.firstPrompts = [];
   const session = ctx.getSession(sessionId);
   const blocks = upsertCanonicalUserMessage(session.blocks, p, session.promptReceiptsAtSubmission);
   if (blocks !== session.blocks) {

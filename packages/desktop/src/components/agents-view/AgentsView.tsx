@@ -22,7 +22,7 @@ import { useAgentsKeyboard } from "./useAgentsKeyboard";
 import { useAgentsScreen, type AgentsScreen } from "./useAgentsScreen";
 import { useFocusOnOpen } from "./useFocusOnOpen";
 import { useGridColumns } from "./useGridColumns";
-import { useNewAgent } from "./useNewAgent";
+import { useAgentsCreatedHere, useNewAgent } from "./useNewAgent";
 import { useStripScroll } from "./useStripScroll";
 
 /**
@@ -39,7 +39,8 @@ export function AgentsView(): ReactElement {
   const isComposing = useAgentsViewStore((state) => state.isComposing);
   const { isBrowsing, setIsBrowsing, isAdding, setIsAdding } = useHeaderMenus(isComposing);
 
-  const data = useAgentsData();
+  const { createdIds, addCreated } = useAgentsCreatedHere();
+  const data = useAgentsData(createdIds);
   const chips = useAgentsViewStore((state) => state.chips);
   const filter = useAgentsFilterSets(chips, isBrowsing);
   const screen = useAgentsScreen(data, filter.sets);
@@ -67,7 +68,7 @@ export function AgentsView(): ReactElement {
   });
   useFocusOnOpen(scrollerRef, geometry !== null);
   const actions = useAgentsActions({ data, screen, geometry, reveal: scroll.reveal });
-  const newAgent = useNewAgent(data, actions.goTo);
+  const newAgent = useNewAgent(data, actions.goTo, addCreated);
   const focusFinder = useCallback(() => finderRef.current?.focus(), []);
   const openAddMenu = useCallback(() => setIsAdding(true), [setIsAdding]);
   useAgentsKeyboard({

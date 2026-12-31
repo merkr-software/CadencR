@@ -38,7 +38,7 @@ use eligibility::Placement;
 pub(in crate::ws_session) fn prewarm_new_conversation(
     app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
-    db_session_id: i64,
+    (feature_id, db_session_id): (i64, i64),
 ) {
     // Unit tests drive `session.init` with no runtime to start, and the slot
     // is process-wide.
@@ -49,24 +49,53 @@ pub(in crate::ws_session) fn prewarm_new_conversation(
     // Weak: a prewarm never keeps a session nobody views from retiring.
     let sdk_sessions = Arc::downgrade(sdk_sessions);
     tokio::spawn(async move {
-        let Some(sessions) = sdk_sessions.upgrade() else {
-            return;
+        let settled = settled_home(&app_state.read_pool, feature_id);
+        let prewarmed = async {
+            let Some(home) = settled.await? else {
+                return Ok(());
+            };
+            let Some(sessions) = sdk_sessions.upgrade() else {
+                return Ok(());
+            };
+            let Some(spawn) = pending_spawn(&sessions, db_session_id).await else {
+                return Ok(());
+            };
+            drop(sessions);
+            prewarm(&app_state, db_session_id, spawn, &home).await
         };
-        let Some(spawn) = pending_spawn(&sessions, db_session_id).await else {
-            return;
-        };
-        drop(sessions);
-        if let Err(error) = prewarm(&app_state, db_session_id, spawn).await {
+        if let Err(error) = prewarmed.await {
             // Nothing waits on a prewarm: the first prompt spawns normally.
             warn!(db_session_id, %error, "could not prewarm the conversation's runtime");
         }
     });
 }
 
+/// How long a changed project waits before its agent starts: someone trying
+/// one project after another starts a single agent, for the last one.
+const PROJECT_SETTLE: std::time::Duration = std::time::Duration::from_millis(600);
+
+/// The conversation's project, once it stopped changing. `None` when another
+/// one was chosen meanwhile (its own `session.init` prewarms it) or the
+/// conversation is gone.
+async fn settled_home(
+    pool: &sqlx::SqlitePool,
+    feature_id: i64,
+) -> Result<Option<eligibility::Home>, String> {
+    let home = eligibility::home(pool, feature_id).await?;
+    if home.as_ref().is_some_and(eligibility::Home::was_changed) {
+        tokio::time::sleep(PROJECT_SETTLE).await;
+        if eligibility::home(pool, feature_id).await? != home {
+            return Ok(None);
+        }
+    }
+    Ok(home)
+}
+
 async fn prewarm(
     app_state: &ConversationsContext,
     db_session_id: i64,
     (feature_id, provider_id, mut options): (i64, String, RuntimeSpawnConfig),
+    home: &eligibility::Home,
 ) -> Result<(), String> {
     let pool = &app_state.read_pool;
     let Some(eligibility::Prewarm { placement, source }) =
@@ -84,7 +113,8 @@ async fn prewarm(
         .map_err(|error| error.to_string())?;
     let markers = worktree::provisional_markers_dir()?;
     let admitted = || app_state.session_runtimes.accepting_prompts();
-    let Some(mut claim) = claim_existing(pool, db_session_id, feature_id, admitted).await? else {
+    let ids = (feature_id, db_session_id);
+    let Some(mut claim) = claim_at_home(pool, ids, home, admitted).await? else {
         return Ok(());
     };
     // From here on the slot owns, and removes, what is made.
@@ -113,24 +143,25 @@ async fn prewarm(
     Ok(())
 }
 
-/// Claim the slot for a conversation that still exists. One deleted before the
-/// claim was looked for in the slot too early ([`slot::release_feature`]), so
-/// it is looked up again once claimed: from there a deletion finds the claim.
-async fn claim_existing(
+/// Claim the slot for a conversation still in the project the prewarm is for.
+/// One deleted or moved before the claim was looked for in the slot too early
+/// ([`slot::release_feature`]), so it is looked up again once claimed: from
+/// there a deletion or a move finds the claim.
+async fn claim_at_home(
     pool: &sqlx::SqlitePool,
-    db_session_id: i64,
-    feature_id: i64,
+    (feature_id, db_session_id): (i64, i64),
+    home: &eligibility::Home,
     admitted: impl FnOnce() -> bool,
 ) -> Result<Option<slot::Claim>, String> {
     let Some(claim) = slot::claim(db_session_id, feature_id, admitted) else {
         return Ok(None);
     };
-    let exists = eligibility::exists(pool, feature_id).await;
-    if exists == Ok(true) {
+    let now = eligibility::home(pool, feature_id).await;
+    if matches!(&now, Ok(Some(now)) if now == home) {
         return Ok(Some(claim));
     }
     claim.abandon();
-    exists.map(|_| None)
+    now.map(|_| None)
 }
 
 /// Move a runtime's spawn settings into its new worktree, the warm runtime's
@@ -184,7 +215,7 @@ pub(in crate::ws_session) fn release_prewarmed(db_session_id: i64) {
     slot::release(db_session_id);
 }
 
-/// A conversation was deleted: its warm runtime is closed and the worktree made
+/// A conversation was deleted, or its project changed: its warm runtime is closed and the worktree made
 /// ahead for its first prompt removed, without waiting for either to expire.
 pub fn release_deleted_feature(feature_id: i64) {
     slot::release_feature(feature_id);
@@ -308,7 +339,7 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use super::{adopt_prewarmed, fingerprint, move_into_worktree, slot, Adoption};
+    use super::{adopt_prewarmed, eligibility, fingerprint, move_into_worktree, slot, Adoption};
     use cadencr_agents::adapter::{
         AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
         RuntimeSpawnConfig, RuntimeToolBarrier,
@@ -327,17 +358,34 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let claim = super::claim_existing(&pool, 900_021, 910_021, || true)
+        let ids = (910_021, 900_021);
+        let home = eligibility::home(&pool, 910_021).await.unwrap().unwrap();
+        let claim = super::claim_at_home(&pool, ids, &home, || true)
             .await
             .unwrap();
         claim.expect("it exists").abandon();
+
+        // Moved to another project just before the claim: warmed for the old
+        // one, it would hold the slot of the new one.
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (2, 'Q', '/tmp/q'); \
+             UPDATE features SET project_id = 2, project_chosen_at = datetime('now')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let claim = super::claim_at_home(&pool, ids, &home, || true)
+            .await
+            .unwrap();
+        assert!(claim.is_none());
+        let home = super::settled_home(&pool, 910_021).await.unwrap().unwrap();
 
         sqlx::query("DELETE FROM features WHERE id = 910021")
             .execute(&pool)
             .await
             .unwrap();
         super::release_deleted_feature(910_021);
-        let claim = super::claim_existing(&pool, 900_021, 910_021, || true)
+        let claim = super::claim_at_home(&pool, ids, &home, || true)
             .await
             .unwrap();
         assert!(claim.is_none());

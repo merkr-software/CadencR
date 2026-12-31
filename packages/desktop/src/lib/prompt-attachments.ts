@@ -5,6 +5,19 @@ import type { ProviderPromptCapabilities } from "@/api/generated";
 
 export type PromptAttachmentKind = "image" | "document" | "text" | "audio" | "resource";
 
+/** How a file known by its bytes alone previews: an image, from them. */
+export function attachmentPreviewUrl({
+  kind,
+  mimeType,
+  base64,
+}: {
+  kind: PromptAttachmentKind;
+  mimeType: string;
+  base64: string;
+}): string {
+  return kind === "image" ? `data:${mimeType};base64,${base64}` : "";
+}
+
 export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 const AUDIO_MIME_TYPES = ["audio/wav", "audio/mpeg", "audio/mp3", "audio/ogg"] as const;
 const PDF_MIME_TYPES = ["application/pdf"] as const;

@@ -248,6 +248,7 @@ pub(super) async fn create_branch_in_project(
 
 #[cfg(test)]
 mod tests {
+    use super::super::branch::named_from_provisional;
     use super::*;
 
     async fn init_repo(dir: &Path) {
@@ -290,6 +291,26 @@ mod tests {
             .status()
             .await
             .unwrap();
+    }
+
+    /// Its worktree is made while the first message is written, before it has
+    /// any title: the branch must be one that naming recognizes and renames.
+    #[tokio::test]
+    async fn a_draft_gets_a_branch_that_naming_renames() {
+        let pool = crate::shared::test_db::migrated_pool().await;
+        sqlx::query(
+            "INSERT INTO projects (id, name, path) VALUES (1, 'P', '/tmp/p'); \
+             INSERT INTO features (id, project_id, title, status) VALUES (5, 1, '', 'provisional')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let branch = derive_branch_name(&pool, 5, 1).await.unwrap();
+
+        assert!(branch.starts_with("feature/feature-5-"), "{branch}");
+        let named = named_from_provisional(&branch, "feature/", 5, "Fix the login").unwrap();
+        assert!(named.starts_with("feature/fix-the-login-"), "{named}");
     }
 
     /// A first attempt created the worktree, then failed to record it. The

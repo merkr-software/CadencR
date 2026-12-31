@@ -1,6 +1,6 @@
 import { BROWSER_DEFAULT_MODE_SETTING_KEY } from "@/lib/browser-settings";
 import { createMockGitStatus } from "@/test-fixtures";
-import { act, fireEvent, screen } from "@/test-utils";
+import { act, createTestQueryClient, fireEvent, screen } from "@/test-utils";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -10,9 +10,17 @@ import {
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { WebSocketSessionFeatureBlock } from "./WebSocketSessionFeatureBlock";
-import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import {
+  renderWithQueries,
+  startedFeature,
+  unsetSettings,
+} from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
-import type { GetGitStatusParams, GitStatusSnapshot } from "@/api/generated";
+import {
+  getGetFeatureQueryKey,
+  type GetGitStatusParams,
+  type GitStatusSnapshot,
+} from "@/api/generated";
 
 beforeEach(rejectApiRequests);
 
@@ -24,6 +32,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
 }));
 
 const render = renderWithQueries(
+  startedFeature(1),
   unsetSettings(
     "browser_internal_domains",
     BROWSER_DEFAULT_MODE_SETTING_KEY,
@@ -99,6 +108,7 @@ vi.mock("@/components/WebSocketSessionFeatureBlockHooks", () => ({
 
 vi.mock("@/components/WebSocketSessionFeatureBlockTabs", () => ({
   useSessionTabs: mocks.useSessionTabs,
+  tabsBeforeFirstPrompt: (tabs: object, disabledReason: string) => ({ ...tabs, disabledReason }),
 }));
 
 const NO_TABS_READY = {
@@ -199,6 +209,42 @@ describe("WebSocketSessionFeatureBlock", () => {
       />,
     );
     await vi.waitFor(() => expect(focusPromptBar).toHaveBeenCalledTimes(1));
+  });
+
+  it("holds its composer alone until the first prompt, whatever the saved layout shows", () => {
+    vi.useFakeTimers();
+    mocks.focusedTabId = "terminal";
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(getGetFeatureQueryKey(1), { staleTime: Infinity });
+    queryClient.setQueryData(getGetFeatureQueryKey(1), {
+      id: 1,
+      project_id: 2,
+      status: "provisional",
+    });
+    render(
+      <WebSocketSessionFeatureBlock
+        sessionId="ws-feature-1"
+        cwd="/repo"
+        featureId={1}
+        projectId={2}
+        requestedFocusTab="git"
+      />,
+      { queryClient },
+    );
+    flushTabReadiness();
+    expect(mocks.FeatureLayoutShell).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        agentOnly: true,
+        tabs: expect.objectContaining({ disabledReason: "Available after the first message" }),
+      }),
+      undefined,
+    );
+    expect(mocks.useSessionTabs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tabReady: NO_TABS_READY, agentVisible: true }),
+    );
+    expect(mocks.useWsSessionEffects).toHaveBeenLastCalledWith(
+      expect.objectContaining({ focusedTabId: "agent" }),
+    );
   });
 
   it("does not mount hidden non-agent panes during route open", () => {

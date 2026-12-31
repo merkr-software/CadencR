@@ -6,13 +6,14 @@ import {
 } from "@/lib/ws-envelope";
 import { retireSocket } from "@/lib/ws-lifecycle";
 import type { StoreAccessors } from "./ws-envelope-types";
+import { reopenedSessionPatch } from "./ws-first-prompt";
 import type { SessionEntry, WsSessionStore } from "./ws-session-types";
 import { updateSession } from "./ws-session-types";
 import { reportUnsentCommands } from "./ws-session-commands";
 
 type TransportActions = Pick<
   WsSessionStore,
-  "disconnect" | "release" | "send" | "sendRequest" | "initSession"
+  "disconnect" | "release" | "send" | "sendRequest" | "initSession" | "reopenInProject"
 >;
 
 interface TransportActionDeps {
@@ -49,6 +50,14 @@ export function createWsSessionTransportActions(deps: TransportActionDeps): Tran
       return get().sessions[sessionId]
         ? ctx.transport.request(sessionId, envelope, timeoutMs)
         : Promise.resolve(null);
+    },
+
+    reopenInProject(sessionId: string) {
+      const session = get().sessions[sessionId];
+      if (session) {
+        set(updateSession(get(), sessionId, reopenedSessionPatch(session)));
+        for (const held of ctx.transport.get(sessionId)?.firstPrompts ?? []) held.reopened = true;
+      }
     },
 
     initSession(sessionId: string, config: SessionConfig) {

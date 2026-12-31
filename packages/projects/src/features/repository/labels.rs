@@ -10,7 +10,7 @@ pub async fn list_labels_by_project(
 ) -> Result<Vec<String>, AppError> {
     let labels = sqlx::query_scalar(
         "SELECT DISTINCT TRIM(label) AS name FROM features \
-         WHERE project_id = ? AND TRIM(label) <> '' ORDER BY name",
+         WHERE project_id = ? AND status <> 'provisional' AND TRIM(label) <> '' ORDER BY name",
     )
     .bind(project_id)
     .fetch_all(pool)

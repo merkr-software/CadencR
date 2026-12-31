@@ -58,7 +58,14 @@ function listOption<const V extends string>(
  * The sidebar's sections, top to bottom by default: the blocks, then the
  * project list. The values of `sidebar_block_order` and `sidebar_folded_blocks`.
  */
-const SIDEBAR_SECTION_IDS = ["for-me", "working", "recent", "pinned", "projects"] as const;
+const SIDEBAR_SECTION_IDS = [
+  "drafts",
+  "for-me",
+  "working",
+  "recent",
+  "pinned",
+  "projects",
+] as const;
 export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
 
 export const SIDEBAR_OPTIONS = {
@@ -158,7 +165,10 @@ function parseList(option: ListOption<string>, raw: string | null | undefined): 
   const known = new Set(option.values);
   const listed = [...new Set(raw.split(","))].filter((id) => known.has(id));
   if (!option.complete) return listed;
-  return [...listed, ...option.values.filter((id) => !listed.includes(id))];
+  const missing = option.values.filter((id) => !listed.includes(id));
+  // An order saved before drafts existed: they come first, right under "+".
+  const leading = missing.filter((id) => id === "drafts");
+  return [...leading, ...listed, ...missing.filter((id) => id !== "drafts")];
 }
 
 function parseOption(option: SidebarOption, raw: string | null | undefined): OptionRawValue {

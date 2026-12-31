@@ -1,5 +1,6 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { forwardRef, memo, useId, useMemo } from "react";
+import { forwardRef, memo, useId, useMemo, type ReactNode } from "react";
+import { useProvisional } from "@/hooks/useProvisionalConversation";
 import { useSessionCommandPending } from "@/hooks/useSessionCommandPending";
 import { cn } from "@/lib/utils";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
@@ -215,7 +216,7 @@ function PromptSurface({
         }
         commands={slashCommands}
       />
-      {props.isFirstPrompt && sending.skillWizard.status !== "requires-git" && props.launchManifest}
+      <FirstPromptManifest props={props} controller={controller} />
       <InstrumentRow
         top
         hidden={!rows.split}
@@ -272,6 +273,22 @@ function PromptSurface({
       <ComposerInstruments props={props} controller={controller} place={rows.place} />
     </div>
   );
+}
+
+/**
+ * Where and how the first prompt starts. A skill that needs Git hides it in a
+ * project without one, unless the project can still change: another may have it.
+ */
+function FirstPromptManifest({
+  props,
+  controller,
+}: {
+  props: AgentPromptBarProps;
+  controller: AgentPromptBarController;
+}): ReactNode {
+  const provisional = useProvisional() !== null;
+  const needsGit = controller.sending.skillWizard.status === "requires-git";
+  return props.isFirstPrompt && (provisional || !needsGit) ? props.launchManifest : null;
 }
 
 /**

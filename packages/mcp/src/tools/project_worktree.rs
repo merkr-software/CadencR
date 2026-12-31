@@ -135,7 +135,7 @@ async fn query_worktrees(
          LEFT JOIN feature_settings wm ON wm.feature_id = f.id AND wm.key = 'worktree_mode'
          LEFT JOIN feature_settings wp ON wp.feature_id = f.id AND wp.key = 'worktree_path'
          LEFT JOIN feature_settings wbase ON wbase.feature_id = f.id AND wbase.key = 'worktree_base_branch'
-         WHERE f.project_id = ",
+         WHERE f.status <> 'provisional' AND f.project_id = ",
     );
     builder.push_bind(project_id);
     push_i64_filter(&mut builder, "s.id", session_ids);

@@ -1376,9 +1376,12 @@ come without a change after Cadencr reconnects to its service: read the settings
 
 `conversations.prepare {projectId, draft?, ticket?, about?}` needs the
 `conversations:prepare` scope and the page on screen, one call at a time. Cadencr
-creates a conversation in the project and shows its composer with the draft
-(≤ 8,000 characters, never a `!` shell command) and the ticket attached. **Nothing
-reaches an agent until the user sends it.** Until then the composer names the page
+creates a conversation that proposes the project and shows its composer with the
+draft (≤ 8,000 characters, never a `!` shell command) and the ticket attached.
+**Nothing reaches an agent until the user sends it.** Until then the conversation is
+in the sidebar's drafts and in no list of its project, the user can pick another
+project, and only its composer works: Git, Editor, Terminal and the plugin tabs
+open after the first message. Meanwhile the composer names the page
 and offers **Cancel**, which deletes the conversation, its draft, its ticket and
 the worktree made ahead for it, then returns to the page. A conversation in which a
 message was sent, even just before from another device, is kept.

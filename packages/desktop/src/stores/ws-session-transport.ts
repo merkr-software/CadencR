@@ -1,5 +1,6 @@
 import type { WsConnection } from "@/lib/ws-connection";
 import type { WsEnvelope } from "@/lib/ws-envelope";
+import type { HeldPrompt } from "./ws-first-prompt";
 import type { SessionCommandSpec } from "./ws-session-commands";
 import {
   createPromptDeliveryTracker,
@@ -37,7 +38,7 @@ interface FlushHooks {
   onSent: (envelopeId: string) => void;
 }
 
-interface SessionTransport {
+export interface SessionTransport {
   conn: WsConnection | null;
   /** A scheduled frame owns just this burst. Removing the transport discards it. */
   pendingDeltas?: { payloads: unknown[]; flush: () => void };
@@ -47,6 +48,8 @@ interface SessionTransport {
   /** Reconnect registry key of this session's socket (`lib/ws-reconnect`). */
   reconnectKey: string | null;
   delivery: ReturnType<typeof createPromptDeliveryTracker>;
+  /** The first prompts, until the transcript shows one (`ws-first-prompt`). */
+  firstPrompts: HeldPrompt[];
 }
 
 /** Mutable transport resources belong to one store, outside observable state. */
@@ -67,6 +70,7 @@ export class SessionTransportRegistry {
         outboundQueue: [],
         reconnectKey: null,
         delivery: createPromptDeliveryTracker(),
+        firstPrompts: [],
       };
       this.sessions.set(sessionId, transport);
     }

@@ -67,6 +67,8 @@ export function PaneTabsMenu({
               key={tab}
               role="menuitemradio"
               aria-checked={isActive}
+              disabled={def.disabledReason !== undefined}
+              title={def.disabledReason}
               onSelect={() => {
                 pickedRef.current = tab;
                 onActivateTab(tab);

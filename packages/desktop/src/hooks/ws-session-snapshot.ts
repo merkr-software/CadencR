@@ -121,7 +121,15 @@ export function selectWorkspaceSessionState(entry: SessionEntry | undefined) {
 
 export type WorkspaceSessionState = ReturnType<typeof selectWorkspaceSessionState>;
 
-/** `useIsNewConversation` outside React. */
+/**
+ * Whether the transcript holds nothing but errors: before its first prompt, a
+ * conversation can only show why its session did not open.
+ */
+export function holdsOnlyErrors(entry: SessionEntry | undefined): boolean {
+  return entry?.blocks.every((block) => block.type === "error") ?? true;
+}
+
+/** `useIsNewConversation` outside React, for a conversation in its project. */
 export function isNewConversation(blockCount: number, historyFailed: boolean): boolean {
   return blockCount === 0 && !historyFailed;
 }

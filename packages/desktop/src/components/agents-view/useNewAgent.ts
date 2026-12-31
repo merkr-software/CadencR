@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useCreateFeature } from "@/api/generated";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toastError } from "@/lib/api-errors";
-import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { translateUi } from "@/lib/i18n/ui";
+import { discardWhenLeft } from "@/lib/provisional/leave";
+import { createProvisional } from "@/lib/provisional/queries";
 import type { AgentsData } from "./useAgentsData";
 
 export interface NewAgent {
@@ -13,22 +13,47 @@ export interface NewAgent {
   create: (projectId: number) => void;
 }
 
+/**
+ * The agents created since the page opened. No list holds one before its first
+ * prompt, so the page keeps them; those nothing was written in go with it.
+ */
+export function useAgentsCreatedHere(): {
+  createdIds: readonly number[];
+  addCreated: (id: number) => void;
+} {
+  const queryClient = useQueryClient();
+  const [createdIds, setCreatedIds] = useState<readonly number[]>([]);
+  const latest = useRef(createdIds);
+  useEffect(() => {
+    latest.current = createdIds;
+  }, [createdIds]);
+  useEffect(
+    () => () => latest.current.forEach((id) => discardWhenLeft(queryClient, id)),
+    [queryClient],
+  );
+  const addCreated = useCallback((id: number) => setCreatedIds((ids) => [...ids, id]), []);
+  return { createdIds, addCreated };
+}
+
 /** Start an agent without leaving the page: it takes a pane, ready to be written to. */
-export function useNewAgent({ features }: AgentsData, goTo: (id: number) => void): NewAgent {
+export function useNewAgent(
+  { features }: AgentsData,
+  goTo: (id: number) => void,
+  addCreated: (id: number) => void,
+): NewAgent {
   const queryClient = useQueryClient();
   const [newId, setNewId] = useState<number | null>(null);
-  // Created, but not in the list yet: a pane needs the conversation's record.
+  // Created, but not in the page's data yet: a pane needs the conversation's record.
   const [awaitedId, setAwaitedId] = useState<number | null>(null);
-  const { mutate, isPending } = useCreateFeature({
-    mutation: {
-      onSuccess: async ({ id }) => {
-        setNewId(id);
-        setAwaitedId(id);
-        await invalidateFeatureLists(queryClient);
-      },
-      onError: (error) =>
-        toastError(error, translateUi("agents.view.add.failed", "Could not create the agent")),
+  const { mutate, isPending } = useMutation({
+    mutationFn: (projectId: number) => createProvisional(queryClient, { project_id: projectId }),
+    onSuccess: ({ id }) => {
+      addCreated(id);
+      setNewId(id);
+      setAwaitedId(id);
     },
+    onError: (error) =>
+      toastError(error, translateUi("agents.view.add.failed", "Could not create the agent")),
   });
   const hasArrived = awaitedId !== null && features.has(awaitedId);
   useEffect(() => {
@@ -40,7 +65,7 @@ export function useNewAgent({ features }: AgentsData, goTo: (id: number) => void
     () => ({
       newId,
       isCreating: isPending,
-      create: (projectId) => mutate({ data: { project_id: projectId, type: "ws-session" } }),
+      create: (projectId) => mutate(projectId),
     }),
     [isPending, mutate, newId],
   );

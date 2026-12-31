@@ -57,6 +57,8 @@ mod project_origin_identity_migration_tests;
 #[cfg(test)]
 mod prompt_queue_identity_migration_tests;
 #[cfg(test)]
+mod provisional_features_migration_tests;
+#[cfg(test)]
 mod quota_pauses_migration_tests;
 #[cfg(test)]
 mod reply_wait_claim_migration_tests;

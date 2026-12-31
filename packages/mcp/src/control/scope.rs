@@ -31,7 +31,7 @@ pub(super) async fn resolve_session_scope(
                 f.project_id, s.status, s.pending_permission, s.pending_questions
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
-         WHERE s.id = ?",
+         WHERE s.id = ? AND f.status <> 'provisional'",
     )
     .bind(session_id)
     .fetch_optional(pool)

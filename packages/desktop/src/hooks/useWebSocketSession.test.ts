@@ -20,6 +20,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   getListSchedulesQueryKey: () => ["/api/schedules"],
 }));
 
+import { queryClient } from "@/lib/queryClient";
 import { useWebSocketSession } from "./useWebSocketSession";
 import { AGENT_STATE_INITIAL_MESSAGE_LIMIT } from "@/lib/agent-state-limits";
 import { useWsSessionStore } from "@/stores/ws-session-store";
@@ -2923,6 +2924,44 @@ describe("useWebSocketSession", () => {
       .getState()
       .sessions["flapping-id"].blocks.filter((block) => block.errorCode === "WS_RECONNECTING");
     expect(reconnectErrors).toHaveLength(1);
+  });
+
+  it("gives back a first prompt the connection lost before the next one leaves", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let answer = (_feature: { status: string }): void => {};
+    const read = new Promise((resolve) => {
+      answer = resolve;
+    });
+    vi.spyOn(queryClient, "fetchQuery").mockReturnValue(read);
+    const id = "first-id";
+    renderHook(() => useWebSocketSession(id));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    const store = useWsSessionStore.getState();
+    const firstWs = getWs();
+    act(() => {
+      store.initSession(id, { cwd: "/repo", featureId: 9 });
+      firstWs.simulateMessage({
+        domain: "session",
+        action: "initialized",
+        payload: { session_id: "srv-session-1" },
+      });
+    });
+    await act(() => store.deliverPrompt(id, "lost", { projectId: 1 }));
+    firstWs.readyState = MockWebSocket.CLOSED;
+    act(() => firstWs.fireEvent("close", { code: 1006, reason: "" }));
+    void store.deliverPrompt(id, "second", { projectId: 1 });
+    await act(async () => vi.advanceTimersByTimeAsync(6_000));
+    const ws = getWs();
+    expect(ws).not.toBe(firstWs);
+    expect(ws.sent.join()).not.toContain("second");
+    await act(async () => {
+      answer({ status: "provisional" });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(useWsSessionStore.getState().composerPrefill).toMatchObject({ text: "lost" });
+    expect(ws.sent.join()).toContain("second");
+    expect(ws.sent.join()).not.toContain("lost");
   });
 
   it("creates separate connections for different sessionIds", async () => {

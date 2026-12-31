@@ -19,11 +19,15 @@ interface BranchPickerOpen {
 }
 
 /**
- * Open state of the launch line's branch list. Its shortcut opens it from
- * anywhere in the Agent tab, and closes it. The focus then goes to the prompt,
- * where the user was typing, not to the trigger they never touched.
+ * Open state of a list of the launch line (the branch's, or the project's with
+ * `shortcutId`). Its shortcut opens it from anywhere in the Agent tab, and
+ * closes it. The focus then goes to the prompt, where the user was typing, not
+ * to the trigger they never touched.
  */
-export function useBranchPickerOpen(shortcutEnabled: boolean): BranchPickerOpen {
+export function useBranchPickerOpen(
+  shortcutEnabled: boolean,
+  shortcutId: "agent-launch-branch" | "agent-launch-project" = "agent-launch-branch",
+): BranchPickerOpen {
   const [open, setOpenState] = useState(false);
   const [query, setQuery] = useState("");
   const focusPrompt = useComposerEditorFocus();
@@ -36,7 +40,7 @@ export function useBranchPickerOpen(shortcutEnabled: boolean): BranchPickerOpen 
   }, []);
 
   useScopedShortcut(
-    "agent-launch-branch",
+    shortcutId,
     (event) => {
       // Once open, the list has the focus, whatever a wizard behind it claims.
       if (!open && focusInSkillWizard()) return;

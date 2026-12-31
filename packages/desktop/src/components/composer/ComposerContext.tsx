@@ -57,6 +57,8 @@ export interface ComposerContextValue {
 /** The draft's file/image attachments (sent with the next prompt). */
 interface ComposerAttachmentsApi {
   items: ImageAttachment[];
+  /** The draft's saved files are being read. */
+  isRestoring: boolean;
   add: (files: FileList | File[]) => void;
   remove: (id: string) => void;
 }

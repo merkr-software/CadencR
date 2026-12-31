@@ -1,7 +1,15 @@
-import { notifyManager, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { createElement, type ReactNode } from "react";
 import {
+  notifyManager,
+  QueryClientProvider,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
+import {
+  getGetFeatureQueryKey,
   getGetUsageStatsQueryKey,
   getGetWorkspaceSettingQueryKey,
+  getListFeatureDraftsQueryKey,
   getListProjectsQueryKey,
   getListSchedulesQueryKey,
   getListThemesQueryKey,
@@ -13,7 +21,7 @@ import {
   type UsageStatsResponse,
 } from "@/api/generated";
 import { getWorkspaceSettingsQueryKey } from "@/api/settings";
-import { createTestQueryClient, render } from "@/test-utils";
+import { createTestQueryClient, render, renderHook } from "@/test-utils";
 
 type Fixture = (client: QueryClient) => void;
 
@@ -24,6 +32,16 @@ export function renderWithQueries(...fixtures: Fixture[]): typeof render {
     for (const seed of fixtures) seed(queryClient);
     return render(ui, { ...options, queryClient });
   };
+}
+
+export function renderHookWithQueries<T>(
+  hook: () => T,
+  { queryClient = createTestQueryClient() }: { queryClient?: QueryClient } = {},
+) {
+  return renderHook(hook, {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children),
+  });
 }
 
 export function seedQuery<T>(client: QueryClient, key: QueryKey, data: T) {
@@ -75,6 +93,18 @@ export function noSessionSchedules(client: QueryClient) {
   // Mirror useSchedules: an empty object also matches filtered keys when
   // TanStack applies query defaults. Both filters must be absent.
   seedQuery(client, getListSchedulesQueryKey({ feature_id: undefined, project_id: undefined }), []);
+}
+
+/** The sidebar's first section, hidden without a draft. */
+export function noDrafts(client: QueryClient) {
+  seedQuery(client, getListFeatureDraftsQueryKey(), []);
+}
+
+/** A conversation whose first prompt was sent, as its screen reads it. */
+export function startedFeature(id: number): Fixture {
+  return (client) => {
+    seedQuery(client, getGetFeatureQueryKey(id), { id, project_id: 2, status: "active" });
+  };
 }
 
 /** Every sidebar row reads the plugin indicators. */

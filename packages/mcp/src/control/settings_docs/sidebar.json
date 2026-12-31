@@ -256,7 +256,7 @@
     "sidebar_block_order": {
       "label": "Block order",
       "description": "The order of the blocks and the project list, top to bottom. Drag a section here or by its header in the sidebar.",
-      "interactions": "Only the order: sidebar_block_for_me, sidebar_block_working and sidebar_block_recent show or hide a block. Sections left out come last."
+      "interactions": "Only the order: sidebar_block_for_me, sidebar_block_working and sidebar_block_recent show or hide a block. The drafts (new conversations not sent yet) show only while there is one. Sections left out come last, drafts first."
     },
     "sidebar_folded_blocks": {
       "description": "The sections folded to their header. The app writes it when a header is clicked."

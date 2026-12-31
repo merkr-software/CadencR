@@ -131,6 +131,17 @@ export function archiveOperationTimeout(config: TimeoutConfig): number | undefin
     : undefined;
 }
 
+// A file attached to a draft weighs up to 20 MB, a third more once encoded,
+// and a paired phone may be on a slow link: 5 minutes is under 1 Mbit/s.
+const DRAFT_ATTACHMENT_PATH = /^\/api\/features\/\d+\/draft-attachments\/[^/?]+$/;
+
+export function draftAttachmentOperationTimeout(config: TimeoutConfig): number | undefined {
+  if (config.timeout !== undefined) return config.timeout;
+  return typeof config.url === "string" && DRAFT_ATTACHMENT_PATH.test(config.url)
+    ? 300000
+    : undefined;
+}
+
 // Removing a worktree first runs the project's destroy commands inside it,
 // which the service stops after 10 minutes; leave a minute for the removal.
 const WORKTREE_REMOVAL_PATH = /^\/api\/git\/worktree\/(?:safe|orphan)(?:\?|$)/;

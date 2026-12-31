@@ -5,6 +5,7 @@ import {
   archiveOperationTimeout,
   autoNameOperationTimeout,
   pullRequestOperationTimeout,
+  draftAttachmentOperationTimeout,
   isNoTimeoutPath,
   meshOperationTimeout,
   neovimOperationTimeout,
@@ -139,6 +140,28 @@ describe("archive request timeout", () => {
     { method: "POST", url: "/api/features/7/archive-preview" },
   ])("keeps $method $url on its normal timeout", (config) => {
     expect(archiveOperationTimeout(config)).toBeUndefined();
+  });
+});
+
+describe("draft attachment request timeout", () => {
+  it.each(["GET", "PUT"])("leaves a slow link the time to %s a large file", async (method) => {
+    const timeout = await customInstance<number>({
+      method,
+      url: "/api/features/42/draft-attachments/7d1f",
+      adapter: async (config) => ({
+        data: config.timeout,
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      }),
+    });
+    expect(timeout).toBe(300000);
+  });
+
+  it("keeps their list, which carries no content, on its normal timeout", () => {
+    const list = { method: "GET", url: "/api/features/42/draft-attachments" };
+    expect(draftAttachmentOperationTimeout(list)).toBeUndefined();
   });
 });
 

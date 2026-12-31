@@ -4,6 +4,7 @@ import { EllipsisIcon } from "lucide-react";
 import type { TabKind } from "@/stores/feature-layout-schema";
 import { useTabRail } from "@/hooks/useTabRail";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { cn } from "@/lib/utils";
 
 import { FeatureTabIcon } from "./FeatureTabIcon";
 import {
@@ -133,10 +134,12 @@ function PhoneTab({
       type="button"
       role="tab"
       aria-selected={active}
+      aria-disabled={def.disabledReason ? true : undefined}
+      aria-description={def.disabledReason}
       tabIndex={tabStop ? 0 : -1}
       data-feature-tab-kind={tab}
       data-feature-id={featureId}
-      className={PHONE_TAB_CLASS}
+      className={cn(PHONE_TAB_CLASS, def.disabledReason && "opacity-50")}
       onClick={() => onActivate(tab)}
     >
       <FeatureTabIcon def={def} className="size-5" />

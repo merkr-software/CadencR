@@ -315,22 +315,31 @@ describe("AgentsView", () => {
   });
 
   it("creates an agent from the page and asks for its message field", async () => {
+    let created: Feature;
+    const discarded = vi.fn();
     server.use(
       http.post(`${API_BASE_URL}/api/features`, () => {
-        const created = feature(9, "Session 1", 2);
-        features = [created, ...features];
-        return HttpResponse.json(created);
+        created = { ...feature(9, "", 2), status: "provisional" };
+        return HttpResponse.json({ id: 9 });
+      }),
+      http.get(`${API_BASE_URL}/api/features/9`, () => HttpResponse.json(created)),
+      http.post(`${API_BASE_URL}/api/features/9/discard-empty`, () => {
+        discarded();
+        return HttpResponse.json({ discarded: true });
       }),
     );
-    const { user } = await open({ 1: "working" });
+    const { user, unmount } = await open({ 1: "working" });
     await user.click(screen.getByRole("button", { name: "Add an agent" }));
     await user.click(await screen.findByRole("option", { name: "Payments" }));
-    await waitFor(() => expect(paneNames()).toContain("Session 1"));
-    const field = (): HTMLElement => within(pane("Session 1")).getByRole("textbox");
+    await waitFor(() => expect(paneNames()).toContain("New conversation"));
+    const field = (): HTMLElement => within(pane("New conversation")).getByRole("textbox");
     expect(field()).toHaveAttribute("data-focus-asked", "agent");
     // Later on it is a pane like the others: it doesn't take the keyboard back.
     await user.click(within(pane("Cart page")).getByRole("textbox"));
     expect(field()).not.toHaveAttribute("data-focus-asked");
+    // Nothing was written in it: it goes with the page.
+    unmount();
+    await waitFor(() => expect(discarded).toHaveBeenCalledOnce(), { timeout: 3_000 });
   });
 
   it("answers to the keyboard: next pane, next agent that waits, enlarge", async () => {

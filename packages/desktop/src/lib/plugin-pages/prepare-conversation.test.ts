@@ -18,6 +18,10 @@ const api = vi.hoisted(() => ({
   deleteFeature: vi.fn(),
   getFeature: vi.fn(),
   linkForgeConversation: vi.fn(),
+  getGetFeatureQueryOptions: (id: number) => ({
+    queryKey: ["feature", id],
+    queryFn: () => ({ id, status: "provisional" }),
+  }),
   setFeatureSetting: vi.fn(),
 }));
 const go = vi.hoisted(() => vi.fn());
@@ -59,6 +63,11 @@ describe("prepareConversation", () => {
       key: "draft_prompt",
       value: "Look into ABC-1",
     });
+    expect(api.createFeature).toHaveBeenCalledWith(
+      expect.objectContaining({ project_id: 3, provisional: true }),
+    );
+    // The service knows no ticket: without this the draft would look empty.
+    expect(api.setFeatureSetting).toHaveBeenCalledWith(12, { key: "draft_extras", value: "true" });
     expect(tray(12)).toMatchObject([{ kind: "ticket", label: "ABC-1", detail: "Fix it" }]);
     expect(usePreparedConversationStore.getState().records[12]).toEqual({
       pluginId: "tickets",

@@ -65,6 +65,13 @@ export function TabTooltip({
   placement?: TabTooltipPlacement;
   children: ReactNode;
 }): ReactNode {
+  if (def.disabledReason) {
+    return (
+      <ShortcutTooltip label={def.disabledReason} {...placement}>
+        {children}
+      </ShortcutTooltip>
+    );
+  }
   const content = def.details ? (
     <span className="flex flex-col gap-1">
       <span className="text-foreground">{label}</span>
@@ -211,6 +218,8 @@ export function DraggableTabTrigger({
   );
 }
 
+const DISABLED_TAB_CLASS = "cursor-default opacity-50 hover:text-muted-foreground";
+
 interface StaticTabTriggerProps {
   featureId: number;
   tab: TabKind;
@@ -240,9 +249,12 @@ export function StaticTabTrigger({
         data-feature-tab-kind={tab}
         data-feature-id={featureId}
         data-tab-closable={closeAction ? "" : undefined}
+        aria-disabled={def.disabledReason ? true : undefined}
+        aria-description={def.disabledReason}
         onClick={onActivate}
         className={cn(
           "group",
+          def.disabledReason && DISABLED_TAB_CLASS,
           closeAction && "pr-8",
           !isFocusedPane && "data-[state=active]:after:bg-transparent",
         )}

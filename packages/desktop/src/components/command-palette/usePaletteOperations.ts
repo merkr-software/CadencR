@@ -4,17 +4,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  useCreateFeature,
   useSetProjectSetting,
   useUpdateFeaturePinned,
   useUpdateFeatureStatus,
-  type CreateFeatureRequest,
   type MessageSearchHit,
 } from "@/api/generated";
 import { useEditorFileNavigator } from "@/hooks/useOpenEditorFile";
 import { useAddProjectAtPath } from "@/hooks/useAddProjectAtPath";
 import { SETTINGS_ANCHORS } from "@/components/settings/settings-anchor-ids";
 import { apiErrorMessage, toastError } from "@/lib/api-errors";
+import { createProvisional } from "@/lib/provisional/queries";
 import { navigateToConversation } from "@/lib/conversation-route";
 import { installCliCommand } from "@/lib/cli/cli-install";
 import { DEFAULT_WORKTREE_MODE_KEY, type DefaultWorktreeMode } from "@/lib/default-worktree-mode";
@@ -110,7 +109,6 @@ export function usePaletteOperations(_activeFeatureId: number | null): PaletteOp
     },
     [queryClient],
   );
-  const { mutateAsync: createFeature } = useCreateFeature();
   const addProject = useAddProject();
   const { mutateAsync: setProjectSetting } = useSetProjectSetting();
   const { updatePinned, updateStatus } = usePaletteFeatureMutations(refresh);
@@ -124,9 +122,6 @@ export function usePaletteOperations(_activeFeatureId: number | null): PaletteOp
 
   const createConversation = useCallback(
     async ({ projectId, worktree, projectDefault }: CreateConversationOptions) => {
-      const data: CreateFeatureRequest = { project_id: projectId, type: "ws-session" };
-      if (worktree) data.worktree_mode = worktree.mode;
-      if (worktree?.mode === "reuse") data.reuse_branch = worktree.branch;
       const toastId = toast.loading(
         translateUi("palette.operations.creating", "Creating conversation…"),
       );
@@ -137,8 +132,11 @@ export function usePaletteOperations(_activeFeatureId: number | null): PaletteOp
             data: { key: DEFAULT_WORKTREE_MODE_KEY, value: worktree.mode },
           });
         }
-        const created = await createFeature({ data });
-        refresh(projectId);
+        const created = await createProvisional(queryClient, {
+          project_id: projectId,
+          worktree_mode: worktree?.mode,
+          reuse_branch: worktree?.mode === "reuse" ? worktree.branch : undefined,
+        });
         navigateToConversation(navigate, projectId, created.id, { featureKnown: true });
         toast.dismiss(toastId);
       } catch (error) {
@@ -151,7 +149,7 @@ export function usePaletteOperations(_activeFeatureId: number | null): PaletteOp
         );
       }
     },
-    [createFeature, navigate, refresh, setProjectSetting],
+    [navigate, queryClient, setProjectSetting],
   );
 
   const installCli = useCallback(

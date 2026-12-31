@@ -1,99 +1,77 @@
-import type { ReactElement, ReactNode } from "react";
-import { Loader2Icon, PlusIcon, SquarePenIcon } from "lucide-react";
-import { useListProjects, type Project } from "@/api/generated";
-import {
-  AdaptiveMenu,
-  AdaptiveMenuContent,
-  AdaptiveMenuItem,
-  AdaptiveMenuTrigger,
-} from "@/components/PhoneSheetMenu";
-import { ProjectBadge } from "@/components/ProjectBadge";
+import type { ReactElement } from "react";
+import { Loader2Icon, PlusIcon } from "lucide-react";
+import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
+import { useAddProject } from "@/hooks/useAddProject";
+import { useNewConversation } from "@/hooks/useNewConversation";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { useStartConversation } from "@/hooks/useStartConversation";
 import { useUiTranslation } from "@/lib/i18n/ui";
-
-interface NewConversationButtonProps {
-  projects: readonly Project[];
-  /** The drawer header's icon button, or an empty page's labelled button. */
-  variant: "icon" | "button";
-}
+import { cn } from "@/lib/utils";
 
 /**
- * The phone's "New conversation" (`useStartConversation`, a project's "+"):
- * straight into the only project, or a sheet of projects to pick from when
- * there are several. Nothing to start without a project.
+ * The sidebar's "+": a new conversation at once, its project still to choose
+ * in its composer. `className` sizes it to the control it stands beside.
  */
-export function NewConversationButton({
-  projects,
-  variant,
-}: NewConversationButtonProps): ReactElement | null {
+export function NewConversationIconButton({
+  className,
+  toRight,
+}: {
+  className?: string;
+  /** In the collapsed sidebar's rail, where a tooltip has no room below. */
+  toRight?: boolean;
+}): ReactElement {
   const { t } = useUiTranslation();
+  const { open, isPending } = useNewConversation();
+  const keys = useShortcutKeys("new-session");
   const label = t("palette.steps.newConversation", "New conversation");
-  const { start, isPending } = useStartConversation();
-  const only = projects.length === 1 ? projects[0] : undefined;
-  if (projects.length === 0) return null;
-  const trigger = (props: { onClick?: () => void }): ReactElement =>
-    variant === "icon" ? (
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-11 shrink-0"
-        aria-label={label}
-        title={label}
-        disabled={isPending}
-        {...props}
-      >
-        {isPending ? (
-          <Loader2Icon className="size-5 animate-spin" />
-        ) : (
-          <SquarePenIcon className="size-5" />
-        )}
-      </Button>
-    ) : (
-      <Button className="mt-4 min-h-11" disabled={isPending} {...props}>
-        {isPending ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
-        {label}
-      </Button>
-    );
-  if (only) return trigger({ onClick: () => start(only.id) });
   return (
-    <ProjectPicker projects={projects} onPick={start}>
-      {trigger({})}
-    </ProjectPicker>
+    <ShortcutTooltip label={label} keys={keys} alignRight={!toRight} toRight={toRight}>
+      <Button
+        size="icon"
+        data-new-conversation
+        className={cn("shrink-0 rounded-md", className)}
+        aria-label={label}
+        aria-busy={isPending}
+        disabled={isPending}
+        onClick={open}
+      >
+        {isPending ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+      </Button>
+    </ShortcutTooltip>
   );
 }
 
-/** The phone list's own, in its header, once the projects are known. */
-export function SidebarNewConversationButton(): ReactElement | null {
-  const { data: projects } = useListProjects();
-  return projects ? <NewConversationButton projects={projects} variant="icon" /> : null;
+/** An empty project's own button, on its home page. */
+export function NewConversationButton({ projectId }: { projectId: number }): ReactElement {
+  const { t } = useUiTranslation();
+  const { start, isPending } = useStartConversation();
+  return (
+    <Button
+      className="mt-4 phone:min-h-11"
+      disabled={isPending}
+      aria-busy={isPending}
+      onClick={() => start(projectId)}
+    >
+      {isPending ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+      {t("palette.steps.newConversation", "New conversation")}
+    </Button>
+  );
 }
 
-function ProjectPicker({
-  projects,
-  onPick,
-  children,
-}: {
-  projects: readonly Project[];
-  onPick: (projectId: number) => void;
-  children: ReactNode;
-}): ReactElement {
+/** Without a project there is nowhere to work: add one, and the conversation opens in it. */
+export function AddFirstProjectButton(): ReactElement {
   const { t } = useUiTranslation();
+  const { start, isPending } = useStartConversation();
+  const { add, isAdding, dialog } = useAddProject(start);
+  const busy = isPending || isAdding;
   return (
-    <AdaptiveMenu>
-      <AdaptiveMenuTrigger asChild>{children}</AdaptiveMenuTrigger>
-      <AdaptiveMenuContent
-        align="end"
-        sheetTitle={t("phone.newConversationIn", "New conversation in")}
-        sheetTitleVisible
-      >
-        {projects.map((project) => (
-          <AdaptiveMenuItem key={project.id} onSelect={() => onPick(project.id)}>
-            <ProjectBadge projectId={project.id} />
-            <span className="min-w-0 truncate">{project.name}</span>
-          </AdaptiveMenuItem>
-        ))}
-      </AdaptiveMenuContent>
-    </AdaptiveMenu>
+    <>
+      <Button className="mt-4 phone:min-h-11" disabled={busy} aria-busy={busy} onClick={add}>
+        {busy ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+        {t("conversation.newConversation.addProject", "Add a project…")}
+      </Button>
+      {dialog}
+    </>
   );
 }

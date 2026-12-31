@@ -83,6 +83,11 @@ export interface PromptDispatchOptions {
   messageUuid?: string;
   /** A prompt the person did not type (a widget's answer); the transcript hides it. */
   source?: PromptSource;
+  /**
+   * A first prompt's project, as its composer showed it: the service refuses
+   * the prompt when the conversation is in another one by then.
+   */
+  projectId?: number;
 }
 
 export interface PromptSendOptions extends PromptDispatchOptions {
@@ -115,6 +120,7 @@ export function createPromptSend(
     ...(options.trackPromptReceipt ? { track_prompt_receipt: true } : {}),
     ...(options.claudeProfile ? { profile: options.claudeProfile } : {}),
     ...(options.source ? { source: options.source } : {}),
+    ...(options.projectId !== undefined ? { project_id: options.projectId } : {}),
   });
 }
 

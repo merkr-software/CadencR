@@ -24,17 +24,22 @@ const mocks = vi.hoisted(() => ({
   /** The conversations of a project, by its id. */
   fetchFeatures: vi.fn<(projectId: number) => Promise<{ id: number; status: string }[]>>(),
   toastError: vi.fn(),
+  isProvisional: false,
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({
     fetchQuery: ({ project_id }: { project_id: number }) => mocks.fetchFeatures(project_id),
+    getQueryData: ([key]: string[]) =>
+      key === "feature-9" && mocks.isProvisional ? { status: "provisional" } : undefined,
   }),
 }));
 vi.mock("@/lib/api-errors", () => ({ toastError: mocks.toastError }));
 vi.mock("@/api/generated", () => ({
-  FeatureStatus: { archived: "archived" },
+  FeatureStatus: { archived: "archived", provisional: "provisional" },
+  getGetFeatureQueryKey: (id: number) => [`feature-${id}`],
+  getListFeatureDraftsQueryKey: () => ["drafts"],
   getListFeaturesQueryOptions: (params: { project_id: number }) => params,
   useListProjects: () => ({ data: mocks.projects, isLoading: false }),
 }));
@@ -60,6 +65,7 @@ const open = (id: GuideId, tour?: readonly GuideId[]) => {
 };
 
 beforeEach(() => {
+  mocks.isProvisional = false;
   vi.clearAllMocks();
   localStorage.clear();
   mocks.projects = [{ id: 1 }, { id: 2 }];
@@ -157,6 +163,22 @@ describe("useOpenGuide", () => {
     open("tabs");
     await waitFor(() => expect(mocks.start).toHaveBeenCalledWith(project));
     expect(mocks.navigateToConversation).not.toHaveBeenCalled();
+  });
+
+  it("shows a tab in a started conversation when the last one is still a draft", async () => {
+    mocks.isProvisional = true;
+    writeSavedFeature({ projectId: 2, featureId: 9 });
+    mocks.fetchFeatures.mockResolvedValue([
+      { id: 8, status: "archived" },
+      { id: 7, status: "active" },
+    ]);
+    open("review-changes");
+    await waitFor(() =>
+      expect(mocks.navigateToConversation).toHaveBeenCalledWith(mocks.navigate, 2, 7, {
+        focusTab: "git",
+      }),
+    );
+    expect(mocks.start).not.toHaveBeenCalled();
   });
 
   it("brings back the tab of a conversation already on screen", async () => {

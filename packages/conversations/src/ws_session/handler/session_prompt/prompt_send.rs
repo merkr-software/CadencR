@@ -13,6 +13,7 @@ use super::super::session_profile::{
 };
 use super::super::{send_error, QueryState, SdkHandle, SdkSessions, WsSender};
 use super::prompt_send_entry::report_prompt_result;
+use super::prompt_send_project::{join_project, kept_its_project};
 use super::prompt_send_refusal::report_settings_refusal;
 use super::prompt_validation;
 use super::user_shell::user_shell_command;
@@ -45,10 +46,17 @@ pub(in crate::ws_session) async fn prepare_prompt(
         send_error(sender, &envelope.id, "INVALID_MESSAGE_UUID", &message);
         return None;
     }
+    if !kept_its_project(&payload, envelope, sender, sdk_sessions, app_state).await {
+        return None;
+    }
     // Reused runtimes bypass MCP attachment. Check before accepting a new
     // provider prompt, including one that would be deferred by compaction.
     if user_shell_command(&payload).is_none() {
         if let Err(error) = McpSettings::read() {
+            // The refused prompt is saved in the conversation: it has started.
+            if !join_project(&payload, envelope, sender, sdk_sessions, app_state).await {
+                return None;
+            }
             report_settings_refusal()
                 .sender(sender)
                 .correlation_id(&envelope.id)
@@ -78,6 +86,10 @@ pub(in crate::ws_session) async fn prepare_prompt(
             return None;
         }
     };
+    // Before a branch, a worktree or a message is made for this prompt.
+    if !join_project(&payload, envelope, sender, sdk_sessions, app_state).await {
+        return None;
+    }
     Some(PreparedPrompt {
         payload,
         db_session_id,

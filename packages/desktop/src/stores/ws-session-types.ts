@@ -105,6 +105,7 @@ export interface QueuedPrompt {
   branchSetup?: FirstPromptBranchSetup;
   claudeProfile?: string;
   source?: PromptSource;
+  projectId?: number;
 }
 
 export interface McpServerStatus {

@@ -9,11 +9,13 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ProjectRowActions, ProjectRowContextMenu } from "./ProjectRowMenus";
 import { useAddProjectAtPath } from "@/hooks/useAddProjectAtPath";
 import { useCloneProjectFlow } from "@/hooks/useCloneProjectFlow";
+import { useStartedFeatureId } from "@/hooks/useProvisionalConversation";
 import { useStartConversation } from "@/hooks/useStartConversation";
 import { useNewProjectOnboarding } from "@/lib/project-onboarding";
 import { toastError } from "@/lib/api-errors";
 import { SidebarProjectsHeader } from "./SidebarProjectsHeader";
 import { ProjectFeatures } from "./ProjectFeatures";
+import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { desktopBridge, isDesktopShell } from "@/lib/desktop-bridge";
 import { ProjectRowButton, ProjectRowLabel } from "./ProjectRowButton";
 import { ProjectTreeDialogs } from "./ProjectTreeDialogs";
@@ -52,6 +54,8 @@ function useProjectTreeMutations(activeProjectId: number | null, activeFeatureId
     mutation: {
       onSuccess: () => {
         void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        // Its conversations went with it, and some are listed outside the project.
+        void invalidateFeatureLists(queryClient);
       },
     },
   });
@@ -81,7 +85,13 @@ function useProjectTreeController(props: ProjectTreeProps) {
   const addProjectAtPath = useAddProjectAtPath();
   const mutations = useProjectTreeMutations(props.activeProjectId, props.activeFeatureId);
   const revealActive = useSidebarOption("revealActive");
-  const expansion = useProjectExpansion(revealActive === "off" ? null : props.activeProjectId);
+  // A draft is in no project yet: trying projects one after the other must not
+  // unfold each of them.
+  const startedFeatureId = useStartedFeatureId(props.activeFeatureId);
+  const isDraft = props.activeFeatureId !== null && startedFeatureId === null;
+  const expansion = useProjectExpansion(
+    revealActive === "off" || isDraft ? null : props.activeProjectId,
+  );
   const { setExpanded: setProjectExpanded } = expansion;
   const [settingsProject, setSettingsProject] = useState<ProjectDialogTarget | null>(null);
   const [deleteProject, setDeleteProject] = useState<ProjectDialogTarget | null>(null);
@@ -89,13 +99,6 @@ function useProjectTreeController(props: ProjectTreeProps) {
     null,
   );
   const [locationTarget, setLocationTarget] = useState<ProjectLocationTarget | null>(null);
-  const startSession = useCallback(
-    (projectId: number) => {
-      setProjectExpanded(projectId, true);
-      mutations.startConversation(projectId);
-    },
-    [mutations, setProjectExpanded],
-  );
   const { maybeOnboard } = onboarding;
   const addProject = useCallback(async () => {
     setIsAddingProject(true);
@@ -132,7 +135,7 @@ function useProjectTreeController(props: ProjectTreeProps) {
       setLocationTarget,
       setSettingsProject,
       settingsProject,
-      startSession,
+      startSession: mutations.startConversation,
     }),
     [
       addProject,
@@ -146,7 +149,6 @@ function useProjectTreeController(props: ProjectTreeProps) {
       onboarding,
       ordered,
       settingsProject,
-      startSession,
     ],
   );
 }

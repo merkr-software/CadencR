@@ -154,6 +154,19 @@ export const AGENT_SHORTCUTS = [
     aliases: ["worktree", "branch", "launch"],
   },
   {
+    // Before the first message only: the project is fixed once it is sent.
+    id: "agent-launch-project",
+    keys: ["mod", "alt", "o"],
+    describe(t) {
+      return t(
+        "shortcuts.descriptions.agent-launch-project",
+        "Choose the project before the first message",
+      );
+    },
+    scope: "agent",
+    aliases: ["project", "launch", "new"],
+  },
+  {
     // ⌘⌥G is also the editor's "Go to line" alias: another scope, never live
     // at the same time.
     id: "agent-goal-toggle",

@@ -27,6 +27,14 @@ pub enum FeatureEventAction {
     /// key. Clients re-sort their conversation lists but, unlike `Updated`,
     /// the title is unchanged so no single-feature refetch is needed.
     Reordered,
+    /// A provisional conversation's draft appeared, changed or was emptied, or
+    /// its project changed (`project_id` is then set). Custom tabs are not
+    /// told: they are shown no provisional conversation.
+    Draft,
+    /// The unsent prompt of a conversation, started or not, got its first
+    /// attached file or lost its last: its settings say whether it has some.
+    /// Custom tabs are not told.
+    Attachments,
 }
 
 /// A feature-list change broadcast to every connected client.

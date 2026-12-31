@@ -9,6 +9,9 @@ use crate::features::archive_cleanup::{CleanupReport, CleanupSelection};
 pub enum FeatureStatus {
     Active,
     Archived,
+    /// Opened, no prompt sent yet: its project can still change and no list
+    /// shows it (`provisional`).
+    Provisional,
 }
 
 impl FeatureStatus {
@@ -16,6 +19,7 @@ impl FeatureStatus {
         match self {
             Self::Active => "active",
             Self::Archived => "archived",
+            Self::Provisional => "provisional",
         }
     }
 }
@@ -28,7 +32,7 @@ pub struct Feature {
     pub uuid: String,
     pub project_id: i64,
     pub title: String,
-    /// Feature archive state. Only `active` and `archived` are valid.
+    /// `active`, `archived`, or `provisional` until its first prompt is sent.
     pub status: FeatureStatus,
     #[serde(rename = "type")]
     pub type_: String,
@@ -93,6 +97,12 @@ pub struct CreateFeatureRequest {
     /// predates it ignores it.
     #[serde(default)]
     pub launch_branch: Option<super::launch_branch::LaunchBranch>,
+    /// Keep the conversation out of every list, and its project changeable,
+    /// until its first prompt is sent. For a client that opens a composer; not
+    /// with a launch key or branch, whose conversation is already placed. A
+    /// machine whose build predates it creates an ordinary conversation.
+    #[serde(default)]
+    pub provisional: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

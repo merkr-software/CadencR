@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
 import {
+  FeatureStatus,
+  getGetFeatureQueryOptions,
   useListActiveFeatures,
   useListProjects,
   type Feature,
@@ -10,11 +13,13 @@ import { useAttentionStates } from "@/hooks/useAttentionIndex";
 import type { AgentFacts, PrStatus } from "@/lib/agents-view/agents-filter";
 import { missionsOf } from "@/lib/agents-view/missions";
 import type { StateOf } from "@/lib/agents-view/screen-members";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { prActionKind } from "@/lib/next-actions";
 import { isOpenPr, threadPrs } from "@/lib/thread-prs";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 
+const NO_IDS: readonly number[] = [];
 const NO_FEATURES: Feature[] = [];
 const NO_PROJECTS: Project[] = [];
 
@@ -40,12 +45,18 @@ export interface AgentsData {
 /**
  * The agents page's conversations, from the lists the sidebar already keeps
  * current. Transcripts are not part of it: each pane on screen loads its own.
+ * `createdIds`: created on the page, in no list until their first prompt.
  */
-export function useAgentsData(): AgentsData {
+export function useAgentsData(createdIds: readonly number[] = NO_IDS): AgentsData {
   const featuresQuery = useListActiveFeatures();
   const projectsQuery = useListProjects();
   const projectList = projectsQuery.data ?? NO_PROJECTS;
-  const allFeatures = featuresQuery.data ?? NO_FEATURES;
+  const listed = featuresQuery.data ?? NO_FEATURES;
+  const notStarted = useNotStarted(createdIds);
+  const allFeatures = useMemo(
+    () => (notStarted.length === 0 ? listed : [...notStarted, ...listed]),
+    [listed, notStarted],
+  );
   const projects = useMemo(
     () => new Map(projectList.map((project) => [project.id, project])),
     [projectList],
@@ -116,6 +127,24 @@ export function useAgentsData(): AgentsData {
       retry,
       stateOf,
     ],
+  );
+}
+
+/** Kept until the list has it: once its first prompt is sent, the last one read here says so late. */
+function useNotStarted(ids: readonly number[]): readonly Feature[] {
+  const { t } = useUiTranslation();
+  const features = useQueries({
+    queries: ids.map((id) => getGetFeatureQueryOptions(id)),
+    combine: (results) => results.flatMap(({ data, isError }) => (data && !isError ? [data] : [])),
+  });
+  return useMemo(
+    () =>
+      features.map((feature) =>
+        feature.status === FeatureStatus.provisional && !feature.title
+          ? { ...feature, title: t("palette.steps.newConversation", "New conversation") }
+          : feature,
+      ),
+    [features, t],
   );
 }
 

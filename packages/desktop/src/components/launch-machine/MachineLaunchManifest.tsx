@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type ReactElement } from "react";
+import { memo, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import type { WorktreeChipProps } from "@/components/agent-session/WorktreeChip";
 import { LaunchManifest } from "@/components/composer/LaunchManifest";
 import { LaunchMachinePicker } from "./LaunchMachinePicker";
@@ -11,7 +11,11 @@ import { useLaunchMachines } from "./useLaunchMachines";
  * machine below it. Without paired machines, the plain sentence.
  */
 export const MachineLaunchManifest = memo(function MachineLaunchManifest(
-  props: WorktreeChipProps & { featureId: number | undefined; providerId: string | null },
+  props: WorktreeChipProps & {
+    featureId: number | undefined;
+    providerId: string | null;
+    projectPicker?: ReactNode;
+  },
 ): ReactElement {
   const { featureId, providerId, ...chip } = props;
   const [menuOpen, setMenuOpen] = useState(false);

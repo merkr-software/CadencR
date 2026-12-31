@@ -76,6 +76,7 @@ export function buildQueuedPromptPatch(
   if (options.branchSetup) queuedPrompt.branchSetup = options.branchSetup;
   if (options.claudeProfile) queuedPrompt.claudeProfile = options.claudeProfile;
   if (options.source) queuedPrompt.source = options.source;
+  if (options.projectId !== undefined) queuedPrompt.projectId = options.projectId;
   return {
     queuedPrompts: [...session.queuedPrompts, queuedPrompt],
   };
@@ -148,6 +149,7 @@ export function buildQueuedInitEnvelopes(session: SessionEntry): WsEnvelope[] {
         claudeProfile: prompt.claudeProfile,
         messageUuid: prompt.messageUuid,
         source: prompt.source,
+        projectId: prompt.projectId,
         trackPromptReceipt: session.supportsPromptReceipts && alwaysTracksReceipt(prompt.source),
       }),
     );

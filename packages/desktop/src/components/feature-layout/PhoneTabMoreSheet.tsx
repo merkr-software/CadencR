@@ -36,6 +36,8 @@ export function PhoneTabMoreSheet({
   onCloseTab,
 }: PhoneTabMoreSheetProps): ReactNode {
   const { t } = useUiTranslation();
+  // A finger never sees the tooltip that says it on a wider screen.
+  const disabledReason = tabIds.map((tab) => tabs[tab]?.disabledReason).find(Boolean);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <PhoneSheetContent>
@@ -45,6 +47,9 @@ export function PhoneTabMoreSheet({
             {t("phone.tabs.moreDescription", "Open a tab that has no place in the tab bar.")}
           </DialogDescription>
         </div>
+        {disabledReason && (
+          <p className="px-4 pb-2 text-sm text-muted-foreground">{disabledReason}</p>
+        )}
         <ul className="flex flex-col overflow-y-auto px-2 pb-3">
           {tabIds.map((tab) => {
             const def = tabs[tab];
@@ -56,7 +61,12 @@ export function PhoneTabMoreSheet({
                 <button
                   type="button"
                   aria-current={active ? "page" : undefined}
-                  className={cn(PHONE_SHEET_ROW_CLASS, "flex-1", active && "text-primary")}
+                  disabled={def.disabledReason !== undefined}
+                  className={cn(
+                    PHONE_SHEET_ROW_CLASS,
+                    "flex-1 disabled:opacity-50",
+                    active && "text-primary",
+                  )}
                   onClick={() => {
                     onOpenChange(false);
                     onActivateTab(tab);

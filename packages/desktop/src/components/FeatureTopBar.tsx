@@ -34,6 +34,8 @@ interface FeatureTopBarProps {
   /** The session reporting the worktree's setup live. */
   sessionId?: string;
   onRetryWorktreeSetup?: () => void;
+  /** Its first prompt was not sent: no project yet, so none of what works on one. */
+  provisional?: boolean;
 }
 
 export function FeatureTopBar({
@@ -43,6 +45,7 @@ export function FeatureTopBar({
   className,
   sessionId,
   onRetryWorktreeSetup,
+  provisional = false,
 }: FeatureTopBarProps): ReactElement {
   const { t } = useUiTranslation();
   const isSession = mode === "session";
@@ -55,7 +58,7 @@ export function FeatureTopBar({
   // Live WS-pushed title from auto-naming (falls back to null).
   const { title: wsTitle, isAutoNaming } = useFeatureTitle(featureId);
   useFeatureSettingsShortcuts(isSession, setSettingsOpen);
-  const hasGit = useWorkspaceHasGit();
+  const hasGit = useWorkspaceHasGit() && !provisional;
   const worktreeSetup = useWorktreeSetup({
     featureId,
     projectId,
@@ -102,6 +105,7 @@ export function FeatureTopBar({
       settingsOpen={settingsOpen}
       onSettingsOpenChange={setSettingsOpen}
       worktreeSetup={hasGit ? worktreeSetup : null}
+      provisional={provisional}
     />
   );
 }
@@ -118,6 +122,7 @@ interface FeatureHeaderChromeProps {
   settingsOpen: boolean;
   onSettingsOpenChange: Dispatch<SetStateAction<boolean>>;
   worktreeSetup: WorktreeSetupState | null;
+  provisional: boolean;
 }
 
 /**
@@ -138,9 +143,10 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
     settingsOpen,
     onSettingsOpenChange,
     worktreeSetup,
+    provisional,
   } = props;
   const phone = useIsMobile();
-  const hasGit = useWorkspaceHasGit();
+  const hasGit = useWorkspaceHasGit() && !provisional;
   return (
     <>
       <div
@@ -165,14 +171,16 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
           onExpand={onExpandSidebar}
           currentFeatureId={featureId}
         />
-        {phone ? (
+        {provisional ? (
+          <NewConversationTitle title={props.title.title} />
+        ) : phone ? (
           <PhoneFeatureTitle projectId={projectId} title={props.title} />
         ) : (
           <DesktopFeatureTitle {...props} />
         )}
         {/* Triggerless on phones: only its sheet, opened on an action's
             details from "…", the palette or a run's toast. */}
-        <CustomActionsLauncher featureId={featureId} projectId={projectId} />
+        {!provisional && <CustomActionsLauncher featureId={featureId} projectId={projectId} />}
 
         {hasGit ? (
           <GitActionButton
@@ -186,7 +194,8 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
             showCustomActions={phone}
           />
         ) : (
-          phone && (
+          phone &&
+          !provisional && (
             <PhoneFeatureMoreSheet
               featureId={featureId}
               projectId={projectId}
@@ -209,6 +218,16 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
       </div>
       {worktreeSetup?.header.isOpen && <WorktreeSetupDetailsPanel {...worktreeSetup.details} />}
     </>
+  );
+}
+
+/** Before the first prompt: no project badge and no menu, only what it will be. */
+function NewConversationTitle({ title }: { title: string | undefined }): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <h1 className="min-w-0 flex-1 truncate text-lg font-semibold phone:text-base">
+      {title || t("palette.steps.newConversation", "New conversation")}
+    </h1>
   );
 }
 
