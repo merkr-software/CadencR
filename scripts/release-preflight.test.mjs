@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { ciProblems, REQUIRED_WORKFLOWS } from "./release-ci-status.mjs";
+import { ciProblems, followCi, REQUIRED_WORKFLOWS } from "./release-ci-status.mjs";
 import { copyInto, versionTree } from "./release-test-tree.mjs";
 import { testTempDir } from "./test-temp-dir.mjs";
 
@@ -27,11 +27,13 @@ function releasable(t) {
   const root = versionTree(t);
   copyInto(root, [
     "scripts/cargo-workspace.mjs",
+    "scripts/github-api.mjs",
     "scripts/release-ci-status.mjs",
     "scripts/release-notes.sh",
     "scripts/release-tools.mjs",
     "scripts/release-versions.mjs",
     "scripts/release.sh",
+    "scripts/rerun-unassigned-jobs.mjs",
     "scripts/scan-secrets.mjs",
     "scripts/trufflehog-allowlist.txt",
     "scripts/trufflehog-exclude-paths.txt",
@@ -103,7 +105,7 @@ case " $* " in *" --fail-on-scan-errors "*) exit "$SCAN_STATUS" ;; esac
     });
     return { status: result.status, output: result.stdout + result.stderr };
   };
-  return { root, bin, git, release, tags: () => git("tag", "--list", TAG) };
+  return { root, bin, env, git, release, tags: () => git("tag", "--list", TAG) };
 }
 
 const refused = (repo, result, reason) => {
@@ -183,6 +185,17 @@ test("an origin that does not answer is not read as an available tag", (t) => {
   refused(repo, repo.release(), /could not read refs\/tags\/v.* on origin/);
 });
 
+test("the CI of origin/main is that of its current tip, not of the last one fetched", (t) => {
+  const { root, env, git } = releasable(t);
+  git("commit", "-q", "--allow-empty", "-m", "newer");
+  git("push", "-q", "origin", "main");
+  git("update-ref", "refs/remotes/origin/main", "HEAD~1");
+  writeFileSync(env.GH_RUNS, JSON.stringify({ workflow_runs: GREEN }));
+  const args = ["scripts/release-ci-status.mjs", "origin/main"];
+  const result = spawnSync(process.execPath, args, { cwd: root, env, encoding: "utf8" });
+  assert.equal(result.stdout, `CI is green on ${git("rev-parse", "HEAD")}.\n`, result.stderr);
+});
+
 test("the latest push run of each workflow decides", () => {
   assert.deepEqual(ciProblems(GREEN), []);
   assert.deepEqual(ciProblems(GREEN.slice(1)), ["ci.yml never ran on this commit"]);
@@ -193,6 +206,38 @@ test("the latest push run of each workflow decides", () => {
   assert.match(ciProblems([red, ...GREEN.slice(1)])[0], /ci\.yml ended in failure/);
   assert.deepEqual(ciProblems([red, ...GREEN, run("ci.yml", { id: 2 })]), []);
   assert.match(ciProblems([...GREEN, { ...red, id: 2 }])[0], /failure/);
+});
+
+test("waiting for the CI ends when it is green, or at the first real failure", async () => {
+  const wait = async (turns) => {
+    let turn = 0;
+    const problems = await followCi({
+      runs: async () => turns[Math.min(turn, turns.length - 1)],
+      awaitsRerun: async (candidate) => candidate.unassigned === true,
+      pause: async () => {
+        turn += 1;
+        assert.ok(turn < 20, "the wait never ends");
+      },
+    });
+    return { problems, pauses: turn };
+  };
+  const others = GREEN.slice(1);
+  const building = run("ci.yml", { status: "in_progress", conclusion: null });
+  const red = run("ci.yml", { conclusion: "failure" });
+  const unassigned = { ...red, unassigned: true };
+
+  assert.deepEqual(await wait([[], [building], [building, ...others], GREEN]), {
+    problems: [],
+    pauses: 3,
+  });
+  assert.deepEqual(await wait([[unassigned, ...others], GREEN]), { problems: [], pauses: 1 });
+  const slow = run("codeql.yml", { status: "in_progress", conclusion: null });
+  const failed = await wait([[red, slow, GREEN[2]]]);
+  assert.match(failed.problems[0], /ci\.yml ended in failure/);
+  assert.equal(failed.pauses, 0, "a failure is not left waiting for the others");
+  const never = await wait([others]);
+  assert.deepEqual(never.problems, ["ci.yml never ran on this commit"]);
+  assert.equal(never.pauses, 9);
 });
 
 test("every required workflow runs on each push to main", async () => {
