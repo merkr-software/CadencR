@@ -9,7 +9,7 @@ import { translateUi } from "@/lib/i18n/ui";
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getGetFeatureSettingsQueryKey,
   useGetFeatureSettings,
@@ -58,7 +58,7 @@ function upsertDraftSetting(
   return settings.map((setting, i) => (i === index ? { ...setting, value } : setting));
 }
 
-function reportDraftSaveError(error: unknown): void {
+function reportDraftSaveError(featureId: number, error: unknown): void {
   toast.error(
     translateUi(
       "conversation.composer.usePromptDraft.saveFailed",
@@ -70,6 +70,7 @@ function reportDraftSaveError(error: unknown): void {
         ),
       },
     ),
+    { scope: { featureId } },
   );
 }
 
@@ -112,7 +113,7 @@ export function usePromptDraft({ featureId }: UsePromptDraftOptions): UsePromptD
         (error: unknown): void => {
           // Deleted meanwhile: its draft went with it, there is nothing to report.
           if (requestSeqRef.current !== requestSeq || isFeatureDeleted(targetFeatureId)) return;
-          reportDraftSaveError(error);
+          reportDraftSaveError(targetFeatureId, error);
         },
       );
     },
@@ -132,8 +133,14 @@ export function usePromptDraft({ featureId }: UsePromptDraftOptions): UsePromptD
           ),
         },
       ),
+      { scope: { featureId } },
     );
-  }, [featureSettingsQuery.data, featureSettingsQuery.error, featureSettingsQuery.isError]);
+  }, [
+    featureSettingsQuery.data,
+    featureSettingsQuery.error,
+    featureSettingsQuery.isError,
+    featureId,
+  ]);
 
   useEffect(() => {
     return () => {

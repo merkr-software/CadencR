@@ -3,14 +3,14 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useLspSuggestion } from "./useLspSuggestion";
 import type { LspResolution } from "@/lib/lsp/useLspResolution";
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), mutate: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-vi.mock("sonner", () => ({
-  toast: { custom: vi.fn(), dismiss: vi.fn(), error: vi.fn(), success: vi.fn() },
+vi.mock("@/lib/toast", () => ({
+  toast: { info: vi.fn(), dismiss: vi.fn(), error: vi.fn(), success: vi.fn() },
 }));
 vi.mock("@/hooks/useLspMarketplace", () => ({
   useLspMarketplace: () => ({ mutation: { mutate: mocks.mutate, isPending: false, error: null } }),
@@ -38,9 +38,9 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 }
 function renderPrompt() {
-  const renderToast = vi.mocked(toast.custom).mock.calls.at(-1)?.[0];
-  if (!renderToast) throw new Error("Suggestion was not shown");
-  return render(renderToast("prompt"), { wrapper });
+  const shown = vi.mocked(toast.info).mock.calls.at(-1);
+  if (!shown) throw new Error("Suggestion was not shown");
+  return render(<>{shown[1]?.description}</>, { wrapper });
 }
 
 describe("project language suggestions", () => {
@@ -54,7 +54,7 @@ describe("project language suggestions", () => {
     const second = renderHook(({ value }) => useLspSuggestion(31, value), {
       initialProps: { value: resolution() },
     });
-    expect(vi.mocked(toast.custom).mock.calls.map(([, options]) => options?.id)).toEqual([
+    expect(vi.mocked(toast.info).mock.calls.map(([, options]) => options?.id)).toEqual([
       "lsp-suggestion:31:custom",
       "lsp-suggestion:31:custom",
     ]);
@@ -68,7 +68,7 @@ describe("project language suggestions", () => {
     const first = renderHook(() => useLspSuggestion(32, resolution()));
     first.unmount();
     renderHook(() => useLspSuggestion(32, resolution()));
-    expect(toast.custom).toHaveBeenCalledTimes(2);
+    expect(toast.info).toHaveBeenCalledTimes(2);
   });
 
   it("requires an explicit choice for equally compatible servers", () => {

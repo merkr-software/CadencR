@@ -110,7 +110,7 @@ vi.mock("@/components/ArchiveCleanupDialog", () => ({
   ArchiveCleanupDialog: () => null,
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   Toaster: () => null,
   toast: {
     promise: vi.fn((promise: Promise<unknown>) => promise),

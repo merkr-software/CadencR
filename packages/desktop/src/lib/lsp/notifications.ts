@@ -4,13 +4,13 @@
  * `@codemirror/lsp-client`'s defaults render `window/showMessage` as a
  * banner at the top of the editor buffer (the same `showDialog` it uses
  * for `Find definition failed`) and dumps `window/logMessage` to the
- * console with no user-visible feedback. Cadencr's convention is sonner
+ * console with no user-visible feedback. Cadencr's convention is
  * toasts, so we intercept both and route by LSP severity.
  *
  * Returning `true` from a handler tells the library "we handled it, skip
  * the default", which is the whole point: keep the buffer chrome clean.
  */
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /** Subset of LSP 3.17 we read from these notifications. */
 interface ShowMessageParams {

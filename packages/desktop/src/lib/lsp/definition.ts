@@ -21,7 +21,7 @@ import { translateUi } from "@/lib/i18n/ui";
  */
 import { type EditorView, type Command, type KeyBinding } from "@codemirror/view";
 import { LSPPlugin, type LSPClient } from "@codemirror/lsp-client";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 
 // Subset of LSP 3.17 we actually use. Inlined rather than pulling in

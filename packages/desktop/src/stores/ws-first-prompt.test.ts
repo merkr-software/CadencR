@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(async () => {}),
   load: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { warning: mocks.warn, error: mocks.error } }));
+vi.mock("@/lib/toast", () => ({ toast: { warning: mocks.warn, error: mocks.error } }));
 vi.mock("@/lib/provisional/queries", () => ({
   refreshAfterProjectChange: mocks.refresh,
   loadFeature: mocks.load,
@@ -83,7 +83,7 @@ describe("returnRefusedFirstPrompt", () => {
     const refusal = { code: "PROFILE_ERROR", message: "This profile is gone." };
     expect(returnRefusedFirstPrompt(ctx, ID, refusal)).toBe(true);
     expect(state.composerPrefill).toMatchObject({ text: "Fix it" });
-    expect(mocks.error).toHaveBeenCalledWith("This profile is gone.");
+    expect(mocks.error).toHaveBeenCalledWith("This profile is gone.", { scope: { featureId: 5 } });
     // Still a new conversation, in the same project.
     expect(session()).toMatchObject({ blocks: [], cwd: "/old", launchWorkspace: null });
     expect(mocks.warn).not.toHaveBeenCalled();
@@ -127,7 +127,7 @@ it("opens another session when the service closed this one, and blames no projec
   expect(returnRefusedFirstPrompt(ctx, ID, refusal)).toBe(true);
   expect(state.composerPrefill).toMatchObject({ text: "Fix it" });
   expect(session().serverSessionId).toBe("");
-  expect(mocks.error).toHaveBeenCalledWith("Send again.");
+  expect(mocks.error).toHaveBeenCalledWith("Send again.", { scope: { featureId: 5 } });
   expect(mocks.warn).not.toHaveBeenCalled();
 });
 

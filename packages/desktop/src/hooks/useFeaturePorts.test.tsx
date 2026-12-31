@@ -3,14 +3,14 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getListFeaturePortsQueryKey, type FeaturePorts } from "@/api/generated";
 import { SidebarContext } from "@/components/SidebarContext";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";
 import { server } from "@/test/msw-server";
 import { useFeaturePorts } from "./useFeaturePorts";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() } }));
 
 const snapshot: FeaturePorts[] = [
   { feature_id: 7, ports: [{ port: 3000, pid: 42, process: "node", source: "terminal" }] },

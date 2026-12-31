@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     error: vi.fn(),
     success: vi.fn(),
@@ -20,7 +20,7 @@ import { useTerminalWebSocket } from "./useTerminalWebSocket";
 import type { UseTerminalWebSocketOptions } from "./useTerminalWebSocket";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";
 import { forceReconnectAll } from "@/lib/ws-reconnect";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 // ---------------------------------------------------------------------------
 // Mock WebSocket — supports onXxx property-style handlers used by the hook
@@ -240,7 +240,7 @@ describe("useTerminalWebSocket", () => {
     expect(onError).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(
       "Terminal input was not delivered: Terminal input closed: the process has exited",
-      { id: "terminal-input-error" },
+      { id: "terminal-input-error", scope: { projectId: 2, featureId: 1 } },
     );
   });
 

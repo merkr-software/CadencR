@@ -9,7 +9,7 @@ import {
 } from "./useMachinePromptDraft";
 
 const toasts = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 
 const A: MachineConversationRef = {
   nodeId: "node-b",

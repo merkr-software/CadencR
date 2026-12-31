@@ -66,6 +66,7 @@ function LinkCheckoutButton({
             "workspace.git.unlinkedCheckoutRow.failedToLinkTheBranch",
             "Failed to link the branch.",
           ),
+          { featureId },
         ),
     },
   });

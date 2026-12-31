@@ -4,7 +4,7 @@ import {
 } from "@/lib/browser-settings";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@/test-utils";
 import {

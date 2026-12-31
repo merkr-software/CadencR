@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListFeatureActivityQueryKey, useKillTerminalSessions } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -62,6 +62,7 @@ export function useCloseFeatureActivity(): (args: CloseFeatureActivityArgs) => v
         }
       })();
       toast.promise(work, {
+        scope: { projectId, featureId },
         loading: translateUi("sidebar.activity.closing", "Closing {{activity}}…", {
           activity: noun,
         }),

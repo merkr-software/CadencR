@@ -1,5 +1,5 @@
 /** Feature-scoped Git status, action output and pull request events. */
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   clearGitCheckoutQueries,
   GIT_CONTENT_INVALIDATION_PREFIXES,

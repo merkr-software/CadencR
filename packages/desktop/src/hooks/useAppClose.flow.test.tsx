@@ -15,7 +15,7 @@ const mock = vi.hoisted(() => ({
 
 vi.mock("@/api/generated", () => ({ getActiveCloseWork: mock.list }));
 vi.mock("@/hooks/useShortcut", () => ({ useGlobalShortcutById: vi.fn() }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: mock.error, loading: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock("@/lib/desktop-bridge", () => ({

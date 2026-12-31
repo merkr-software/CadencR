@@ -233,7 +233,7 @@ export function handleAppEnvelope(
     return true;
   }
   if (domain === "app" && action === "remote_connected") {
-    showRemoteConnectedToast();
+    showRemoteConnectedToast(payload);
     return true;
   }
   if (domain === "app" && action === "provider_updates") {

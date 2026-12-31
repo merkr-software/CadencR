@@ -2,7 +2,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   useSetProjectSetting,
   useUpdateFeaturePinned,
@@ -60,24 +60,26 @@ function usePaletteFeatureMutations(refresh: (projectId?: number) => void) {
   const { mutate: updatePinned } = useUpdateFeaturePinned({
     mutation: {
       onSuccess: refreshFeature,
-      onError: (error) =>
+      onError: (error, variables) =>
         toast.error(
           apiErrorMessage(
             error,
             translateUi("palette.operations.pinError", "Couldn't update the pin"),
           ),
+          { scope: { featureId: variables.id } },
         ),
     },
   });
   const { mutate: updateStatus } = useUpdateFeatureStatus({
     mutation: {
       onSuccess: refreshFeature,
-      onError: (error) =>
+      onError: (error, variables) =>
         toast.error(
           apiErrorMessage(
             error,
             translateUi("palette.operations.restoreError", "Couldn't restore the conversation"),
           ),
+          { scope: { featureId: variables.id } },
         ),
     },
   });
@@ -90,8 +92,10 @@ function useAddProject(): PaletteOperations["addProject"] {
     try {
       const folder = await desktopBridge.pickDirectory();
       if (!folder) return;
-      await addProjectAtPath(folder);
-      toast.success(translateUi("palette.operations.projectAdded", "Project added"));
+      const project = await addProjectAtPath(folder);
+      toast.success(translateUi("palette.operations.projectAdded", "Project added"), {
+        scope: { projectId: project.id },
+      });
     } catch (error) {
       toastError(error, translateUi("project.tree.addFailed", "Couldn't add the project"));
     }
@@ -124,6 +128,7 @@ export function usePaletteOperations(_activeFeatureId: number | null): PaletteOp
     async ({ projectId, worktree, projectDefault }: CreateConversationOptions) => {
       const toastId = toast.loading(
         translateUi("palette.operations.creating", "Creating conversation…"),
+        { scope: { projectId } },
       );
       try {
         if (worktree && worktree.mode !== "reuse" && worktree.mode !== projectDefault) {
@@ -145,7 +150,7 @@ export function usePaletteOperations(_activeFeatureId: number | null): PaletteOp
             error,
             translateUi("palette.operations.createError", "Couldn't create the conversation"),
           ),
-          { id: toastId },
+          { scope: { projectId }, id: toastId },
         );
       }
     },

@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { FileTree as FileTreeModel, FileTreeRenameEvent } from "@pierre/trees";
 import type { FileTreeMutations } from "@/hooks/useFileTreeMutations";
 import { fromPierrePath, toPierrePath } from "@/components/file-tree/CadencrFileTree";
@@ -153,6 +153,7 @@ export function useFileTreeEntryActions({
                   "Failed to move to trash",
                 ),
               ),
+              { scope: { projectId, featureId } },
             ),
         },
       );

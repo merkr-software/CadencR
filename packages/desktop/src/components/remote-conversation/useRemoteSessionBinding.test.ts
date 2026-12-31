@@ -34,7 +34,7 @@ vi.mock("@/lib/mesh/machine-registry", () => ({
   requireMachineClient: () => machine,
 }));
 const toasts = vi.hoisted(() => ({ info: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { info: toasts.info, error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { info: toasts.info, error: vi.fn() } }));
 vi.mock("@/hooks/useWebSocketSession", () => ({
   useWebSocketSessionControls: () => ({
     initSession: vi.fn(),

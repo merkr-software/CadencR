@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({ jumpToRow: vi.fn(), info: vi.fn(), error: vi.f
 
 vi.mock("./agent-session-context", () => ({ useAgentSessionContext: () => ({ featureId: 7 }) }));
 vi.mock("./message-navigator-scroll", () => ({ jumpToRow: mocks.jumpToRow }));
-vi.mock("sonner", () => ({ toast: { info: mocks.info, error: mocks.error } }));
+vi.mock("@/lib/toast", () => ({ toast: { info: mocks.info, error: mocks.error } }));
 
 function block(messageDbId: number): AgentBlockData {
   return { id: `block-${messageDbId}`, type: "text", content: "", messageDbId } as AgentBlockData;

@@ -3,7 +3,7 @@ import { ForgeHostControls, ForgeHostActions } from "./ForgeHostControls";
 import { useUiTranslation, translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import { useEffect, useState, type ReactElement } from "react";
 import { CheckCircle2Icon, Loader2Icon, RefreshCwIcon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   GitHost,
   getGetForgeAuthStatusQueryKey,

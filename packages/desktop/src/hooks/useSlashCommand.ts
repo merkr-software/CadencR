@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { commandRows, type CommandRow } from "@/components/composer/picker/command-rows";
 import {
   forgetRecentCommands,

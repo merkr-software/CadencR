@@ -77,7 +77,9 @@ describe("useStartConversation", () => {
     const onStarted = vi.fn();
     start(onStarted);
     await waitFor(() =>
-      expect(mocks.toastError).toHaveBeenCalledWith(error, "Failed to create conversation"),
+      expect(mocks.toastError).toHaveBeenCalledWith(error, "Failed to create conversation", {
+        projectId: 3,
+      }),
     );
     expect(onStarted).not.toHaveBeenCalled();
     expect(mocks.navigateToConversation).not.toHaveBeenCalled();

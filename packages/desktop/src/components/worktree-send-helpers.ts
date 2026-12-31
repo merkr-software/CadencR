@@ -7,7 +7,8 @@ import { translateUi } from "@/lib/i18n/ui";
  * Extracted from `WebSocketSessionFeatureBlockTabs` to keep that file small.
  */
 import type { QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import type { ToastScope } from "@/lib/toast/types";
 
 import {
   getGetBranchQueryKey,
@@ -39,6 +40,7 @@ export function requirePromptPlacement(
   git: ProjectGit,
   firstPrompt: boolean,
   needsFolderChoice: boolean,
+  scope: ToastScope,
 ): void {
   if (needsFolderChoice) throw new FolderChoiceRequiredError();
   if (!firstPrompt || git.hasGit !== undefined) return;
@@ -48,6 +50,7 @@ export function requirePromptPlacement(
   toastError(
     error,
     translateUi("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
+    scope,
   );
   throw error;
 }
@@ -126,6 +129,7 @@ async function checkoutSelectedBranch(params: {
         err,
         translateUi("conversation.worktreeSendHelpers.gitCheckoutFailed", "git checkout failed"),
       ),
+      { scope: { projectId, featureId } },
     );
     return false;
   }
@@ -159,6 +163,7 @@ async function saveWorktreeChoice(params: {
         "Could not save worktree settings: {{message}}",
         { message },
       ),
+      { scope: { featureId } },
     );
     throw err;
   }

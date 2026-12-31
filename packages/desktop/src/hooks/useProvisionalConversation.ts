@@ -91,6 +91,7 @@ export function useProvisionalConversation(
         toastError(
           error,
           t("conversation.newConversation.changeFailed", "Couldn't change the project"),
+          { projectId, featureId },
         );
         // Sent from another device, or in another project already: show what is.
         void queryClient.invalidateQueries({ queryKey: getGetFeatureQueryKey(featureId) });

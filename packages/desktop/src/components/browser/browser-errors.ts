@@ -1,5 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage, stripElectronIpcPrefix } from "@/lib/api-errors";
 
 export function formatBrowserIpcError(error: unknown): string {

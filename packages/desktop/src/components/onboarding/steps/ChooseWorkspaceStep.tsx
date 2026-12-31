@@ -1,7 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useState } from "react";
 import { FolderOpen, CheckCircle2, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCreateProject, getListProjectsQueryKey, type Project } from "@/api/generated";
 import { Button } from "@/components/ui/button";

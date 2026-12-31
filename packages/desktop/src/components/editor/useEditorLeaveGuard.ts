@@ -6,7 +6,7 @@ import type { FeatureEditorTabHandle } from "./FeatureEditorTab";
 import { needsProtection } from "@/stores/editor-helpers";
 import { registerEditorLeave } from "./editor-leave";
 import { saveAll, unsavedChangesError } from "./editorSaveRegistry";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { editorErrorMessage } from "./editor-error-message";
 
 export function useEditorLeaveGuard(
@@ -65,12 +65,13 @@ export function useEditorLeaveGuard(
           error,
           translateUi("workspace.editor.sidebar.saveFailed", "Failed to save files"),
         ),
+        { scope: { featureId } },
       );
     } finally {
       busy.current = false;
       setIsSaving(false);
     }
-  }, [getDirtyTabs, pendingProceed]);
+  }, [getDirtyTabs, pendingProceed, featureId]);
   return useMemo(
     () => ({
       cancel,

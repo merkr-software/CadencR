@@ -134,7 +134,7 @@ vi.mock("@/components/editor/FeatureEditorTab", () => ({
   default: vi.fn(() => <div data-testid="editor-tab" />),
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: vi.fn(),
     error: mocks.mockToastError,
@@ -536,6 +536,7 @@ describe("WsSessionPage route", () => {
     });
     expect(mocks.mockToastError).toHaveBeenCalledWith(
       "The session could not start: Failed to create/find session in database",
+      { scope: { featureId: 35 } },
     );
   });
 
@@ -668,7 +669,7 @@ describe("WsSessionPage route", () => {
     await act(async () => {
       await expect(send("hello")).rejects.toThrow("read failed");
     });
-    expect(mocks.mockToastError).toHaveBeenCalledWith("read failed");
+    expect(mocks.mockToastError).toHaveBeenCalledWith("read failed", { scope: { featureId: 35 } });
     expect(mocks.mockSetFeatureSettingMutateAsync).not.toHaveBeenCalled();
     expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
   });
@@ -679,7 +680,7 @@ describe("WsSessionPage route", () => {
     await act(async () => {
       await expect(send("hello")).rejects.toThrow("disk full");
     });
-    expect(mocks.mockToastError).toHaveBeenCalledWith("disk full");
+    expect(mocks.mockToastError).toHaveBeenCalledWith("disk full", { scope: { featureId: 35 } });
     expect(mocks.mockDeliverPrompt).not.toHaveBeenCalled();
   });
 

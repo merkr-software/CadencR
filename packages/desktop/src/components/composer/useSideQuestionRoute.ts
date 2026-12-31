@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { type SideQuestionRequest, useAskSessionSideQuestion } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { parseSideQuestion, SIDE_QUESTION_SKILL } from "@/lib/side-question-skill";
@@ -56,7 +56,7 @@ export function useSideQuestionRoute(sessionId: number | undefined, featureId?: 
               )
             : null;
         if (refusal) {
-          toast.error(refusal);
+          toast.error(refusal, { scope: { featureId } });
           throw new Error(refusal);
         }
         try {
@@ -79,6 +79,7 @@ export function useSideQuestionRoute(sessionId: number | undefined, featureId?: 
                 "Couldn't start the side conversation",
               ),
             ),
+            { scope: { featureId } },
           );
           throw error;
         }

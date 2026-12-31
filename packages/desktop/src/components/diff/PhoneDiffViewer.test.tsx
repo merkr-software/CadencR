@@ -109,7 +109,7 @@ vi.mock("./scroll-to-file", () => ({
   scrollFileToTop: mocks.scrollFileToTopMock,
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { info: mocks.toastInfo, success: vi.fn(), error: vi.fn() },
 }));
 

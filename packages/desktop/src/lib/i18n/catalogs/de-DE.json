@@ -5001,9 +5001,10 @@
         "never": "nie"
       },
       "connection": {
-        "deviceConnectedDetail": "Ein Remote-Gerät hat sich mit diesem Computer verbunden.",
         "viewDevices": "Geräte anzeigen",
-        "openError": "Die Geräte konnten nicht geöffnet werden"
+        "openError": "Die Geräte konnten nicht geöffnet werden",
+        "namedDeviceConnected": "{{name}} ist jetzt verbunden",
+        "unnamedDeviceConnected": "Ein Gerät ist jetzt verbunden"
       },
       "devices": {
         "revoke": "Zugriff widerrufen",
@@ -6837,7 +6838,8 @@
         "agents-grid-1-9": "Zum Raster 1–9 wechseln",
         "git-pr-create": "Pull-Request erstellen oder öffnen",
         "agent-launch-project": "Projekt vor der ersten Nachricht wählen",
-        "pane-home": "Start-Tab"
+        "pane-home": "Start-Tab",
+        "clear-toasts": "Alle Meldungen schließen"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8363,7 +8365,14 @@
       },
       "toasts": {
         "close": "Meldung schließen",
-        "notifications": "Benachrichtigungen"
+        "notifications": "Benachrichtigungen",
+        "repeated_one": "{{count, number}} Mal",
+        "repeated_other": "{{count, number}} Mal",
+        "hideWork": "Ausblenden (die Arbeit läuft weiter)",
+        "more_one": "{{count, number}} weitere",
+        "more_other": "{{count, number}} weitere",
+        "clearAll": "Alle schließen",
+        "open": "Ganze Meldung anzeigen"
       },
       "updateInstallActions": {
         "restartNow": "Jetzt neu starten"

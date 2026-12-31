@@ -5073,9 +5073,10 @@
         "never": "never"
       },
       "connection": {
-        "deviceConnectedDetail": "A remote device connected to this computer.",
         "viewDevices": "View devices",
-        "openError": "Could not open the devices"
+        "openError": "Could not open the devices",
+        "namedDeviceConnected": "{{name}} connected",
+        "unnamedDeviceConnected": "A device connected"
       },
       "devices": {
         "revoke": "Revoke",
@@ -6837,7 +6838,8 @@
         "agents-grid-1-9": "Go to grid 1–9",
         "git-pr-create": "Create or open the pull request",
         "agent-launch-project": "Choose the project before the first message",
-        "pane-home": "Home tab"
+        "pane-home": "Home tab",
+        "clear-toasts": "Close all notifications"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8363,7 +8365,14 @@
       },
       "toasts": {
         "close": "Close toast",
-        "notifications": "Notifications"
+        "notifications": "Notifications",
+        "repeated_one": "{{count, number}} time",
+        "repeated_other": "{{count, number}} times",
+        "hideWork": "Hide (the work goes on)",
+        "more_one": "{{count, number}} more",
+        "more_other": "{{count, number}} more",
+        "clearAll": "Clear all",
+        "open": "Show the whole message"
       },
       "updateInstallActions": {
         "restartNow": "Restart now"

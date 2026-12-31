@@ -141,7 +141,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                 </div>
               </SidebarSampleProvider>
             </SidebarDisplayOptionsHost>
-            <SidebarFooter anchorsToasts={!collapsed} />
+            <SidebarFooter anchorsToasts={!collapsed && !isMobile} />
             <SidebarRenameDialog />
             <ActivePendingGateHost />
           </aside>

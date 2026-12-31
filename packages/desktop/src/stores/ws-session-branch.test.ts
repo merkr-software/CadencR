@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     loading: vi.fn(),
     success: vi.fn(),
@@ -16,7 +16,7 @@ vi.mock("@/api/generated", () => ({
   getGetFeatureRowSummaryQueryKey: (featureId: number) => ["row-summary", featureId],
   getListFeaturesQueryKey: (params: { project_id: number }) => ["/api/features", params],
 }));
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { AgentBlockData } from "@/types/agent-block";
 import { createSessionEntry, type WsSessionStore } from "./ws-session-types";
 import {
@@ -309,7 +309,7 @@ describe("rewindToMessage", () => {
   });
 
   it("warns but still rewinds when code restore failed", async () => {
-    const { toast } = await import("sonner");
+    const { toast } = await import("@/lib/toast");
     const { deps, getState } = makeHarness({
       sessionId: "55",
       messageId: 3,

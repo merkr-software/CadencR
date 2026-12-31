@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useGetWorkspaceSetting } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { desktopBridge, isDesktopShell } from "@/lib/desktop-bridge";

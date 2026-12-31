@@ -13,7 +13,7 @@ import {
 import { useCommitOutputStore } from "@/stores/useCommitOutputStore";
 import { usePushOutputStore } from "@/stores/usePushOutputStore";
 import { mergeOutput, updateOutput } from "@/stores/gitRunOutputStores";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { PhoneCommitBar } from "../diff/PhoneCommitBar";
 import { GitActionButton } from "./GitActionButton";
 import type { PushSubmissionController } from "./usePushSubmission";

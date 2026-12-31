@@ -66,6 +66,7 @@ describe("applyWorkspaceEdit", () => {
     const saved: string[] = [];
     const written: Array<{ path: string; content: string }> = [];
     const host: WorkspaceEditHost = {
+      scope: {},
       saveOpenFile: async (uri) => {
         saved.push(uri);
       },
@@ -106,6 +107,7 @@ describe("applyWorkspaceEdit", () => {
     const v = view(TEXT);
     const written: Array<{ path: string; content: string }> = [];
     const host: WorkspaceEditHost = {
+      scope: {},
       saveOpenFile: async () => {},
       readFileText: async () => ({ content: "foo\n", revision: "before" }),
       writeFileText: async (path, content, revision) => {

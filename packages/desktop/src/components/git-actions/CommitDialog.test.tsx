@@ -52,10 +52,7 @@ vi.mock("@/api/generated", () => ({
   useGetUncommittedFiles: mocks.useGetUncommittedFilesMock,
 }));
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (scope: unknown, description?: unknown) => ({ scope, description }),
-}));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: mocks.toastSuccessMock,
     error: mocks.toastErrorMock,
@@ -109,7 +106,7 @@ describe("CommitDialog", () => {
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
-    expect(mocks.toastSuccessMock).toHaveBeenCalledWith("Committed");
+    expect(mocks.toastSuccessMock).toHaveBeenCalledWith("Committed", { scope: { featureId: 42 } });
   });
 
   it("lists a large untracked folder as one row with its file count, and commits it whole", async () => {
@@ -205,7 +202,7 @@ describe("CommitDialog", () => {
     resolveCommit?.({ success: true, error: null });
     await waitFor(() => {
       expect(mocks.toastSuccessMock).toHaveBeenCalledWith("Background commit completed", {
-        description: { scope: { featureId: 9 } },
+        scope: { featureId: 9 },
       });
     });
   });

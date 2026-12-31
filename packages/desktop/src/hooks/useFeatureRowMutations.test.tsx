@@ -18,7 +18,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
     useMutation({ ...mutation, mutationFn: mocks.deleteRequest }),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 
 const activeFeatures = [11, 12, 13].map((id) => createMockApiFeature({ id }));
 

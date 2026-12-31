@@ -27,7 +27,7 @@ import {
   type RefObject,
 } from "react";
 import { Loader2Icon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useReadFile } from "@/api/generated";
 import { useEditorStore } from "@/stores/editor-store";
 import { useSetting } from "@/hooks/useSetting";
@@ -152,8 +152,9 @@ function useParsedExcalidrawScene(filePath: string, projectId: number, featureId
     error: null,
   };
   useEffect(() => {
-    if (parseError) toast.error(parseError, { id: `excalidraw:${filePath}` });
-  }, [filePath, parseError]);
+    if (parseError)
+      toast.error(parseError, { scope: { projectId, featureId }, id: `excalidraw:${filePath}` });
+  }, [filePath, parseError, projectId, featureId]);
   const errorMessage = parseError ?? (readError instanceof Error ? readError.message : null);
   return useMemo(() => ({ initialData, errorMessage, revision }), [errorMessage, initialData]);
 }

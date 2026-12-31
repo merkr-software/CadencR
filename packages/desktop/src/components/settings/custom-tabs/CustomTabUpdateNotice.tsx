@@ -1,7 +1,7 @@
 import { translateUi, UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { useState } from "react";
 import { ArrowUpCircle, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useDiscardManagedTabUpdate, type PluginTabSummary } from "@/api/generated";
 import { reasonClause } from "@/components/plugin-tabs/plugin-tab-access";
 import { WARNING_BANNER_CLASS } from "@/components/settings/SettingsWarningsBanner";

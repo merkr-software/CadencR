@@ -1,13 +1,12 @@
 import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { hashKey, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getGetGitPathPrefixQueryOptions,
   useGetGitPathPrefix,
   type GitPathPrefixResponse,
 } from "@/api/generated";
-import { scopedToastDescription } from "@/components/ToastScope";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { gitPathForAgent, keepGitPath, type AgentPathMapper } from "@/lib/git-paths";
 import { localizedToastText } from "@/lib/i18n/toast-text";
@@ -19,7 +18,7 @@ function updateGitPathPrefixToast(queryClient: QueryClient, featureId: number): 
   const current = queryClient.getQueryState(options.queryKey);
   const id = `git-path-prefix-${featureId}`;
   if (current?.status === "success") {
-    if (toast.getToasts().some((item) => item.id === id)) toast.dismiss(id);
+    toast.dismiss(id);
   } else if (current?.status === "error") {
     toast.error(
       localizedToastText((t) =>
@@ -30,15 +29,13 @@ function updateGitPathPrefixToast(queryClient: QueryClient, featureId: number): 
       ),
       {
         id,
-        description: scopedToastDescription(
-          { featureId },
-          localizedToastText((t) =>
-            apiErrorMessage(
-              current.error,
-              t(
-                "workspace.git.useGitPathPrefix.theProjectSGitRootIsUnavailable",
-                "The project's Git root is unavailable",
-              ),
+        scope: { featureId },
+        description: localizedToastText((t) =>
+          apiErrorMessage(
+            current.error,
+            t(
+              "workspace.git.useGitPathPrefix.theProjectSGitRootIsUnavailable",
+              "The project's Git root is unavailable",
             ),
           ),
         ),
@@ -109,10 +106,7 @@ export function useGitPathPrefix(featureId: number): string | null | undefined {
   const git = useContext(WorkspaceGitContext);
   const data = useGitPathPrefixQuery(featureId, !git || git.hasGit === true);
   useEffect(() => {
-    if (git?.hasGit === false) {
-      const id = `git-path-prefix-${featureId}`;
-      if (toast.getToasts().some((item) => item.id === id)) toast.dismiss(id);
-    }
+    if (git?.hasGit === false) toast.dismiss(`git-path-prefix-${featureId}`);
   }, [featureId, git?.hasGit]);
   if (git && git.hasGit !== true) return null;
   return data ? (data.prefix ?? null) : undefined;

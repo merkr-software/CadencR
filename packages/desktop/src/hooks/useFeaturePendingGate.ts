@@ -6,7 +6,7 @@ import { featureGateTransport, useRowPendingRequestId } from "@/hooks/feature-ga
 import { apiErrorMessage, UNTIL_ANSWERED } from "@/lib/api-errors";
 import { queryClient } from "@/lib/queryClient";
 import { useSidebarSample, type SidebarSampleData } from "@/lib/sidebar-sample-context";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 interface UseFeaturePendingGateOptions {
   featureId: number;
@@ -78,11 +78,13 @@ export function useFeaturePendingGate({
           error,
           translateUi("sidebar.gate.answerFailed", "Could not answer pending request"),
         ),
+        { scope: { featureId } },
       );
     },
     onSuccess: async (response) => {
       for (const [index, warning] of (response.warnings ?? []).entries()) {
         toast.warning(warning, {
+          scope: { featureId },
           id: `pending-gate-warning:${featureId}:${response.request_id}:${index}`,
         });
       }

@@ -1,5 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import {
   RestartContinuationOutcome,
@@ -195,8 +195,6 @@ function showToast(content: RestartContinuationToast): void {
   const options = {
     id: TOAST_ID,
     description: content.description,
-    // One line per outcome: a run-on paragraph is hard to scan in a narrow toast.
-    classNames: { description: "whitespace-pre-line" },
     duration: 20_000,
     action: {
       label: content.open

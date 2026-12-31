@@ -23,9 +23,9 @@ import {
 const navigate = vi.hoisted(() => vi.fn());
 const toastMessage = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
-vi.mock("sonner", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("sonner")>();
-  return { ...actual, toast: Object.assign(actual.toast, { message: toastMessage }) };
+vi.mock("@/lib/toast", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/toast")>();
+  return { ...actual, toast: Object.assign(toastMessage, actual.toast) };
 });
 vi.mock("@/lib/shortcuts/format", async (importOriginal) => ({
   ...(await importOriginal<object>()),

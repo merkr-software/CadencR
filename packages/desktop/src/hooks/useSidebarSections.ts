@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useState, type DragEvent } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
 import { dropPositionOf, leavesTarget } from "@/hooks/useRowReorder";
 import { useSetSidebarOption } from "@/hooks/useSidebarSettings";

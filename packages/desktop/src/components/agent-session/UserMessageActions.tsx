@@ -1,4 +1,5 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
+import { sessionToastScope } from "@/lib/ws-session-id";
 import {
   memo,
   useCallback,
@@ -11,7 +12,7 @@ import {
 } from "react";
 import { isAxiosError } from "axios";
 import { CopyIcon, CheckIcon, RotateCcwIcon, GitBranchIcon, RefreshCwIcon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { fetchBlob } from "@/lib/blob-ref";
 import { copyAs } from "@/lib/markdown-export";
@@ -303,6 +304,7 @@ function useUserMessageRetry(
             "Couldn't resend this message",
           ),
           {
+            scope: sessionToastScope(wsSessionId),
             description: apiErrorMessage(
               error,
               translateUi(

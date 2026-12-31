@@ -21,7 +21,7 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@/hooks/useTerminalState", () => ({
   useTerminalStore: { getState: () => ({ closePanel: mocks.closePanel }) },
 }));
-vi.mock("sonner", () => ({ toast: { promise: mocks.promiseToast } }));
+vi.mock("@/lib/toast", () => ({ toast: { promise: mocks.promiseToast } }));
 
 const { useCloseFeatureActivity } = await import("./useCloseFeatureActivity");
 const counts = { projectId: 1, featureId: 2, shellCount: 0, browserCount: 2, downloadCount: 1 };

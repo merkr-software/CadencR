@@ -10,7 +10,8 @@
  */
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import type { ToastScope } from "@/lib/toast/types";
 import {
   useCreateSchedule,
   useDeleteSchedule,
@@ -135,19 +136,25 @@ function unknownError(): string {
   return translateUi("common.unknownError", "Unknown error");
 }
 
+/** Where the schedule runs: a conversation, or the project it starts them in. */
+function scheduleScope({ target }: Pick<Schedule, "target">): ToastScope {
+  return { projectId: target.project_id, featureId: target.feature_id };
+}
+
 /** Every mutation shares this shape: run it, refresh every list variant, and
  *  surface a failure as a toast rather than a silent no-op. */
 async function run<T>(
   action: keyof typeof mutationFailure,
   invalidate: () => void,
   call: () => Promise<T>,
+  scope?: ToastScope,
 ): Promise<T> {
   try {
     const result = await call();
     invalidate();
     return result;
   } catch (error) {
-    toast.error(mutationFailure[action](apiErrorMessage(error, unknownError())));
+    toast.error(mutationFailure[action](apiErrorMessage(error, unknownError())), { scope });
     throw error;
   }
 }
@@ -169,12 +176,11 @@ function useScheduleMutations(): Omit<UseSchedulesResult, keyof ScheduleList> {
   }, [queryClient]);
 
   const save = useCallback(
-    (body: SaveScheduleRequest, id?: number): Promise<Schedule> =>
-      run("save", invalidate, () =>
-        id
-          ? updateMutation.mutateAsync({ id, data: body })
-          : createMutation.mutateAsync({ data: body }),
-      ),
+    (data: SaveScheduleRequest, id?: number): Promise<Schedule> => {
+      const write = () =>
+        id ? updateMutation.mutateAsync({ id, data }) : createMutation.mutateAsync({ data });
+      return run("save", invalidate, write, scheduleScope(data));
+    },
     [createMutation, invalidate, updateMutation],
   );
 
@@ -199,9 +205,9 @@ function useScheduleMutations(): Omit<UseSchedulesResult, keyof ScheduleList> {
   // success path has to check it too.
   const runNow = useCallback(
     async (schedule: Schedule): Promise<void> => {
-      const result = await run("run", invalidate, () =>
-        runMutation.mutateAsync({ id: schedule.id }),
-      );
+      const scope = scheduleScope(schedule);
+      const start = () => runMutation.mutateAsync({ id: schedule.id });
+      const result = await run("run", invalidate, start, scope);
       if (result.ran) {
         // An action run only reports that it started: its output streams into
         // the conversation, and it may never exit.
@@ -209,6 +215,7 @@ function useScheduleMutations(): Omit<UseSchedulesResult, keyof ScheduleList> {
           schedule.target.kind === "custom_action"
             ? translateUi("schedule.list.mutations.actionStarted", "Action started.")
             : translateUi("schedule.list.mutations.scheduleSent", "Schedule sent."),
+          { scope },
         );
       } else if (result.condition_passed) {
         // Not a failure: the check is the thing being tested.
@@ -217,6 +224,7 @@ function useScheduleMutations(): Omit<UseSchedulesResult, keyof ScheduleList> {
             "schedule.list.mutations.commandPassed",
             "The command passed — nothing to send.",
           ),
+          { scope },
         );
       } else {
         toast.error(
@@ -227,6 +235,7 @@ function useScheduleMutations(): Omit<UseSchedulesResult, keyof ScheduleList> {
               error: result.error ?? unknownError(),
             },
           ),
+          { scope },
         );
       }
     },

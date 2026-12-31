@@ -1,6 +1,6 @@
-import { translateUi as t, UiTrans, useUiTranslation } from "@/lib/i18n/ui";
-import { toast } from "sonner";
-import { RESET_TOAST_STAGE } from "@/lib/staged-toast";
+import { localizedToastText } from "@/lib/i18n/toast-text";
+import { translateUi as t, UiTrans } from "@/lib/i18n/ui";
+import { toast } from "@/lib/toast";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { newerDatabaseRecoveryDetail, type ServiceStatus } from "@/shared/service-status";
 
@@ -17,16 +17,6 @@ export function serviceDownSummary(detail: string): string {
   if (lines.length <= 1)
     return lines[0] ?? t("system.service.stoppedUnexpectedly", "The service stopped unexpectedly.");
   return `${lines[0]} ${lines[lines.length - 1]}`;
-}
-
-function ServiceDownDescription({ status }: { status: Extract<ServiceStatus, { state: "down" }> }) {
-  const { t } = useUiTranslation();
-  return t("system.service.downDetail", "{{reason}} Cadencr can't reach it until it restarts.", {
-    reason:
-      status.reason === "newer-database"
-        ? newerDatabaseRecoveryDetail()
-        : serviceDownSummary(status.detail),
-  });
 }
 
 function restartService(): void {
@@ -53,7 +43,6 @@ export function showServiceStatus(status: ServiceStatus): void {
         defaults="Cadencr's service is running again"
       />,
       {
-        ...RESET_TOAST_STAGE,
         id: TOAST_ID,
       },
     );
@@ -64,21 +53,26 @@ export function showServiceStatus(status: ServiceStatus): void {
     toast.loading(
       <UiTrans i18nKey="system.service.restarting" defaults="Restarting Cadencr's service…" />,
       {
-        ...RESET_TOAST_STAGE,
         id: TOAST_ID,
       },
     );
     return;
   }
   toast.error(<UiTrans i18nKey="system.service.stopped" defaults="Cadencr's service stopped" />, {
-    ...RESET_TOAST_STAGE,
     id: TOAST_ID,
-    description: <ServiceDownDescription status={status} />,
+    description: localizedToastText((t) =>
+      t("system.service.downDetail", "{{reason}} Cadencr can't reach it until it restarts.", {
+        reason:
+          status.reason === "newer-database"
+            ? newerDatabaseRecoveryDetail()
+            : serviceDownSummary(status.detail),
+      }),
+    ),
     duration: Number.POSITIVE_INFINITY,
     action: {
       label: <UiTrans i18nKey="system.service.restart" defaults="Restart" />,
       onClick: (event) => {
-        // The click would otherwise delete this id, taking the restart's own stages with it.
+        // The next stage takes its place once the main process publishes it.
         event.preventDefault();
         restartService();
       },

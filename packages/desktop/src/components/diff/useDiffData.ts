@@ -1,7 +1,7 @@
 import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useMemo, useRef, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useGetChangedFiles, type ChangedFile } from "@/api/generated";
 import { findStalePendingCommentIds } from "@/lib/diff-comment-validity";
 import {
@@ -154,6 +154,7 @@ function useStaleCommentInvalidation(
             defaultValue_one: "Removed {{count, number}} comment on changed files",
           },
         ),
+        { scope: { featureId } },
       );
     }
     for (const id of staleIds) {
@@ -173,6 +174,7 @@ function useStaleCommentInvalidation(
                 "Failed to remove stale comment: {{error}}",
                 { error: message },
               ),
+              { scope: { featureId } },
             );
           },
         },

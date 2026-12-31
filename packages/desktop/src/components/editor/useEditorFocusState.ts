@@ -1,7 +1,7 @@
 import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { EditorView } from "@codemirror/view";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { editorNavigation } from "@/lib/editors/editor-runtime";
 import { focusKeptAfterClose } from "@/components/view-tabs/focus-after-close";

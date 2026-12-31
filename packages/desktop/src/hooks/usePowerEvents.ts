@@ -22,7 +22,7 @@ import { translateUi } from "@/lib/i18n/ui";
  */
 
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { queryClient } from "@/lib/queryClient";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";

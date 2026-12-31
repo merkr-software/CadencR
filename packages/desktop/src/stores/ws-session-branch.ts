@@ -1,5 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { sessionToastScope } from "@/lib/ws-session-id";
+import { toast } from "@/lib/toast";
 
 import { getListFeaturesQueryKey } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -58,7 +59,10 @@ export async function rewindToMessage(
   const session = deps.get().sessions[sessionId];
   if (!session) return;
   const toastId = `branch-${sessionId}`;
-  toast.loading(translateUi("conversation.rewind.loading", "Rewinding…"), { id: toastId });
+  toast.loading(translateUi("conversation.rewind.loading", "Rewinding…"), {
+    scope: sessionToastScope(sessionId),
+    id: toastId,
+  });
 
   const reply = await deps.sendRequest(
     sessionId,
@@ -100,10 +104,7 @@ export async function rewindToMessage(
   if (codeRestoreError) {
     toast.warning(
       translateUi("conversation.rewind.restoreFailed", "Rewound, but restoring the code failed."),
-      {
-        id: toastId,
-        description: codeRestoreError,
-      },
+      { id: toastId, description: codeRestoreError },
     );
   } else {
     toast.success(translateUi("conversation.rewind.success", "Rewound — edit and re-send."), {
@@ -127,7 +128,10 @@ export async function forkFromMessage(
   const session = deps.get().sessions[sessionId];
   if (!session) return;
   const toastId = `branch-${sessionId}`;
-  toast.loading(translateUi("conversation.fork.loading", "Forking…"), { id: toastId });
+  toast.loading(translateUi("conversation.fork.loading", "Forking…"), {
+    scope: sessionToastScope(sessionId),
+    id: toastId,
+  });
 
   const reply = await deps.sendRequest(
     sessionId,
@@ -245,7 +249,7 @@ async function reloadTodos(
         "conversation.rewind.todosNotRead",
         "Rewound, but the todo list couldn't be updated.",
       ),
-      { description: apiErrorMessage(error, "") || undefined },
+      { scope: sessionToastScope(sessionId), description: apiErrorMessage(error, "") || undefined },
     );
   }
 }

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { formatConnectionReason } from "@/lib/connection-reason";
 import { translateUi } from "@/lib/i18n/ui";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() },
 }));
 
@@ -25,7 +25,7 @@ import {
   notifyRateLimited,
   clearRateLimit,
 } from "@/lib/ws-reconnect";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 beforeEach(() => {
   // Reset store to initial state.
@@ -242,17 +242,11 @@ describe("connection-status-store / manual reconnect toast", () => {
     expect(toast.error).toHaveBeenCalledTimes(1);
     const [title, options] = vi.mocked(toast.error).mock.calls[0];
     expect(options).toMatchObject({ id: "backend-manual-reconnect-required", duration: Infinity });
-    expect(renderToStaticMarkup(typeof title === "function" ? title() : title)).toBe(
-      "Backend reconnect paused",
-    );
+    expect(renderToStaticMarkup(title)).toBe("Backend reconnect paused");
     const { description, action } = options ?? {};
-    expect(
-      renderToStaticMarkup(typeof description === "function" ? description() : description),
-    ).toContain("240 seconds");
+    expect(renderToStaticMarkup(description)).toContain("240 seconds");
     expect(action).toHaveProperty("onClick", expect.any(Function));
-    if (typeof action === "object" && action && "label" in action) {
-      expect(renderToStaticMarkup(action.label)).toBe("Retry now");
-    }
+    expect(renderToStaticMarkup(action?.label)).toBe("Retry now");
   });
 
   it("toast retry action performs a manual reconnect", () => {
@@ -295,9 +289,7 @@ describe("connection-status-store / reconnected toast", () => {
     reportSource("ws-a", "connected");
 
     const title = vi.mocked(toast.success).mock.calls[0]?.[0];
-    expect(renderToStaticMarkup(typeof title === "function" ? title() : title)).toBe(
-      "Reconnected to backend",
-    );
+    expect(renderToStaticMarkup(title)).toBe("Reconnected to backend");
   });
 
   it("counts a source reopened after a forced reconnect, toasting once all recover", () => {

@@ -3,7 +3,8 @@
  * its composer showed, and comes back to that composer when the service
  * refuses it. Nothing was lost, and no agent started in another folder.
  */
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { sessionToastScope } from "@/lib/ws-session-id";
 import { isSettingsRepairError } from "@/lib/api-errors";
 import { queryClient } from "@/lib/queryClient";
 import { translateUi } from "@/lib/i18n/ui";
@@ -129,7 +130,7 @@ export function returnRefusedFirstPrompt(
     const isClosed = refusal.code === SESSION_CLOSED && !reopened;
     const patch = isClosed ? reopenedSessionPatch(session) : createSessionLaunchState();
     ctx.set(updateSession(ctx.get(), sessionId, patch));
-    toast.error(refusal.message);
+    toast.error(refusal.message, { scope: sessionToastScope(sessionId) });
     return true;
   }
   // This screen may have followed the change already: its new session stays.
@@ -140,6 +141,7 @@ export function returnRefusedFirstPrompt(
       "conversation.newConversation.projectChangedElsewhere",
       "This conversation's project was changed on another device. Check the project, then send again.",
     ),
+    { scope: sessionToastScope(sessionId) },
   );
   return true;
 }
@@ -182,5 +184,6 @@ async function giveBackLost(
   }
   toast.warning(
     translateUi("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
+    { scope: sessionToastScope(sessionId) },
   );
 }

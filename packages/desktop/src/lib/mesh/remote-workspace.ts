@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { translateUi } from "@/lib/i18n/ui";
 import { parseRemoteConversationPath } from "@/lib/mesh/remote-conversation-route";
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";

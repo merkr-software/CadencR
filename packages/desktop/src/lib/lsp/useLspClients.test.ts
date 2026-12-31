@@ -15,7 +15,7 @@ vi.mock("./client-manager", () => ({
   subscribeLspStatus: vi.fn(() => vi.fn()),
 }));
 vi.mock("./resolve-root", () => ({ resolveLspRoot: vi.fn(async () => "/workspace") }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 function session() {
   const client = new LSPClient();

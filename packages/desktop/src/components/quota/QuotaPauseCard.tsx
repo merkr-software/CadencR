@@ -21,7 +21,9 @@ export function QuotaPauseCard({ pause }: { pause: QuotaPause }): ReactElement {
   const client = useQueryClient();
   const settled = () => invalidateQuotas(client, { featureId: pause.feature_id });
   const failed = (error: unknown) => {
-    toastError(error, t("quota.pause.failed", "Couldn't save your choice. Try again."));
+    toastError(error, t("quota.pause.failed", "Couldn't save your choice. Try again."), {
+      featureId: pause.feature_id,
+    });
     // Another device may have answered it.
     settled();
   };

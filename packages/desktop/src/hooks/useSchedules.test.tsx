@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ScheduleDeleted } from "@/api/generated";
 import { uiI18n } from "@/lib/i18n/ui";
@@ -13,7 +13,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   useListSchedules: () => ({ data: [], isLoading: false }),
   useDeleteSchedule: () => ({ mutateAsync: deleteSchedule, isPending: false }),
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 afterEach(async () => {
   await act(() => uiI18n.changeLanguage("en"));
@@ -43,5 +43,6 @@ it("translates a pending mutation failure when it arrives and preserves its caus
   await expect(removal).rejects.toBe(error);
   expect(toast.error).toHaveBeenCalledExactlyOnceWith(
     "Suppression impossible : Database refused schedule #13",
+    {},
   );
 });

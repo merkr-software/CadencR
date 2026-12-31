@@ -5,14 +5,15 @@ import {
   screen,
   waitForElementToBeRemoved,
 } from "@testing-library/react";
-import { toast, Toaster } from "sonner";
+import { Toaster } from "@/components/toaster/Toaster";
+import { toast } from "@/lib/toast";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { uiI18n, type UiTranslator } from "@/lib/i18n/ui";
 import { useQueryErrorToast } from "./useQueryErrorToast";
 
 const wrapper = ({ children }: React.PropsWithChildren) => (
   <>
-    <Toaster closeButton />
+    <Toaster />
     {children}
   </>
 );
@@ -77,7 +78,7 @@ describe("useQueryErrorToast", () => {
     await act(() => uiI18n.changeLanguage("fr"));
     expect(screen.getByText("Git blame indisponible : Erreur inconnue")).toBe(message);
 
-    fireEvent.click(screen.getByRole("button", { name: "Close toast" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fermer la notification" }));
     await waitForElementToBeRemoved(message);
     await act(() => uiI18n.changeLanguage("en"));
     rerender();

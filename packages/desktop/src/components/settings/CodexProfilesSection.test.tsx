@@ -1,7 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@/test-utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CodexProfilesSection } from "./CodexProfilesSection";
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ vi.mock("@/api/codexProfiles", () => ({
   useValidateCodexProfile: () => ({ isPending: false }),
 }));
 vi.mock("@/api/client", () => ({ customInstance: mocks.request }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const profile = {
   id: "profile-id",

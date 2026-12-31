@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { trackFeature } from "@/lib/feature-usage";
 import { translateUi } from "@/lib/i18n/ui";

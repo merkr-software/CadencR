@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useAskSessionSideQuestion } from "@/api/generated";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import { useSideConversationStore } from "@/stores/side-conversation-store";
@@ -8,7 +8,7 @@ import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
 import { useSideQuestionRoute } from "./useSideQuestionRoute";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock(import("@/api/generated"), async (importOriginal) => ({
   ...(await importOriginal()),
   useAskSessionSideQuestion: vi.fn(),

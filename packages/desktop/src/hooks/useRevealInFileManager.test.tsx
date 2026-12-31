@@ -2,12 +2,12 @@ import React from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, act, createTestQueryClient } from "@/test-utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getReadFileQueryKey, resolveEditorPath } from "@/api/generated";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { useRevealInFileManager } from "./useFileTreeMutations";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     error: vi.fn(),
     success: vi.fn(),

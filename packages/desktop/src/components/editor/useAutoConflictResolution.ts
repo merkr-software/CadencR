@@ -9,7 +9,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FileStageState, useGetChangedFiles, type ChangedFileConflictKind } from "@/api/generated";
 import { useGitPathPrefix } from "@/hooks/useGitPathPrefix";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -49,6 +49,7 @@ export function useConfirmedConflictPaths(featureId: number): ConfirmedConflictP
         "Could not detect Git conflicts",
       ),
       {
+        scope: { featureId },
         description: apiErrorMessage(
           changedFiles.error,
           translateUi(
@@ -58,7 +59,7 @@ export function useConfirmedConflictPaths(featureId: number): ConfirmedConflictP
         ),
       },
     );
-  }, [changedFiles.error, changedFiles.isError, hasGit]);
+  }, [changedFiles.error, changedFiles.isError, hasGit, featureId]);
 
   return useMemo(() => {
     const byPath = new Map<string, ConfirmedConflict>();

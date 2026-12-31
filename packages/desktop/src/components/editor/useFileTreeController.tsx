@@ -1,6 +1,6 @@
 import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type {
   ContextMenuItem as FileTreeContextMenuItem,
   ContextMenuOpenContext as FileTreeContextMenuOpenContext,
@@ -113,6 +113,7 @@ function useFileTreeModel(
   openFile: OpenEditorFile,
 ) {
   const mutations = useFileTreeMutations(props.projectId, props.featureId, data.lazyMode);
+  const scope = { projectId: props.projectId, featureId: props.featureId };
   const { model } = useCadencrFileTree({
     paths: data.paths,
     gitStatus: data.gitStatus,
@@ -121,7 +122,7 @@ function useFileTreeModel(
     fileTreeSearchMode: "expand-matches",
     renaming: {
       canRename: (item: { path: string }) => item.path !== "",
-      onError: (message: string) => toast.error(message),
+      onError: (message: string) => toast.error(message, { scope }),
       onRename: (event: FileTreeRenameEvent) => handleRename(event),
     },
     dragAndDrop: {
@@ -132,7 +133,7 @@ function useFileTreeModel(
         draggedPaths: readonly string[];
         target: { directoryPath: string | null };
       }) => handleDropComplete(event.draggedPaths, event.target.directoryPath),
-      onDropError: (message: string) => toast.error(message),
+      onDropError: (message: string) => toast.error(message, { scope }),
     },
   });
   useLazyIgnoredFileTreeEntries({

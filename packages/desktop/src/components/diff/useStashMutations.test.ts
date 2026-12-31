@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { StashEntry } from "@/api/generated";
 import { useStashMutations } from "./useStashMutations";
 import {
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("@/lib/toast", () => ({ toast: mocks.toast }));
 vi.mock("@/api/generated", () => ({
   useApplyStash: () => ({ mutateAsync: mocks.apply }),
   usePopStash: () => ({ mutateAsync: mocks.pop }),
@@ -137,7 +137,7 @@ describe("useStashMutations", () => {
     });
 
     await act(() => result.current.apply());
-    expect(toast.error).toHaveBeenCalledWith("stash moved");
+    expect(toast.error).toHaveBeenCalledWith("stash moved", { scope: { featureId: 17 } });
 
     await act(() => result.current.pop());
     expect(toast.error).toHaveBeenCalledWith(

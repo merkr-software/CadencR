@@ -19,7 +19,7 @@ vi.mock("@/api/generated", () => ({
     [`/api/features/${featureId ?? ""}/diff-comments`] as const,
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: mocks.toastError },
 }));
 
@@ -171,7 +171,9 @@ describe("useSendPendingComments", () => {
       });
       expect(onSend).not.toHaveBeenCalled();
       expect(onAfterSend).not.toHaveBeenCalled();
-      expect(mocks.toastError).toHaveBeenCalledWith("Failed to send comments");
+      expect(mocks.toastError).toHaveBeenCalledWith("Failed to send comments", {
+        scope: { featureId: 1 },
+      });
       expect(result.current.sending).toBe(false);
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         "Failed to send pending comments",

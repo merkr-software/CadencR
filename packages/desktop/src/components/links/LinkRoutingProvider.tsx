@@ -2,7 +2,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { useMemo, useRef, type ReactElement, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getGetFeatureQueryOptions } from "@/api/generated";
 import { navigateToFeatureIdOrHome } from "@/components/project-feature-navigation";
 import { desktopBridge } from "@/lib/desktop-bridge";

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { formatBrowserIpcError, showBrowserError } from "./browser-errors";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     error: vi.fn(),
   },

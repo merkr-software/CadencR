@@ -1,12 +1,12 @@
 import { SessionTransportRegistry } from "./ws-session-transport";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { SessionWarningPayload } from "@/api/generated";
 import { handleEnvelope, type StoreAccessors } from "./ws-envelope-handler";
 import { handleMessageBatch } from "./ws-message-envelope-handler";
 import { createSessionEntry, type SessionEntry, type WsSessionStore } from "./ws-session-types";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
 
 const warning = {
   code: "PROMPT_POST_ACCEPT_FAILED",
@@ -124,6 +124,7 @@ describe("nonterminal session warnings", () => {
     expect(toast.warning).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       "The service sent an invalid session warning. The conversation was not changed.",
+      { scope: undefined },
     );
     expect(ctx.set).not.toHaveBeenCalled();
     expect(session).toEqual(snapshot);

@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useOpenScopedFeature } from "@/hooks/useScopedFeature";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";

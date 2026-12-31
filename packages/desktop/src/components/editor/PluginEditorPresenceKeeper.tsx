@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getPluginTabListQueryOptions, useGetWorkspaceSetting } from "@/api/generated";
 import { useEditorNavigationStore } from "@/lib/editors/editor-navigation-store";
 import { EditorPresenceRegistry, wantedEditorLeases } from "@/lib/editors/editor-presence";

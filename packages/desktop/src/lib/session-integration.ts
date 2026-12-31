@@ -1,5 +1,4 @@
 /** Application composition between backend status, conversations, and presentation. */
-import { scopedToastDescription } from "@/components/ToastScope";
 import { noteUserPrompt } from "@/lib/auto-layout/auto-layout-controller";
 import { revealAgentDocument } from "@/lib/auto-layout/agent-document-activity";
 import { acknowledgeForMe } from "@/stores/for-me-ack";
@@ -77,7 +76,6 @@ export function installSessionIntegration(): () => void {
   let removePresentationEffects: () => void;
   try {
     removePresentationEffects = installSessionPresentationEffects({
-      describeError: (featureId, detail) => scopedToastDescription({ featureId }, detail),
       onUserPromptDispatched(featureId) {
         noteUserPrompt(featureId);
         acknowledgeForMe(featureId);

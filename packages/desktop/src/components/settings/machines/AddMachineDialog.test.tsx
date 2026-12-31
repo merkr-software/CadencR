@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { MachinePairingCode, MeshNode } from "@/api/generated";
 import { useRemoteStore } from "@/stores/remote-store";
 import { act, createTestQueryClient, render, screen } from "@/test-utils";
@@ -12,7 +12,7 @@ interface MutationOptions<T> {
   mutation?: { onSuccess?: (data: T) => unknown; onError?: (error: unknown) => unknown };
 }
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 const mocks = vi.hoisted(() => ({
   nodes: vi.fn<() => Promise<MeshNode[]>>(),

@@ -13,7 +13,7 @@ import {
 } from "@/lib/generative-ui/ui-state-store";
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: toastError, success: vi.fn() } }));
 
 afterEach(() => {
   useGenerativeUiStore.setState({ widgets: {}, submissions: {} });

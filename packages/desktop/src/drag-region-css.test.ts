@@ -20,7 +20,7 @@ describe("drag region CSS", () => {
         '.titlebar-drag [data-slot="context-menu-trigger"]',
         "body > :not(#root):not([data-modal-shield])",
         "body > :not(#root) > *",
-        "[data-sonner-toast]",
+        "[data-toaster] *",
         '[role="dialog"]',
         '[role="alertdialog"]',
         '[role="menu"]',

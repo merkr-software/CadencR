@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { SETTINGS_ANCHORS } from "@/components/settings/settings-anchor-ids";
 import { toastError } from "@/lib/api-errors";
 import { useGuidePreferences } from "@/lib/guides/guide-settings";

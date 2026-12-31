@@ -9,7 +9,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { RefObject } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { format } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
@@ -89,6 +89,7 @@ export function useEditorFormat({
           err,
           translateUi("workspace.editor.useEditorFormat.formatFailed", "Failed to format document"),
         ),
+        { scope: { projectId, featureId } },
       );
       return false;
     } finally {

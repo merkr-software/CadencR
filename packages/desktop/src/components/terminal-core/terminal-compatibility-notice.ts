@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getPhoneShellSnapshot } from "@/lib/form-factor";
 import { translateUi } from "@/lib/i18n/ui";
 
@@ -65,7 +65,7 @@ export function dismissTerminalCompatibilityNotice(): void {
   } catch {
     // Storage blocked: dismissed for this session only (state above), and the
     // user is told it will be back.
-    toast.message(
+    toast(
       translateUi(
         "workspace.tools.terminalCompatibility.hiddenUntilReload",
         "Hidden until the next reload",

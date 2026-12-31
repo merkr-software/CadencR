@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { CreateFeatureRequest } from "@/api/generated";
 import { apiErrorCode, toastError } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";

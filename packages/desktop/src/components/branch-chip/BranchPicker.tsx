@@ -57,12 +57,12 @@ function BranchPicker({
       try {
         await onSelect(name);
       } catch (err) {
-        toastError(err, errorMessage);
+        toastError(err, errorMessage, { projectId });
       } finally {
         setPendingName(null);
       }
     },
-    [errorMessage, onSelect],
+    [errorMessage, onSelect, projectId],
   );
 
   const onPickBranch = useCallback((b: BranchInfo) => void pick(b.name), [pick]);

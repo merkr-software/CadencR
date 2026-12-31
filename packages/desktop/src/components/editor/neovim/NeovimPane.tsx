@@ -1,6 +1,6 @@
 import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import { memo, useEffect, useMemo, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Loader2Icon } from "lucide-react";
 import type { TerminalOptions } from "celeritty";
 import { Button } from "@/components/ui/button";
@@ -62,9 +62,7 @@ function useNeovimAppearance(featureId: number): {
         "Terminal configuration error: {{error}}",
         { error },
       ),
-      {
-        id: `neovim-config:${featureId}`,
-      },
+      { scope: { featureId }, id: `neovim-config:${featureId}` },
     );
   }, [error, options, featureId]);
 
@@ -92,7 +90,7 @@ function NeovimPane({ featureId }: NeovimPaneProps) {
     featureId,
     onData: (bytes) => bridge.deliverData(bytes),
     onAttached: (bytes) => bridge.deliverSnapshot(bytes),
-    onError: (message) => toast.error(message, { id: `neovim:${featureId}` }),
+    onError: (message) => toast.error(message, { scope: { featureId }, id: `neovim:${featureId}` }),
   });
 
   const bridge = useNeovimTransport(socket);

@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -113,7 +113,9 @@ describe("deleting a theme", () => {
     try {
       act(() => result.current.remove(theme));
       await act(async () => remove.mock.calls[0][1].onSuccess());
-      await waitFor(() => expect(errorToast).toHaveBeenCalledWith("Refresh unavailable"));
+      await waitFor(() =>
+        expect(errorToast).toHaveBeenCalledWith("Refresh unavailable", { scope: undefined }),
+      );
       expect(release).toHaveBeenCalledWith(theme);
     } finally {
       stop();
@@ -139,7 +141,7 @@ describe("deleting a theme", () => {
     expect(release).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
     cached.forEach(({ key, data }) => expect(client.getQueryData(key)).toEqual(data));
-    expect(errorToast).toHaveBeenCalledWith("Trash unavailable");
+    expect(errorToast).toHaveBeenCalledWith("Trash unavailable", { scope: undefined });
     errorToast.mockRestore();
     expect(result.current.deletingId).toBeNull();
   });

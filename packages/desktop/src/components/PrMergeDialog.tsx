@@ -1,7 +1,7 @@
 import { useUiTranslation, translateUi, UiTrans } from "@/lib/i18n/ui";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { GitMerge, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   usePostPrMerge,
   type MergeAction,
@@ -184,8 +184,11 @@ function useMergeSubmit({
     setError(null);
     try {
       const result = await merge.mutateAsync({ data: request });
-      toast.success(mergeOutcomeMessage(result.outcome, status));
-      if (result.warning) toast.warning(result.warning);
+      toast.success(mergeOutcomeMessage(result.outcome, status), {
+        scope: { featureId: request.feature_id },
+      });
+      if (result.warning)
+        toast.warning(result.warning, { scope: { featureId: request.feature_id } });
       onSuccess();
     } catch (err) {
       const message = apiErrorMessage(
@@ -198,7 +201,7 @@ function useMergeSubmit({
       // The dialog may be gone (the pane moved to another proposal); the
       // refusal still has to reach the user.
       if (mounted.current) setError(message);
-      else toast.error(message);
+      else toast.error(message, { scope: { featureId: request.feature_id } });
     } finally {
       inFlight.current = false;
     }

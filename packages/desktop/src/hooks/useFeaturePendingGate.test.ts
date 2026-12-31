@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { queryClient } from "@/lib/queryClient";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { FeatureRespondGateResponse } from "@/api/generated";
 import { AxiosError, AxiosHeaders } from "axios";
 
@@ -21,7 +21,7 @@ vi.mock("@/api/generated", async () => {
   };
 });
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
 
 import { useFeaturePendingGate } from "@/hooks/useFeaturePendingGate";
 
@@ -92,6 +92,7 @@ describe("useFeaturePendingGate", () => {
       expect(toast.warning).toHaveBeenCalledTimes(warnings?.length ?? 0);
       if (warnings?.length) {
         expect(toast.warning).toHaveBeenCalledWith(warnings[0], {
+          scope: { featureId: 10 },
           id: "pending-gate-warning:10:req-1:0",
         });
       }

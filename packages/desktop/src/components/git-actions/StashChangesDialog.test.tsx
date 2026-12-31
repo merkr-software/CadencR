@@ -35,7 +35,7 @@ const mocks = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("@/lib/toast", () => ({ toast: mocks.toast }));
 vi.mock("@/api/generated", async () => {
   const React = await import("react");
   return {
@@ -108,7 +108,9 @@ describe("StashChangesDialog", () => {
     expect(mocks.mutateAsync).toHaveBeenCalledWith({
       data: { feature_id: 21, message: "parser WIP", include_untracked: false },
     });
-    expect(mocks.toast.success).toHaveBeenCalledWith("Stashed changes as “parser WIP”");
+    expect(mocks.toast.success).toHaveBeenCalledWith("Stashed changes as “parser WIP”", {
+      scope: { featureId: 21 },
+    });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -183,7 +185,9 @@ describe("StashChangesDialog", () => {
     expect(mocks.mutateAsync).toHaveBeenCalledWith({
       data: { feature_id: 22, message: null, include_untracked: false },
     });
-    expect(mocks.toast.success).toHaveBeenCalledWith("Stashed changes");
+    expect(mocks.toast.success).toHaveBeenCalledWith("Stashed changes", {
+      scope: { featureId: 22 },
+    });
   });
 
   it("uses the layout-aware U mnemonic to include and stash untracked-only changes", async () => {

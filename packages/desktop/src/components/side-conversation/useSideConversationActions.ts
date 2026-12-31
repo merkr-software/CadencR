@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useUpdateFeatureStatus } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { invalidateByUrlPrefix, queryClient } from "@/lib/queryClient";
@@ -36,6 +36,7 @@ export function useSideConversationActions(
             "Couldn't keep the side question as a thread",
           ),
         ),
+        { scope: { projectId, featureId } },
       );
       return;
     }

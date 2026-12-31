@@ -4,7 +4,7 @@ import { openWorkspaceFile } from "@/components/generative-ui/widget-actions";
 import { translateUi } from "@/lib/i18n/ui";
 
 const toasts = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: toasts.error } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: toasts.error } }));
 
 afterEach(() => {
   vi.clearAllMocks();

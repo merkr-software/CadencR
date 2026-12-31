@@ -1,6 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { lazy, memo, Suspense, useEffect, type ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PluginEditorSurface } from "@/components/plugin-surfaces/PluginEditorSurface";
@@ -122,9 +122,10 @@ function PluginEditorFrame({
   useEffect(() => {
     if (contextFailed)
       toast.error("The editor's project context could not be loaded.", {
+        scope: { projectId, featureId },
         id: `editor-context:${featureId}`,
       });
-  }, [contextFailed, featureId]);
+  }, [contextFailed, featureId, projectId]);
   const context = usePluginTabContext(
     featureId,
     projectId,

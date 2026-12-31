@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useRef, type ReactElement, type ReactNode, type RefObject } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useGetFeature, type Feature } from "@/api/generated";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -42,7 +42,7 @@ export function useSidebarRowShortcuts(): void {
     if (!row) return;
     event.preventDefault();
     if (!dispatchSidebarRowAction(row, action)) {
-      toast.message(
+      toast(
         translateUi(
           "sidebar.shortcuts.thisConversationCanTDoThat",
           "This conversation can't do that from here",
@@ -120,7 +120,7 @@ export function SidebarAttentionShortcuts({
       trackFeature("sidebar_next_attention");
       const queue = queueOf();
       if (queue.length === 0) {
-        toast.message(emptyMessage());
+        toast(emptyMessage());
         return;
       }
       const index = nextQueueIndex(queue, activeFeatureId, last.current);
@@ -154,9 +154,9 @@ export function SidebarAttentionShortcuts({
     event.stopPropagation();
     const kind = actions.find((action) => action.feature.id === featureId)?.kind;
     if (kind === undefined)
-      toast.message(translateUi("sidebar.shortcuts.nothingForYouHere", "Nothing for you here"));
+      toast(translateUi("sidebar.shortcuts.nothingForYouHere", "Nothing for you here"));
     else if (kind === "waiting")
-      toast.message(
+      toast(
         translateUi(
           "sidebar.shortcuts.theAgentWaitsOnYourAnswer",
           "The agent waits on your answer",
@@ -196,7 +196,7 @@ function useMarkDoneAndAdvance(
         rest.length > 0 ? nextQueueIndex(rest, featureId, { featureId, index: at }) : -1;
       const next = rest[index];
       if (!next) {
-        toast.message(translateUi("sidebar.shortcuts.allCaughtUp", "All caught up"));
+        toast(translateUi("sidebar.shortcuts.allCaughtUp", "All caught up"));
         return;
       }
       lastAction.current = { featureId: next.id, index };

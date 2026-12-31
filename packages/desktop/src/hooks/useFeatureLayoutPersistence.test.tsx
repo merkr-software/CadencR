@@ -51,7 +51,7 @@ vi.mock("@/api/generated", () => ({
   ],
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: mocks.toastError, dismiss: vi.fn() },
 }));
 
@@ -135,6 +135,7 @@ describe("feature layout hydration and persistence", () => {
 
     expect(mocks.toastError).toHaveBeenCalledWith(
       "Saved feature layout is malformed and was skipped.",
+      { scope: { featureId: 7 } },
     );
     expect(useFeatureLayoutStore.getState().features[FEATURE_ID]?.appliedLayoutId).toBe(12);
   });
@@ -186,6 +187,7 @@ describe("feature layout hydration and persistence", () => {
     act(() => callbacks.onError(new Error("disk full")));
     expect(useFeatureLayoutStore.getState().features[FEATURE_ID]?.splitRoot.type).toBe("split");
     expect(mocks.toastError).toHaveBeenCalledWith("Could not save the layout: disk full", {
+      scope: { featureId: 7 },
       id: `layout-save-${FEATURE_ID}`,
       description: "This arrangement is kept until the app restarts.",
       action: { label: "Retry", onClick: expect.any(Function) },

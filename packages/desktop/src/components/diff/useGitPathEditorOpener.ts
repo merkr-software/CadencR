@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getGetGitPathPrefixQueryOptions } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { gitPathToFeaturePath } from "@/lib/git-paths";
@@ -32,6 +32,7 @@ export function useGitPathEditorOpener(
                 { path: gitPath },
               ),
               {
+                scope: { featureId },
                 description: translateUi(
                   "workspace.git.useGitPathEditorOpener.theEditorOnlyOpensFilesUnderPath",
                   "The Editor only opens files under {{path}}.",
@@ -51,6 +52,7 @@ export function useGitPathEditorOpener(
               { path: gitPath },
             ),
             {
+              scope: { featureId },
               description: apiErrorMessage(
                 error,
                 translateUi(

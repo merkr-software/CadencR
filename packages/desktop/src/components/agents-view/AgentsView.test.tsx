@@ -20,7 +20,7 @@ vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   useNavigate: () => mocks.navigate,
 }));
-vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("@/lib/toast", () => ({ toast: mocks.toast }));
 vi.mock("@/hooks/useElementSize", () => {
   const size = { width: 1200, height: 800 };
   return { useElementSize: () => size, useElementWidth: () => size.width };

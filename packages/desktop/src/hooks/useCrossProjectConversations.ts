@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useEffect, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useListActiveFeatures, type Feature } from "@/api/generated";
 import { useSidebarAttention } from "@/components/SidebarAttentionProvider";
 import { useMinuteClock } from "@/hooks/useMinuteClock";

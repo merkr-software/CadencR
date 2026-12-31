@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getGetProviderUpdatesQueryKey,
   updateProvider,
@@ -23,7 +23,7 @@ vi.mock("@/router", () => ({
   },
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: Object.assign(vi.fn(), {
     success: vi.fn(),
     error: vi.fn(),
@@ -144,15 +144,12 @@ describe("provider update notifications", () => {
     );
   });
 
-  it("clears the announcement's buttons once the update starts and finishes", async () => {
-    // Sonner merges options into the toast already shown under the same id,
-    // so each later stage must explicitly clear "Update" / "Details".
-    const cleared = { action: undefined, cancel: undefined, duration: undefined };
+  it("drops the announcement's buttons once the update starts and finishes", async () => {
     vi.mocked(updateProvider).mockResolvedValueOnce(status({ activity: "updating" }));
     await startProviderUpdate(status());
     expect(toast.loading).toHaveBeenCalledWith(
       "Updating Claude Code…",
-      expect.objectContaining({ ...cleared, id: "provider-update-claude_code" }),
+      expect.not.objectContaining({ action: expect.anything() }),
     );
 
     applyProviderUpdatesEvent({
@@ -167,22 +164,19 @@ describe("provider update notifications", () => {
     });
     expect(toast.success).toHaveBeenCalledWith(
       "Claude Code updated",
-      expect.objectContaining({ ...cleared, id: "provider-update-claude_code" }),
+      expect.not.objectContaining({ action: expect.anything() }),
     );
   });
 
-  it("keeps the toast open when its Update button starts the update", () => {
+  it("turns into the update's progress when its Update button is pressed", () => {
     vi.mocked(updateProvider).mockResolvedValueOnce(status({ activity: "updating" }));
     applyProviderUpdatesEvent({ providers: [status()], checked_at: null, outcome: null });
     const options = vi.mocked(toast).mock.calls[0][1] as unknown as {
-      action: { onClick: (event: { preventDefault: () => void }) => void };
+      action: { onClick: () => void };
     };
-    const preventDefault = vi.fn();
 
-    options.action.onClick({ preventDefault });
+    options.action.onClick();
 
-    // Unprevented, sonner would close the toast that turns into "Updating…".
-    expect(preventDefault).toHaveBeenCalledOnce();
     expect(toast.loading).toHaveBeenCalledWith(
       "Updating Claude Code…",
       expect.objectContaining({ id: "provider-update-claude_code" }),

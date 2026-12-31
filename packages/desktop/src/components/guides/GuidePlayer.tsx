@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import type { FocusEvent, RefObject } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useSuppressBrowserView } from "@/lib/browser-suppression";
 import { returnLostFocus } from "@/lib/focus-navigation";
 import { findGuideAnchor } from "@/lib/guides/guide-anchor";

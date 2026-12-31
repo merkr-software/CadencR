@@ -8,9 +8,6 @@ const mocks = vi.hoisted(() => ({
   pathPrefix: undefined as { prefix: string | null; root: string | null } | undefined,
 }));
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (_scope: unknown, description: unknown) => description,
-}));
 vi.mock("@/api/generated", () => ({
   useListDiffComments: () => ({
     data: [

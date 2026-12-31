@@ -2,7 +2,7 @@ import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useRef, useState } from "react";
 import { json } from "@codemirror/lang-json";
 import { AlertTriangle } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import BaseCodeMirrorEditor from "@/components/editor/BaseCodeMirrorEditor";

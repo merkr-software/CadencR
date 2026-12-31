@@ -33,7 +33,7 @@ vi.mock("@/hooks/useSetting", () => ({
   }),
 }));
 
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 
 describe("useGitDiffTreeDisplaySetting", () => {
   beforeEach(() => {

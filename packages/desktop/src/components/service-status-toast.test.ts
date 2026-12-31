@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { isValidElement } from "react";
 import { uiI18n } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearDesktopBridgeOverrideForTests,
@@ -89,9 +89,7 @@ describe("showServiceStatus", () => {
     showServiceStatus({ state: "running" });
     renderMessage(success.mock.calls[0][0]);
     expect(screen.getByText("Cadencr's service is running again")).toBeTruthy();
-    expect(success.mock.calls[0][1]).toEqual(
-      expect.objectContaining({ id: "service-status", action: undefined }),
-    );
+    expect(success.mock.calls[0][1]).toEqual({ id: "service-status" });
   });
 
   it("reports a restart main refused", async () => {

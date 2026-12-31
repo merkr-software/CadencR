@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@/api/generated", () => ({
   getGetGitPathPrefixQueryOptions: (params: { feature_id: number }) => ({
     queryKey: ["/api/git/path-prefix", params],
@@ -69,6 +69,7 @@ describe("useGitPathEditorOpener", () => {
     renderOpener(open).current?.("src/a.ts");
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith("Could not open src/a.ts", {
+        scope: { featureId: 4 },
         description: "no git root",
       }),
     );

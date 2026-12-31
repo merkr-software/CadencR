@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   installMcpServer,
   installSkill,

@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -82,6 +82,7 @@ export function useCustomActionEditorForm(request: CustomActionEditorRequest, on
       kind === "created"
         ? translateUi("customActions.editor.created", "{{name}} created", { name })
         : translateUi("customActions.editor.saved", "{{name}} saved", { name }),
+      { scope: { projectId } },
     );
     onSaved();
   };

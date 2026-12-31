@@ -100,6 +100,7 @@ async function deliverHere(
     /** Runs right before delivery: the folder's unfinished worktree choice, retired. */
     beforeDelivery: (() => Promise<void>) | undefined;
     notSent: string;
+    featureId: number;
     /** A first prompt's: the project this composer shows. */
     projectId: number | undefined;
   },
@@ -123,7 +124,7 @@ async function deliverHere(
   } catch (error) {
     // Widgets and the folder choice already explain the interruption inline.
     if (!options?.source && !(error instanceof FolderChoiceRequiredError)) {
-      toastError(error, prompt.notSent);
+      toastError(error, prompt.notSent, { featureId: prompt.featureId });
     }
     throw error;
   }
@@ -180,7 +181,10 @@ export function useAgentSendHandler(args: AgentSendArgs): AgentSend {
         if (launched) return;
       }
       // It runs here: this project's folder decides where.
-      requirePromptPlacement(data.git, isFirstPrompt, data.needsFolderChoice);
+      requirePromptPlacement(data.git, isFirstPrompt, data.needsFolderChoice, {
+        projectId,
+        featureId,
+      });
       // First-prompt branch provisioning, done by the backend. `null`: the checkout failed.
       const branchSetup =
         isFirstPrompt && data.git.branch
@@ -202,6 +206,7 @@ export function useAgentSendHandler(args: AgentSendArgs): AgentSend {
           ? () => skipPendingWorktree({ featureId, projectId, queryClient, setFeatureSetting })
           : undefined,
         notSent: t("conversation.webSocketSessionAgentTab.messageNotSent", "Message not sent"),
+        featureId,
         projectId: isFirstPrompt ? projectId : undefined,
       });
     },

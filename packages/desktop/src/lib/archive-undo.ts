@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getListSchedulesQueryKey,
   updateFeatureStatus,
@@ -10,7 +10,6 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { getCoarsePointerSnapshot, getPhoneShellSnapshot } from "@/lib/form-factor";
 import { translateUi } from "@/lib/i18n/ui";
-import { RESET_TOAST_STAGE } from "@/lib/staged-toast";
 
 /** An archive toast that offers Undo stays this long (as the sidebar preset's Undo). */
 export const ARCHIVE_UNDO_TOAST_MS = 10_000;
@@ -130,9 +129,10 @@ export async function undoArchive(
   { featureId, archivedIds, projectId, caveats }: ArchiveUndo,
 ): Promise<void> {
   const id = `archive-undo-${featureId}`;
+  // The stages that follow keep this scope: they share its id.
   toast.loading(translateUi("conversation.archiveUndo.restoring", "Restoring session…"), {
-    ...RESET_TOAST_STAGE,
     id,
+    scope: { projectId, featureId },
   });
   const results = await Promise.allSettled(
     archivedIds.map((archivedId) => updateFeatureStatus(archivedId, { status: "active" })),
@@ -146,7 +146,7 @@ export async function undoArchive(
       defaultValue_one: "Session restored",
       defaultValue_other: "{{count}} sessions restored",
     });
-    toast.success(title, { ...RESET_TOAST_STAGE, id, description: caveats });
+    toast.success(title, { id, description: caveats });
     return;
   }
   const reason = apiErrorMessage(
@@ -162,6 +162,6 @@ export async function undoArchive(
           defaultValue_one: "{{restored}} of {{count}} session restored",
           defaultValue_other: "{{restored}} of {{count}} sessions restored",
         }),
-    { ...RESET_TOAST_STAGE, id, description: reason },
+    { id, description: reason },
   );
 }

@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   checkForUpdates: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("@/lib/toast", () => ({ toast: mocks.toast }));
 vi.mock("@/lib/cli/follow-update-check", () => ({ followUpdateCheck: mocks.checkForUpdates }));
 
 function bridgeWith(batches: CliRendererItem[][]) {

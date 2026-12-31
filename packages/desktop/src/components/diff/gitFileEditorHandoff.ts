@@ -1,5 +1,5 @@
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ChangedFile } from "@/api/generated";
 import { displayGitPath } from "@/lib/git-display-path";
 import { isUnavailableDeleteConflict } from "./useGitDiffFileTreeModel";

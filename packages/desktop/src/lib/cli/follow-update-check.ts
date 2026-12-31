@@ -1,5 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { updateStatusMessage } from "@/lib/update-status-message";
 import { useUpdateStore } from "@/stores/update-store";

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { UiTrans } from "@/lib/i18n/ui";
 import { isBrowserRemote } from "@/lib/remote/device-token";
@@ -8,7 +8,7 @@ import { isUpdateAvailable } from "@/lib/remote/update-check";
 // An installed PWA can stay open for days; recheck periodically, but cheaply.
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
 
-// Stable toast id so sonner dedupes: `visibilitychange` and `focus` fire
+// One toast under a stable id: `visibilitychange` and `focus` fire
 // together on app re-entry, so several `check()` calls can be mid-`await` at
 // once and all resolve true. Reusing one id collapses them onto a single toast
 // (later calls update it in place) instead of stacking duplicates.

@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   FileStageState,
   useResetFile,
@@ -94,6 +94,7 @@ export function useGitFileIndexActions(featureId: number): GitFileIndexActions {
     setPending(null);
   }, []);
   const { stageMutation, resetMutation } = useIndexMutations(
+    featureId,
     setError,
     conflictWarnPathRef,
     releaseFlight,
@@ -128,7 +129,7 @@ export function useGitFileIndexActions(featureId: number): GitFileIndexActions {
             "Could not stage {{path}}",
             { path: displayGitPath(filePath) },
           ),
-          { description: message },
+          { scope: { featureId }, description: message },
         );
         return;
       }
@@ -157,6 +158,7 @@ export function useGitFileIndexActions(featureId: number): GitFileIndexActions {
 }
 
 function useIndexMutations(
+  featureId: number,
   setError: (error: IndexFailure | null) => void,
   conflictWarnPathRef: { current: string | null },
   releaseFlight: () => void,
@@ -174,6 +176,7 @@ function useIndexMutations(
               { path: displayGitPath(path) },
             ),
             {
+              scope: { featureId },
               description: translateUi(
                 "workspace.git.useGitFileIndexActions.confirmConflictMarkersAreResolvedBeforeContinuing",
                 "Confirm conflict markers are resolved before continuing the merge.",
@@ -199,9 +202,7 @@ function useIndexMutations(
             "Could not stage {{path}}",
             { path: displayGitPath(variables.data.file_path) },
           ),
-          {
-            description: message,
-          },
+          { scope: { featureId }, description: message },
         );
       },
       onSettled: releaseFlight,
@@ -227,9 +228,7 @@ function useIndexMutations(
             "Could not unstage {{path}}",
             { path: displayGitPath(variables.data.file_path) },
           ),
-          {
-            description: message,
-          },
+          { scope: { featureId }, description: message },
         );
       },
       onSettled: releaseFlight,

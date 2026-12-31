@@ -9,7 +9,7 @@ import {
   RefreshCwIcon,
 } from "lucide-react";
 import { useState, type ComponentProps, type ReactElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   useDeletePrMerge,
   type MergeAction,
@@ -253,6 +253,7 @@ function CancelButton({
               number: status.pr_number,
             })
           : translateUi("workspace.git.prMergeBar.autoMergeCancelled", "Auto-merge cancelled"),
+        { scope: { featureId } },
       );
       onDone();
     } catch (err) {
@@ -269,6 +270,7 @@ function CancelButton({
                 "Could not cancel auto-merge",
               ),
         ),
+        { scope: { featureId } },
       );
     }
   };

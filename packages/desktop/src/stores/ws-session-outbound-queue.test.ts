@@ -18,7 +18,7 @@ const { toastError, toastWarning } = vi.hoisted(() => ({
   toastError: vi.fn(),
   toastWarning: vi.fn(),
 }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: Object.assign(vi.fn(), {
     error: toastError,
     warning: toastWarning,

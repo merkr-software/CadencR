@@ -1,4 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
+import { sessionToastScope } from "@/lib/ws-session-id";
 /**
  * Plan approval / change requests, answered like every other gate: the click
  * marks the decision in flight (`submittingPermissionRequestId`, the same
@@ -10,7 +11,7 @@ import { translateUi } from "@/lib/i18n/ui";
  * agent process ended is answered the same way: the backend tells the agent
  * the decision itself, so the client never writes a prompt for it.
  */
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { createPermissionRespond } from "@/lib/ws-envelope";
 import { parseErrorPayload } from "./ws-envelope-payload";
 import type { StoreAccessors } from "./ws-envelope-types";
@@ -75,6 +76,7 @@ function handlePlanResponse(
   if (!closesGate) {
     // The plan still waits for a decision: the response failed, not the turn.
     toast.error(translateUi("conversation.plan.sendFailed", "Couldn't send your plan decision"), {
+      scope: sessionToastScope(sessionId),
       description: message,
     });
     ctx.set(updateSession(ctx.get(), sessionId, { submittingPermissionRequestId: null }));

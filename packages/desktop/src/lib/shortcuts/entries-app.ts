@@ -176,6 +176,16 @@ export const APP_SHORTCUTS = [
     scope: "global",
     aliases: ["help", "cheatsheet"],
   },
+  {
+    // The ✕, for every toast. Not ⌫: Ctrl+Alt+Backspace can end a session on Linux.
+    id: "clear-toasts",
+    keys: ["mod", "alt", "x"],
+    describe(t) {
+      return t("shortcuts.descriptions.clear-toasts", "Close all notifications");
+    },
+    scope: "global",
+    aliases: ["toasts", "dismiss", "clear"],
+  },
   // ─── Settings ────────────────────────────────────────────────────────
   {
     id: "settings-back",

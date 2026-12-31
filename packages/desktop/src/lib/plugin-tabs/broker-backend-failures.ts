@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import type { HostReportedBackendCode } from "@cadencr/tab-sdk";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { reasonClause } from "@/components/plugin-tabs/plugin-tab-access";
 import { capitalize } from "@/lib/utils";
@@ -117,6 +117,8 @@ const SURFACED: ReadonlyMap<string, () => SurfacedCopy> = new Map(Object.entries
 
 interface BackendFailure {
   instanceId: string;
+  /** The tab's conversation; `null` for a page. */
+  featureId: number | null;
   /** `Ports: its backend is not code-signed`. */
   title: string;
   /** The service's explanation, as a sentence (an unsigned binary's names the `codesign` fix). */
@@ -134,9 +136,10 @@ export interface BackendFailureDeps {
 const toastId = (instanceId: string): string => `plugin-tab-backend:${instanceId}`;
 
 const defaultDeps: BackendFailureDeps = {
-  report: ({ instanceId, title, detail, restart }) =>
+  report: ({ instanceId, featureId, title, detail, restart }) =>
     toast.error(title, {
       id: toastId(instanceId),
+      scope: { featureId },
       description: detail,
       duration: 20_000,
       action: {
@@ -166,6 +169,7 @@ export class BackendFailureWatch {
 
   constructor(
     private readonly instanceId: string,
+    private readonly featureId: number | null,
     private readonly deps: BackendFailureDeps = defaultDeps,
   ) {}
 
@@ -178,6 +182,7 @@ export class BackendFailureWatch {
     const explanation = copy.summary ?? sentence(message);
     this.deps.report({
       instanceId: this.instanceId,
+      featureId: this.featureId,
       title: translateUi("customTabs.backendFailure.title", "{{name}}: {{reason}}", {
         name: pluginName,
         reason: copy.title,

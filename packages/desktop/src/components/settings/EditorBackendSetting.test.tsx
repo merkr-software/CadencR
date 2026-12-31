@@ -54,7 +54,7 @@ vi.mock("@/api/generated", async (original) => {
     useMigrateToPluginRoute: () => ({ mutateAsync: mocks.migrate, isPending: mocks.switching }),
   };
 });
-vi.mock("sonner", () => ({ toast: { error: showError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: showError } }));
 vi.mock("@/lib/plugin-tabs/availability", () => ({
   pluginTabsAvailable: () => mocks.desktop,
 }));
@@ -121,7 +121,9 @@ describe("editor backend choices", () => {
     const { user } = render(<EditorBackendSetting />);
     await user.click(screen.getByRole("radio", { name: /Neovim plugin/ }));
     await waitFor(() =>
-      expect(showError).toHaveBeenCalledWith("built-in Neovim sessions are still running"),
+      expect(showError).toHaveBeenCalledWith("built-in Neovim sessions are still running", {
+        scope: undefined,
+      }),
     );
     expect(mocks.persist).not.toHaveBeenCalled();
   });

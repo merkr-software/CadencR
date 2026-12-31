@@ -24,11 +24,10 @@ const mocks = vi.hoisted(() => ({
   dismiss: vi.fn<(id: string) => void>(),
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     error: mocks.error,
     dismiss: mocks.dismiss,
-    getToasts: () => Array.from(mocks.active, (id) => ({ id })),
   },
 }));
 vi.mock("@/api/client", () => ({
@@ -179,7 +178,6 @@ describe("useGitPathPrefix error recovery", () => {
     await act(async () => replacement.resolve(restored));
     await waitFor(() => expect(result.current).toBe("packages/app"));
     expect(mocks.error).not.toHaveBeenCalled();
-    expect(mocks.dismiss).not.toHaveBeenCalled();
   });
 
   it("updates the open notification without creating a new one on language changes", async () => {

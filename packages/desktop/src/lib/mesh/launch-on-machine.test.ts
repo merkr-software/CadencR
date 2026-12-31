@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock("sonner", () => ({ toast: { info: mocks.toastInfo, error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { info: mocks.toastInfo, error: mocks.toastError } }));
 
 vi.mock("./machine-registry", () => ({
   getMachineClient: mocks.getMachineClient,

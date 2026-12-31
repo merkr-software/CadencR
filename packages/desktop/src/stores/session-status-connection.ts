@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import type { StoreApi } from "zustand";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { createEnvelope, parseEnvelope } from "@/lib/ws-envelope";
 import { getWsProtocols, getWsUrl } from "@/lib/ws-url";
 import type { WsConnection } from "@/lib/ws-connection";

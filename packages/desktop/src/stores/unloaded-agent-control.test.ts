@@ -8,7 +8,7 @@ const toast = vi.hoisted(() => ({
   warning: vi.fn(),
   dismiss: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 
 const api = vi.hoisted(() => ({
   interruptAgentSession: vi.fn(),
@@ -68,7 +68,7 @@ describe("stopUnloadedAgents", () => {
     await stopUnloadedAgents([1, 2]);
 
     expect(error).toHaveBeenCalledWith("Couldn't stop 1 agent", {
-      id: "stop-unloaded-agents:failed",
+      id: "stop-unloaded-agents",
       description: "stdin is closed",
     });
   });

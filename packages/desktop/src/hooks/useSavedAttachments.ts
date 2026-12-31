@@ -160,7 +160,7 @@ function useServiceRestore(
           if (!left && saved.length > 0) adoptSaved(saved);
         },
         (error: unknown) => {
-          if (!left) reportLoadError(error);
+          if (!left) reportLoadError(featureId, error);
         },
       )
       .finally(() => {

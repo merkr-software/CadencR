@@ -1,7 +1,7 @@
 import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import { useLayoutEffect, type ReactElement } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { cn } from "@/lib/utils";

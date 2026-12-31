@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useNotchDestinationActive } from "@/components/notch/useNotchCapabilities";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-errors";

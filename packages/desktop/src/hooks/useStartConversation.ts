@@ -32,8 +32,10 @@ export function useStartConversation(options?: {
       navigateToConversation(navigate, projectId, id, { featureKnown: true });
       onStarted?.(id);
     },
-    onError: (error) =>
-      toastError(error, t("projects.conversation.createFailed", "Failed to create conversation")),
+    onError: (error, projectId) =>
+      toastError(error, t("projects.conversation.createFailed", "Failed to create conversation"), {
+        projectId,
+      }),
   });
   const start = useCallback((projectId: number): void => mutate(projectId), [mutate]);
   return useMemo(() => ({ start, isPending }), [isPending, start]);

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { usePluginIndicators, type PluginIndicatorList } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";

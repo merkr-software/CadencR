@@ -1,6 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import type { ToastScope } from "@/lib/toast/types";
 import { createWsConnection, type WsConnection } from "@/lib/ws-connection";
 import { getTerminalWsUrl, getWsProtocols } from "@/lib/ws-url";
 import {
@@ -23,12 +24,12 @@ import {
 // signal on the floor, which is the leading suspect for the "terminal goes
 // unresponsive and only the X button works" bug: the user types, the WS is
 // silently in a non-OPEN state, and the keystrokes go nowhere. We surface
-// drops via sonner — sonner dedupes by `id` so a stream of keystrokes
-// against a frozen WS produces one toast, not a flood.
+// drops in a toast with its own id, so a stream of keystrokes against a
+// frozen WS produces one toast, not a flood.
 const TERMINAL_DROPPED_TOAST_ID = "terminal-write-dropped";
 // Input the backend accepted over the socket but could not hand to the PTY
-// (process exited, write failed, too much pending). Sonner dedupes by id, so
-// repeated failures show one toast instead of one per keystroke.
+// (process exited, write failed, too much pending): one toast under this
+// id, not one per keystroke.
 const TERMINAL_INPUT_ERROR_TOAST_ID = "terminal-input-error";
 
 // Debounce window for the "drop → force reconnect" recovery loop. A single
@@ -181,6 +182,11 @@ interface TerminalConnectionRefs {
   ptyExitedRef: { current: boolean };
 }
 
+const terminalScope = ({ optionsRef: { current } }: TerminalConnectionRefs): ToastScope => ({
+  projectId: current.projectId,
+  featureId: current.featureId,
+});
+
 function handleTerminalMessage(
   data: string,
   refs: TerminalConnectionRefs,
@@ -223,9 +229,7 @@ function handleTerminalMessage(
             "Terminal input was not delivered: {{message}}",
             { message: message.message },
           ),
-          {
-            id: TERMINAL_INPUT_ERROR_TOAST_ID,
-          },
+          { id: TERMINAL_INPUT_ERROR_TOAST_ID, scope: terminalScope(refs) },
         );
         break;
     }
@@ -342,9 +346,7 @@ function reportDroppedWrite(data: string, connector: TerminalConnector): void {
       "workspace.tools.useTerminalWebSocket.terminalDisconnectedYourInputWasDropped",
       "Terminal disconnected — your input was dropped. Reconnecting…",
     ),
-    {
-      id: TERMINAL_DROPPED_TOAST_ID,
-    },
+    { id: TERMINAL_DROPPED_TOAST_ID, scope: terminalScope(connector.refs) },
   );
   const now = Date.now();
   if (now - lastForcedAtRef.current < FORCE_RECONNECT_COOLDOWN_MS) return;

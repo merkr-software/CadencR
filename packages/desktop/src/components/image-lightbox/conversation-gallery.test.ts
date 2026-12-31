@@ -16,7 +16,7 @@ vi.mock("@/lib/agent-image-blob", () => ({
     queryFn: mocks.blob,
   }),
 }));
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 
 const posted = (message_id: number, src: string, alt = src): ConversationImage => ({
   kind: "posted",

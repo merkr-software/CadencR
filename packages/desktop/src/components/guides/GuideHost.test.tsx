@@ -24,7 +24,7 @@ vi.mock("@/lib/settings-navigation", () => ({ openSettingsSection: mocks.openSet
 vi.mock("./useOpenGuide", () => ({
   useOpenGuide: () => ({ open: mocks.open, isPending: false }),
 }));
-vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("@/lib/toast", () => ({ toast: mocks.toast }));
 vi.mock("@/lib/browser-suppression", () => ({ useSuppressBrowserView: mocks.suppress }));
 vi.mock("@/lib/guides/guide-settings", () => ({
   useGuidePreferences: () => ({

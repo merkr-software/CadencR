@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useEffect, useRef, useState } from "react";
 import type { TerminalOptions, TerminalTransport } from "celeritty";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { createTerminalEngine } from "./create-terminal-engine";
 import type { TerminalEngine } from "./terminal-engine";
 

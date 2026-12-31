@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import type { EditorAppearance, SurfaceIdentity, TabContext } from "@cadencr/tab-sdk/protocol";
 

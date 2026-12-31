@@ -132,7 +132,10 @@ function useDeleteDraft(
         return refreshDrafts(queryClient);
       },
       onError: (error) => {
-        toastError(error, t("sidebar.drafts.deleteFailed", "Couldn't delete the draft"));
+        toastError(error, t("sidebar.drafts.deleteFailed", "Couldn't delete the draft"), {
+          projectId: draft.project_id,
+          featureId: draft.id,
+        });
         void refreshDrafts(queryClient);
       },
     },

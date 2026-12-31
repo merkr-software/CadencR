@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { Button } from "@/components/ui/button";
 import { toastError } from "@/lib/api-errors";
@@ -69,6 +69,7 @@ function Notice({
         toastError(
           error,
           t("customPages.prepared.cancelError", "The conversation could not be removed"),
+          { projectId, featureId },
         );
       },
     );

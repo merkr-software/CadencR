@@ -1,5 +1,5 @@
 import { memo, useMemo, type ReactElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { SubagentRun } from "@/api/generated";
 import {
   ElapsedClock,

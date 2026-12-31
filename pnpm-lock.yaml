@@ -75,7 +75,6 @@ patchedDependencies:
   node-gyp@12.4.0: ae74e2ac405291721c9bc2279f1a21e1b70997dbbbe92774a1c73287d32bd33b
   react-virtuoso@4.18.24: a732dd026b2cd965d54e4b509ceca9c6238055af5ce91a9d981445c23a934eb4
   rimraf@2.6.3: e437e0bb628bf79a268497cf3e3693d1a4584562d88a4b6be7bce44dd4709637
-  sonner@2.0.8: c741762ebbee7dc9868eaada3cca9232fe7bd57a7760f3e343044d6ccbffad60
 
 importers:
 
@@ -443,9 +442,6 @@ importers:
       remark-parse:
         specifier: ^11.0.0
         version: 11.0.0(supports-color@7.2.0)
-      sonner:
-        specifier: ^2.0.8
-        version: 2.0.8(patch_hash=c741762ebbee7dc9868eaada3cca9232fe7bd57a7760f3e343044d6ccbffad60)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       streamdown:
         specifier: 2.8.2
         version: 2.8.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
@@ -8329,16 +8325,6 @@ packages:
   smol-toml@1.9.1:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
-
-  sonner@2.0.8:
-    resolution: {integrity: sha512-UM/ByIoFra8yzV75n1o0Puu0bw5U/9UNnDacrJNspekBewIfsQ3D6ez1nvlWpt7aTsO6rujQtifBpycwIivqlg==}
-    peerDependencies:
-      '@types/react': ^18.0.0 || ^19.0.0
-      react: ^18.0.0 || ^19.0.0 || ^19.0.0-rc
-      react-dom: ^18.0.0 || ^19.0.0 || ^19.0.0-rc
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
@@ -17425,13 +17411,6 @@ snapshots:
   smol-toml@1.9.0: {}
 
   smol-toml@1.9.1: {}
-
-  sonner@2.0.8(patch_hash=c741762ebbee7dc9868eaada3cca9232fe7bd57a7760f3e343044d6ccbffad60)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-    optionalDependencies:
-      '@types/react': 19.3.3
 
   source-map-js@1.2.2: {}
 

@@ -89,7 +89,11 @@ export class PluginTabBroker {
       throw new Error("Surface identity mismatch");
     this.appearance = options.appearance;
     this.theme = deps.theme ?? currentPluginTabTheme;
-    this.backendFailures = new BackendFailureWatch(options.instanceId, deps.backendFailures);
+    this.backendFailures = new BackendFailureWatch(
+      options.instanceId,
+      options.featureId,
+      deps.backendFailures,
+    );
     const grant = new GrantHolder(options.plugin.id, options.featureId, deps.grant);
     const streams = new PluginStreamSocket({
       instanceId: options.instanceId,
@@ -106,6 +110,7 @@ export class PluginTabBroker {
     });
     this.runtime = {
       instanceId: options.instanceId,
+      featureId: options.featureId,
       plugin: options.plugin,
       grant,
       http: createPluginHttp(grant, deps.fetch),

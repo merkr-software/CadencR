@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useState, type ReactElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon, PlusIcon } from "lucide-react";
 
@@ -37,7 +37,7 @@ export function CustomActionsManager(props: ManagerScope): ReactElement {
   const projectId = props.scope === "project" ? props.projectId : null;
   const query = useListCustomActions(projectId == null ? {} : { project_id: projectId });
   const actions = (query.data ?? []).filter((action) => action.scope === props.scope);
-  const reorder = useReorderInList();
+  const reorder = useReorderInList(projectId);
   const [deleting, setDeleting] = useState<CustomAction | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   const ids = actions.map((action) => action.id);
@@ -129,7 +129,7 @@ function EmptyActionsNote({ scope }: { scope: ManagerScope["scope"] }): ReactEle
   );
 }
 
-function useReorderInList() {
+function useReorderInList(projectId: number | null | undefined) {
   const queryClient = useQueryClient();
   const mutation = useReorderCustomActions({
     mutation: {
@@ -141,6 +141,7 @@ function useReorderInList() {
             "Could not reorder actions: {{error}}",
             { error: apiErrorMessage(error, translateUi("common.unknownError", "Unknown error")) },
           ),
+          { scope: { projectId } },
         ),
     },
   });

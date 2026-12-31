@@ -1,6 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
+import { sessionToastScope } from "@/lib/ws-session-id";
 import type { StoreApi } from "zustand";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { createPermissionRespond } from "@/lib/ws-envelope";
 import { advancePendingPermissionQueue } from "@/lib/pending-permission-queue";
 import { buildAskUserQuestionUpdatedInput } from "@/lib/build-ask-user-question-payload";
@@ -42,7 +43,7 @@ function handlePermissionResponse(
       // failed, not the turn. Its message id stays for an idempotent retry.
       toast.error(
         translateUi("conversation.permission.responseFailed", "Couldn't send your response"),
-        { description: message },
+        { scope: sessionToastScope(sessionId), description: message },
       );
       set(updateSession(get(), sessionId, { submittingPermissionRequestId: null }));
       return;

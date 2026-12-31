@@ -32,6 +32,7 @@ export function openGitView(queryClient: QueryClient, featureId: number, view: G
       toastError(
         error,
         translateUi("workspace.git.openViewError", "Could not open this view of the Git tab."),
+        { featureId },
       ),
     );
 }

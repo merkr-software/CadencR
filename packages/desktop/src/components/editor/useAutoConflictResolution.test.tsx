@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   gitPrefix: "" as string | null | undefined,
 }));
 
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@/hooks/useGitPathPrefix", () => ({ useGitPathPrefix: () => mocks.gitPrefix }));
 vi.mock("@/api/generated", () => ({
   FileStageState: { conflicted: "conflicted" },
@@ -138,6 +138,7 @@ describe("confirmed conflict paths", () => {
     mocks.changedFiles.error = new Error("status failed");
     render(<Harness filePath="a.ts" />);
     expect(mocks.toastError).toHaveBeenCalledWith("Could not detect Git conflicts", {
+      scope: { featureId: 3 },
       description: "status failed",
     });
   });

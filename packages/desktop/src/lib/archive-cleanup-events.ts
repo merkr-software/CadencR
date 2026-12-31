@@ -1,5 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import {
   FeatureStatus,
@@ -146,6 +146,7 @@ function leaveArchivedFeature(projectId: number, featureId: number | undefined):
           "Could not leave the archived session",
         ),
         {
+          scope: { projectId },
           description: apiErrorMessage(
             error,
             translateUi("conversation.archiveCleanupEvents.navigationFailed", "Navigation failed"),

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetProjectSettingsQueryKey,
@@ -39,7 +39,7 @@ export function useProjectSettingsState(projectId: number, open: boolean): Proje
         void queryClient.invalidateQueries({ queryKey: getGetProjectSettingsQueryKey(projectId) });
       },
       onError: (err: Error) => {
-        toast.error(err.message);
+        toast.error(err.message, { scope: { projectId } });
       },
     },
   });

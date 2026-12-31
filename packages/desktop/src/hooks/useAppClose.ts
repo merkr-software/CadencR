@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useEditorStore } from "@/stores/editor-store";
 import { browserTabCount } from "@/stores/browser-store";
 import { useTerminalStore } from "@/hooks/useTerminalState";

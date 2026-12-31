@@ -29,8 +29,8 @@ import { usePromptReading } from "./usePromptReading";
  */
 export const QueueRail = memo(function QueueRail(): ReactElement | null {
   const { t } = useUiTranslation();
-  const { queueTarget, isRunning } = useComposerContext();
-  const queue = usePromptQueue(queueTarget);
+  const { queueTarget, isRunning, featureId } = useComposerContext();
+  const queue = usePromptQueue(queueTarget, featureId);
   if (queue.items.length === 0) return null;
   return (
     <StackSection

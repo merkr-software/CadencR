@@ -4,7 +4,7 @@ import { useGetWorkspaceSetting } from "@/api/generated";
 import { useSettingWriter } from "@/hooks/useSetting";
 import type { ProviderAccessModeConfig } from "@/lib/provider-access-modes";
 import { parseAccessMode, type AccessMode } from "@/types/access-mode";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 interface UseAccessModeSettingResult {
   globalAccessMode: AccessMode;

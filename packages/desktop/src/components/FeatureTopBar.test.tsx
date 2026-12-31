@@ -1,7 +1,7 @@
 import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { createMockGitStatus } from "@/test-fixtures";
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { act, fireEvent, render, screen } from "@/test-utils";
 import { changeUiLanguage } from "@/shared/ui-i18n";
 import {
@@ -80,9 +80,6 @@ let mockFeatureError: Error | null = null;
 /** What the sidebar's list holds: it stands in while the feature itself is missing. */
 let mockListedFeature: Record<string, unknown> | undefined;
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (scope: unknown, description?: unknown) => ({ scope, description }),
-}));
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   useGetFeature: vi.fn(() => ({ data: mockFeatureData, error: mockFeatureError })),
@@ -321,6 +318,7 @@ describe("FeatureTopBar", () => {
 
       expect(showError).toHaveBeenCalledExactlyOnceWith(
         "A database error prevented auto-renaming this conversation. Try again.",
+        { scope: { featureId: 1, projectId: 1 } },
       );
     } finally {
       showError.mockRestore();
@@ -373,7 +371,9 @@ describe("FeatureTopBar", () => {
         const { user } = render(<FeatureTopBar featureId={1} projectId={1} />);
         fireEvent.contextMenu(screen.getByRole("heading", { name: "My Test Feature" }));
         await user.click(await screen.findByText("Renommer automatiquement"));
-        expect(showError).toHaveBeenCalledExactlyOnceWith(expected);
+        expect(showError).toHaveBeenCalledExactlyOnceWith(expected, {
+          scope: { featureId: 1, projectId: 1 },
+        });
       } finally {
         showError.mockRestore();
         await act(async () => changeUiLanguage("en-US"));

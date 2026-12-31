@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getListProjectsQueryKey, type CloneJob, type Project } from "@/api/generated";
 import { useAssignProjectColor } from "@/hooks/useAddProjectAtPath";
 import { translateUi } from "@/lib/i18n/ui";

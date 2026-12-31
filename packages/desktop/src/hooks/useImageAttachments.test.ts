@@ -7,7 +7,7 @@ import {
 } from "@/lib/desktop-bridge";
 import type { CadencrDesktopBridge, FileDropPayload } from "@/lib/desktop-bridge";
 import { useImageAttachments } from "./useImageAttachments";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const dropSubscribers: Array<(payload: FileDropPayload) => void> = [];
 const mockOnFileDrop = vi.fn((cb: (payload: FileDropPayload) => void) => {
@@ -303,7 +303,7 @@ describe("useImageAttachments", () => {
     });
 
     // Each subscriber still calls toast.error, but it must share a stable id so
-    // sonner collapses them to a single visible toast — assert the id is set.
+    // the toaster keeps a single one — assert the id is set.
     expect(toast.error).toHaveBeenCalledWith(
       "Drop the image on an agent to attach it.",
       expect.objectContaining({ id: "image-drop-missing-target" }),

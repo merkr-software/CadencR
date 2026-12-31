@@ -60,8 +60,7 @@ describe("modal shield", () => {
     await waitFor(() => expect(shield()).not.toBeVisible());
   });
 
-  it("keeps the app interactive and the toasts inert under a layer", async () => {
-    render(<div data-sonner-toaster />, { container: root });
+  it("keeps the app interactive under a layer", async () => {
     const pointerEvents = (selector: string) =>
       getComputedStyle(document.querySelector(selector)!).pointerEvents;
 
@@ -69,7 +68,6 @@ describe("modal shield", () => {
     document.body.style.pointerEvents = "none";
     await waitFor(() => expect(shield()).toBeVisible());
     expect(pointerEvents("body")).toBe("auto");
-    expect(pointerEvents("[data-sonner-toaster]")).toBe("none");
 
     document.body.style.pointerEvents = "";
     await waitFor(() => expect(shield()).not.toBeVisible());

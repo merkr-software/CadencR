@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { RemoteStatus } from "@/api/generated";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/toaster/Toaster";
 import { useRemotePairingToast } from "@/hooks/useRemotePairingToast";
 import { useRemoteUpdateCheck } from "@/hooks/useRemoteUpdateCheck";
 import { uiI18n } from "@/lib/i18n/ui";
@@ -225,7 +225,7 @@ function RemoteToasts() {
 it("retranslates remote toast actions in place and opens the devices in Settings", async () => {
   sessionStorage.setItem("cadencr.remoteJustPaired", "session");
   const { user } = render(<RemoteToasts />);
-  act(() => showRemoteConnectedToast());
+  act(() => showRemoteConnectedToast({ device_id: 1, label: "iPhone" }));
 
   const reload = await screen.findByRole("button", { name: "Reload" });
   const devices = screen.getByRole("button", { name: "View devices" });
@@ -236,8 +236,10 @@ it("retranslates remote toast actions in place and opens the devices in Settings
       toasts: { close: "Fermer la notification", notifications: "Notifications récentes" },
     },
     remote: {
-      activity: { deviceConnected: "Appareil connecté" },
-      connection: { viewDevices: "Voir les appareils" },
+      connection: {
+        namedDeviceConnected: "{{name}} vient de se connecter",
+        viewDevices: "Voir les appareils",
+      },
       pairing: { staySignedIn: "Rester connecté" },
       update: { available: "Une nouvelle version est disponible" },
     },
@@ -245,10 +247,10 @@ it("retranslates remote toast actions in place and opens the devices in Settings
   await switchLanguage("fr");
   expect(screen.getByRole("button", { name: "Recharger" })).toBe(reload);
   expect(screen.getByRole("button", { name: "Voir les appareils" })).toBe(devices);
+  expect(screen.getByText("iPhone vient de se connecter")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Rester connecté" })).toBe(staySignedIn);
   expect(screen.getByRole("region", { name: /^Notifications récentes/ })).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "Fermer la notification" })).toHaveLength(3);
-  expect(screen.getByText("Appareil connecté")).toBeInTheDocument();
   expect(screen.getByText("Une nouvelle version est disponible")).toBeInTheDocument();
 
   await switchLanguage("en");

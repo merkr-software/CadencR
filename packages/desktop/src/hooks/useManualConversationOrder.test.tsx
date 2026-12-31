@@ -30,7 +30,7 @@ vi.mock("@/api/generated", () => {
     setWorkspaceSettingsBatch: mocks.batch,
   };
 });
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 
 import { moveConversation, useManualConversationOrder } from "@/hooks/useManualConversationOrder";
 

@@ -1,6 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
-import { RESET_TOAST_STAGE } from "@/lib/staged-toast";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import {
   getGetProviderUpdatesQueryKey,
@@ -151,13 +150,7 @@ function notifyNewProviderVersions(providers: ProviderUpdateStatus[]): void {
       duration: 15_000,
       action: {
         label: translateUi("settings.providers.updatesToast.update", "Update"),
-        onClick: (event) => {
-          // Sonner closes a toast after its action unless the click is
-          // prevented — and that close would remove the "Updating…" toast this
-          // one turns into, since both share the id.
-          event.preventDefault();
-          void startProviderUpdate(status);
-        },
+        onClick: () => void startProviderUpdate(status),
       },
       cancel: {
         label: translateUi("settings.providers.updatesToast.details", "Details"),
@@ -177,7 +170,7 @@ export async function startProviderUpdate(
     translateUi("settings.providers.updatesToast.updating", "Updating {{provider}}…", {
       provider: status.label,
     }),
-    { ...RESET_TOAST_STAGE, id },
+    { id },
   );
   openUpdateToasts.add(status.provider_id);
   try {
@@ -189,7 +182,6 @@ export async function startProviderUpdate(
         provider: status.label,
       }),
       {
-        ...RESET_TOAST_STAGE,
         id,
         description: apiErrorMessage(
           error,
@@ -208,7 +200,6 @@ function showOutcomeToast(outcome: ProviderUpdateOutcome): void {
         provider: outcome.label,
       }),
       {
-        ...RESET_TOAST_STAGE,
         id,
         description:
           outcome.message ??
@@ -232,7 +223,6 @@ function showOutcomeToast(outcome: ProviderUpdateOutcome): void {
       provider: outcome.label,
     }),
     {
-      ...RESET_TOAST_STAGE,
       id,
       description: changed
         ? translateUi(

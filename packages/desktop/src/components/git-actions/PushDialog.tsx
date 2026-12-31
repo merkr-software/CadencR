@@ -235,6 +235,7 @@ const PushPromptSection = memo(function PushPromptSection({
       toastError(
         err,
         translateUi("workspace.git.pushDialog.failedToSendInput", "Failed to send input."),
+        { featureId },
       );
     }
   }

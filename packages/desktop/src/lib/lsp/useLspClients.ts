@@ -12,7 +12,7 @@ import { translateUi } from "@/lib/i18n/ui";
  */
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import type { LSPClient } from "@codemirror/lsp-client";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
   acquireLspClient,

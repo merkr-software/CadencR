@@ -6,7 +6,7 @@ const calls = {
   info: vi.fn(),
   default: vi.fn(),
 };
-vi.mock("sonner", () => {
+vi.mock("@/lib/toast", () => {
   const fn = (...args: unknown[]) => calls.default(...args);
   return {
     toast: Object.assign(fn, {

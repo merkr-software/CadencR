@@ -2,12 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, render, renderHook } from "@testing-library/react";
 import { QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { createTestQueryClient } from "@/test-utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getManagedThemes } from "@/api/generated";
 import { ManagedThemeRegistry, useManagedThemes } from "./useManagedThemes";
 
 vi.mock("@/api/generated", () => ({ getManagedThemes: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 afterEach(() => {
   focusManager.setFocused(undefined);
   vi.useRealTimers();

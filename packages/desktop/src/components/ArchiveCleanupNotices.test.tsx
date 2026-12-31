@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test-utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ArchiveCleanupStatus } from "@/api/generated";
 import { ArchiveCleanupNotices } from "./ArchiveCleanupNotices";
 import { useArchiveCleanupReviewStore } from "@/stores/archive-cleanup-review-store";
@@ -8,7 +8,7 @@ import { useArchiveCleanupReviewStore } from "@/stores/archive-cleanup-review-st
 const { mockList } = vi.hoisted(() => ({ mockList: vi.fn() }));
 
 vi.mock("@/api/generated", () => ({ useListArchiveCleanups: mockList }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { warning: vi.fn(), dismiss: vi.fn(), error: vi.fn() },
 }));
 

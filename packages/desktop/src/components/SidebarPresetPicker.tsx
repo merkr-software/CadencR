@@ -1,7 +1,7 @@
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import type { ReactElement } from "react";
 import { Check, Undo2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { HintTooltip } from "@/components/HintTooltip";

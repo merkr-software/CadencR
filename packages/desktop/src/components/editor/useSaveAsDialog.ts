@@ -14,7 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { needsProtection } from "@/stores/editor-helpers";
 import { readFileResponseFromContent } from "./editor-file-cache";
 import { unsavedChangesError } from "./editorSaveRegistry";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { relativeToProject } from "@/lib/relative-path";
 import { getReadFileQueryKey, useWriteFile, useGetFeatureWorkingDir } from "@/api/generated";
 import { useEditorStore } from "@/stores/editor-store";
@@ -133,6 +133,7 @@ export function useSaveAsDialog({
         toastError(
           err,
           translateUi("workspace.editor.useSaveAsDialog.saveFailed", "Failed to save file"),
+          { projectId, featureId },
         );
         return false;
       }

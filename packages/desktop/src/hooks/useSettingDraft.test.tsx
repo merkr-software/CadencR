@@ -20,7 +20,7 @@ vi.mock("@/api/client", () => ({
   },
 }));
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 function wrapper() {
   const queryClient = createTestQueryClient();

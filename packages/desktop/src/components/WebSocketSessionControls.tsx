@@ -20,7 +20,7 @@ import {
   useSetProjectSetting,
 } from "@/api/generated";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { providerAccessModeConfig } from "@/lib/provider-access-modes";
 import { useSessionModes } from "@/hooks/useSessionModes";
@@ -150,6 +150,7 @@ function useWorktreePreference(projectId: number): WorktreePreferenceControls {
                   ),
                 },
               ),
+              { scope: { projectId } },
             ),
         },
       );

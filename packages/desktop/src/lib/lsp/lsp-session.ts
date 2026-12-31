@@ -57,7 +57,7 @@ export async function buildSession(
       workspaceRef = new CadencrWorkspace(c);
       return workspaceRef;
     },
-    // Route `window/showMessage` and `window/logMessage` to sonner toasts.
+    // Route `window/showMessage` and `window/logMessage` to toasts.
     notificationHandlers: buildLspNotificationHandlers(),
     // Wires `publishDiagnostics` into this client's merged-diagnostics bucket
     // and installs the per-client doc-change autoSync.

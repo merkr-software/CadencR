@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (scope: unknown, description?: unknown) => ({ scope, description }),
-}));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   handleGitEnvelope,
   parseGitStatusSnapshot,
@@ -352,7 +349,8 @@ describe("handleGitEnvelope", () => {
     );
     expect(toast.error).toHaveBeenCalledWith("Git status error", {
       id: "git-status-error-7",
-      description: { scope: { featureId: 7 }, description: "fatal: not a git repo" },
+      scope: { featureId: 7 },
+      description: "fatal: not a git repo",
     });
   });
 

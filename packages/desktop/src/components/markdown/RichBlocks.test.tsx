@@ -25,7 +25,7 @@ vi.mock("@/hooks/useContentOverflow", () => ({
 }));
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 
 const TABLE = "| file | purpose |\n| --- | --- |\n| `a.py` | First |\n| beta | Second |\n";
 const CODE = "```python\nprint('a very long line')\n```";

@@ -1,9 +1,8 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { Circle, CircleAlert, CircleCheck, CircleMinus, LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { CleanupReport, StepOutcome } from "@/api/generated";
-import { scopedToastDescription } from "@/components/ToastScope";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { ARCHIVE_UNDO_TOAST_MS } from "@/lib/archive-undo";
 import {
@@ -15,14 +14,9 @@ import {
   stepsNeedingAttention,
   type ReportedStep,
 } from "@/lib/archive-cleanup-report";
-import { RESET_TOAST_STAGE } from "@/lib/staged-toast";
 
-/**
- * Archives this window started and whose request is still open, by
- * conversation, with their scope line: resolved once, as the archived
- * conversation leaves the cached lists it is read from.
- */
-const inProgress = new Map<number, ReactNode>();
+/** Archives this window started and whose request is still open, by conversation. */
+const inProgress = new Set<number>();
 
 function progressToastId(featureId: number): string {
   return `archive-progress-${featureId}`;
@@ -34,14 +28,12 @@ function progressToastId(featureId: number): string {
  * then the outcome when the request answers.
  */
 export function startArchiveProgress(featureId: number): void {
-  const scope = scopedToastDescription({ featureId });
-  inProgress.set(featureId, scope);
+  inProgress.add(featureId);
   toast.loading(
     translateUi("conversation.archiveProgressToast.archivingSession", "Archiving session…"),
     {
-      ...RESET_TOAST_STAGE,
       id: progressToastId(featureId),
-      description: scope,
+      scope: { featureId },
     },
   );
 }
@@ -54,9 +46,8 @@ export function updateArchiveProgress(featureId: number, report: CleanupReport):
   toast.loading(
     translateUi("conversation.archiveProgressToast.archivingSession", "Archiving session…"),
     {
-      ...RESET_TOAST_STAGE,
       id: progressToastId(featureId),
-      description: withScope(inProgress.get(featureId), <CleanupStepList steps={steps} />),
+      description: <CleanupStepList steps={steps} />,
     },
   );
 }
@@ -78,7 +69,7 @@ export function finishArchiveProgress(
    */
   undo?: () => void,
 ): void {
-  const scope = takeScope(featureId);
+  inProgress.delete(featureId);
   if (stepsNeedingAttention(report).length > 0) {
     toast.dismiss(progressToastId(featureId));
     return;
@@ -88,9 +79,8 @@ export function finishArchiveProgress(
   toast.success(
     translateUi("conversation.archiveProgressToast.sessionArchived", "Session archived"),
     {
-      ...RESET_TOAST_STAGE,
       id: progressToastId(featureId),
-      description: withScope(scope, steps.length > 0 ? summary : undefined),
+      description: steps.length > 0 ? summary : undefined,
       ...(undo
         ? {
             action: {
@@ -110,7 +100,7 @@ export function finishArchiveProgress(
  * any unfinished step will be listed for review instead.
  */
 export function failArchiveProgress(featureId: number, error: unknown, reportLost: boolean): void {
-  const scope = takeScope(featureId);
+  inProgress.delete(featureId);
   if (reportLost) {
     toast.warning(
       translateUi(
@@ -118,14 +108,10 @@ export function failArchiveProgress(featureId: number, error: unknown, reportLos
         "Session archived, but its cleanup did not report back",
       ),
       {
-        ...RESET_TOAST_STAGE,
         id: progressToastId(featureId),
-        description: withScope(
-          scope,
-          translateUi(
-            "conversation.archive-progress-toast.cleanupReportMissing",
-            "The service did not answer before the cleanup finished. Any step left unfinished will be listed for review.",
-          ),
+        description: translateUi(
+          "conversation.archive-progress-toast.cleanupReportMissing",
+          "The service did not answer before the cleanup finished. Any step left unfinished will be listed for review.",
         ),
       },
     );
@@ -137,33 +123,12 @@ export function failArchiveProgress(featureId: number, error: unknown, reportLos
       "Could not archive session",
     ),
     {
-      ...RESET_TOAST_STAGE,
       id: progressToastId(featureId),
-      description: withScope(
-        scope,
-        apiErrorMessage(
-          error,
-          translateUi("conversation.archiveProgressToast.archiveFailed", "Archive failed"),
-        ),
+      description: apiErrorMessage(
+        error,
+        translateUi("conversation.archiveProgressToast.archiveFailed", "Archive failed"),
       ),
     },
-  );
-}
-
-function takeScope(featureId: number): ReactNode {
-  const scope = inProgress.get(featureId);
-  inProgress.delete(featureId);
-  return scope;
-}
-
-function withScope(scope: ReactNode, body: ReactNode): ReactNode {
-  if (scope == null) return body;
-  if (body == null) return scope;
-  return (
-    <>
-      {scope}
-      <div>{body}</div>
-    </>
   );
 }
 

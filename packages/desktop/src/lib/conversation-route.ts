@@ -1,16 +1,6 @@
 import type { useNavigate } from "@tanstack/react-router";
-import {
-  getGetFeatureQueryKey,
-  getListActiveFeaturesQueryKey,
-  getListFeaturesQueryKey,
-  getListPinnedFeaturesQueryKey,
-  getListProjectsQueryKey,
-  getListRecentFeaturesQueryKey,
-  type Feature,
-  type Project,
-} from "@/api/generated";
+import { cachedFeature, cachedProject } from "@/lib/cached-features";
 import { announceConversationOpened } from "@/lib/conversation-opened";
-import { queryClient } from "@/lib/queryClient";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import type { TabKind } from "@/stores/feature-layout-schema";
 
@@ -38,37 +28,6 @@ export type ConversationRoute =
       search?: { focusTab: TabKind };
     };
 
-/** The lists the sidebar, the palette and the conversation pages keep features in. */
-function featureListKeys(): readonly (readonly unknown[])[] {
-  return [
-    getListFeaturesQueryKey(),
-    getListPinnedFeaturesQueryKey(),
-    getListActiveFeaturesQueryKey(),
-    getListRecentFeaturesQueryKey(),
-  ];
-}
-
-function isCachedFeature(featureId: number): boolean {
-  // A detail query that failed (a 404 for a deleted conversation) proves nothing,
-  // whatever data it held before.
-  const detail = queryClient.getQueryState<Feature>(getGetFeatureQueryKey(featureId));
-  if (detail?.status === "success" && detail.data?.id === featureId) return true;
-  return featureListKeys().some((queryKey) =>
-    queryClient
-      .getQueriesData<unknown>({ queryKey })
-      .some(
-        ([, data]) =>
-          Array.isArray(data) && data.some((feature: Feature) => feature.id === featureId),
-      ),
-  );
-}
-
-function cachedProjectPath(projectId: number): string | undefined {
-  return queryClient
-    .getQueryData<Project[]>(getListProjectsQueryKey())
-    ?.find((project) => project.id === projectId)?.path;
-}
-
 /**
  * The route that opens a conversation. Straight to its workspace when what that
  * route needs is in memory: the project's path, and a feature known to exist
@@ -86,8 +45,8 @@ export function conversationRoute(
   options: ConversationRouteOptions = {},
 ): ConversationRoute {
   const { focusTab } = options;
-  const cwd = options.cwd ?? cachedProjectPath(projectId);
-  if (cwd !== undefined && (options.featureKnown === true || isCachedFeature(featureId))) {
+  const cwd = options.cwd ?? cachedProject(projectId)?.path;
+  if (cwd !== undefined && (options.featureKnown === true || cachedFeature(featureId))) {
     return {
       to: "/ws-session/$sessionId",
       params: { sessionId: wsSessionIdFromFeature(featureId) },

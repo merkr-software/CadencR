@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useShallow } from "zustand/react/shallow";
 import { getAgentActivityDigest } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";

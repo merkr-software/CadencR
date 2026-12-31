@@ -7,7 +7,7 @@ import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
  */
 import { useEffect, useState } from "react";
 import type { EditorView } from "@codemirror/view";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   CommandDialog,
   CommandInput,

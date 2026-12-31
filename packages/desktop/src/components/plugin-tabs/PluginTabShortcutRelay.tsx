@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { memo, useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { apiErrorMessage } from "@/lib/api-errors";
 import { desktopBridge } from "@/lib/desktop-bridge";

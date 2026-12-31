@@ -5,7 +5,7 @@ import { nearestSidebarPreset } from "@/lib/sidebar-presets";
 import { SidebarPresetPicker } from "./SidebarPresetPicker";
 
 const toastMock = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 function formWith(config: SidebarConfig) {
   return { config, nearest: nearestSidebarPreset(config), applyPreset: vi.fn(), restore: vi.fn() };

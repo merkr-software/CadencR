@@ -6,7 +6,7 @@ import { PersistedQueryClientProvider } from "./components/PersistedQueryClientP
 import { OnboardingGate } from "./components/onboarding/OnboardingGate";
 import { LanguageUpgradeSuggestion } from "./components/onboarding/LanguageUpgradeSuggestion";
 import { RemotePairingGate } from "./components/remote/RemotePairingGate";
-import { Toaster } from "./components/ui/sonner";
+import { Toaster } from "./components/toaster/Toaster";
 import { AmbientBackground } from "./components/AmbientBackground";
 import { AnimationsProvider } from "./lib/animations/AnimationsProvider";
 import { MonoFontProvider } from "@/lib/fonts/MonoFontProvider";

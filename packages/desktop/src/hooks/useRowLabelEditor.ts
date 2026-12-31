@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useUpdateFeatureLabel, type Feature } from "@/api/generated";
 import type { FeatureLabelEditing } from "@/components/ProjectFeatureRowParts";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -23,7 +23,7 @@ export function useRowLabelEditor() {
         setDraft("");
         invalidateFeatureQueries(variables.id, ["label"]);
       },
-      onError: (error) =>
+      onError: (error, variables) =>
         toast.error(
           apiErrorMessage(
             error,
@@ -32,6 +32,7 @@ export function useRowLabelEditor() {
               "Failed to update feature label",
             ),
           ),
+          { scope: { featureId: variables.id } },
         ),
     },
   });

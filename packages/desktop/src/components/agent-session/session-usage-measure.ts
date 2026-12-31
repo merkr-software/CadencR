@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { UsageMetric } from "@/components/usage/usage-stats-model";
 
 /** What the empty session's usage chart counts: messages sent, or total tokens. */

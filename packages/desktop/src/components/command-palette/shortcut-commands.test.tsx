@@ -8,8 +8,8 @@ import { PaletteRow } from "./PaletteRows";
 import { remoteOnlyCommands, shortcutCommands } from "./shortcut-commands";
 
 const toastInfo = vi.hoisted(() => vi.fn());
-vi.mock("sonner", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("sonner")>();
+vi.mock("@/lib/toast", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/toast")>();
   return { ...actual, toast: Object.assign(actual.toast, { info: toastInfo }) };
 });
 

@@ -1,6 +1,5 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
-import { scopedToastDescription } from "@/components/ToastScope";
 import { WORKTREE_UNAVAILABLE, worktreeUnavailableMessage } from "@/lib/api-errors";
 import { localizedToastText } from "@/lib/i18n/toast-text";
 import { translateUi } from "@/lib/i18n/ui";
@@ -38,7 +37,7 @@ export function notifyGitStatusHealth(
             )
           : translateUi("workspace.git.wsGitStatusHandler.gitStatusError", "Git status error");
       const detail = unavailable ? localizedToastText(worktreeUnavailableMessage) : error;
-      toast.error(label, { id, description: scopedToastDescription({ featureId }, detail) });
+      toast.error(label, { id, scope: { featureId }, description: detail });
     } else {
       toast.dismiss(id);
     }

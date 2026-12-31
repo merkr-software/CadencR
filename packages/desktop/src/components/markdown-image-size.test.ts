@@ -8,7 +8,7 @@ import {
 } from "./markdown-image-size";
 
 const toastError = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: toastError } }));
 
 const STORAGE_KEY = "cadencr.markdown-image-sizes.v1";
 

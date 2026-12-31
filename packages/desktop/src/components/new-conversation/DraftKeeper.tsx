@@ -42,6 +42,7 @@ function useSavedExtras(featureId: number | undefined, hasExtras: boolean): void
       toastError(
         error,
         t("conversation.newConversation.draftNotSaved", "Couldn't add this conversation to Drafts"),
+        { featureId },
       );
     });
   }, [featureId, hasExtras, mutateAsync, t]);

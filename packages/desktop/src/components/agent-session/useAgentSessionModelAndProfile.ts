@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { useAgentCatalog } from "../../api/agentRuntime";
 import { toastError } from "@/lib/api-errors";
+import { sessionToastScope } from "@/lib/ws-session-id";
 import { useSessionCommandPending } from "@/hooks/useSessionCommandPending";
 import { FAST_MODE_COMMAND_KINDS } from "@/stores/ws-session-commands";
 import type { AgentSessionProps } from "./types";
@@ -75,10 +76,11 @@ export function useAgentSessionModelAndProfile(
             "conversation.stream.useAgentSessionModelAndProfile.couldNotUpdateFastMode",
             "Could not update fast mode",
           ),
+          sessionToastScope(wsSessionId),
         );
       }
     },
-    [isFastModePending, props.onFastModeChange],
+    [isFastModePending, props.onFastModeChange, wsSessionId],
   );
 
   const handleSend = useCallback(

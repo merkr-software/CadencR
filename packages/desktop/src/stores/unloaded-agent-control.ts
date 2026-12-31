@@ -6,18 +6,13 @@ import { translateUi } from "@/lib/i18n/ui";
  * acknowledged; whether it is still working stays the status book's to say
  * (no-optimistic-updates), so nothing local changes on success.
  */
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { interruptAgentSession, suspendAgentSession } from "@/api/generated";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
 import { SESSION_COMMANDS } from "./ws-session-commands";
 
-// Each outcome has its own id: a reused sonner id keeps the previous toast's
-// fields (description, duration).
 const STOP_TOAST_ID = "stop-unloaded-agents";
-const STOPPED_TOAST_ID = "stop-unloaded-agents:stopped";
-const STOP_FAILED_TOAST_ID = "stop-unloaded-agents:failed";
 const SUSPEND_TOAST_ID = "suspend-unloaded-agents";
-const SUSPEND_FAILED_TOAST_ID = "suspend-unloaded-agents:failed";
 
 /** The failures among `request`'s answers, less those meaning it already holds. */
 async function settleAll(
@@ -54,14 +49,13 @@ export async function stopUnloadedAgents(sessionIds: readonly number[]): Promise
     (id) => interruptAgentSession(id),
     SESSION_COMMANDS.interrupt.satisfiedBy,
   );
-  toast.dismiss(STOP_TOAST_ID);
   if (failures.length === 0) {
     toast.success(
       translateUi("conversation.background.stopped", "Stopped {{count}} agents", {
         count: sessionIds.length,
         defaultValue_one: "Stopped {{count}} agent",
       }),
-      { id: STOPPED_TOAST_ID },
+      { id: STOP_TOAST_ID },
     );
     return;
   }
@@ -71,7 +65,7 @@ export async function stopUnloadedAgents(sessionIds: readonly number[]): Promise
       defaultValue_one: "Couldn't stop {{count}} agent",
     }),
     {
-      id: STOP_FAILED_TOAST_ID,
+      id: STOP_TOAST_ID,
       description: apiErrorMessage(
         failures[0],
         translateUi("conversation.background.stopTimeout", "The agent didn't answer the stop."),
@@ -90,15 +84,17 @@ export async function suspendUnloadedAgents(sessionIds: readonly number[]): Prom
     { id: SUSPEND_TOAST_ID },
   );
   const failures = await settleAll(sessionIds, (id) => suspendAgentSession(id));
-  toast.dismiss(SUSPEND_TOAST_ID);
-  if (failures.length === 0) return;
+  if (failures.length === 0) {
+    toast.dismiss(SUSPEND_TOAST_ID);
+    return;
+  }
   toast.warning(
     translateUi("conversation.background.pauseFailed", "{{count}} agents kept running into sleep", {
       count: failures.length,
       defaultValue_one: "{{count}} agent kept running into sleep",
     }),
     {
-      id: SUSPEND_FAILED_TOAST_ID,
+      id: SUSPEND_TOAST_ID,
       description: apiErrorMessage(
         failures[0],
         translateUi("conversation.background.pauseTimeout", "The agent didn't answer the pause."),

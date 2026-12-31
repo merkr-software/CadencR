@@ -20,7 +20,7 @@ export function repairRecoveredPersistence(ctx: StoreAccessors, sessionId: strin
   void resyncRecoveredPersistence(ctx, sessionId)
     .catch(() => {
       if (!sameTranscript(ctx.get().sessions[sessionId], owner)) return;
-      showPersistenceRepairFailure();
+      showPersistenceRepairFailure(sessionId);
     })
     .finally(() => {
       repairs.delete(owner.streamingState);

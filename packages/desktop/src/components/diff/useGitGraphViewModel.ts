@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getCommitUrl,
   useGetCommitGraph,
@@ -47,6 +47,7 @@ function useOpenCommitOnline(featureId: number): (sha: string) => Promise<void> 
               "workspace.git.useGitGraphViewModel.noRemoteHostIsConfiguredForThis",
               "No remote host is configured for this repository.",
             ),
+            { scope: { featureId } },
           );
           return;
         }
@@ -62,6 +63,7 @@ function useOpenCommitOnline(featureId: number): (sha: string) => Promise<void> 
             "Could not open the commit online: {{error}}",
             { error: message },
           ),
+          { scope: { featureId } },
         );
       }
     },

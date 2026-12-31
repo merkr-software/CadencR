@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import type { AxiosRequestConfig } from "axios";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { act, renderHook, waitFor } from "@/test-utils";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
 import { getWorkspaceSettingsQueryKey, useGetWorkspaceSettings } from "@/api/settings";

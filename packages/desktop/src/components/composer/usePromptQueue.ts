@@ -71,7 +71,10 @@ export function useHasQueuedPrompt(target: PromptQueueTarget | null): boolean {
  * confirmed there (and re-broadcast as `prompt_queue_changed`) before it
  * shows, never applied optimistically.
  */
-export function usePromptQueue(target: PromptQueueTarget | null): PromptQueueApi {
+export function usePromptQueue(
+  target: PromptQueueTarget | null,
+  featureId?: number,
+): PromptQueueApi {
   const transport = useQueueTransport(target);
   const available = transport !== null;
   const list = useQuery(queueQuery(transport));
@@ -97,12 +100,12 @@ export function usePromptQueue(target: PromptQueueTarget | null): PromptQueueApi
         await mutateAsync(() => action(transport));
         return true;
       } catch (error) {
-        toastError(error, failure);
+        toastError(error, failure, { featureId });
         transport.invalidate();
         return false;
       }
     },
-    [mutateAsync, transport],
+    [featureId, mutateAsync, transport],
   );
 
   const enqueue = useCallback(

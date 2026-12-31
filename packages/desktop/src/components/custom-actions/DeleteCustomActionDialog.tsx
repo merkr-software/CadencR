@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import type { ReactElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -62,12 +62,14 @@ export function DeleteCustomActionDialog({
               name: action.name,
               error: apiErrorMessage(error, translateUi("common.unknownError", "Unknown error")),
             }),
+            { scope: { projectId: action.project_id } },
           );
           return false;
         }
         void queryClient.invalidateQueries({ queryKey: getListCustomActionsQueryKey() });
         toast.success(
           translateUi("customActions.delete.success", "Deleted {{name}}", { name: action.name }),
+          { scope: { projectId: action.project_id } },
         );
         onDeleted?.();
         return true;

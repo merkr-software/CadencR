@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   remoteGates: [] as Array<{ rowId: number; waitingSinceMs: number }>,
 }));
 
-vi.mock("sonner", () => ({ toast: { message: mocks.toast, error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: Object.assign(mocks.toast, { error: vi.fn() }) }));
 vi.mock("@/hooks/useShortcut", () => ({
   useGlobalShortcutById: (id: string, callback: (event: KeyboardEvent) => void) => {
     if (id === "answer-newest-request") mocks.shortcut = callback;

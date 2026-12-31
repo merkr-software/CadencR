@@ -20,17 +20,13 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (_scope: unknown, description?: unknown) => description,
-}));
-
 vi.mock("@/api/generated", () => ({
   getGetWorkspaceSettingQueryKey: (key: string): string[] => ["workspace-setting", key],
   useGetWorkspaceSetting: vi.fn(() => ({ data: null })),
   useMergeFeatureBranch: mocks.useMergeFeatureBranch,
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: mocks.toastSuccess,
     error: mocks.toastError,
@@ -205,6 +201,7 @@ describe("MergeDialog errors", () => {
     await user.click(screen.getByRole("button", { name: "Merge" }));
 
     expect(mocks.toastWarning).toHaveBeenCalledWith("Merged with --no-ff", {
+      scope: { featureId: 1076 },
       description: warning,
     });
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
@@ -299,7 +296,7 @@ describe("MergeDialog background runs", () => {
     pending.resolve({ success: true });
     await vi.waitFor(() =>
       expect(mocks.toastSuccess).toHaveBeenCalledWith("Background merge completed", {
-        description: undefined,
+        scope: { featureId: 1076 },
       }),
     );
     expect(mergeOutput.useStore.getState().byFeature[1076]).toBeUndefined();

@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ConversationUiActions } from "@/components/generative-ui/ConversationUiActionsContext";
 import { openFileParams } from "@/lib/generative-ui/catalog-actions";
 import { checkWorkspacePath } from "@/lib/generative-ui/workspace-path";

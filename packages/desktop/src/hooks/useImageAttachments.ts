@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useState, useEffect, useCallback, useMemo, useRef, type MutableRefObject } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { desktopBridge, type FileDropItem } from "@/lib/desktop-bridge";
 import {

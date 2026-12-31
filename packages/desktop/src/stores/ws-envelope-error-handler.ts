@@ -1,5 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { sessionToastScope } from "@/lib/ws-session-id";
+import { toast } from "@/lib/toast";
 import { parseErrorPayload } from "./ws-envelope-payload";
 import { buildClearedGatePatch, isGateClosingErrorCode } from "./ws-gate-state";
 import { blocksPatchWithDerived } from "./ws-message-processing";
@@ -95,6 +96,7 @@ export function handleCommandError(
     : null;
   if (gatePatch) ctx.set(updateSession(ctx.get(), sessionId, gatePatch));
   toast.error(failure, {
+    scope: sessionToastScope(sessionId),
     description:
       p?.message ??
       translateUi("conversation.commands.rejected", "The backend rejected the request."),
@@ -102,14 +104,17 @@ export function handleCommandError(
 }
 
 /** Errors that say nothing of the turn: a toast is all they need. */
-function showAsToast(p: ReturnType<typeof parseErrorPayload>): boolean {
+function showAsToast(sessionId: string, p: ReturnType<typeof parseErrorPayload>): boolean {
   if (p?.code && TOAST_ERROR_CODES.has(p.code) && p.message) {
-    toast.error(p.message);
+    toast.error(p.message, { scope: sessionToastScope(sessionId) });
     return true;
   }
   if (p?.code && TOAST_INFO_CODES.has(p.code)) {
-    // Keyed by code so a repeat (one per prompt while it waits) replaces it.
-    toast.info(p.message, { id: p.code });
+    // Keyed so that a repeat (one per prompt while it waits) replaces it.
+    toast.info(p.message, {
+      scope: sessionToastScope(sessionId),
+      id: `${p.code}:${sessionId}`,
+    });
     return true;
   }
   return false;
@@ -120,7 +125,7 @@ export function handleError(ctx: StoreAccessors, sessionId: string, payload: unk
 
   if (handleTransportError(ctx, sessionId, p)) return;
 
-  if (showAsToast(p)) return;
+  if (showAsToast(sessionId, p)) return;
   if (returnRefusedFirstPrompt(ctx, sessionId, p)) return;
 
   const session = ctx.getSession(sessionId);
@@ -212,7 +217,9 @@ function handleModeRejectedByCli(
   rejectedMessage?: string,
 ): void {
   if (rejectedMode !== "auto") {
-    toast.error(rejectedMessage ?? `${rejectedMode} mode was rejected by the provider.`);
+    toast.error(rejectedMessage ?? `${rejectedMode} mode was rejected by the provider.`, {
+      scope: sessionToastScope(sessionId),
+    });
     return;
   }
 

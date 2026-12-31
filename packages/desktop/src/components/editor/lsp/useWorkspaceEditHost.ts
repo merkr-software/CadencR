@@ -95,7 +95,7 @@ export function useWorkspaceEditHost({
   );
 
   return useMemo<WorkspaceEditHost>(
-    () => ({ saveOpenFile, readFileText, writeFileText }),
-    [saveOpenFile, readFileText, writeFileText],
+    () => ({ scope: { projectId, featureId }, saveOpenFile, readFileText, writeFileText }),
+    [projectId, featureId, saveOpenFile, readFileText, writeFileText],
   );
 }

@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useListArchiveCleanups } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { reportDescription, stepsNeedingAttention } from "@/lib/archive-cleanup-report";
@@ -37,6 +37,7 @@ export function ArchiveCleanupNotices(): null {
           { title: status.title },
         ),
         {
+          scope: { projectId: status.project_id },
           id,
           duration: Infinity,
           description: reportDescription(attention),

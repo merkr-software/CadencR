@@ -10,7 +10,7 @@ import {
   type Ref,
 } from "react";
 import { Command as CommandPrimitive } from "cmdk";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Command } from "@/components/ui/command";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";

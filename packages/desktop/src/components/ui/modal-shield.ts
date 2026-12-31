@@ -15,7 +15,8 @@ export function isModalOpen(): boolean {
  * transparent sheet takes the pointer instead while `data-modal-open` is there.
  * It sits right after `#root`, at the layers' own `z-50`: over the app, in-place
  * overlays included, and under the layers, which are appended after it. Toasts
- * paint above it, so the stylesheet makes them inert by name.
+ * paint above it and stay usable: a toast can be closed with a dialog open
+ * (`useStackEngaged` keeps that press from closing the dialog).
  */
 export function installModalShield(): () => void {
   const { body } = document;

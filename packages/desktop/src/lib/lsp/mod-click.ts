@@ -6,7 +6,7 @@ import { translateUi } from "@/lib/i18n/ui";
  * and remapped keyboards aren't accidentally locked out.
  *
  * Delegates to [`jumpToDefinitionCommand`] (our toast-wrapped wrapper) so
- * server errors surface as a sonner toast rather than the buffer-top banner
+ * server errors surface as a toast rather than the buffer-top banner
  * `@codemirror/lsp-client` paints by default.
  *
  * When the jump is a no-op because the server isn't usable, we nudge the user
@@ -17,7 +17,7 @@ import { translateUi } from "@/lib/i18n/ui";
  */
 import { EditorView } from "@codemirror/view";
 import { LSPPlugin } from "@codemirror/lsp-client";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { jumpToDefinitionCommand } from "./definition";
 import { getLspStatus } from "./client-manager";
 

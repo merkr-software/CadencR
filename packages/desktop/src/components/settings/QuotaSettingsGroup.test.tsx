@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { server } from "@/test/msw-server";
 import { render, screen, waitFor } from "@/test-utils";
 import { QuotaSettingsGroup } from "./QuotaSettingsGroup";

@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { CommentThread, PrSummary } from "@/api/generated";
 import type { AgentPathMapper } from "@/lib/git-paths";
 import { formatPrThreadsForAgent } from "@/lib/pr-review-threads";

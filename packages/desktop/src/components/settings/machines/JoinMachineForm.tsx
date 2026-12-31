@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getListMeshNodesQueryKey, usePairMachine, type MeshNode } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";

@@ -5102,9 +5102,10 @@
         "never": "nunca"
       },
       "connection": {
-        "deviceConnectedDetail": "Un dispositivo remoto se ha conectado a este ordenador.",
         "viewDevices": "Ver dispositivos",
-        "openError": "No se pudieron abrir los dispositivos"
+        "openError": "No se pudieron abrir los dispositivos",
+        "namedDeviceConnected": "{{name}} se ha conectado",
+        "unnamedDeviceConnected": "Se ha conectado un dispositivo"
       },
       "devices": {
         "revoke": "Revocar acceso",
@@ -6964,7 +6965,8 @@
         "agents-grid-1-9": "Ir a la cuadrícula 1–9",
         "git-pr-create": "Crear o abrir la solicitud de integración",
         "agent-launch-project": "Elegir el proyecto antes del primer mensaje",
-        "pane-home": "Pestaña Inicio"
+        "pane-home": "Pestaña Inicio",
+        "clear-toasts": "Cerrar todas las notificaciones"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8535,7 +8537,16 @@
       },
       "toasts": {
         "close": "Cerrar notificación",
-        "notifications": "Notificaciones"
+        "notifications": "Notificaciones",
+        "repeated_one": "{{count, number}} vez",
+        "repeated_other": "{{count, number}} veces",
+        "repeated_many": "{{count, number}} veces",
+        "hideWork": "Ocultar (el trabajo continúa)",
+        "more_one": "{{count, number}} más",
+        "more_other": "{{count, number}} más",
+        "more_many": "{{count, number}} más",
+        "clearAll": "Cerrar todas",
+        "open": "Mostrar todo el mensaje"
       },
       "updateInstallActions": {
         "restartNow": "Reiniciar ahora"

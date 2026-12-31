@@ -1,0 +1,414 @@
+/* -------------------------------------------------------------------------
+ * Toasts (`components/toaster/`; why each choice: DESIGN.md "Toasts").
+ *
+ * One surface for every toast. The tone is carried by the glyph, and by a wash
+ * and a rim for the two that ask for attention, as on the app's other notices.
+ * Sizes are in rem: the phone's zoom level scales the root font size.
+ * ------------------------------------------------------------------------- */
+
+.toast-stack,
+.phone-toasts {
+  position: fixed;
+  /* Over dialogs and menus: what they report must not wait for them to close. */
+  z-index: 100;
+  display: flex;
+}
+
+/* ── The desktop layout's stack ───────────────────────────────────────── */
+
+.toast-stack[data-placement="sidebar"] {
+  /* Up from the sidebar footer: `useToastAnchor` gives bottom, left and width. */
+  flex-direction: column-reverse;
+  --toast-enter: translateX(-0.75rem);
+}
+.toast-stack[data-placement="top"] {
+  top: calc(env(safe-area-inset-top) + 1rem);
+  left: 50%;
+  flex-direction: column;
+  width: min(23.75rem, calc(100vw - 2rem));
+  translate: -50% 0;
+  --toast-enter: translateY(-0.75rem);
+}
+.toast-list {
+  display: flex;
+  flex-direction: inherit;
+  min-height: 0;
+  /* "N more" can open a long list: it scrolls rather than leave the window. */
+  max-height: min(32rem, 70vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+/* A closed toast gives its room back smoothly, its gap included. */
+.toast-slot {
+  display: grid;
+  flex: none;
+  /* A long conversation title is cut, never pushes the close button out. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 160ms var(--ease-fluid);
+}
+.toast-slot[data-leaving] {
+  grid-template-rows: 0fr;
+}
+.toast-room {
+  display: flow-root;
+  min-height: 0;
+}
+[data-placement="sidebar"] .toast-card {
+  margin-top: 0.375rem;
+}
+[data-placement="top"] .toast-card,
+.phone-toasts .toast-card {
+  margin-bottom: 0.375rem;
+}
+
+/* ── The surface ──────────────────────────────────────────────────────── */
+
+[data-toast] {
+  --toast-tone: var(--muted-foreground);
+  --toast-muted: var(--muted-foreground);
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 14px 32px -14px rgb(0 0 0 / 0.34);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  animation: toast-enter 200ms var(--ease-fluid);
+  transition:
+    translate 200ms var(--ease-fluid),
+    opacity 140ms ease-out;
+}
+[data-toast][data-tone="success"] {
+  --toast-tone: var(--acc-green);
+}
+[data-toast][data-tone="info"] {
+  --toast-tone: var(--acc-cyan);
+}
+[data-toast][data-tone="warning"] {
+  --toast-tone: var(--acc-yellow);
+}
+[data-toast][data-tone="error"] {
+  --toast-tone: var(--acc-red);
+}
+[data-toast]:is([data-tone="warning"], [data-tone="error"]) {
+  /* The wash takes some of the muted text's contrast: give it back. */
+  --toast-muted: color-mix(in oklab, var(--popover-foreground) 22%, var(--muted-foreground));
+  border-color: color-mix(in oklab, var(--toast-tone) 32%, var(--border));
+  background: color-mix(in oklab, var(--toast-tone) 8%, var(--popover));
+}
+[data-toast][data-swiping] {
+  transition: none;
+}
+[data-leaving] [data-toast],
+[data-toast][data-leaving] {
+  opacity: 0;
+}
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: var(--toast-enter);
+  }
+}
+
+.toast-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.375rem 0.5rem 0.625rem;
+  border-radius: var(--radius);
+}
+.toast-icon {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  /* Centered on the title's first line. */
+  margin-top: 0.09375rem;
+  color: var(--toast-tone);
+}
+
+/* ── What it says ─────────────────────────────────────────────────────── */
+
+.toast-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.4375rem 0.5rem;
+}
+.toast-title {
+  /* On one line beside the button when both fit; else the button goes under. */
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.toast-count {
+  display: inline-block;
+  color: var(--toast-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  animation: toast-count 240ms var(--ease-fluid);
+}
+@keyframes toast-count {
+  from {
+    color: var(--toast-tone);
+    transform: scale(1.35);
+  }
+}
+.toast-detail {
+  /* A detail made of several facts puts each on its own line. */
+  white-space: pre-line;
+  color: var(--toast-muted);
+  font-size: 0.78125rem;
+  line-height: 1.0625rem;
+}
+.toast-scope {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  min-width: 0;
+  height: 1.0625rem;
+  color: var(--toast-muted);
+  font-size: 0.71875rem;
+  white-space: nowrap;
+}
+.toast-scope-project {
+  flex: 0 0 auto;
+  max-width: 60%;
+  overflow: hidden;
+  /* Between the title and the detail: it says where, not what. */
+  color: color-mix(in oklab, var(--popover-foreground) 80%, var(--muted-foreground));
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.toast-scope-conversation {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── What to do about it ──────────────────────────────────────────────── */
+
+.toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+.toast-headline .toast-action {
+  /* As tall as the title's line, so a one-line toast stays one line tall. */
+  margin-block: -0.1875rem;
+}
+/* Where a button looks for it, on every toast, at rest: in the corner. */
+.toast-close {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-block: -0.125rem;
+  margin-left: -0.25rem;
+  /* The card's corner belongs to it too (`hit-area`): thrown there, the pointer hits. */
+  --hit-top: -0.4375rem;
+  --hit-right: -0.4375rem;
+  --hit-bottom: -0.375rem;
+  --hit-left: -0.375rem;
+}
+.toast-close:not(:hover) {
+  color: var(--toast-muted);
+}
+
+.toast-bar {
+  display: flex;
+  flex: none;
+  align-self: flex-end;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover);
+  animation: toast-enter 200ms var(--ease-fluid);
+}
+.toast-bar-button {
+  color: var(--muted-foreground);
+}
+
+/* ── Archive progress (`lib/archive-progress-toast.tsx`) ──────────────── */
+
+.archive-progress-steps {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0.125rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* The toast is as narrow as the sidebar: a long label ("Destroy commands")
+ * wraps rather than pushing its status out of the toast. */
+.archive-progress-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.archive-progress-steps svg {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.archive-progress-steps li > span:first-of-type {
+  min-width: 0;
+  color: var(--popover-foreground);
+}
+.archive-progress-step-status {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.archive-progress-steps [data-status="done"] svg {
+  color: var(--acc-green);
+}
+.archive-progress-steps
+  :is([data-status="failed"], [data-status="blocked"], [data-status="interrupted"])
+  svg {
+  color: var(--acc-yellow);
+}
+
+/* ── The phone layout ─────────────────────────────────────────────────────
+ * Folded, one pill over the page header's title: `usePillRoom` pads the strip
+ * so that it stays between the header's buttons, or lowers the pill under a
+ * field that fills the header. Open, every toast in full. */
+
+.phone-toasts {
+  --toast-enter: translateY(-0.75rem);
+  top: calc(env(safe-area-inset-top) + 0.1875rem);
+  right: 0.75rem;
+  left: 0.75rem;
+  flex-direction: column;
+  max-width: 30rem;
+  margin-inline: auto;
+}
+.phone-toasts:not([data-open]) {
+  /* The toast that leaves and the one that follows share the same place. */
+  display: grid;
+  grid-template-rows: 0 auto;
+  height: 2.375rem;
+  max-width: none;
+  pointer-events: none;
+}
+/* A narrow window on macOS: the traffic lights are no control of the page's. */
+.phone-toasts[data-window-buttons]:not([data-open]) {
+  left: 5rem;
+}
+.phone-toasts[data-window-buttons][data-open] {
+  top: 2.75rem;
+}
+.phone-toasts[data-open] {
+  /* The card's own buttons get a finger's room. */
+  .toast-card {
+    padding: 0.75rem 0.5rem 0.75rem 0.875rem;
+  }
+  .toast-close {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-block: -0.3125rem;
+    --hit-top: -0.5rem;
+    --hit-right: -0.5rem;
+    --hit-bottom: -0.5rem;
+    --hit-left: -0.5rem;
+  }
+  .toast-actions {
+    margin-top: 0.5rem;
+  }
+  .toast-action {
+    height: 2rem;
+    padding-inline: 0.75rem;
+  }
+}
+
+.toast-pill {
+  display: flex;
+  grid-area: 2 / 1;
+  align-items: center;
+  justify-self: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: min(100%, 26rem);
+  height: 2.375rem;
+  padding-left: 0.75rem;
+  border-radius: var(--radius-pill);
+  pointer-events: auto;
+}
+.toast-pill .toast-icon {
+  margin-top: 0;
+}
+.toast-pill-content {
+  display: flex;
+  /* A button with no room beside the title wraps to a second line, cut off. */
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 1rem 0.5rem;
+  min-width: 0;
+  /* One line, and over and under it what a finger may miss it by. */
+  height: 2.75rem;
+  margin-block: -0.3125rem;
+  padding-block: 0.3125rem;
+  overflow: clip;
+}
+.toast-pill-text {
+  display: flex;
+  flex: 1 1 6.5rem;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 2.125rem;
+  text-align: left;
+}
+/* A short title keeps the button on its line: the pill is as wide as what it holds. */
+.toast-pill-text:has(+ .toast-action) {
+  min-width: 6.5rem;
+}
+.toast-pill-text > * {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toast-pill .toast-title {
+  line-height: 1.0625rem;
+}
+.toast-pill .toast-detail,
+.toast-pill .toast-scope {
+  height: 0.9375rem;
+  font-size: 0.6875rem;
+  line-height: 0.9375rem;
+}
+.toast-pill-waiting {
+  flex: none;
+  color: var(--toast-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.toast-pill .toast-close {
+  width: 2.375rem;
+  height: 2.25rem;
+  margin: 0;
+  margin-left: -0.5rem;
+  border-radius: inherit;
+  --hit-top: -0.25rem;
+  --hit-right: -0.25rem;
+  --hit-bottom: -0.25rem;
+  --hit-left: 0px;
+}

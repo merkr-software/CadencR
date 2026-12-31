@@ -1,4 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
+import { sessionToastScope } from "@/lib/ws-session-id";
 /**
  * One request/acknowledgement path for session commands (stop, clear, model,
  * mode, gate close, …).
@@ -20,7 +21,7 @@ import { translateUi } from "@/lib/i18n/ui";
  * reconnects give up, the waiting settings expire visibly
  * (`expireQueuedCommands`).
  */
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { isReconnectPaused } from "@/lib/ws-reconnect";
 import type { WsEnvelope } from "@/lib/ws-envelope";
 import type { StoreAccessors } from "./ws-envelope-types";
@@ -231,8 +232,17 @@ function notConnected(): string {
   );
 }
 
-function reportUnsent(failure: string, envelopeId: string, why: string = notConnected()): void {
-  toast.error(failure, { id: `ws-command:${envelopeId}`, description: why });
+function reportUnsent(
+  sessionId: string,
+  failure: string,
+  envelopeId: string,
+  why: string = notConnected(),
+): void {
+  toast.error(failure, {
+    scope: sessionToastScope(sessionId),
+    id: `ws-command:${envelopeId}`,
+    description: why,
+  });
 }
 
 /** On the wire: once its window closes, silence means success (`silent` to a waiter). */
@@ -286,7 +296,7 @@ export function sendSessionCommand(
   // paused for a manual retry, none is, so it fails at once like a Stop.
   const paused = transport.reconnectKey !== null && isReconnectPaused(transport.reconnectKey);
   if (!sent && (!spec.replay || paused)) {
-    reportUnsent(spec.failure, envelope.id);
+    reportUnsent(sessionId, spec.failure, envelope.id);
     return false;
   }
   if (!sent) {
@@ -330,7 +340,7 @@ function failPendingCommands(ctx: StoreAccessors, sessionId: string, all: boolea
     if (!all && !command.queued) continue;
     ctx.transport.unqueue(sessionId, command.envelope.id);
     settle(ctx, sessionId, command.envelope.id, "unconfirmed");
-    reportUnsent(command.spec.failure, command.envelope.id, why);
+    reportUnsent(sessionId, command.spec.failure, command.envelope.id, why);
   }
 }
 
@@ -365,6 +375,7 @@ export function abandonInFlight(ctx: StoreAccessors, sessionId: string): void {
     if (command.queued) continue;
     settle(ctx, sessionId, command.envelope.id, "unconfirmed");
     toast.warning(command.spec.failure, {
+      scope: sessionToastScope(sessionId),
       id: `ws-command:${command.envelope.id}`,
       description: translateUi(
         "conversation.commands.unconfirmed",

@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import type { RefObject } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { TerminalCoreInstanceHandle } from "@/components/terminal-core";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
 import { addToPrompt, lineCountLabel } from "@/lib/add-to-prompt";
