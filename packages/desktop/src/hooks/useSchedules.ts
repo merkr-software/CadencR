@@ -27,9 +27,19 @@ import { translateUi } from "@/lib/i18n/ui";
 import { invalidateScheduleLists } from "@/lib/schedules/invalidate";
 import { isActive } from "@/lib/schedules/status";
 
-export interface UseSchedulesResult {
+export interface ScheduleList {
   schedules: Schedule[];
   isLoading: boolean;
+  /** The list was read at least once: an empty one means there are none. */
+  isRead: boolean;
+  /** An attempt to read it ended, one way or the other. */
+  isFetched: boolean;
+  /** Why the list was never read, or null. */
+  error: unknown;
+  refetch: () => void;
+}
+
+export interface UseSchedulesResult extends ScheduleList {
   isMutating: boolean;
   save: (body: SaveScheduleRequest, id?: number) => Promise<Schedule>;
   remove: (id: number) => Promise<void>;
@@ -56,10 +66,7 @@ function pollInterval(schedules: Schedule[] | undefined): number | false {
 
 /** The read half, for surfaces that only display schedules (a count, a banner)
  *  and would otherwise pay for five mutation hooks they never call. */
-export function useScheduleList(params: ListSchedulesParams = {}): {
-  schedules: Schedule[];
-  isLoading: boolean;
-} {
+export function useScheduleList(params: ListSchedulesParams = {}, enabled = true): ScheduleList {
   // Referentially stable across renders so the query key (and therefore the
   // cache entry shared with every other consumer) doesn't churn.
   const key = useMemo(
@@ -67,14 +74,20 @@ export function useScheduleList(params: ListSchedulesParams = {}): {
     [params.feature_id, params.project_id],
   );
   const query = useListSchedules(key, {
-    query: { refetchInterval: (query) => pollInterval(query.state.data) },
+    query: { enabled, refetchInterval: (query) => pollInterval(query.state.data) },
   });
+  const { data, isLoading, isFetched, refetch } = query;
+  const error = data === undefined ? query.error : null;
   return useMemo(
     () => ({
-      schedules: Array.isArray(query.data) ? query.data : [],
-      isLoading: query.isLoading,
+      schedules: Array.isArray(data) ? data : [],
+      isLoading,
+      isRead: data !== undefined,
+      isFetched,
+      error,
+      refetch: () => void refetch(),
     }),
-    [query.data, query.isLoading],
+    [data, error, isFetched, isLoading, refetch],
   );
 }
 
@@ -140,7 +153,7 @@ async function run<T>(
 }
 
 /** The write half: every mutation, each re-reading the list on success. */
-function useScheduleMutations(): Omit<UseSchedulesResult, "schedules" | "isLoading"> {
+function useScheduleMutations(): Omit<UseSchedulesResult, keyof ScheduleList> {
   const queryClient = useQueryClient();
 
   const createMutation = useCreateSchedule();
@@ -247,8 +260,8 @@ function useScheduleMutations(): Omit<UseSchedulesResult, "schedules" | "isLoadi
   );
 }
 
-export function useSchedules(params: ListSchedulesParams = {}): UseSchedulesResult {
-  const { schedules, isLoading } = useScheduleList(params);
+export function useSchedules(params: ListSchedulesParams = {}, enabled = true): UseSchedulesResult {
+  const list = useScheduleList(params, enabled);
   const mutations = useScheduleMutations();
-  return useMemo(() => ({ schedules, isLoading, ...mutations }), [isLoading, mutations, schedules]);
+  return useMemo(() => ({ ...list, ...mutations }), [list, mutations]);
 }

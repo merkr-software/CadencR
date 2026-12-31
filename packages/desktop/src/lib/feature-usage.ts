@@ -53,6 +53,7 @@ export function useTrackFeature(feature: TrackedFeature, active = true): void {
 }
 
 const PANE_FEATURES: Partial<Record<TabKind, TrackedFeature>> = {
+  home: "pane_home",
   terminal: "pane_terminal",
   git: "pane_git",
   editor: "pane_editor",

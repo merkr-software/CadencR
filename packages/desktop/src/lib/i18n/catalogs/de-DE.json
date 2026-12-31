@@ -2297,6 +2297,9 @@
           "version": "v{{version}}",
           "show": "Anzeigen",
           "hide": "Ausblenden"
+        },
+        "transcriptReveal": {
+          "notShown": "Die aktuelle Darstellung dieser Unterhaltung zeigt diese Nachricht nicht an."
         }
       },
       "subagent-presentation": {
@@ -2369,7 +2372,8 @@
         "editorTab": "Editor",
         "gitTab": "Git",
         "previewTab": "Vorschau",
-        "terminalTab": "Terminal"
+        "terminalTab": "Terminal",
+        "homeTab": "Start"
       },
       "worktree-send-helpers": {
         "couldNotSaveWorktreeSettings": "Worktree-Einstellungen konnten nicht gespeichert werden: {{message}}"
@@ -4481,7 +4485,8 @@
         "agents-next-calling": "frage, genehmigung, fehlgeschlagen, aufmerksamkeit, springen",
         "agents-refresh": "aktualisieren, neu laden, säubern, leeren, entfernen, fertig, ausblenden",
         "agents-compose": "zusammenstellen, bearbeiten, folgen, hinzufügen, entfernen, Raster, Auswahl",
-        "agents-new-grid": "Tab, erstellen, zusammenstellen, Mission, Projekt"
+        "agents-new-grid": "Tab, erstellen, zusammenstellen, Mission, Projekt",
+        "pane-home": "Übersicht, Zusammenfassung, Dashboard, Status, Bereich"
       },
       "shortcuts": {
         "agent-model-picker": "Modell wechseln …",
@@ -4519,7 +4524,8 @@
         "agents-next-calling": "Nächster Agent, der auf dich wartet",
         "agents-refresh": "Raster aktualisieren und fertige Agenten aufräumen",
         "agents-compose": "Agenten des Rasters auswählen…",
-        "agents-new-grid": "Neues Agentenraster"
+        "agents-new-grid": "Neues Agentenraster",
+        "pane-home": "Start-Tab anzeigen"
       },
       "status": {
         "archived": "Archiviert",
@@ -6830,7 +6836,8 @@
         "agents-new-grid": "Ein neues Raster beginnen",
         "agents-grid-1-9": "Zum Raster 1–9 wechseln",
         "git-pr-create": "Pull-Request erstellen oder öffnen",
-        "agent-launch-project": "Projekt vor der ersten Nachricht wählen"
+        "agent-launch-project": "Projekt vor der ersten Nachricht wählen",
+        "pane-home": "Start-Tab"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9942,7 +9949,6 @@
           "youCanKeepThisOpen": "Du kannst dieses Fenster geöffnet lassen oder im Hintergrund fortfahren.",
           "mergeRunningHint": "Der Merge läuft. Du kannst bedenkenlos im Hintergrund fortfahren."
         },
-        "openPullRequestError": "Die Pull-Request-Ansicht konnte nicht geöffnet werden.",
         "prApprovalsFact": {
           "changesRequested": "· Änderungen angefordert",
           "noReviewersYet": "Noch keine Reviewer.",
@@ -10564,7 +10570,8 @@
           "useAiText": "Text der KI übernehmen",
           "view": "Anzeigen",
           "viewPush": "Ausgabe anzeigen"
-        }
+        },
+        "openViewError": "Diese Ansicht des Git-Tabs konnte nicht geöffnet werden."
       },
       "links": {
         "openFailed": "Externer Link konnte nicht geöffnet werden"
@@ -11126,6 +11133,115 @@
         "paneTabsMenu": {
           "label": "Tab: {{name}}"
         }
+      },
+      "home": {
+        "section": {
+          "status": "Status",
+          "changes": "Änderungen",
+          "pullRequests": "Pull Requests",
+          "tasks": "Aufgaben",
+          "agents": "Sub-Agenten",
+          "objects": "Objekte",
+          "branches": "Branches",
+          "resources": "CPU und Arbeitsspeicher",
+          "ports": "Ports",
+          "plugins": "Plugins",
+          "schedules": "Zeitpläne",
+          "messages": "Letzte Nachrichten"
+        },
+        "showInConversation": "Unterhaltung anzeigen",
+        "hideSection": "„{{section}}“ ausblenden",
+        "showLess": "Weniger anzeigen",
+        "showMore_one": "{{count, number}} weiteres anzeigen",
+        "showMore_other": "{{count, number}} weitere anzeigen",
+        "openGit": "Git-Tab öffnen",
+        "nothingYet": "Noch nichts anzuzeigen: {{sections}}.",
+        "status": {
+          "context": "Kontext",
+          "contextFigures": "{{used}} von {{window}} Tokens",
+          "contextTokens": "{{used}} Token verwendet",
+          "answer": "In der Unterhaltung antworten",
+          "turnElapsed": "Zeit seit Beginn dieser Runde",
+          "waitingFor": "Wartezeit auf dich"
+        },
+        "changes": {
+          "uncommitted": "Nicht committet",
+          "wholeBranch": "Ganzer Branch",
+          "versus": "Verglichen mit {{branch}}",
+          "comparedTo": "Anzuzeigende Änderungen",
+          "toCommit": "zu committen",
+          "toPush": "zu pushen",
+          "aheadOf": "vor {{branch}}",
+          "none": "Hier hat sich nichts geändert.",
+          "loadFailed": "Die Änderungen konnten nicht gelesen werden",
+          "conflicts_one": "{{count, number}} Datei im Konflikt",
+          "conflicts_other": "{{count, number}} Dateien im Konflikt",
+          "filesToCommit_one": "{{count, number}} Datei zu committen",
+          "filesToCommit_other": "{{count, number}} Dateien zu committen",
+          "restInGit_one": "Die übrige im Git-Tab ansehen",
+          "restInGit_other": "Die übrigen {{count, number}} im Git-Tab ansehen",
+          "showDiff": "Änderungen an {{file}} anzeigen",
+          "openInEditor": "{{file}} im Editor öffnen",
+          "openInEditorShort": "Im Editor öffnen"
+        },
+        "pullRequests": {
+          "open": "Pull Request im Git-Tab öffnen",
+          "resolveConflicts": "Konflikte lösen",
+          "conflictsWith": "Konflikte mit {{branch}}",
+          "push_one": "{{count, number}} Commit pushen",
+          "push_other": "{{count, number}} Commits pushen",
+          "notPushed": "Noch nicht auf dem Remote",
+          "behind": "Hinter {{branch}}",
+          "markReady": "Als bereit für Review markieren",
+          "stillDraft": "Noch ein Entwurf",
+          "checksRunning": "Prüfungen laufen",
+          "checksDone": "{{done, number}} von {{total, number}} abgeschlossen",
+          "waitingForReview": "Wartet auf Review",
+          "into": "In {{branch}}",
+          "sentToAgent": "An den Agenten gesendet",
+          "seeReview": "Review ansehen",
+          "openInBrowser": "Im Browser öffnen",
+          "aheadOf_one": "{{count, number}} Commit vor {{branch}}",
+          "aheadOf_other": "{{count, number}} Commits vor {{branch}}",
+          "notProposed": "Noch nicht vorgeschlagen"
+        },
+        "branches": {
+          "open": "Branches im Git-Tab öffnen"
+        },
+        "agents": {
+          "show": "In der Unterhaltung anzeigen"
+        },
+        "objects": {
+          "loadFailed": "Die Objekte konnten nicht gelesen werden",
+          "answerInConversation": "Die vollständige Antwort steht in der Unterhaltung.",
+          "waiting": "Wartet auf dich",
+          "unanswered": "Nicht beantwortet",
+          "answered": "Beantwortet",
+          "dismissed": "Verworfen",
+          "interrupted": "Unterbrochen",
+          "timedOut": "Abgelaufen",
+          "failed": "Fehlgeschlagen"
+        },
+        "resources": {
+          "ago": "vor {{time}}",
+          "processes_one": "{{count, number}} Prozess",
+          "processes_other": "{{count, number}} Prozesse"
+        },
+        "ports": {
+          "open": "Browser-Tab öffnen"
+        },
+        "schedules": {
+          "open": "Zeitpläne öffnen",
+          "enabled": "{{title}} ist aktiv",
+          "failed": "Die Zeitpläne konnten nicht gelesen werden"
+        },
+        "customize": {
+          "title": "Start anpassen",
+          "scope": "Gilt für alle Unterhaltungen.",
+          "sections": "Bereiche von Start",
+          "show": "„{{section}}“ anzeigen"
+        },
+        "settingsFailed": "Deine Auswahl der Bereiche konnte nicht gelesen werden: {{error}}"
       }
     },
     "lazy": {

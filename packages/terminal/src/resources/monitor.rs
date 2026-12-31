@@ -19,8 +19,10 @@ const FIRST_WINDOW: Duration = Duration::from_millis(500);
 /// A report this recent is served again: a second client polling right after
 /// the first one shares it instead of measuring over a few milliseconds.
 const REPORT_TTL: Duration = Duration::from_secs(1);
-/// Past this, the last reading says what happened a while ago, not now.
-const MAX_WINDOW: Duration = Duration::from_secs(10);
+/// Past this, the last reading says what happened a while ago, not now. Longer
+/// than the slowest poll of a view that stays open (`PACE_MS` in the desktop's
+/// `useFeatureResources.ts`), which would else pay for two readings each time.
+const MAX_WINDOW: Duration = Duration::from_secs(20);
 
 /// The last measurement, which the next one is compared with. Nothing runs
 /// between two requests.

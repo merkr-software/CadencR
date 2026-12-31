@@ -4,17 +4,16 @@ import { toast } from "sonner";
 import type { FeatureLayout, FeatureSetting } from "@/api/generated";
 import {
   LAYOUT_STATE_KEY,
-  flatLayoutState,
   parseLayoutState,
   type FeatureLayoutState,
 } from "@/stores/feature-layout-schema";
-import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
+import { defaultLayoutState, useFeatureLayoutStore } from "@/stores/feature-layout-store";
 
 /**
  * The layout a feature starts on, the first time it is seen in the session:
  *  1. Feature-specific `layout_state`.
  *  2. Workspace default layout (the saved layout flagged `is_default`).
- *  3. Flat fallback (every tab in the root pane, agent active).
+ *  3. The app's own default: the agent, and Home beside it.
  */
 function resolveInitialLayout(
   settings: readonly FeatureSetting[],
@@ -43,7 +42,7 @@ function resolveInitialLayout(
       ),
     );
   }
-  return flatLayoutState();
+  return defaultLayoutState();
 }
 
 /**

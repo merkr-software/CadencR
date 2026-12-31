@@ -120,7 +120,7 @@ function LayoutResetItems({
   defaultLayout: FeatureLayout | null;
 }): ReactNode {
   const { t } = useUiTranslation();
-  const resetToFlat = useFeatureLayoutStore((s) => s.resetToFlat);
+  const resetToDefault = useFeatureLayoutStore((s) => s.resetToDefault);
   const canUndoAuto = useAutoLayoutStore((s) => featureId in s.undo);
   return (
     <>
@@ -133,7 +133,7 @@ function LayoutResetItems({
       <DropdownMenuItem
         onSelect={() => {
           noteUserLayoutChange(featureId, { structural: true });
-          resetToFlat(featureId);
+          resetToDefault(featureId);
         }}
       >
         {t("workspace.tools.layoutMenu.resetLayout", "Reset layout")}
@@ -160,7 +160,7 @@ function LayoutResetItems({
  *  - Set default ▸ (submenu listing layouts)
  *  - Delete "{applied}" (when applied layout exists)
  *  - Undo auto layout (when auto layout just rearranged the panes)
- *  - Reset layout (back to flat default)
+ *  - Reset layout (back to the agent with Home beside it)
  */
 export function LayoutMenu({ featureId }: LayoutMenuProps): ReactNode {
   const { t } = useUiTranslation();

@@ -3,6 +3,7 @@ import {
   GitCompareArrowsIcon,
   FileTextIcon,
   GlobeIcon,
+  HouseIcon,
   TerminalIcon,
 } from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
@@ -22,6 +23,7 @@ const FEATURE_ID = 3;
 
 const tabs: FeatureTabs = {
   agent: { label: "Agent", Icon: AgentIcon, content: <span>agent-body</span> },
+  home: { label: "Home", Icon: HouseIcon, content: <span>home-body</span> },
   terminal: { label: "Terminal", Icon: TerminalIcon, content: <span>terminal-body</span> },
   git: { label: "Git", Icon: GitCompareArrowsIcon, content: <span>git-body</span> },
   editor: { label: "Editor", Icon: CodeIcon, content: <span>editor-body</span> },
@@ -111,6 +113,7 @@ describe("TabContentRegistry", () => {
       "browser",
       "editor",
       "git",
+      "home",
       "preview",
       "terminal",
     ]);
@@ -208,6 +211,7 @@ describe("TabContentRegistry", () => {
       "browser",
       "editor",
       "git",
+      "home",
       "preview",
       "terminal",
     ]);

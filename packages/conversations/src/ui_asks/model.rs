@@ -12,7 +12,7 @@ pub struct UiAsksChangedEvent {
 /// How an ask ended, as the agent's `project_ask_ui` call reads it:
 /// `{"outcome":"submitted","button":…,"values":…}` or
 /// `{"outcome":"cancelled","reason":"user"|"interrupted"|"timeout"}`.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "outcome", rename_all = "lowercase")]
 pub enum UiAskResult {
     /// The user pressed the widget's submit button: which one, when it has
@@ -32,7 +32,7 @@ impl UiAskResult {
 }
 
 /// Why an ask ended without an answer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum UiAskCancelReason {
     /// The user dismissed the widget.

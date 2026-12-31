@@ -9,6 +9,7 @@ import type { ShortcutId } from "@/lib/shortcuts/registry";
  * navigation) works there as it does here.
  */
 export const REMOTE_UNAVAILABLE_SHORTCUTS = [
+  "pane-home",
   "pane-terminal",
   "pane-git",
   "pane-editor",
@@ -36,6 +37,8 @@ export function isRemoteUnavailableShortcut(id: ShortcutId): id is RemoteUnavail
 /** The action's name in the reason ("Terminal is available on …"). */
 export function remoteUnavailableActionLabel(id: RemoteUnavailableShortcut): string {
   switch (id) {
+    case "pane-home":
+      return translateUi("conversation.webSocketSessionFeatureBlockTabs.homeTab", "Home");
     case "pane-terminal":
       return translateUi("conversation.webSocketSessionFeatureBlockTabs.terminalTab", "Terminal");
     case "pane-git":

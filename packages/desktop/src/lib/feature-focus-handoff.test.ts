@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { ROOT_LEAF_ID } from "@/stores/feature-layout-schema";
-import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
+import { activateFeatureTab, useFeatureLayoutStore } from "@/stores/feature-layout-store";
 
-import { getFocusedTabForFeature } from "./feature-focus-handoff";
+import { getFocusedTabForFeature, getTabToKeep } from "./feature-focus-handoff";
 
 describe("getFocusedTabForFeature", () => {
   beforeEach(() => {
@@ -28,5 +28,29 @@ describe("getFocusedTabForFeature", () => {
     });
 
     expect(getFocusedTabForFeature(7)).toBe("git");
+  });
+});
+
+describe("getTabToKeep", () => {
+  beforeEach(() => {
+    useFeatureLayoutStore.setState({ features: {} });
+  });
+
+  it.each([
+    ["git", "git"],
+    ["home", "agent"],
+  ] as const)("leaving from %s opens the next conversation on %s", (focused, kept) => {
+    activateFeatureTab(7, focused);
+    expect(getTabToKeep(7, 8)).toBe(kept);
+  });
+
+  it("stays on Home when the conversation is the one already open", () => {
+    activateFeatureTab(7, "home");
+    expect(getTabToKeep(7, 7)).toBe("home");
+  });
+
+  it("asks for nothing when no layout is known", () => {
+    expect(getTabToKeep(7, 8)).toBeUndefined();
+    expect(getTabToKeep(null, 8)).toBeUndefined();
   });
 });

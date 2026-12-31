@@ -4,7 +4,7 @@ import { Virtuoso, type ItemContent } from "react-virtuoso";
 import { FileStageState, type ChangedFile } from "@/api/generated";
 import { NumStat } from "@/components/NumStat";
 import { Checkbox } from "@/components/ui/checkbox";
-import { displayGitPath } from "@/lib/git-display-path";
+import { displayGitPath, splitGitPath } from "@/lib/git-display-path";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import type { ThemeAppearance } from "@/lib/themes";
 import { cn } from "@/lib/utils";
@@ -19,15 +19,6 @@ import { resolvedStageState } from "./useGitDiffFileTreeModel";
 import type { GitStageControlState } from "./useGitStageControlState";
 
 const ROW_HEIGHT = 56;
-
-/** A path split for display: the file name leads, its folder under it. */
-export function splitGitPath(path: string): { name: string; folder: string } {
-  const shown = displayGitPath(path);
-  const slash = shown.lastIndexOf("/");
-  return slash < 0
-    ? { name: shown, folder: "" }
-    : { name: shown.slice(slash + 1), folder: shown.slice(0, slash) };
-}
 
 /**
  * A file's stage checkbox (`Checkbox`: checked when staged, mixed when

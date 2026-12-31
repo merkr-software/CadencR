@@ -15,6 +15,7 @@ import { useIsNewConversation } from "./AgentSessionHistoryFailure";
 import { AgentTodoList } from "../AgentTodoList";
 import { AutoScrollChip } from "./AutoScrollChip";
 import { useComposerSessionInfo } from "./ComposerSessionSlots";
+import { useHomeBeside } from "../home/home-beside";
 import { SideConversations } from "../side-conversation/SideConversations";
 import { ComposerGoal } from "./ComposerGoal";
 import { ComposerQuotaPause } from "./ComposerQuotaPause";
@@ -98,8 +99,10 @@ export const AgentSessionComposer = memo(function AgentSessionComposer(
   props: AgentSessionComposerProps,
 ): ReactElement {
   const { contextUsage } = props.sessionProps;
+  const inHome = useHomeBeside();
   const schedules = useSessionSchedules(props.sessionProps.featureId, props.sessionProps.projectId);
   const sessionInfo = useComposerSessionInfo(props);
+  // What Home shows right beside is left out: goal, schedules, todos, meter.
   // Everything lives inside the composer card: auto-scroll opens its bottom
   // row, then the instruments (autonomy, model, access); the todos sit beside
   // its menus, and the session details open from its "…" menu.
@@ -112,6 +115,7 @@ export const AgentSessionComposer = memo(function AgentSessionComposer(
       {...props}
       instruments={instruments}
       sessionInfo={sessionInfo}
+      utilities={inHome.has("tasks") ? undefined : composerUtilities(props)}
       onScheduleRequest={schedules.requestSchedule}
       schedules={
         <>
@@ -120,7 +124,7 @@ export const AgentSessionComposer = memo(function AgentSessionComposer(
             featureId={props.sessionProps.featureId}
             isAgentWorking={props.isAgentWorking}
           />
-          {schedules.section}
+          {!inHome.has("schedules") && schedules.section}
         </>
       }
     />
@@ -138,7 +142,7 @@ export const AgentSessionComposer = memo(function AgentSessionComposer(
         <SessionFolderChoice featureId={props.sessionProps.featureId} />
       )}
       {promptBar ?? instruments}
-      {!promptBar && (
+      {!promptBar && !inHome.has("status") && (
         <ComposerContextUsage contextUsage={contextUsage} isAgentWorking={props.isAgentWorking} />
       )}
     </div>
@@ -152,6 +156,7 @@ function AgentSessionMeta(
   },
 ): ReactElement {
   const { t } = useUiTranslation();
+  const inHome = useHomeBeside();
   const session = props.sessionProps;
   return (
     <MetaBar
@@ -209,7 +214,7 @@ function AgentSessionMeta(
       models={props.models}
       providers={props.providers}
       canChangeProvider={props.canChangeProvider}
-      todos={session.todos}
+      todos={inHome.has("tasks") ? undefined : session.todos}
       runtimeSessionId={session.runtimeSessionId}
       featureId={session.featureId}
       wsSessionId={session.wsSessionId}
@@ -270,6 +275,7 @@ function AgentSessionPrompt(
   props: AgentSessionComposerProps & {
     instruments: ReactElement | null;
     sessionInfo: ReturnType<typeof useComposerSessionInfo>;
+    utilities: ReactElement | undefined;
     onScheduleRequest?: (prompt: string, onSaved: () => void) => void;
     schedules: ReactElement | null;
   },
@@ -312,7 +318,7 @@ function AgentSessionPrompt(
       contextUsage={session.contextUsage}
       sessionInfo={props.sessionInfo}
       instrumentStart={composerAutoScroll(props)}
-      instrumentTrailing={composerUtilities(props)}
+      instrumentTrailing={props.utilities}
       steeringAcknowledged={session.steeringAcknowledged}
       launchManifest={
         isNewConversation ? (

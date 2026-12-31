@@ -319,6 +319,7 @@ fn conversations_routes() -> Router<ConversationsContext> {
         .merge(prompt_queue_router())
         .merge(crate::domain::ui_asks::routes::ui_asks_router())
         .merge(crate::domain::visual_artifacts::routes::visuals_router())
+        .merge(crate::domain::conversation_objects::routes::conversation_objects_router())
         .merge(crate::domain::forge_conversations::routes::forge_conversations_router())
         .merge(sessions_router())
         .merge(goals_router())

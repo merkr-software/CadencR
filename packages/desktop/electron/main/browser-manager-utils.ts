@@ -96,6 +96,7 @@ const RENDERER_FOCUS_SHORTCUTS = new Set<BrowserShortcut>([
   "focus-url",
   "downloads",
   "pane-agent",
+  "pane-home",
   "pane-terminal",
   "pane-git",
   "pane-editor",

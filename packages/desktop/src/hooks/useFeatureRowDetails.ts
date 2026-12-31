@@ -22,16 +22,16 @@ export interface FeatureRowDetails {
 
 /**
  * What the row's summary leaves out, read from the machine the conversation
- * runs on. Call it only from what is on screen: it reads again each time it
- * shows, while the agent works, and when its turn ends (`useFeatureRowSummary`).
+ * runs on. Only for what is on screen: it reads again each time it shows,
+ * while the agent works, and when its turn ends (`useFeatureRowSummary`).
  */
-export function useFeatureRowDetails(featureId: number, state: AttentionState) {
+export function useFeatureRowDetails(featureId: number, state: AttentionState, onScreen = true) {
   const remote = remoteRowDetailsQuery(featureId);
   return useQuery<FeatureRowDetailsResponse | null, Error, FeatureRowDetails>({
     queryKey: remote?.queryKey ?? getGetFeatureRowDetailsQueryKey(featureId),
     queryFn: remote?.queryFn ?? (({ signal }) => getFeatureRowDetails(featureId, signal)),
     ...UNTIL_ANSWERED,
-    enabled: remote === null || remote.reachable,
+    enabled: onScreen && (remote === null || remote.reachable),
     staleTime: 0,
     // Another machine's rate limit counts each request (`useFeatureRowSummary`).
     refetchInterval: state === "working" && remote === null ? WORKING_REFRESH_MS : false,

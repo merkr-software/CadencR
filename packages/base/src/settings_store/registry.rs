@@ -10,6 +10,7 @@
 //! validator (super-defensive: a bad value never breaks the app). `None` means
 //! "treat an invalid value as unset" and let the consumer's own fallback apply.
 
+mod home;
 mod lsp_languages;
 mod sidebar;
 mod tab_replacements;
@@ -167,6 +168,7 @@ fn guide_spec(key: &str) -> Option<SettingSpec> {
 pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
     if let Some(spec) = editor_tooling_spec(key)
         .or_else(|| sidebar::sidebar_display_spec(key))
+        .or_else(|| home::home_spec(key))
         .or_else(|| quota_spec(key))
         .or_else(|| guide_spec(key))
         .or_else(|| prefixed_workspace_spec(key))

@@ -15,7 +15,14 @@ vi.mock("@/components/plugin-tabs/usePluginTabDefs", () => ({
   }),
 }));
 
-const NONE_READY = { editor: false, git: false, terminal: false, browser: false, preview: false };
+const NONE_READY = {
+  editor: false,
+  git: false,
+  terminal: false,
+  browser: false,
+  preview: false,
+  home: false,
+};
 
 function renderTabs(pluginTabsReady: boolean): FeatureTabs {
   const args = {
@@ -29,7 +36,7 @@ function renderTabs(pluginTabsReady: boolean): FeatureTabs {
       effectiveCwd: "/repo",
       projectPath: "/repo",
     },
-    controls: { ws: { sendPrompt: vi.fn() } },
+    controls: { ws: { sendPrompt: vi.fn() }, agentCatalog: {} },
     refs: { agent: { current: null }, terminal: { current: null }, editor: { current: null } },
     agentVisible: true,
     tabReady: NONE_READY,

@@ -268,14 +268,14 @@ function WebSocketSessionFeatureBody(
       featureId,
       sessionId,
       embedded,
+      splitsEnabled,
       requestedTab: props.requestedFocusTab,
       stage,
     });
 
-  const gitMetadataEnabled = readiness.workEnabled && (!embedded || shown.gitVisible);
   const data = useSessionFeatureData(sessionId, cwd, featureId, projectId, {
     embedded,
-    gitMetadataEnabled: gitMetadataEnabled || (embedded && focusedTabId === "editor"),
+    gitMetadataEnabled: shown.gitMetadataEnabled || (embedded && focusedTabId === "editor"),
     projectLookupEnabled: readiness.workEnabled,
     provisional: provisional !== null,
   });
@@ -339,15 +339,14 @@ function WebSocketSessionFeatureBody(
     openAgentFileInEditor,
     pluginTabsEnabled: !embedded && stage !== "provisional",
   });
-
-  const tabs = useTabsForStage(openTabs, provisional !== null);
+  const tabs = useTabsForStage(openTabs, { isProvisional: !started, embedded });
 
   return (
     <ProvisionalConversationProvider value={provisional}>
       <SessionFeatureView
         props={props}
         data={data}
-        gitMetadataEnabled={gitMetadataEnabled && started && data.git.hasGit === true}
+        gitMetadataEnabled={shown.gitMetadataEnabled && started && data.git.hasGit === true}
         refs={refs}
         tabs={tabs}
         sectionRef={sectionRef}

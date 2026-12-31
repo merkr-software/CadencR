@@ -8,7 +8,7 @@ import {
   Loader2Icon,
   RefreshCwIcon,
 } from "lucide-react";
-import { useState, type ReactElement } from "react";
+import { useState, type ComponentProps, type ReactElement } from "react";
 import { toast } from "sonner";
 import {
   useDeletePrMerge,
@@ -23,8 +23,8 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import {
   cancelLabel,
   mergeActionLabel,
+  mergeDetail,
   mergeHeadline,
-  noActionExplanation,
   readinessTone,
 } from "@/lib/pr-merge";
 import { cn } from "@/lib/utils";
@@ -54,7 +54,6 @@ export function PrMergeBar({
   onRefetch,
 }: PrMergeBarProps): ReactElement | null {
   const { t } = useUiTranslation();
-  const [dialogAction, setDialogAction] = useState<MergeAction | null>(null);
 
   if (!status) {
     if (isLoading) {
@@ -83,9 +82,7 @@ export function PrMergeBar({
   }
 
   const tone = readinessTone(status);
-  const primary = status.actions[0];
-  const permission = noActionExplanation(status, t);
-  const detail = [...status.reasons, ...(permission ? [permission] : [])].join(" · ");
+  const detail = mergeDetail(status, t);
   return (
     <Row>
       <span className={cn("inline-flex shrink-0", PR_ICON_STYLE[tone])}>
@@ -115,11 +112,48 @@ export function PrMergeBar({
           <RetryButton onRetry={onRefetch} />
         </span>
       )}
+      <PrMergeActions featureId={featureId} pr={pr} status={status} onDone={onRefetch} />
+    </Row>
+  );
+}
+
+/** What the viewer can do about the merge: ask for it, confirmed in a dialog, or take that back. */
+export function PrMergeActions({
+  featureId,
+  pr,
+  status,
+  onDone,
+  size = "xs",
+  variant,
+  className,
+}: {
+  featureId: number;
+  pr: PrSummary;
+  status: PrMergeStatus;
+  onDone: () => void;
+} & Pick<ComponentProps<typeof Button>, "size" | "variant" | "className">): ReactElement {
+  const { t } = useUiTranslation();
+  const [dialogAction, setDialogAction] = useState<MergeAction | null>(null);
+  const primary = status.actions[0];
+  return (
+    <>
       {status.cancellable && (
-        <CancelButton featureId={featureId} status={status} onDone={onRefetch} />
+        <CancelButton
+          featureId={featureId}
+          status={status}
+          onDone={onDone}
+          size={size}
+          variant={variant === "ghost" ? "ghost" : "outline"}
+          className={className}
+        />
       )}
       {primary && (
-        <Button size="xs" className="shrink-0" onClick={() => setDialogAction(primary)}>
+        <Button
+          size={size}
+          variant={variant}
+          className={cn("shrink-0", className)}
+          onClick={() => setDialogAction(primary)}
+        >
           <GitMergeIcon aria-hidden />
           {mergeActionLabel(primary, status, t)}
         </Button>
@@ -134,10 +168,10 @@ export function PrMergeBar({
           onOpenChange={(open) => {
             if (!open) setDialogAction(null);
           }}
-          onDone={onRefetch}
+          onDone={onDone}
         />
       )}
-    </Row>
+    </>
   );
 }
 
@@ -168,8 +202,13 @@ function headlineClass(tone: PrIndicatorTone): string {
   return tone === "neutral" ? "text-foreground" : TONE_TEXT[tone];
 }
 
-function ReadinessIcon({ status }: { status: PrMergeStatus }): ReactElement {
-  const className = "size-3.5 shrink-0";
+export function ReadinessIcon({
+  status,
+  className = "size-3.5 shrink-0",
+}: {
+  status: PrMergeStatus;
+  className?: string;
+}): ReactElement {
   if (status.queue_entry || status.auto_merge) {
     return <ClockIcon className={className} aria-hidden />;
   }
@@ -192,11 +231,14 @@ function CancelButton({
   featureId,
   status,
   onDone,
+  size,
+  variant,
+  className,
 }: {
   featureId: number;
   status: PrMergeStatus;
   onDone: () => void;
-}): ReactElement {
+} & Pick<ComponentProps<typeof Button>, "size" | "variant" | "className">): ReactElement {
   const { t } = useUiTranslation();
   const cancel = useDeletePrMerge();
   const label = cancelLabel(status, t);
@@ -232,9 +274,9 @@ function CancelButton({
   };
   return (
     <Button
-      variant="outline"
-      size="xs"
-      className="shrink-0"
+      variant={variant}
+      size={size}
+      className={cn("shrink-0", className)}
       disabled={cancel.isPending}
       onClick={() => void handle()}
     >

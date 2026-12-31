@@ -2369,6 +2369,9 @@
           "version": "v{{version}}",
           "show": "Show",
           "hide": "Hide"
+        },
+        "transcriptReveal": {
+          "notShown": "The way this conversation is displayed leaves that message out."
         }
       },
       "subagent-presentation": {
@@ -2441,7 +2444,8 @@
         "editorTab": "Editor",
         "gitTab": "Git",
         "previewTab": "Preview",
-        "terminalTab": "Terminal"
+        "terminalTab": "Terminal",
+        "homeTab": "Home"
       },
       "worktree-send-helpers": {
         "couldNotSaveWorktreeSettings": "Could not save worktree settings: {{message}}"
@@ -4553,7 +4557,8 @@
         "agents-next-calling": "question, approval, failed, attention, jump",
         "agents-refresh": "reload, update, clean, clear, remove, done, hide",
         "agents-compose": "compose, edit, follow, add, remove, grid, selection",
-        "agents-new-grid": "tab, create, compose, mission, project"
+        "agents-new-grid": "tab, create, compose, mission, project",
+        "pane-home": "overview, summary, dashboard, status, pane"
       },
       "shortcuts": {
         "agent-model-picker": "Change model…",
@@ -4591,7 +4596,8 @@
         "agents-next-calling": "Next agent waiting for you",
         "agents-refresh": "Refresh the grid and tidy up finished agents",
         "agents-compose": "Choose the agents of the grid…",
-        "agents-new-grid": "New grid of agents"
+        "agents-new-grid": "New grid of agents",
+        "pane-home": "Show Home tab"
       },
       "status": {
         "archived": "Archived",
@@ -6830,7 +6836,8 @@
         "agents-new-grid": "Start a new grid",
         "agents-grid-1-9": "Go to grid 1–9",
         "git-pr-create": "Create or open the pull request",
-        "agent-launch-project": "Choose the project before the first message"
+        "agent-launch-project": "Choose the project before the first message",
+        "pane-home": "Home tab"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9942,7 +9949,6 @@
           "youCanKeepThisOpen": "You can keep this open or continue in the background.",
           "mergeRunningHint": "The merge is running — you can safely continue in the background."
         },
-        "openPullRequestError": "Could not open the pull request view.",
         "prApprovalsFact": {
           "changesRequested": "· changes requested",
           "noReviewersYet": "No reviewers yet.",
@@ -10564,7 +10570,8 @@
           "useAiText": "Use the AI's text",
           "view": "View",
           "viewPush": "View output"
-        }
+        },
+        "openViewError": "Could not open this view of the Git tab."
       },
       "links": {
         "openFailed": "External link failed"
@@ -11126,6 +11133,115 @@
         "paneTabsMenu": {
           "label": "Tab: {{name}}"
         }
+      },
+      "home": {
+        "section": {
+          "status": "Status",
+          "changes": "Changes",
+          "pullRequests": "Pull requests",
+          "tasks": "Tasks",
+          "agents": "Sub-agents",
+          "objects": "Objects",
+          "branches": "Branches",
+          "resources": "CPU and memory",
+          "ports": "Ports",
+          "plugins": "Plugins",
+          "schedules": "Schedules",
+          "messages": "Last messages"
+        },
+        "showInConversation": "Show the conversation",
+        "hideSection": "Hide {{section}}",
+        "showLess": "Show less",
+        "showMore_one": "Show {{count, number}} more",
+        "showMore_other": "Show {{count, number}} more",
+        "openGit": "Open the Git tab",
+        "nothingYet": "Nothing to show yet: {{sections}}.",
+        "status": {
+          "context": "Context",
+          "contextFigures": "{{used}} of {{window}} tokens",
+          "contextTokens": "{{used}} tokens used",
+          "answer": "Answer in the conversation",
+          "turnElapsed": "Time since this turn started",
+          "waitingFor": "Time it has been waiting for you"
+        },
+        "changes": {
+          "uncommitted": "Uncommitted",
+          "wholeBranch": "Whole branch",
+          "versus": "Compared to {{branch}}",
+          "comparedTo": "Changes to show",
+          "toCommit": "to commit",
+          "toPush": "to push",
+          "aheadOf": "ahead of {{branch}}",
+          "none": "Nothing changed here.",
+          "loadFailed": "The changes could not be read",
+          "conflicts_one": "{{count, number}} file in conflict",
+          "conflicts_other": "{{count, number}} files in conflict",
+          "filesToCommit_one": "{{count, number}} file to commit",
+          "filesToCommit_other": "{{count, number}} files to commit",
+          "restInGit_one": "See the other one in the Git tab",
+          "restInGit_other": "See the {{count, number}} others in the Git tab",
+          "showDiff": "Show the changes of {{file}}",
+          "openInEditor": "Open {{file}} in the editor",
+          "openInEditorShort": "Open in the editor"
+        },
+        "pullRequests": {
+          "open": "Open the pull request in the Git tab",
+          "resolveConflicts": "Resolve conflicts",
+          "conflictsWith": "Conflicts with {{branch}}",
+          "push_one": "Push {{count, number}} commit",
+          "push_other": "Push {{count, number}} commits",
+          "notPushed": "Not on the remote yet",
+          "behind": "Out of date with {{branch}}",
+          "markReady": "Mark ready for review",
+          "stillDraft": "Still a draft",
+          "checksRunning": "Checks running",
+          "checksDone": "{{done, number}} of {{total, number}} finished",
+          "waitingForReview": "Waiting for review",
+          "into": "Into {{branch}}",
+          "sentToAgent": "Sent to the agent",
+          "seeReview": "See the review",
+          "openInBrowser": "Open in the browser",
+          "aheadOf_one": "{{count, number}} commit ahead of {{branch}}",
+          "aheadOf_other": "{{count, number}} commits ahead of {{branch}}",
+          "notProposed": "Not proposed yet"
+        },
+        "branches": {
+          "open": "Open the branches in the Git tab"
+        },
+        "agents": {
+          "show": "Show in the conversation"
+        },
+        "objects": {
+          "loadFailed": "The objects could not be read",
+          "answerInConversation": "The conversation has the full answer.",
+          "waiting": "Waiting for you",
+          "unanswered": "Not answered",
+          "answered": "Answered",
+          "dismissed": "Dismissed",
+          "interrupted": "Interrupted",
+          "timedOut": "Timed out",
+          "failed": "Failed"
+        },
+        "resources": {
+          "ago": "{{time}} ago",
+          "processes_one": "{{count, number}} process",
+          "processes_other": "{{count, number}} processes"
+        },
+        "ports": {
+          "open": "Open the Browser tab"
+        },
+        "schedules": {
+          "open": "Open the schedules",
+          "enabled": "{{title}} is on",
+          "failed": "The schedules could not be read"
+        },
+        "customize": {
+          "title": "Customize Home",
+          "scope": "Applies to every conversation.",
+          "sections": "Sections of Home",
+          "show": "Show {{section}}"
+        },
+        "settingsFailed": "Your choice of sections could not be read: {{error}}"
       }
     },
     "lazy": {

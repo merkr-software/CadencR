@@ -15,11 +15,10 @@ import {
   AdaptiveMenuTrigger,
 } from "@/components/PhoneSheetMenu";
 import { Button } from "@/components/ui/button";
-import { displayGitPath } from "@/lib/git-display-path";
+import { displayGitPath, splitGitPath } from "@/lib/git-display-path";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import type { GitFileActionEntry } from "./gitFileActions";
-import { splitGitPath } from "./PhoneDiffFileList";
 
 const BAR_BUTTON = "size-11 shrink-0 rounded-none text-muted-foreground hover:text-foreground";
 

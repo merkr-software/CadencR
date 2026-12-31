@@ -65,6 +65,18 @@ export function displayGitPath(path: string): string {
 }
 
 /**
+ * A path split for display: the file's name, and the folder it is in. An
+ * untracked folder too large to list (`dir/`) is named with its slash.
+ */
+export function splitGitPath(path: string): { name: string; folder: string } {
+  const shown = displayGitPath(path);
+  const slash = shown.lastIndexOf("/", shown.length - 2);
+  return slash < 0
+    ? { name: shown, folder: "" }
+    : { name: shown.slice(slash + 1), folder: shown.slice(0, slash) };
+}
+
+/**
  * The real path behind `displayGitPath`'s output. A real name holding a quote
  * is always displayed quoted, so a quoted text is always an escaped one.
  */

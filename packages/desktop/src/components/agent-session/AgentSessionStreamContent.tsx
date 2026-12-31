@@ -4,6 +4,7 @@ import type { AgentBlockData } from "@/types/agent-block";
 import type { TurnLifecycle } from "@/stores/ws-turn-lifecycle";
 import type { TurnClock } from "@/lib/turn-clock";
 import type { UseAgentSessionScrollResult } from "./useAgentSessionScroll";
+import type { TranscriptJumps } from "./useTranscriptJumps";
 
 type AgentStreamProps = ComponentProps<typeof AgentStream>;
 
@@ -24,8 +25,7 @@ interface AgentSessionStreamContentProps {
   verbosityMode: AgentStreamProps["verbosityMode"];
   summaryMode: AgentStreamProps["summaryMode"];
   searchEnabled: boolean;
-  messageNavigator: AgentStreamProps["messageNavigator"];
-  railLane: AgentStreamProps["railLane"];
+  jumps: TranscriptJumps;
   showsLaunch?: AgentStreamProps["showsLaunch"];
 }
 
@@ -44,8 +44,7 @@ export const AgentSessionStreamContent = memo(function AgentSessionStreamContent
   verbosityMode,
   summaryMode,
   searchEnabled,
-  messageNavigator,
-  railLane,
+  jumps,
   showsLaunch,
 }: AgentSessionStreamContentProps): ReactElement | null {
   if (blocks.length === 0 && !isAgentWorking) return null;
@@ -67,8 +66,9 @@ export const AgentSessionStreamContent = memo(function AgentSessionStreamContent
       verbosityMode={verbosityMode}
       summaryMode={summaryMode}
       searchEnabled={searchEnabled}
-      messageNavigator={messageNavigator}
-      railLane={railLane}
+      messageNavigator={jumps.messageNavigator}
+      railLane={jumps.railLane}
+      loadMessage={jumps.loadMessage}
       showsLaunch={showsLaunch}
     />
   );

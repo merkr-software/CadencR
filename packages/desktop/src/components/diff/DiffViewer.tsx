@@ -23,6 +23,7 @@ import { useGitFileListCollapse, type GitFileListCollapseState } from "./useGitF
 import { useDiffViewerComments } from "./useDiffViewerComments";
 import { useDiffViewerNavigation } from "./useDiffViewerNavigation";
 import type { GitNavigationAdapterRegistrar } from "./gitNavigation";
+import { useDiffFileRequest } from "./useDiffFileRequest";
 import { useReviewThreadJump } from "./useReviewThreadJump";
 import { PhoneCommitBar } from "./PhoneCommitBar";
 import { PhoneDiffViewer } from "./PhoneDiffViewer";
@@ -131,6 +132,13 @@ function LoadedDiffViewer(props: LoadedDiffViewerWithProgress) {
     registerNavigationAdapter: props.phone ? undefined : registerNavigationAdapter,
   });
   useReviewThreadJump(reviewTarget, navigation, diffAreaRef);
+  // A commit's own diff is not the working copy's, whatever its mode says.
+  useDiffFileRequest(
+    featureId,
+    data.selectedCommit === null ? mode : null,
+    data.fileNames,
+    navigation,
+  );
   const comments = useDiffViewerComments(featureId, data);
   const renderContent = useDiffContentRenderer(
     props,

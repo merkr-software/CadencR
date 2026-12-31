@@ -1,33 +1,15 @@
 import type { ReactElement } from "react";
-import { MessageCircleQuestionIcon, MonitorIcon, ShieldAlertIcon } from "lucide-react";
+import { MonitorIcon } from "lucide-react";
 import type { Feature } from "@/api/generated";
 import { ActivityTime } from "@/components/ActivityTime";
 import { FeatureLabelChip } from "@/components/FeatureLabelChip";
 import { ProjectBadge } from "@/components/ProjectBadge";
-import {
-  effectiveGateKind,
-  PENDING_KIND_TEXT_CLASS,
-  triggerPendingKind,
-} from "@/components/sidebar-pending-gate";
-import { StatusShape } from "@/components/StatusShape";
-import { useRowFeatureStatus } from "@/hooks/feature-gate-transport";
-import { useFeaturePendingGate } from "@/hooks/useFeaturePendingGate";
 import { useProjectName } from "@/hooks/useProjectColor";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import type { RowMachine } from "@/lib/row-machine";
 import { ATTENTION_LABEL, type Attention } from "@/lib/sidebar-attention";
 import { cn } from "@/lib/utils";
-import type { PendingKind } from "@/types/agent";
-
-/** The color of each state, the one its glyph has on the row. */
-const TONE: Record<Exclude<Attention["state"], "waiting"> | PendingKind, string> = {
-  permission: "[--tone:var(--row-tone-waiting)]",
-  question: "[--tone:var(--primary)]",
-  failed: "[--tone:var(--row-tone-failed)]",
-  working: "[--tone:var(--row-tone-working)]",
-  unread: "[--tone:var(--row-tone-unread)]",
-  idle: "[--tone:var(--muted-foreground)]",
-};
+import { attentionBandClass, AttentionMark, useAttentionPendingKind } from "./AttentionMark";
 
 /**
  * What to take in first: the conversation's state, as a glyph, a word and the
@@ -49,36 +31,17 @@ export function RowDetailsHeader({
 }): ReactElement {
   // `ATTENTION_LABEL` reads translated getters: re-render on a language change.
   useUiTranslation();
-  const { state, sourceFeatureId } = attention;
-  const { kind: liveKind } = useRowFeatureStatus(sourceFeatureId);
-  const { gate } = useFeaturePendingGate({
-    featureId: sourceFeatureId,
-    enabled: state === "waiting",
-  });
-  // The request itself once it is read, as on the row: a plan is only known then.
-  const pendingKind = triggerPendingKind(liveKind, gate ? effectiveGateKind(gate) : null);
-  const tone = state === "waiting" ? pendingKind : state;
+  const { state } = attention;
+  const pendingKind = useAttentionPendingKind(attention);
   return (
     <header
       data-row-details-state={state}
       className={cn(
         "flex items-start gap-3 border-b border-border/60 px-3.5 py-3",
-        TONE[tone],
-        state !== "idle" && "bg-[color-mix(in_oklab,var(--tone)_10%,transparent)]",
+        attentionBandClass(state, pendingKind),
       )}
     >
-      <span
-        aria-hidden
-        className="grid size-9 shrink-0 place-items-center rounded-md bg-[color-mix(in_oklab,var(--tone)_18%,transparent)]"
-      >
-        {state === "waiting" ? (
-          <WaitingMark kind={pendingKind} />
-        ) : (
-          <span className="inline-flex scale-[1.3]">
-            <StatusShape state={state} />
-          </span>
-        )}
-      </span>
+      <AttentionMark state={state} pendingKind={pendingKind} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h2
           id={titleId}
@@ -132,9 +95,4 @@ function Machine({ machine: { name, online } }: { machine: RowMachine }): ReactE
       </span>
     </span>
   );
-}
-
-function WaitingMark({ kind }: { kind: PendingKind }): ReactElement {
-  const Icon = kind === "permission" ? ShieldAlertIcon : MessageCircleQuestionIcon;
-  return <Icon className={cn("size-[1.125rem]", PENDING_KIND_TEXT_CLASS[kind])} />;
 }

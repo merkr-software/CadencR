@@ -8,7 +8,8 @@ import { emptyWorkspaceSettings, renderWithQueries } from "@/test-fixtures/rende
 import { serviceError } from "./custom-tabs-fixtures";
 import { CreatePluginDialog } from "./CreatePluginDialog";
 import { MAX_NAME_LENGTH } from "./CreatePluginFields";
-import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
+import { ROOT_LEAF_ID } from "@/stores/feature-layout-schema";
+import { findLeafById, useFeatureLayoutStore } from "@/stores/feature-layout-store";
 
 const render = renderWithQueries(emptyWorkspaceSettings);
 
@@ -71,9 +72,10 @@ describe("CreatePluginDialog", () => {
       params: { projectId: "4", featureId: "9" },
     });
     // The new conversation opens with its tab placed behind the agent.
-    const root = useFeatureLayoutStore.getState().features[9]?.splitRoot;
-    expect(root?.type === "leaf" && root.tabIds).toContain("plugin:graph");
-    expect(root?.type === "leaf" && root.activeTabId).toBe("agent");
+    const layout = useFeatureLayoutStore.getState().features[9];
+    const root = layout && findLeafById(layout.splitRoot, ROOT_LEAF_ID);
+    expect(root?.tabIds).toContain("plugin:graph");
+    expect(root?.activeTabId).toBe("agent");
     // ...and that placement is saved, since nothing else would save it.
     expect(mocks.setFeatureSetting).toHaveBeenCalledWith(9, {
       key: "layout_state",

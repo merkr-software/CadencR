@@ -4,7 +4,7 @@ import { useShortcut } from "@/hooks/useShortcut";
 import { noteFocusNavigation } from "@/lib/focus-navigation";
 import { getActiveFocusZone } from "@/lib/focus-zones";
 import { navigateToConversation } from "@/lib/conversation-route";
-import { getFocusedTabForFeature } from "@/lib/feature-focus-handoff";
+import { getTabToKeep } from "@/lib/feature-focus-handoff";
 
 type Navigate = ReturnType<typeof useNavigate>;
 type Direction = "up" | "down";
@@ -79,7 +79,7 @@ function activateSidebarItem(
   const projectId = focused.getAttribute("data-nav-project-id");
   if (type === "feature" && id && projectId) {
     navigateToConversation(navigate, Number(projectId), Number(id), {
-      focusTab: getFocusedTabForFeature(activeFeatureId),
+      focusTab: getTabToKeep(activeFeatureId, Number(id)),
     });
   } else if (type === "project" && id) {
     focused.click();

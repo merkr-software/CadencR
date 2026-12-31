@@ -1,12 +1,17 @@
-import type { ReactElement } from "react";
-import { useGetSessionGoal } from "@/api/generated";
+import type { ComponentProps, ReactElement } from "react";
 import { StackUnread } from "@/components/composer/StackUnread";
 import { GoalSection } from "@/components/goal/GoalSection";
+import { useGoalControls } from "@/components/goal/useGoalControls";
+import { useSessionGoal } from "@/components/goal/useSessionGoal";
+import { useHomeBeside } from "@/components/home/home-beside";
 import { useSettledWorkspaceActive } from "@/components/workspace-pool/workspace-activity";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import type { AgentSessionProps } from "./types";
 
-/** The goal this conversation's agent works towards, when its provider reports one. */
+/**
+ * The goal this conversation's agent works towards, when its provider reports
+ * one. While Home shows it next to the agent, only its shortcuts stay here.
+ */
 export function ComposerGoal({
   sessionProps: { sessionId, disableShortcuts = false },
   isAgentWorking,
@@ -18,25 +23,34 @@ export function ComposerGoal({
 }): ReactElement | null {
   const { t } = useUiTranslation();
   const active = useSettledWorkspaceActive();
-  const goal = useGetSessionGoal(sessionId ?? 0, {
-    query: { enabled: active && sessionId != null },
-  });
-  if (goal.data) {
+  const inHome = useHomeBeside().has("status");
+  const { goal, unread, retrying, retry } = useSessionGoal(sessionId, active);
+  if (goal) {
+    const Section = inHome ? GoalShortcuts : GoalSection;
     return (
-      <GoalSection
-        key={goal.data.session_id}
-        goal={goal.data}
+      <Section
+        key={goal.session_id}
+        goal={goal}
         isAgentWorking={isAgentWorking}
         shortcutsEnabled={agentTabActive && !disableShortcuts}
       />
     );
   }
-  // A retry clears the error before it has an answer: keep saying it until then.
-  return goal.data === undefined && goal.errorUpdateCount > 0 ? (
+  return unread && !inHome ? (
     <StackUnread
       label={t("goal.checkFailed", "Couldn't check whether this conversation has a goal.")}
-      retrying={goal.isFetching}
-      onRetry={() => void goal.refetch()}
+      retrying={retrying}
+      onRetry={retry}
     />
   ) : null;
+}
+
+/** The goal's keys, without its section. Home has its own, for when it has the focus. */
+function GoalShortcuts({
+  goal,
+  isAgentWorking,
+  shortcutsEnabled,
+}: ComponentProps<typeof GoalSection>): null {
+  useGoalControls(goal, isAgentWorking, shortcutsEnabled, "agent");
+  return null;
 }

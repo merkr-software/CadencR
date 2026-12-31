@@ -118,9 +118,10 @@ Rules (validated by `cadencr-plugin-core::tab`, the service and
   1–24 chars (defaults to `name`).
 - `tab.replaces`: built-in tabs the user may show this tab in place of (§10),
   unique values among `terminal`, `git`, `editor` and `preview`
-  (`REPLACES_INVALID`, `REPLACES_DUPLICATE`). Agent and Browser cannot be
-  replaced: the agent's own surface and its browser tools need them. A
-  declaration, not a permission: it leaves the hash unchanged.
+  (`REPLACES_INVALID`, `REPLACES_DUPLICATE`). Agent, Home and Browser cannot
+  be replaced: the first is the agent's own surface, the second leads to the
+  other tabs, and the agent's browser tools need the third. A declaration, not
+  a permission: it leaves the hash unchanged.
 - `api_version`: integer; v1 hosts accept `1`.
 - `schema_version`: `1` or `2`. New scaffolds use `2`; existing v1 manifests
   keep working. `contributes.editor` requires v2 and a native `backend`;

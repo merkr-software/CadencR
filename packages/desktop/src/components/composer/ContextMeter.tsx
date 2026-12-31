@@ -9,6 +9,7 @@ import {
   type ContextMeterDisplay,
 } from "@/lib/context-meter-display";
 import { contextUsageToShow, totalTokens, usageRatio, type ContextUsageState } from "@/types/agent";
+import { useHomeBeside } from "@/components/home/home-beside";
 import { formatCompactTokens } from "@/components/usage/usage-chart-palette";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { contextUsageAriaLabel, UsageMeter, useHoverOpen } from "../ContextUsageBar";
@@ -18,12 +19,14 @@ import { useComposerContext } from "./ComposerContext";
 /**
  * Context-window meter of the composer's instrument row. Hover for the
  * details card; click to change how it reads (bar and percentage, percentage,
- * tokens used / window, tokens left, bar only) — a global preference.
+ * tokens used / window, tokens left, bar only) — a global preference. Left
+ * out while Home shows the same gauge right beside.
  */
 export const ContextMeter = memo(function ContextMeter(): ReactElement | null {
   const { contextUsage, isRunning } = useComposerContext();
+  const inHome = useHomeBeside().has("status");
   const shown = contextUsageToShow(contextUsage, isRunning);
-  if (!shown) return null;
+  if (!shown || inHome) return null;
   return <ContextMeterTrigger usage={shown} isStreaming={isRunning} />;
 });
 

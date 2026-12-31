@@ -2361,6 +2361,9 @@
           "version": "v{{version}}",
           "show": "Mostrar",
           "hide": "Ocultar"
+        },
+        "transcriptReveal": {
+          "notShown": "A exibição atual desta conversa não mostra essa mensagem."
         }
       },
       "subagent-presentation": {
@@ -2434,7 +2437,8 @@
         "editorTab": "Editor",
         "gitTab": "Git",
         "previewTab": "Visualização",
-        "terminalTab": "Terminal"
+        "terminalTab": "Terminal",
+        "homeTab": "Início"
       },
       "worktree-send-helpers": {
         "couldNotSaveWorktreeSettings": "Não foi possível salvar as configurações da worktree: {{message}}"
@@ -4578,7 +4582,8 @@
         "agents-next-calling": "pergunta, aprovação, falha, atenção, ir",
         "agents-refresh": "atualizar, recarregar, limpar, esvaziar, remover, concluído, ocultar",
         "agents-compose": "compor, editar, seguir, adicionar, remover, grade, seleção",
-        "agents-new-grid": "aba, criar, compor, missão, projeto"
+        "agents-new-grid": "aba, criar, compor, missão, projeto",
+        "pane-home": "visão geral, resumo, painel, status, overview"
       },
       "shortcuts": {
         "agent-model-picker": "Alterar modelo…",
@@ -4616,7 +4621,8 @@
         "agents-next-calling": "Próximo agente que espera por você",
         "agents-refresh": "Atualizar a grade e organizar os agentes concluídos",
         "agents-compose": "Escolher os agentes da grade…",
-        "agents-new-grid": "Nova grade de agentes"
+        "agents-new-grid": "Nova grade de agentes",
+        "pane-home": "Mostrar a aba Início"
       },
       "status": {
         "archived": "Arquivada",
@@ -6957,7 +6963,8 @@
         "agents-new-grid": "Começar uma nova grade",
         "agents-grid-1-9": "Ir para a grade 1–9",
         "git-pr-create": "Criar ou abrir o pull request",
-        "agent-launch-project": "Escolher o projeto antes da primeira mensagem"
+        "agent-launch-project": "Escolher o projeto antes da primeira mensagem",
+        "pane-home": "Aba Início"
       },
       "keyCap": {
         "alt": "Alt",
@@ -10162,7 +10169,6 @@
           "youCanKeepThisOpen": "Você pode manter esta janela aberta ou continuar em segundo plano.",
           "mergeRunningHint": "O merge está em execução. Você pode continuar em segundo plano com segurança."
         },
-        "openPullRequestError": "Não foi possível abrir a visualização do pull request.",
         "prApprovalsFact": {
           "changesRequested": "· alterações solicitadas",
           "noReviewersYet": "Ainda não há revisores.",
@@ -10806,7 +10812,8 @@
           "useAiText": "Usar o texto da IA",
           "view": "Ver",
           "viewPush": "Ver saída"
-        }
+        },
+        "openViewError": "Não foi possível abrir esta visualização da aba Git."
       },
       "links": {
         "openFailed": "Falha ao abrir o link externo"
@@ -11382,6 +11389,122 @@
         "paneTabsMenu": {
           "label": "Aba: {{name}}"
         }
+      },
+      "home": {
+        "section": {
+          "status": "Status",
+          "changes": "Alterações",
+          "pullRequests": "Pull requests",
+          "tasks": "Tarefas",
+          "agents": "Subagentes",
+          "objects": "Objetos",
+          "branches": "Branches",
+          "resources": "CPU e memória",
+          "ports": "Portas",
+          "plugins": "Plugins",
+          "schedules": "Agendamentos",
+          "messages": "Últimas mensagens"
+        },
+        "showInConversation": "Mostrar a conversa",
+        "hideSection": "Ocultar “{{section}}”",
+        "showLess": "Mostrar menos",
+        "showMore_one": "Mostrar mais {{count, number}}",
+        "showMore_many": "Mostrar mais {{count, number}}",
+        "showMore_other": "Mostrar mais {{count, number}}",
+        "openGit": "Abrir a aba Git",
+        "nothingYet": "Nada para mostrar ainda: {{sections}}.",
+        "status": {
+          "context": "Contexto",
+          "contextFigures": "{{used}} de {{window}} tokens",
+          "contextTokens": "{{used}} tokens usados",
+          "answer": "Responder na conversa",
+          "turnElapsed": "Tempo desde o início deste turno",
+          "waitingFor": "Tempo que está esperando por você"
+        },
+        "changes": {
+          "uncommitted": "Não commitado",
+          "wholeBranch": "Toda a branch",
+          "versus": "Comparado com {{branch}}",
+          "comparedTo": "Alterações a mostrar",
+          "toCommit": "para commitar",
+          "toPush": "para enviar",
+          "aheadOf": "à frente de {{branch}}",
+          "none": "Nada mudou aqui.",
+          "loadFailed": "Não foi possível ler as alterações",
+          "conflicts_one": "{{count, number}} arquivo em conflito",
+          "conflicts_many": "{{count, number}} arquivos em conflito",
+          "conflicts_other": "{{count, number}} arquivos em conflito",
+          "filesToCommit_one": "{{count, number}} arquivo para commitar",
+          "filesToCommit_many": "{{count, number}} arquivos para commitar",
+          "filesToCommit_other": "{{count, number}} arquivos para commitar",
+          "restInGit_one": "Ver o outro na aba Git",
+          "restInGit_many": "Ver os outros {{count, number}} na aba Git",
+          "restInGit_other": "Ver os outros {{count, number}} na aba Git",
+          "showDiff": "Ver as alterações de {{file}}",
+          "openInEditor": "Abrir {{file}} no editor",
+          "openInEditorShort": "Abrir no editor"
+        },
+        "pullRequests": {
+          "open": "Abrir a pull request na aba Git",
+          "resolveConflicts": "Resolver os conflitos",
+          "conflictsWith": "Em conflito com {{branch}}",
+          "push_one": "Enviar {{count, number}} commit",
+          "push_many": "Enviar {{count, number}} commits",
+          "push_other": "Enviar {{count, number}} commits",
+          "notPushed": "Ainda não está no remoto",
+          "behind": "Desatualizado em relação a {{branch}}",
+          "markReady": "Marcar como pronta para revisão",
+          "stillDraft": "Ainda é um rascunho",
+          "checksRunning": "Verificações em execução",
+          "checksDone": "{{done, number}} de {{total, number}} concluídas",
+          "waitingForReview": "Aguardando revisão",
+          "into": "Em {{branch}}",
+          "sentToAgent": "Enviado ao agente",
+          "seeReview": "Ver a revisão",
+          "openInBrowser": "Abrir no navegador",
+          "aheadOf_one": "{{count, number}} commit à frente de {{branch}}",
+          "aheadOf_many": "{{count, number}} commits à frente de {{branch}}",
+          "aheadOf_other": "{{count, number}} commits à frente de {{branch}}",
+          "notProposed": "Ainda não proposto"
+        },
+        "branches": {
+          "open": "Abrir as branches na aba Git"
+        },
+        "agents": {
+          "show": "Mostrar na conversa"
+        },
+        "objects": {
+          "loadFailed": "Não foi possível ler os objetos",
+          "answerInConversation": "A resposta completa está na conversa.",
+          "waiting": "Esperando por você",
+          "unanswered": "Sem resposta",
+          "answered": "Respondida",
+          "dismissed": "Dispensada",
+          "interrupted": "Interrompida",
+          "timedOut": "Expirada",
+          "failed": "Com falha"
+        },
+        "resources": {
+          "ago": "há {{time}}",
+          "processes_one": "{{count, number}} processo",
+          "processes_many": "{{count, number}} processos",
+          "processes_other": "{{count, number}} processos"
+        },
+        "ports": {
+          "open": "Abrir a aba Navegador"
+        },
+        "schedules": {
+          "open": "Abrir os agendamentos",
+          "enabled": "{{title}}: ativado",
+          "failed": "Não foi possível ler os agendamentos"
+        },
+        "customize": {
+          "title": "Personalizar o Início",
+          "scope": "Aplica-se a todas as conversas.",
+          "sections": "Seções do Início",
+          "show": "Mostrar “{{section}}”"
+        },
+        "settingsFailed": "Não foi possível ler sua escolha de seções: {{error}}"
       }
     },
     "lazy": {

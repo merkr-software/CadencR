@@ -142,7 +142,7 @@ function prStateFact({ state }: PrSummary): PrStatusFact | null {
   }
 }
 
-function prReviewFact({ review_state }: PrSummary): PrStatusFact | null {
+export function prReviewFact({ review_state }: PrSummary): PrStatusFact | null {
   switch (review_state) {
     case "approved":
       return { label: translateUi("sidebar.pr.approved", "approved"), tone: "merged" };
@@ -171,24 +171,25 @@ function prChecksFact(ci: CiRollup | null | undefined): PrStatusFact | null {
   }
 }
 
+export function prThreadsFact(unresolved: number | null | undefined): PrStatusFact | null {
+  if (!unresolved) return null;
+  return {
+    label: translateUi("sidebar.pr.unresolvedThreads", "{{count, number}} unresolved threads", {
+      count: unresolved,
+      defaultValue_one: "{{count, number}} unresolved thread",
+    }),
+    tone: "unresolved",
+  };
+}
+
 /** What stands between a proposal and its merge, most decisive first. */
 export function prStatusFacts(snapshot: KnownPrHealth): PrStatusFact[] {
   const { pr } = snapshot;
-  const unresolved = snapshot.unresolved_threads ?? 0;
   const facts = [
     prStateFact(pr),
     prReviewFact(pr),
     prChecksFact(snapshot.ci),
-    unresolved > 0
-      ? {
-          label: translateUi(
-            "sidebar.pr.unresolvedThreads",
-            "{{count, number}} unresolved threads",
-            { count: unresolved, defaultValue_one: "{{count, number}} unresolved thread" },
-          ),
-          tone: "unresolved" as const,
-        }
-      : null,
+    prThreadsFact(snapshot.unresolved_threads),
   ].filter((fact) => fact !== null);
   if (facts.length > 0) return facts;
   return [

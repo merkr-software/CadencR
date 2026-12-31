@@ -4,6 +4,7 @@ import {
   FileTextIcon,
   GitCompareArrowsIcon,
   GlobeIcon,
+  HouseIcon,
   LayoutTemplateIcon,
   PanelRightDashedIcon,
   TerminalIcon,
@@ -39,6 +40,7 @@ type GreyedTab = { value: BuiltinTabKind; Icon: ComponentType<{ className?: stri
 
 /** The side tabs of a local conversation's root pane, in its default order. */
 const GREYED_TABS: readonly GreyedTab[] = [
+  { value: "home", action: "pane-home", Icon: HouseIcon },
   { value: "terminal", action: "pane-terminal", Icon: TerminalIcon },
   { value: "git", action: "pane-git", Icon: GitCompareArrowsIcon },
   { value: "editor", action: "pane-editor", Icon: CodeIcon },
@@ -110,7 +112,7 @@ function GreyedTabTrigger({
 
 /**
  * The root pane's strip of a local conversation, on another machine's: the
- * Agent tab on screen, Terminal, Git, Editor, Browser and Preview greyed out
+ * Agent tab on screen, Home, Terminal, Git, Editor, Browser and Preview greyed out
  * (they act on the machine that runs the conversation, so none is mounted
  * here), and the layout controls greyed beside them. A press on a greyed tab
  * says why.

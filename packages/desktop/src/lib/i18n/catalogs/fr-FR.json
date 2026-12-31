@@ -2361,6 +2361,9 @@
           "version": "v{{version}}",
           "show": "Afficher",
           "hide": "Masquer"
+        },
+        "transcriptReveal": {
+          "notShown": "L’affichage actuel de cette conversation ne montre pas ce message."
         }
       },
       "subagent-presentation": {
@@ -2434,7 +2437,8 @@
         "editorTab": "Éditeur",
         "gitTab": "Git",
         "previewTab": "Aperçu",
-        "terminalTab": "Terminal"
+        "terminalTab": "Terminal",
+        "homeTab": "Accueil"
       },
       "worktree-send-helpers": {
         "couldNotSaveWorktreeSettings": "Impossible d’enregistrer les réglages de l’arbre de travail : {{message}}"
@@ -4578,7 +4582,8 @@
         "agents-next-calling": "question, autorisation, échec, attention, aller",
         "agents-refresh": "actualiser, recharger, mettre à jour, nettoyer, vider, retirer, terminé, masquer",
         "agents-compose": "composer, modifier, suivre, ajouter, retirer, grille, sélection",
-        "agents-new-grid": "onglet, créer, composer, mission, projet"
+        "agents-new-grid": "onglet, créer, composer, mission, projet",
+        "pane-home": "aperçu, résumé, tableau de bord, état, panneau, overview"
       },
       "shortcuts": {
         "agent-model-picker": "Changer de modèle…",
@@ -4616,7 +4621,8 @@
         "agents-next-calling": "Prochain agent qui vous attend",
         "agents-refresh": "Actualiser la grille et ranger les agents terminés",
         "agents-compose": "Choisir les agents de la grille…",
-        "agents-new-grid": "Nouvelle grille d’agents"
+        "agents-new-grid": "Nouvelle grille d’agents",
+        "pane-home": "Afficher l’onglet Accueil"
       },
       "status": {
         "archived": "Archivée",
@@ -6957,7 +6963,8 @@
         "agents-new-grid": "Commencer une nouvelle grille",
         "agents-grid-1-9": "Aller à la grille 1–9",
         "git-pr-create": "Créer ou ouvrir la pull request",
-        "agent-launch-project": "Choisir le projet avant le premier message"
+        "agent-launch-project": "Choisir le projet avant le premier message",
+        "pane-home": "Onglet Accueil"
       },
       "keyCap": {
         "alt": "Alt",
@@ -10162,7 +10169,6 @@
           "youCanKeepThisOpen": "Vous pouvez garder cette fenêtre ouverte ou poursuivre en arrière-plan.",
           "mergeRunningHint": "La fusion est en cours. Vous pouvez poursuivre en arrière-plan."
         },
-        "openPullRequestError": "Impossible d’ouvrir la vue de la pull request.",
         "prApprovalsFact": {
           "changesRequested": "· modifications demandées",
           "noReviewersYet": "Aucun relecteur pour le moment.",
@@ -10806,7 +10812,8 @@
           "useAiText": "Reprendre le texte de l’IA",
           "view": "Afficher",
           "viewPush": "Afficher la sortie"
-        }
+        },
+        "openViewError": "Impossible d’ouvrir cette vue de l’onglet Git."
       },
       "links": {
         "openFailed": "Impossible d’ouvrir le lien externe"
@@ -11382,6 +11389,122 @@
         "paneTabsMenu": {
           "label": "Onglet : {{name}}"
         }
+      },
+      "home": {
+        "section": {
+          "status": "État",
+          "changes": "Changements",
+          "pullRequests": "Pull requests",
+          "tasks": "Tâches",
+          "agents": "Sous-agents",
+          "objects": "Objets",
+          "branches": "Branches",
+          "resources": "CPU et mémoire",
+          "ports": "Ports",
+          "plugins": "Plugins",
+          "schedules": "Tâches planifiées",
+          "messages": "Derniers messages"
+        },
+        "showInConversation": "Afficher la conversation",
+        "hideSection": "Masquer « {{section}} »",
+        "showLess": "Afficher moins",
+        "showMore_one": "Afficher {{count, number}} de plus",
+        "showMore_many": "Afficher {{count, number}} de plus",
+        "showMore_other": "Afficher {{count, number}} de plus",
+        "openGit": "Ouvrir l’onglet Git",
+        "nothingYet": "Rien à afficher pour l’instant : {{sections}}.",
+        "status": {
+          "context": "Contexte",
+          "contextFigures": "{{used}} sur {{window}} tokens",
+          "contextTokens": "{{used}} tokens utilisés",
+          "answer": "Répondre dans la conversation",
+          "turnElapsed": "Temps écoulé depuis le début de ce tour",
+          "waitingFor": "Temps passé à vous attendre"
+        },
+        "changes": {
+          "uncommitted": "Non committé",
+          "wholeBranch": "Toute la branche",
+          "versus": "Par rapport à {{branch}}",
+          "comparedTo": "Changements à afficher",
+          "toCommit": "à committer",
+          "toPush": "à pousser",
+          "aheadOf": "en avance sur {{branch}}",
+          "none": "Rien n’a changé ici.",
+          "loadFailed": "Impossible de lire les changements",
+          "conflicts_one": "{{count, number}} fichier en conflit",
+          "conflicts_many": "{{count, number}} fichiers en conflit",
+          "conflicts_other": "{{count, number}} fichiers en conflit",
+          "filesToCommit_one": "{{count, number}} fichier à committer",
+          "filesToCommit_many": "{{count, number}} fichiers à committer",
+          "filesToCommit_other": "{{count, number}} fichiers à committer",
+          "restInGit_one": "Voir l’autre dans l’onglet Git",
+          "restInGit_many": "Voir les {{count, number}} autres dans l’onglet Git",
+          "restInGit_other": "Voir les {{count, number}} autres dans l’onglet Git",
+          "showDiff": "Voir les changements de {{file}}",
+          "openInEditor": "Ouvrir {{file}} dans l’éditeur",
+          "openInEditorShort": "Ouvrir dans l’éditeur"
+        },
+        "pullRequests": {
+          "open": "Ouvrir la pull request dans l’onglet Git",
+          "resolveConflicts": "Résoudre les conflits",
+          "conflictsWith": "En conflit avec {{branch}}",
+          "push_one": "Envoyer {{count, number}} commit",
+          "push_many": "Envoyer {{count, number}} commits",
+          "push_other": "Envoyer {{count, number}} commits",
+          "notPushed": "Pas encore sur le dépôt distant",
+          "behind": "En retard sur {{branch}}",
+          "markReady": "Marquer prête pour la revue",
+          "stillDraft": "Encore en brouillon",
+          "checksRunning": "Vérifications en cours",
+          "checksDone": "{{done, number}} sur {{total, number}} terminées",
+          "waitingForReview": "En attente de revue",
+          "into": "Dans {{branch}}",
+          "sentToAgent": "Envoyé à l’agent",
+          "seeReview": "Voir la revue",
+          "openInBrowser": "Ouvrir dans le navigateur",
+          "aheadOf_one": "{{count, number}} commit en avance sur {{branch}}",
+          "aheadOf_many": "{{count, number}} commits en avance sur {{branch}}",
+          "aheadOf_other": "{{count, number}} commits en avance sur {{branch}}",
+          "notProposed": "Pas encore proposé"
+        },
+        "branches": {
+          "open": "Ouvrir les branches dans l’onglet Git"
+        },
+        "agents": {
+          "show": "Afficher dans la conversation"
+        },
+        "objects": {
+          "loadFailed": "Impossible de lire les objets",
+          "answerInConversation": "La réponse complète est dans la conversation.",
+          "waiting": "Vous attend",
+          "unanswered": "Sans réponse",
+          "answered": "Répondu",
+          "dismissed": "Ignorée",
+          "interrupted": "Interrompue",
+          "timedOut": "Expirée",
+          "failed": "En échec"
+        },
+        "resources": {
+          "ago": "il y a {{time}}",
+          "processes_one": "{{count, number}} processus",
+          "processes_many": "{{count, number}} processus",
+          "processes_other": "{{count, number}} processus"
+        },
+        "ports": {
+          "open": "Ouvrir l’onglet Navigateur"
+        },
+        "schedules": {
+          "open": "Ouvrir les tâches planifiées",
+          "enabled": "{{title}} : activée",
+          "failed": "Impossible de lire les tâches planifiées"
+        },
+        "customize": {
+          "title": "Personnaliser l’accueil",
+          "scope": "S’applique à toutes les conversations.",
+          "sections": "Sections de l’accueil",
+          "show": "Afficher « {{section}} »"
+        },
+        "settingsFailed": "Impossible de lire votre choix de sections : {{error}}"
       }
     },
     "lazy": {

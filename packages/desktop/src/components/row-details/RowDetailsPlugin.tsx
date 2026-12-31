@@ -19,12 +19,19 @@ export function RowDetailsPlugin({ plugin }: { plugin: PluginIndicators }): Reac
       title={plugin.name}
       aside={<span className="shrink-0 font-normal">{formatAgo(plugin.updatedAt)}</span>}
     >
-      <ul className="flex flex-col gap-1.5">
-        {plugin.all.map((indicator, index) => (
-          <Indicator key={index} indicator={indicator} />
-        ))}
-      </ul>
+      <PluginIndicatorList plugin={plugin} />
     </DetailsSection>
+  );
+}
+
+/** Every indicator of a plugin's tab, as its button draws it and in words. */
+export function PluginIndicatorList({ plugin }: { plugin: PluginIndicators }): ReactElement {
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {plugin.all.map((indicator, index) => (
+        <Indicator key={index} indicator={indicator} />
+      ))}
+    </ul>
   );
 }
 

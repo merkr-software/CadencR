@@ -207,6 +207,15 @@ export const APP_SHORTCUTS = [
     scope: "feature-panes",
   },
   {
+    id: "pane-home",
+    keys: ["mod", "shift", "h"],
+    describe(t) {
+      return t("shortcuts.descriptions.pane-home", "Home tab");
+    },
+    scope: "feature-panes",
+    aliases: ["overview", "summary"],
+  },
+  {
     id: "pane-terminal",
     keys: ["mod", "shift", "t"],
     describe(t) {

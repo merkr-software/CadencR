@@ -72,6 +72,7 @@ pub(crate) use permission_responses::{
     PermissionWaiter,
 };
 pub use prompt_origin::prompt_origin;
+pub(crate) use prompt_origin::UI_SUBMISSION_NOTE;
 #[cfg(test)]
 pub use prompt_pending_prewarm::TEST_TURN as PREWARM_TEST_TURN;
 pub use prompt_pending_prewarm::{

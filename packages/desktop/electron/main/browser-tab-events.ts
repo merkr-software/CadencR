@@ -268,7 +268,7 @@ function zoomChord(key: string): BrowserShortcut | null {
 }
 
 // Shift chords: tab switching (⌘⇧[ / ⌘⇧]) and feature-pane switching
-// (⌘⇧A/T/G/E/B). Brackets match the physical `code` because Shift mangles
+// (⌘⇧A/H/T/G/E/B). Brackets match the physical `code` because Shift mangles
 // "[" → "{"; letters stay layout-aware through `key`.
 function guestShiftChrome(input: Input): BrowserShortcut | null {
   if (input.code === "BracketLeft") return "prev-tab";
@@ -276,6 +276,8 @@ function guestShiftChrome(input: Input): BrowserShortcut | null {
   switch (input.key.toLowerCase()) {
     case "a":
       return "pane-agent";
+    case "h":
+      return "pane-home";
     case "t":
       return "pane-terminal";
     case "g":

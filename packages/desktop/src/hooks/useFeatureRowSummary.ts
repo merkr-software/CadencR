@@ -29,12 +29,14 @@ const seenStates = new Map<number, AttentionState>();
  * every 15 s while it works; the row's details, if they show, are asked again
  * with it. Rows remounting as the list scrolls reuse the
  * cached answer. A lost connection is no error of the conversation's: the row
- * keeps what it last showed.
+ * keeps what it last showed. So does a view that stays mounted off screen
+ * (`onScreen`), which asks for nothing until it is back.
  */
 export function useFeatureRowSummary(
   featureId: number,
   state: AttentionState,
   enabled: boolean,
+  onScreen = true,
 ): RowSummary | undefined {
   const sample = useSidebarSample();
   const queryClient = useQueryClient();
@@ -42,7 +44,7 @@ export function useFeatureRowSummary(
   // request there counts against this device's rate limit on it.
   // Read at render: the row renders again when its machine goes offline or back.
   const remote = remoteRowSummaryQuery(featureId);
-  const active = enabled && sample === null && (remote === null || remote.reachable);
+  const active = enabled && onScreen && sample === null && (remote === null || remote.reachable);
   const { data, error } = useGetFeatureRowSummary(featureId, {
     query: {
       ...(remote && { queryKey: remote.queryKey, queryFn: remote.queryFn }),

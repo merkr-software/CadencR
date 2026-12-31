@@ -52,6 +52,7 @@ const mocks = vi.hoisted(() => ({
   useWsSessionShortcuts: vi.fn(),
   useSessionTabs: vi.fn(() => ({})),
   focusedTabId: "agent",
+  visibleTabs: new Set<string>(),
 }));
 
 vi.mock("@/components/FeatureTopBar", () => ({
@@ -92,7 +93,7 @@ vi.mock("@/stores/feature-layout-store", () => {
   return {
     findPaneContaining: () => null,
     getFocusedTab: () => mocks.focusedTabId,
-    isTabVisible: () => false,
+    isTabVisible: (_layout: unknown, tab: string) => mocks.visibleTabs.has(tab),
     selectFeatureLayout: () => () => ({}),
     useFeatureLayoutStore,
   };
@@ -112,6 +113,7 @@ vi.mock("@/components/WebSocketSessionFeatureBlockTabs", () => ({
 }));
 
 const NO_TABS_READY = {
+  home: false,
   editor: false,
   git: false,
   terminal: false,
@@ -119,6 +121,7 @@ const NO_TABS_READY = {
   preview: false,
 };
 const ALL_TABS_READY = {
+  home: true,
   editor: true,
   git: true,
   terminal: true,
@@ -462,6 +465,7 @@ describe("WebSocketSessionFeatureBlock", () => {
 
     beforeEach(() => {
       vi.useFakeTimers();
+      mocks.visibleTabs.clear();
       useSessionStatusStore.setState({ isConnected: true, subscribeGitStatus });
     });
     afterEach(() => {
@@ -476,10 +480,19 @@ describe("WebSocketSessionFeatureBlock", () => {
       expect(subscribeGitStatus).toHaveBeenCalledWith(1);
     });
 
-    it("is not followed by an embedded card whose Git tab is hidden", () => {
+    it("is not followed by an embedded card that shows neither Git nor Home", () => {
       render(<WebSocketSessionFeatureBlock {...block} embedded />);
       flushTabReadiness();
       expect(subscribeGitStatus).not.toHaveBeenCalled();
+    });
+
+    it.each(["git", "home"])("is followed by an embedded card that shows its %s tab", (tab) => {
+      // One pane only: the tab it shows is the focused one.
+      mocks.focusedTabId = tab;
+      mocks.visibleTabs.add(tab);
+      render(<WebSocketSessionFeatureBlock {...block} embedded />);
+      flushTabReadiness();
+      expect(subscribeGitStatus).toHaveBeenCalledWith(1);
     });
 
     it("renders nothing of the workspace again when it is hidden and shown", async () => {

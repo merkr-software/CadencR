@@ -3,6 +3,7 @@ import {
   FileTextIcon,
   GitCompareArrowsIcon,
   GlobeIcon,
+  HouseIcon,
   TerminalIcon,
 } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
@@ -19,6 +20,7 @@ import type { FeatureTabs } from "./types";
 
 const tabs: FeatureTabs = {
   agent: { label: "Agent", Icon: AgentIcon, content: null },
+  home: { label: "Home", Icon: HouseIcon, content: null },
   terminal: { label: "Terminal", Icon: TerminalIcon, content: null },
   git: {
     label: "Git",

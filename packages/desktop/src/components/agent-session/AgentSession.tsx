@@ -25,7 +25,6 @@ import { useAutoScrollShortcut } from "./useAutoScrollShortcut";
 import { AgentImageScope } from "@/components/AgentMarkdownImage";
 import { useProjectName } from "@/hooks/useProjectColor";
 import { useSetting } from "@/hooks/useSetting";
-import { useMessageNavigatorDisplay } from "./useMessageNavigatorDisplay";
 import {
   AGENT_SUMMARY_MODE_SETTING_KEY,
   AGENT_VERBOSITY_SETTING_KEY,
@@ -45,6 +44,7 @@ import { useAgentSessionBranchEffects } from "./useAgentSessionBranchEffects";
 import { useAgentSessionImperativeHandle } from "./useAgentSessionImperativeHandle";
 import { SubagentCards } from "./subagent-cards";
 import type { SubagentLink } from "./subagent-reveal";
+import { useTranscriptJumps } from "./useTranscriptJumps";
 
 function useAgentSessionCollapsible(props: AgentSessionProps, ref: Ref<AgentSessionHandle>) {
   const { status, open: controlledOpen, onToggle, wsSessionId } = props;
@@ -114,7 +114,6 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
 
   const verbosityMode = parseAgentVerbosityMode(useSetting(AGENT_VERBOSITY_SETTING_KEY).value);
   const summaryMode = parseAgentSummaryMode(useSetting(AGENT_SUMMARY_MODE_SETTING_KEY).value);
-  const navigatorDisplay = useMessageNavigatorDisplay();
   const fillGap = onFillHistoryGap
     ? (
         gapId: string,
@@ -137,40 +136,17 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
     onEnableAutoScroll: scroll.scrollToBottom,
   });
 
-  const { transcript, holdHistoryFills } = scroll;
-  const { onLoadPromptTurn } = props;
-  const compactMode = verbosityMode === "compact";
-  const messageNavigator = useMemo(() => {
-    // A hidden agent tab keeps streaming: skip the navigator's per-delta work there.
-    const shown = navigatorDisplay.rail || navigatorDisplay.stickyPrompt;
-    if (!shown || !agentTabActive || !onLoadPromptTurn) return null;
-    const loadPromptTurn = (messageDbId: number): Promise<boolean> => {
-      // No gap fill may move the prompt's gap while its turn loads.
-      const release = holdHistoryFills();
-      return onLoadPromptTurn(messageDbId, { summaryMode, compactMode }).finally(release);
-    };
-    return { transcript, loadPromptTurn, display: navigatorDisplay };
-  }, [
-    navigatorDisplay,
-    agentTabActive,
-    transcript,
-    holdHistoryFills,
-    onLoadPromptTurn,
+  const jumps = useTranscriptJumps(props, scroll, {
     summaryMode,
-    compactMode,
-  ]);
-
-  // Kept while the navigator is off (another tab, another pane in use): the text
-  // stays wrapped as it was.
-  const railLane = navigatorDisplay.rail && onLoadPromptTurn !== undefined;
+    compactMode: verbosityMode === "compact",
+  });
 
   return {
     agentCatalog,
     projectPath,
     verbosityMode,
     summaryMode,
-    messageNavigator,
-    railLane,
+    jumps,
     scroll,
   };
 }
@@ -213,15 +189,8 @@ function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHan
     handleToggle,
     handleCollapse,
   } = useAgentSessionCollapsible(props, ref);
-  const {
-    agentCatalog,
-    projectPath,
-    verbosityMode,
-    summaryMode,
-    messageNavigator,
-    railLane,
-    scroll,
-  } = useAgentSessionScrollAndCatalog(props);
+  const { agentCatalog, projectPath, verbosityMode, summaryMode, jumps, scroll } =
+    useAgentSessionScrollAndCatalog(props);
   const { sendRef, subagentLink, agentSessionContextValue } = useAgentSessionContextValue(
     props,
     metaBarRef,
@@ -280,8 +249,7 @@ function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHan
     workingClock,
     verbosityMode,
     summaryMode,
-    messageNavigator,
-    railLane,
+    jumps,
     subagentLink,
     scroll,
     isIdle,
@@ -324,8 +292,7 @@ export const AgentSession = memo(
         verbosityMode={s.verbosityMode}
         summaryMode={s.summaryMode}
         searchEnabled={(props.agentTabActive ?? true) && !props.disableShortcuts}
-        messageNavigator={s.messageNavigator}
-        railLane={s.railLane}
+        jumps={s.jumps}
         showsLaunch
       />
     );

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -15,6 +15,7 @@ import { getGetGitStatusQueryKey, type GitStatusSnapshot, type PrSummary } from 
 import { WORKTREE_UNAVAILABLE, worktreeUnavailableMessage } from "@/lib/api-errors";
 import { openPullRequestExternally } from "@/lib/pr-merge";
 import { useIsQueryFetching } from "@/hooks/query-activity";
+import { registerGitActionHost } from "./git-action-host";
 import { isActivityAction, type GitActivities } from "./gitActivity";
 import {
   revalidatingGitAction,
@@ -208,6 +209,8 @@ export function useGitActionController(featureId: number): GitActionController {
     },
     [activities, getStashMutationBlockedReason, openPullRequest, setActiveDialog, state.disabled],
   );
+
+  useEffect(() => registerGitActionHost(featureId, runAction), [featureId, runAction]);
 
   useGitActionShortcuts({
     state,

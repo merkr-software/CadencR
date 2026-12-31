@@ -5,6 +5,7 @@ import {
   FileTextIcon,
   GitCompareArrowsIcon,
   GlobeIcon,
+  HouseIcon,
   TerminalIcon,
 } from "lucide-react";
 import { AgentBrowserActivityDot } from "@/components/feature-layout/AgentBrowserActivityDot";
@@ -31,6 +32,9 @@ import { useAgentTab } from "./WebSocketSessionAgentTab";
 // Every side tab's body is its own chunk: a conversation's first paint shows
 // only the agent, and the tabs mount a few frames later (`tabReady`). The
 // terminal's is in `LazyFeatureTerminalTab`, which keeps an early `activate`.
+const HomeTab = lazyChunk(() =>
+  import("@/components/home/HomeTab").then((module) => module.HomeTab),
+);
 const FeatureGitTab = lazyChunk(() =>
   import("@/components/FeatureGitTab").then((module) => module.FeatureGitTab),
 );
@@ -85,6 +89,7 @@ function closedUntilSent(def: FeatureTabDef, disabledReason: string): FeatureTab
 export function tabsBeforeFirstPrompt(tabs: FeatureTabs, disabledReason: string): FeatureTabs {
   return {
     agent: tabs.agent,
+    home: closedUntilSent(tabs.home, disabledReason),
     terminal: closedUntilSent(tabs.terminal, disabledReason),
     git: closedUntilSent(tabs.git, disabledReason),
     editor: closedUntilSent(tabs.editor, disabledReason),
@@ -95,6 +100,7 @@ export function tabsBeforeFirstPrompt(tabs: FeatureTabs, disabledReason: string)
 
 export function useSessionTabs(args: UseSessionTabsArgs): FeatureTabs {
   const agentTab = useAgentFileLinksTab(useAgentTab(args), args.openAgentFileInEditor);
+  const homeTab = useHomeTab(args);
   const terminalTab = useTerminalTab(args);
   const gitTab = useGitTab(args);
   const editorTab = useEditorTab(args);
@@ -104,6 +110,7 @@ export function useSessionTabs(args: UseSessionTabsArgs): FeatureTabs {
   return useMemo(
     () => ({
       agent: agentTab,
+      home: homeTab,
       terminal: replaced(terminalTab, replacements.terminal),
       git: replaced(gitTab, replacements.git),
       editor: replaced(editorTab, replacements.editor),
@@ -111,7 +118,17 @@ export function useSessionTabs(args: UseSessionTabsArgs): FeatureTabs {
       preview: replaced(previewTab, replacements.preview),
       ...plugin,
     }),
-    [agentTab, browserTab, editorTab, gitTab, plugin, previewTab, replacements, terminalTab],
+    [
+      agentTab,
+      browserTab,
+      editorTab,
+      gitTab,
+      homeTab,
+      plugin,
+      previewTab,
+      replacements,
+      terminalTab,
+    ],
   );
 }
 
@@ -176,6 +193,60 @@ function useAgentFileLinksTab(tab: FeatureTabDef, openFile: OpenDiffInEditor): F
   );
 }
 
+/**
+ * The live session controls replace `sendFromGitTab` throughout streaming.
+ * Keep the tab prop stable while always dispatching through the latest one;
+ * otherwise every agent block rebuilds the memoized panel.
+ */
+function useStableSend({ sendFromGitTab }: UseSessionTabsArgs): (message: string) => void {
+  const latest = useRef(sendFromGitTab);
+  latest.current = sendFromGitTab;
+  return useCallback((message: string): void => latest.current(message), []);
+}
+
+function useHomeTab(args: UseSessionTabsArgs): FeatureTabDef {
+  const { sessionId, featureId, layoutFeatureId, projectId, data } = args;
+  const homeReady = args.tabReady.home;
+  const providers = args.controls.agentCatalog.data?.providers;
+  const { hasGit } = data.git;
+  const askAgent = useStableSend(args);
+  const { t } = useUiTranslation();
+  const label = t("conversation.webSocketSessionFeatureBlockTabs.homeTab", "Home");
+  return useMemo(
+    () => ({
+      label,
+      Icon: HouseIcon,
+      shortcutId: "pane-home",
+      content: homeReady ? (
+        <LazyBoundary label={label}>
+          <HomeTab
+            featureId={featureId}
+            layoutFeatureId={layoutFeatureId}
+            projectId={projectId}
+            sessionKey={sessionId}
+            hasGit={hasGit}
+            providers={providers}
+            onAskAgent={askAgent}
+          />
+        </LazyBoundary>
+      ) : (
+        <DeferredTabContent label={label} />
+      ),
+    }),
+    [
+      askAgent,
+      label,
+      featureId,
+      hasGit,
+      homeReady,
+      layoutFeatureId,
+      projectId,
+      providers,
+      sessionId,
+    ],
+  );
+}
+
 function useTerminalTab(args: UseSessionTabsArgs): FeatureTabDef {
   const { featureId, projectId, refs } = args;
   const terminalReady = args.tabReady.terminal;
@@ -197,17 +268,9 @@ function useTerminalTab(args: UseSessionTabsArgs): FeatureTabDef {
 }
 
 function useGitTab(args: UseSessionTabsArgs): FeatureTabDef {
-  const { featureId, projectId, data, sendFromGitTab } = args;
+  const { featureId, projectId, data } = args;
   const gitReady = args.tabReady.git;
-  // The live session controls replace `sendFromGitTab` throughout streaming.
-  // Keep the tab prop stable while always dispatching through the latest one;
-  // otherwise every agent block rebuilds the memoized Git panel.
-  const sendFromGitTabRef = useRef(sendFromGitTab);
-  sendFromGitTabRef.current = sendFromGitTab;
-  const handleSendComments = useCallback(
-    (message: string): void => sendFromGitTabRef.current(message),
-    [],
-  );
+  const handleSendComments = useStableSend(args);
   const { t } = useUiTranslation();
   const label = t("conversation.webSocketSessionFeatureBlockTabs.gitTab", "Git");
   return useMemo(

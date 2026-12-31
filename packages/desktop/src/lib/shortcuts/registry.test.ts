@@ -221,6 +221,8 @@ describe("Agents page shortcuts", () => {
     "agents-enlarge": ["layout-fullscreen"],
     "agents-search": ["content-search"],
     "agents-add": ["new-session"],
+    // Each pane's Home tab is a press on its strip away; hiding a pane has no other key.
+    "agents-hide": ["pane-home"],
     // An editor keeps its symbol outline: the page leaves it the chord.
     "agents-open-feature": ["git-pr", "editor-symbol-outline"],
     // From one conversation to the next, even from a split terminal or an editor. While

@@ -248,6 +248,10 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // Whether the root pane of a split is drawn as a card like the panes beside
     // it. "true" / "false"; unset means off: it stays the page's ground.
     "layout_root_pane_card",
+    // The Home tab's sections, top to bottom, and those the user hid, as
+    // comma-separated ids. See packages/desktop/src/lib/home/home-sections.ts.
+    "home_section_order",
+    "home_hidden_sections",
     // Custom tabs shown in place of built-in feature-page tabs, as a JSON
     // object `{"git":"my-vcs"}` (docs/CUSTOM_TABS.md §10). Unset: every
     // built-in shows. See packages/desktop/src/lib/plugin-tabs/tab-replacements.ts.
