@@ -56,16 +56,9 @@ pub async fn ws_handler(
 /// session immediately. Cancellation drops `handle_connection`, which drops the
 /// socket; the live-session guard deregisters on scope exit.
 async fn handle_remote_connection(socket: WebSocket, state: AppState, device_id: i64) {
-    let (guard, first_connection) = state.mesh.remote.live().register(device_id);
-    if first_connection {
-        // One toast per device-connection: only the device's first live socket
-        // emits (the registry deduped the rest). `send` errors only when no host
-        // client is subscribed, which is fine — nothing to notify.
-        state
-            .mesh
-            .remote_events_tx
-            .send(crate::domain::remote::models::RemoteConnectedEvent { device_id })
-            .ignore_closed();
+    let (guard, arrives) = state.mesh.remote.live().register(device_id);
+    if arrives {
+        announce_remote_device(&state, device_id);
     }
     tokio::select! {
         _ = handle_connection(socket, state, FeatureSource::Remote) => {}
@@ -73,6 +66,27 @@ async fn handle_remote_connection(socket: WebSocket, state: AppState, device_id:
             debug!(device_id, "remote session force-closed (device revoked)");
         }
     }
+}
+
+/// Tell the host UI which device arrived, without holding its socket back for
+/// the name. `send` errors only when no host client is subscribed, which is
+/// fine: nobody to tell.
+fn announce_remote_device(state: &AppState, device_id: i64) {
+    let pool = state.read_pool.clone();
+    let events = state.mesh.remote_events_tx.clone();
+    tokio::spawn(async move {
+        let label = match crate::domain::remote::repo::device_identity(&pool, device_id).await {
+            Ok(identity) => identity.and_then(|(_, label)| label),
+            Err(error) => {
+                // The arrival still matters without its name.
+                tracing::warn!(device_id, %error, "failed to read the remote device's name");
+                None
+            }
+        };
+        events
+            .send(crate::domain::remote::models::RemoteConnectedEvent { device_id, label })
+            .ignore_closed();
+    });
 }
 
 /// Best-effort: stamp `last_seen` and write a `connect` audit entry without

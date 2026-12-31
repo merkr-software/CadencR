@@ -32,9 +32,9 @@ pub struct MeshState {
     /// Lifecycle owner for the optional remote-access TLS listener. The
     /// loopback server is unaffected.
     pub remote: Arc<RemoteController>,
-    /// Broadcast when a remote device opens its first live socket. Subscribed
-    /// host clients turn this into a "device connected" toast. Emitted once per
-    /// device-connection (deduped at the live-session registry), not per socket.
+    /// Broadcast when a remote device arrives, once per visit and not per
+    /// socket (see `LiveSessions::register`). Subscribed host clients turn this
+    /// into a "device connected" toast.
     pub remote_events_tx: broadcast::Sender<RemoteConnectedEvent>,
 }
 
