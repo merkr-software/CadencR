@@ -104,10 +104,7 @@ describe("feature layout hydration and persistence", () => {
     renderHook(() => useFeatureLayoutHydration(FEATURE_ID));
 
     const state = useFeatureLayoutStore.getState().features[FEATURE_ID];
-    expect(state?.splitRoot.type).toBe("leaf");
-    if (state?.splitRoot.type === "leaf") {
-      expect(state.splitRoot.activeTabId).toBe("editor");
-    }
+    expect(state && findPaneContaining(state.splitRoot, "agent")?.activeTabId).toBe("editor");
     expect(state?.appliedLayoutId).toBeNull();
   });
 

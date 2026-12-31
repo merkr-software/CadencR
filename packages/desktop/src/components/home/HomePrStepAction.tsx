@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactElement } from "react";
+import type { ReactElement } from "react";
 import {
   ArrowUpIcon,
   CheckIcon,
@@ -16,18 +16,8 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { formatFailingChecksForAgent, formatTargetUpdateForAgent } from "@/lib/pr-agent-briefs";
 import { openPullRequestExternally } from "@/lib/pr-merge";
 import type { PrStepSubject } from "./home-pr-copy";
+import { PR_STEP_BUTTON, type PrStepButtonStyle } from "./HomePrStep";
 import type { HomeNavigation } from "./useHomeNavigation";
-
-type StepButtonStyle = Pick<ComponentProps<typeof Button>, "size" | "variant" | "className">;
-
-/** The next step's button leads; the ones after it wait their turn. */
-const NEXT_BUTTON: StepButtonStyle = { size: "sm", className: "text-[13px] phone:h-11" };
-const LATER_BUTTON: StepButtonStyle = {
-  size: "xs",
-  variant: "ghost",
-  // Its label ends where the lines do.
-  className: "-mr-1.5 px-1.5 phone:h-11",
-};
 
 /** How the review reaches the agent. */
 export interface PrReviewHandoff {
@@ -52,7 +42,7 @@ export interface HomePrStepActionProps extends PrStepSubject {
 /** What the user can do about a step, from here. */
 export function HomePrStepAction(props: HomePrStepActionProps): ReactElement | null {
   const { kind, entry, featureId, merge, navigation, next, onHand, review } = props;
-  const style = next ? NEXT_BUTTON : LATER_BUTTON;
+  const style = PR_STEP_BUTTON[next ? "next" : "later"];
   const ask = (message: string): void => {
     navigation.askAgent(message);
     onHand();
@@ -103,7 +93,7 @@ function AskButton({
   onAsk,
   loading = false,
 }: {
-  style: StepButtonStyle;
+  style: PrStepButtonStyle;
   onAsk: () => void;
   loading?: boolean;
 }): ReactElement {
@@ -120,7 +110,7 @@ function RetryButton({
   style,
   onRetry,
 }: {
-  style: StepButtonStyle;
+  style: PrStepButtonStyle;
   onRetry: () => void;
 }): ReactElement {
   const { t } = useUiTranslation();
@@ -153,7 +143,7 @@ function ReviewButton({
   entry,
   navigation,
 }: Pick<HomePrStepActionProps, "review" | "onHand" | "entry" | "navigation"> & {
-  style: StepButtonStyle;
+  style: PrStepButtonStyle;
 }): ReactElement {
   const { t } = useUiTranslation();
   const { send, isLoading } = review;
@@ -187,7 +177,7 @@ function GitButton({
   navigation,
 }: {
   action: "push" | "update";
-  style: StepButtonStyle;
+  style: PrStepButtonStyle;
   featureId: number;
   navigation: HomeNavigation;
 }): ReactElement {
@@ -215,7 +205,7 @@ function GitButton({
 function OpenOnForgeButton({
   entry,
   style,
-}: Pick<HomePrStepActionProps, "entry"> & { style: StepButtonStyle }): ReactElement {
+}: Pick<HomePrStepActionProps, "entry"> & { style: PrStepButtonStyle }): ReactElement {
   const { t } = useUiTranslation();
   return (
     <Button

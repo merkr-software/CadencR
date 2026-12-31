@@ -39,19 +39,31 @@ export function HomeHeading({
   aside,
 }: {
   icon: ReactNode;
+  /** The name. It truncates itself: done here, that would clip its touch target. */
   children: ReactNode;
-  /** At the far end of the line, which it never makes taller. */
+  /**
+   * At the far end of the line, which it never makes taller; under the name,
+   * on its edge, where the line has no room for both.
+   */
   aside?: ReactNode;
 }): ReactElement {
   return (
-    <header className="flex min-h-6 min-w-0 items-center gap-2 pb-1">
-      <span aria-hidden className="grid size-4 shrink-0 place-items-center [&_svg]:size-4">
-        {icon}
-      </span>
-      <div className="min-w-0 truncate text-[13px] leading-5 font-semibold text-foreground">
-        {children}
+    // Every line starts on the text's edge; the first one steps back to the rail for the icon.
+    <header
+      className={cn(
+        HOME_INDENT_CLASS,
+        "flex min-h-6 min-w-0 flex-wrap items-center justify-between gap-2 pb-1 phone:pb-3",
+      )}
+    >
+      <div className="-ml-6 flex max-w-[calc(100%+1.5rem)] min-w-0 items-center gap-2">
+        <span aria-hidden className="grid size-4 shrink-0 place-items-center [&_svg]:size-4">
+          {icon}
+        </span>
+        <div className="min-w-0 text-[13px] leading-5 font-semibold text-foreground">
+          {children}
+        </div>
       </div>
-      {aside && <div className="-my-1 ml-auto flex shrink-0 items-center pl-2">{aside}</div>}
+      {aside && <div className="-my-1 flex min-w-0 items-center">{aside}</div>}
     </header>
   );
 }
@@ -82,12 +94,12 @@ export function HomeSection({
   const titleId = useId();
   const { label, Icon, tone: ownTone } = HOME_SECTION_META[id];
   const name = (
-    <>
+    <span className="block min-w-0 truncate">
       <span id={titleId}>{label}</span>
       {count !== undefined && (
         <span className="ml-1.5 font-medium text-muted-foreground tabular-nums">{count}</span>
       )}
-    </>
+    </span>
   );
   return (
     <HomeSectionMenu id={id}>
@@ -214,15 +226,15 @@ export function HomeError({
       role="alert"
       className={cn(
         HOME_INDENT_CLASS,
-        "flex items-baseline gap-2 py-1 text-xs leading-5 text-destructive",
+        "flex flex-wrap items-baseline gap-x-2 py-1 text-xs leading-5 text-destructive",
       )}
     >
-      <span className="min-w-0 break-words">{message}</span>
+      <span className="max-w-full min-w-0 break-words">{message}</span>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="shrink-0 rounded-sm font-medium text-foreground underline underline-offset-2 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="shrink-0 rounded-sm font-medium text-foreground underline underline-offset-2 outline-none focus-visible:ring-1 focus-visible:ring-ring phone:hit-area"
         >
           {t("common.retry", "Retry")}
         </button>

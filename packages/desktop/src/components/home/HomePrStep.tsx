@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import {
   ArrowUpIcon,
   CircleDashedIcon,
@@ -14,6 +14,7 @@ import {
 import type { PrMergeStatus } from "@/api/generated";
 import { ReadinessIcon } from "@/components/PrMergeBar";
 import { PR_ICON_STYLE, type PrIndicatorTone } from "@/components/PrStatusIndicators";
+import type { Button } from "@/components/ui/button";
 import type { PrStepKind } from "@/lib/home/pr-steps";
 import { cn } from "@/lib/utils";
 import { HOME_META_CLASS } from "./home-row";
@@ -41,6 +42,25 @@ export function HomePrStepIcon({
   const Icon = STEP_ICON[kind];
   return <Icon className="size-4" />;
 }
+
+export type PrStepButtonStyle = Pick<
+  ComponentProps<typeof Button>,
+  "size" | "variant" | "className"
+>;
+
+/** A label longer than the pane takes a second line: some languages need it. */
+const WRAPPING_LABEL = "h-auto min-w-0 shrink py-1 text-left whitespace-normal phone:min-h-11";
+
+/** The button of the next step on a pull request leads; the ones after it wait their turn. */
+export const PR_STEP_BUTTON: Record<"next" | "later", PrStepButtonStyle> = {
+  next: { size: "sm", className: cn(WRAPPING_LABEL, "min-h-8 text-[13px]") },
+  // Its label ends where the lines do.
+  later: {
+    size: "xs",
+    variant: "ghost",
+    className: cn(WRAPPING_LABEL, "-mr-1.5 min-h-6 px-1.5"),
+  },
+};
 
 /** The ground of the step to take, in the tone of what it is about. */
 const STEP_WASH: Record<PrIndicatorTone, string> = {
@@ -95,7 +115,7 @@ export function HomePrNextStep({
             )}
           </div>
         </div>
-        {action && <div className="flex shrink-0 items-center gap-2 pl-6">{action}</div>}
+        {action && <div className="flex max-w-full items-center gap-2 pl-6">{action}</div>}
       </div>
       {children}
     </div>
@@ -122,15 +142,17 @@ export function HomePrLaterStep({
         {icon}
       </span>
       {/* The detail gives way first; an action the title leaves no room for goes under it. */}
-      <span className="flex min-w-min flex-1 items-baseline gap-2">
-        <span className="shrink-0 whitespace-nowrap">{title}</span>
+      <span className="flex max-w-[calc(100%-1.5rem)] grow items-baseline gap-2">
+        <span className="min-w-0">{title}</span>
         {detail && (
           <span title={detail} className={cn("w-0 flex-1 truncate", HOME_META_CLASS)}>
             {detail}
           </span>
         )}
       </span>
-      {action && <span className="ml-auto flex shrink-0 items-center gap-1">{action}</span>}
+      {action && (
+        <span className="ml-auto flex max-w-[calc(100%-1.5rem)] items-center gap-1">{action}</span>
+      )}
     </li>
   );
 }

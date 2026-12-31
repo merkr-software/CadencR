@@ -28,7 +28,7 @@ import {
   type SplitEdge,
   type SplitPath,
 } from "./feature-layout-tree";
-import { DEFAULT_AUTO_SHARE, rememberAutoShares } from "./feature-layout-reveal";
+import { rememberAutoShares } from "./feature-layout-reveal";
 
 export { findLeafById, findPaneContaining, getLeaves, type SplitPath };
 
@@ -44,24 +44,23 @@ export { findLeafById, findPaneContaining, getLeaves, type SplitPath };
  *  - The root leaf may be empty (placeholder strip in the UI).
  */
 
+/** Percent of the width Home opens on: a summary, beside a conversation that keeps the room. */
+const HOME_SHARE = 30;
+
+/** `state` with Home in a pane of its own, on the right of the root pane. */
+export function withHomeBeside(state: FeatureLayoutState): FeatureLayoutState {
+  const others = pluckTab(state.splitRoot, "home");
+  const home = makeLeaf(["home"], "home");
+  return { ...state, splitRoot: splitLeafAt(others, ROOT_LEAF_ID, "right", home, HOME_SHARE) };
+}
+
 /**
  * The layout a conversation starts on, and goes back to on reset: the agent
  * with every other tab in the root pane, and Home beside it, which sums the
  * conversation up. Where splits are off, the shell shows `flatLayoutState`.
  */
 export function defaultLayoutState(): FeatureLayoutState {
-  const flat = flatLayoutState();
-  const home = makeLeaf(["home"], "home");
-  return {
-    ...flat,
-    splitRoot: splitLeafAt(
-      pluckTab(flat.splitRoot, "home"),
-      ROOT_LEAF_ID,
-      "right",
-      home,
-      DEFAULT_AUTO_SHARE,
-    ),
-  };
+  return withHomeBeside(flatLayoutState());
 }
 
 // ---------------------------------------------------------------------------

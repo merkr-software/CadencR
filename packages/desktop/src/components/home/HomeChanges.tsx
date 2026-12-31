@@ -175,7 +175,7 @@ function ScopeSwitch({
     <div
       role="group"
       aria-label={t("workspace.home.changes.comparedTo", "Changes to show")}
-      className="flex items-center text-[11.5px] leading-4"
+      className="flex flex-wrap items-center text-[11.5px] leading-4"
     >
       {options.map(({ value, label, title }) => (
         <button

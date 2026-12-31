@@ -75,9 +75,11 @@ function GoalBlock({
         icon={<TargetIcon className={tone} />}
         aside={<GoalButtons goal={goal} controls={controls} />}
       >
-        {t("goal.title", "Goal")}
-        <span className={cn("ml-1.5 text-xs font-medium", tone)}>
-          {goalStateLabel(goal, controls.working, t)}
+        <span className="block truncate">
+          {t("goal.title", "Goal")}
+          <span className={cn("ml-1.5 text-xs font-medium", tone)}>
+            {goalStateLabel(goal, controls.working, t)}
+          </span>
         </span>
       </HomeHeading>
       <div className={cn(HOME_INDENT_CLASS, "text-[12.5px] leading-5")}>

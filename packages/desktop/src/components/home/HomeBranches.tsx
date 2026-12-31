@@ -32,16 +32,20 @@ export function HomeBranches({ conversation, navigation }: HomeSectionProps): Re
       onOpen={() => navigation.openGit("branches")}
     >
       {checkout && !checkout.branch && (
-        <p className="flex min-h-7 min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-start gap-2 py-1">
           <GitBranchIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate font-mono text-xs">{checkout.name}</span>
-          <span className={cn("shrink-0", HOME_META_CLASS)}>
-            {t(
-              "workspace.git.unlinkedCheckoutRow.notOneOfThisConversationSBranches",
-              "Not one of this conversation's branches",
-            )}
-          </span>
-        </p>
+          <p className="min-w-0 leading-4">
+            <span title={checkout.name} className="block truncate font-mono text-xs">
+              {checkout.name}
+            </span>
+            <span className={HOME_META_CLASS}>
+              {t(
+                "workspace.git.unlinkedCheckoutRow.notOneOfThisConversationSBranches",
+                "Not one of this conversation's branches",
+              )}
+            </span>
+          </p>
+        </div>
       )}
       <ul>
         {branches.map((branch) => (
@@ -71,7 +75,10 @@ export function HomeBranches({ conversation, navigation }: HomeSectionProps): Re
   );
 }
 
-/** A branch and its target; the one checked out stands out, with its distance to the target. */
+/**
+ * A branch and its target; the one checked out stands out, with its distance to the target.
+ * In a narrow pane, what does not fit beside the name goes under it.
+ */
 function BranchLine({
   featureId,
   projectId,
@@ -87,9 +94,12 @@ function BranchLine({
     <li
       data-home-branch={branch.name}
       aria-current={branch.is_current || undefined}
-      className="flex min-h-7 min-w-0 items-center gap-2 font-mono text-xs phone:min-h-11"
+      className={cn(
+        HOME_INDENT_CLASS,
+        "flex min-h-7 min-w-0 flex-wrap items-center gap-x-2 py-1 font-mono text-xs @[17.5rem]:flex-nowrap phone:min-h-11",
+      )}
     >
-      <span aria-hidden className="grid size-4 shrink-0 place-items-center">
+      <span aria-hidden className="-ml-6 grid size-4 shrink-0 place-items-center">
         <span
           className={cn(
             "size-2 rounded-full",
@@ -100,24 +110,26 @@ function BranchLine({
       <span
         title={branch.name}
         className={cn(
-          "min-w-0 truncate",
+          "max-w-full min-w-0 truncate",
           branch.is_current ? "font-medium" : "text-muted-foreground",
         )}
       >
         {branch.name}
       </span>
-      <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-      <TargetButton featureId={featureId} projectId={projectId} branch={branch} />
-      {divergence && (
-        <span className={cn("ml-auto flex shrink-0 gap-1.5 pl-2 font-semibold", HOME_META_CLASS)}>
-          <span className={divergence.ahead > 0 ? "text-[var(--chip-blue-fg)]" : undefined}>
-            ↑{divergence.ahead}
+      <span className="flex min-w-0 grow items-center gap-2 @[17.5rem]:shrink-0">
+        <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+        <TargetButton featureId={featureId} projectId={projectId} branch={branch} />
+        {divergence && (
+          <span className={cn("ml-auto flex shrink-0 gap-1.5 pl-2 font-semibold", HOME_META_CLASS)}>
+            <span className={divergence.ahead > 0 ? "text-[var(--chip-blue-fg)]" : undefined}>
+              ↑{divergence.ahead}
+            </span>
+            <span className={divergence.behind > 0 ? TONE_TEXT.blocked : undefined}>
+              ↓{divergence.behind}
+            </span>
           </span>
-          <span className={divergence.behind > 0 ? TONE_TEXT.blocked : undefined}>
-            ↓{divergence.behind}
-          </span>
-        </span>
-      )}
+        )}
+      </span>
     </li>
   );
 }
@@ -145,10 +157,13 @@ function TargetButton({
             "Change target of {{branch}}",
             { branch: branch.name },
           )}
-          className="-mx-1 max-w-[45%] shrink-0 truncate rounded-sm px-1 py-0.5 text-muted-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring aria-expanded:bg-foreground/[0.05] aria-expanded:text-foreground phone:hit-area"
+          className="-mx-1 min-w-0 @[17.5rem]:max-w-[35cqw] rounded-sm px-1 py-0.5 text-muted-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring aria-expanded:bg-foreground/[0.05] aria-expanded:text-foreground phone:hit-area"
         >
-          {branch.target_branch ??
-            t("workspace.git.threadBranchRow.defaultTarget", "default target")}
+          {/* Truncated in here: on the button, that would clip its touch target. */}
+          <span className="block truncate">
+            {branch.target_branch ??
+              t("workspace.git.threadBranchRow.defaultTarget", "default target")}
+          </span>
         </button>
       </AdaptivePopoverTrigger>
       <AdaptivePopoverContent align="end" className="w-80 p-0" sheetTitle={title}>

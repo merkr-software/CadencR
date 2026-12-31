@@ -36,7 +36,7 @@ import { prStepCopy } from "./home-pr-copy";
 import { HOME_META_CLASS, HOME_ROW_CLASS, HOME_ROW_INDENT_CLASS } from "./home-row";
 import { HomeDisclosure } from "./HomeDisclosure";
 import { HomePrPlan } from "./HomePrPlan";
-import { HomePrLaterStep, HomePrNextStep } from "./HomePrStep";
+import { HomePrLaterStep, HomePrNextStep, PR_STEP_BUTTON } from "./HomePrStep";
 import { HomeError, HomeSection, type HomeSectionProps } from "./HomeSection";
 import type { HomeNavigation } from "./useHomeNavigation";
 
@@ -131,7 +131,7 @@ function LeadTitle({
       className={cn(HOME_ROW_CLASS, HOME_ROW_INDENT_CLASS, "items-baseline py-1")}
     >
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[13px] font-medium text-pretty">
+        <span className="line-clamp-3 text-[13px] font-medium text-pretty">
           <PrName entry={entry} />
         </span>
         {!entry.isCurrent && (
@@ -243,11 +243,18 @@ function PrSummaryLine({
   return (
     <>
       <StateIcon aria-hidden className={cn("size-4 shrink-0", PR_ICON_STYLE[tone])} />
-      <span title={pr.title} className="min-w-0 flex-1 truncate">
+      <span title={pr.title} className="min-w-12 flex-1 truncate">
         {pr.title}
       </span>
       {status && (
-        <span className={cn("shrink-0 first-letter:uppercase", HOME_META_CLASS, TONE_TEXT[tone])}>
+        <span
+          title={status}
+          className={cn(
+            "min-w-0 truncate first-letter:uppercase",
+            HOME_META_CLASS,
+            TONE_TEXT[tone],
+          )}
+        >
           {status}
         </span>
       )}
@@ -286,9 +293,7 @@ function ProposeBranch({
     action: (
       <Button
         type="button"
-        size={next ? "sm" : "xs"}
-        variant={next ? "default" : "ghost"}
-        className={cn("phone:h-11", next ? "text-[13px]" : "-mr-1.5 px-1.5")}
+        {...PR_STEP_BUTTON[next ? "next" : "later"]}
         disabled={disabledReason !== null}
         onClick={() => navigation.runGit("pr")}
       >
@@ -318,8 +323,7 @@ function ConnectForge({ reason }: { reason: string | null }): ReactElement {
       action={
         <Button
           type="button"
-          size="sm"
-          className="text-[13px] phone:h-11"
+          {...PR_STEP_BUTTON.next}
           onClick={() =>
             void navigate({ to: "/settings", search: { section: FORGE_SETTINGS_ANCHOR } })
           }

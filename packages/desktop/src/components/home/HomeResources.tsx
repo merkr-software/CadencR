@@ -14,6 +14,12 @@ import { HomeError, HomeSection, type HomeSectionProps } from "./HomeSection";
 import { ResourceCurve } from "./ResourceCurve";
 import { useResourceHistory } from "./useResourceHistory";
 
+/** Side by side, or one over the other in a pane too narrow for two figures and their names. */
+const CURVES_CLASS = cn(
+  HOME_INDENT_CLASS,
+  "grid grid-cols-1 gap-x-5 gap-y-2 @[17.5rem]:grid-cols-2",
+);
+
 const readCpu = (usage: Usage): number => usage.cpu_percent;
 const readMemory = (usage: Usage): number => usage.memory_bytes;
 
@@ -51,7 +57,7 @@ export function HomeResources({ conversation }: HomeSectionProps): ReactElement 
     <HomeSection id="resources">
       {own ? (
         <>
-          <div className={cn(HOME_INDENT_CLASS, "grid grid-cols-2 gap-5 pb-1")}>
+          <div className={cn(CURVES_CLASS, "pb-1")}>
             <ResourceCurve
               name={t("sidebar.resources.cpu", "CPU")}
               color="var(--acc-cyan)"
@@ -91,7 +97,7 @@ export function HomeResources({ conversation }: HomeSectionProps): ReactElement 
         <div
           role="status"
           aria-label={t("common.loading", "Loading…")}
-          className={cn(HOME_INDENT_CLASS, "grid grid-cols-2 gap-5 py-2")}
+          className={cn(CURVES_CLASS, "py-2")}
         >
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />
