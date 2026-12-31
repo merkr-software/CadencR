@@ -21,6 +21,7 @@ import { PaneTabsMenu } from "./PaneTabsMenu";
 import { DraggableTabTrigger, StaticTabTrigger, tabCloseAction } from "./PaneTabTriggers";
 import {
   foldedFrameClass,
+  foldedHeaderAttributes,
   PopPaneRail,
   PopPaneToggle,
   slidingFrameStyle,
@@ -103,6 +104,7 @@ export function PaneChrome(props: PaneChromeProps): ReactNode {
       // The split's gutters key on these: a floating card stands as far from
       // the page's top edge as from its other edges (feature-panes.css).
       data-pane-frame={floating ? "floating" : "root"}
+      {...foldedHeaderAttributes(slot)}
       data-grid-top={slot?.gridEdges.top || undefined}
       data-grid-right={slot?.gridEdges.right || undefined}
       data-grid-bottom={slot?.gridEdges.bottom || undefined}

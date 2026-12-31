@@ -90,6 +90,11 @@ export function TabTooltip({
   );
 }
 
+/** A terminal paints its own color, and so may its tab; a plugin in its place does not. */
+function tabGround(tab: TabKind, def: FeatureTabDef): "terminal" | undefined {
+  return tab === "terminal" && def.Icon ? "terminal" : undefined;
+}
+
 function TabTriggerBody({ def }: { def: FeatureTabDef }): ReactNode {
   return (
     <>
@@ -120,7 +125,7 @@ function TabCloseButton({
           ? t("workspace.tools.paneTabTriggers.closeTab", "Close tab")
           : t("workspace.tools.paneTabTriggers.returnToMainTabs", "Return to main tabs")
       }
-      className="absolute right-1.5 top-1/2 -translate-y-1/2"
+      className="absolute right-[var(--tab-close-inset,0.375rem)] top-1/2 -translate-y-1/2"
     >
       <button
         type="button"
@@ -195,6 +200,7 @@ export function DraggableTabTrigger({
           data-feature-tab-kind={tab}
           data-feature-id={featureId}
           data-tab-closable={closeAction ? "" : undefined}
+          data-tab-ground={tabGround(tab, def)}
           {...listeners}
           onClick={onActivate}
           className={cn(
@@ -240,6 +246,7 @@ export function StaticTabTrigger({
         data-feature-tab-kind={tab}
         data-feature-id={featureId}
         data-tab-closable={closeAction ? "" : undefined}
+        data-tab-ground={tabGround(tab, def)}
         onClick={onActivate}
         className={cn(
           "group",

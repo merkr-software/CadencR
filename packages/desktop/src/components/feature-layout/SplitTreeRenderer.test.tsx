@@ -9,7 +9,14 @@ import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { SplitTreeRenderer } from "./SplitTreeRenderer";
 import type { FeatureTabs } from "./types";
 
-let reportLayout: ((layout: Record<string, number>) => void) | undefined;
+type OnLayoutChanged = (
+  layout: Record<string, number>,
+  meta: { isUserInteraction: boolean },
+) => void;
+let reportLayout: OnLayoutChanged | undefined;
+/** The user let go of the resize handle; the group laid its panels out again on its own. */
+const BY_USER = { isUserInteraction: true };
+const BY_GROUP = { isUserInteraction: false };
 const resizePanel = vi.fn();
 /** The panel's size as the group last laid it out, read before each resize. */
 let panelSize = { asPercentage: 4, inPixels: 40 };
@@ -18,6 +25,7 @@ let reportPanelSize: ((size: { asPercentage: number; inPixels: number }) => void
 const panelLengths: Record<string, number> = {};
 /** Panels mounted so far, by id: like the library, a panel hands over its element once. */
 const mountedPanels = new Set<string>();
+const panelMinSizes: Record<string, number | string | undefined> = {};
 
 vi.mock("@/lib/auto-layout/auto-layout-controller", () => ({ noteUserLayoutChange: vi.fn() }));
 /** Slots handed to the pop pane ("term"), oldest first. */
@@ -36,7 +44,7 @@ vi.mock("@/components/ui/resizable", () => ({
     "data-pop-motion": popMotion,
   }: {
     children: ReactNode;
-    onLayoutChanged: (layout: Record<string, number>) => void;
+    onLayoutChanged: OnLayoutChanged;
     "data-pop-motion"?: boolean;
   }): ReactNode => {
     reportLayout = onLayoutChanged;
@@ -48,15 +56,18 @@ vi.mock("@/components/ui/resizable", () => ({
     panelRef,
     elementRef,
     onResize,
+    minSize,
   }: {
     children: ReactNode;
     id: string;
+    minSize?: number | string;
     panelRef?: { current: unknown };
     elementRef?: { current: unknown };
     onResize?: (size: { asPercentage: number; inPixels: number }) => void;
   }): ReactNode => {
     if (panelRef) panelRef.current = { resize: resizePanel, getSize: () => panelSize };
     if (onResize) reportPanelSize = onResize;
+    panelMinSizes[id] = minSize;
     if (!mountedPanels.has(id)) {
       mountedPanels.add(id);
       const length = (): number => panelLengths[id] ?? 0;
@@ -93,14 +104,20 @@ const split: LayoutNode = {
   ],
 };
 
-function splitTree(node: LayoutNode): ReactNode {
+function splitTree(node: LayoutNode, rootPaneCard = false): ReactNode {
   return (
-    <SplitTreeRenderer featureId={FEATURE_ID} node={node} path={[]} tabs={{} as FeatureTabs} />
+    <SplitTreeRenderer
+      featureId={FEATURE_ID}
+      node={node}
+      path={[]}
+      tabs={{} as FeatureTabs}
+      rootPaneCard={rootPaneCard}
+    />
   );
 }
 
-function renderSplit(node: LayoutNode): ReturnType<typeof render> {
-  return render(splitTree(node));
+function renderSplit(node: LayoutNode, rootPaneCard = false): ReturnType<typeof render> {
+  return render(splitTree(node, rootPaneCard));
 }
 
 describe("SplitTreeRenderer", () => {
@@ -123,7 +140,7 @@ describe("SplitTreeRenderer", () => {
 
   it("ignores the mount-time report of the sizes it already has", () => {
     renderSplit(split);
-    reportLayout?.({ "panel--0": 62.5, "panel--1": 37.5 });
+    reportLayout?.({ "panel--0": 62.5, "panel--1": 37.5 }, BY_GROUP);
 
     expect(noteUserLayoutChange).not.toHaveBeenCalled();
     expect(useFeatureLayoutStore.getState().features[FEATURE_ID]).toBeUndefined();
@@ -131,7 +148,7 @@ describe("SplitTreeRenderer", () => {
 
   it("ignores the mount-time report of the default 50/50 split", () => {
     renderSplit({ ...split, sizes: undefined });
-    reportLayout?.({ "panel--0": 50, "panel--1": 50 });
+    reportLayout?.({ "panel--0": 50, "panel--1": 50 }, BY_GROUP);
 
     expect(noteUserLayoutChange).not.toHaveBeenCalled();
     expect(useFeatureLayoutStore.getState().features[FEATURE_ID]).toBeUndefined();
@@ -145,7 +162,7 @@ describe("SplitTreeRenderer", () => {
       appliedLayoutId: null,
     });
     renderSplit(split);
-    reportLayout?.({ "panel--0": 70, "panel--1": 30 });
+    reportLayout?.({ "panel--0": 70, "panel--1": 30 }, BY_USER);
 
     expect(noteUserLayoutChange).toHaveBeenCalledWith(FEATURE_ID);
     const root = useFeatureLayoutStore.getState().features[FEATURE_ID]?.splitRoot;
@@ -231,6 +248,41 @@ describe("SplitTreeRenderer", () => {
       expect(handle.hasAttribute("aria-disabled")).toBe(false);
     });
 
+    it("lets the folded panel shrink to its measured header, and keeps an open one above it", () => {
+      seed("root");
+      renderSplit(popSplit);
+      expect(panelMinSizes["panel--1"]).toBe("0px");
+      focus("term");
+      expect(panelMinSizes["panel--1"]).toBe("40px");
+    });
+
+    it("tells a pop pane whether it folds against the root pane's ground", () => {
+      const [root, term] = popSplit.children;
+      const git: LayoutNode = { type: "leaf", id: "git", tabIds: ["git"], activeTabId: "git" };
+      const row = (a: LayoutNode, b: LayoutNode): LayoutNode => ({
+        type: "split",
+        orientation: "horizontal",
+        children: [a, b],
+      });
+      const cases: Array<[LayoutNode, boolean, boolean]> = [
+        [popSplit, false, true],
+        [{ ...popSplit, children: [row(root, git), term] }, false, true],
+        [row(root, { ...popSplit, children: [git, term] }), false, false],
+        // In the root's half of the split, but only the card touches the pane.
+        [row(row(root, git), term), false, false],
+        [row(row(git, root), term), false, true],
+        // Drawn as a card, the root pane has no ground to continue.
+        [popSplit, true, false],
+      ];
+      for (const [node, rootPaneCard, besideRootGround] of cases) {
+        slots.length = 0;
+        seed("root", node);
+        const view = renderSplit(node, rootPaneCard);
+        expect(slots.at(-1)).toMatchObject({ besideRootGround });
+        view.unmount();
+      }
+    });
+
     it("folds again when the group lays the folded panel out at another size", () => {
       seed("root");
       renderSplit(popSplit);
@@ -295,7 +347,8 @@ describe("SplitTreeRenderer", () => {
           tabs={{} as FeatureTabs}
         />,
       );
-      expect(slots.at(-1)).toMatchObject({ popCollapsed: true, slidingPx: null });
+      // Folded from the start: its header has nowhere to glide from.
+      expect(slots.at(-1)).toMatchObject({ popCollapsed: true, slidingPx: null, slid: false });
 
       // 40px is 4% of a 1000px group: the 37.5% share opens at 375px.
       focus("term");
@@ -311,7 +364,7 @@ describe("SplitTreeRenderer", () => {
       focus("root");
       expect(slots.at(-1)).toMatchObject({ popCollapsed: false, slidingPx: 375 });
       act(() => vi.advanceTimersByTime(270));
-      expect(slots.at(-1)).toMatchObject({ popCollapsed: true, slidingPx: null });
+      expect(slots.at(-1)).toMatchObject({ popCollapsed: true, slidingPx: null, slid: true });
     });
 
     it("with animations on, resizes the sliding panel two frames after the toggle", () => {
@@ -500,10 +553,34 @@ describe("SplitTreeRenderer", () => {
       expect(resizePanel).toHaveBeenLastCalledWith("36.4px");
     });
 
+    it("keeps the split's size when the group reports the header of a pane just opened", () => {
+      seed("root");
+      renderSplit(popSplit);
+      focus("term");
+      // Its panel takes a minimum size back while still at its header's.
+      reportLayout?.({ "panel--0": 96.2, "panel--1": 3.8 }, BY_GROUP);
+
+      expect(noteUserLayoutChange).not.toHaveBeenCalled();
+      const root = useFeatureLayoutStore.getState().features[FEATURE_ID]?.splitRoot;
+      expect(root?.type === "split" ? root.sizes : null).toEqual([62.5, 37.5]);
+    });
+
+    it("stores a usable share when the user drags an open pane down to its header", () => {
+      const storedSizes = (): unknown => {
+        const root = useFeatureLayoutStore.getState().features[FEATURE_ID]?.splitRoot;
+        return root?.type === "split" ? root.sizes : null;
+      };
+      seed("term");
+      renderSplit(popSplit);
+      reportLayout?.({ "panel--0": 96, "panel--1": 4 }, BY_USER);
+
+      expect(storedSizes()).toEqual([90, 10]);
+    });
+
     it("never stores the folded header as the split's size", () => {
       seed("root");
       renderSplit(popSplit);
-      reportLayout?.({ "panel--0": 99, "panel--1": 1 });
+      reportLayout?.({ "panel--0": 99, "panel--1": 1 }, BY_USER);
 
       expect(noteUserLayoutChange).not.toHaveBeenCalled();
       const root = useFeatureLayoutStore.getState().features[FEATURE_ID]?.splitRoot;

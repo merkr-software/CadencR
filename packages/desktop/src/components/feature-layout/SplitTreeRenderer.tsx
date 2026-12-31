@@ -1,7 +1,8 @@
 import { type ReactNode } from "react";
+import type { GroupProps } from "react-resizable-panels";
 
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import type { LayoutNode, LayoutSplit } from "@/stores/feature-layout-schema";
+import { ROOT_LEAF_ID, type LayoutNode, type LayoutSplit } from "@/stores/feature-layout-schema";
 import {
   useFeatureLayoutStore,
   useFocusedPaneId,
@@ -10,13 +11,15 @@ import {
 import {
   ALL_GRID_EDGES,
   childGridEdges,
+  getEdgeLeafIds,
   storedSplitPath,
   type GridEdges,
 } from "@/stores/feature-layout-tree";
 import { noteUserLayoutChange } from "@/lib/auto-layout/auto-layout-controller";
 import { useReplacementShownTabs } from "@/lib/plugin-tabs/builtin-fallback";
 
-import { usePopPanel } from "./use-pop-panel";
+import { paneEdge } from "./pop-pane";
+import { openableSizes, usePopPanel } from "./use-pop-panel";
 import { TabPane } from "./TabPane";
 import type { TabPlacement } from "./PaneChrome";
 import type { FeatureTabActivationHandlers, FeatureTabs, PaneSlot } from "./types";
@@ -94,11 +97,13 @@ function SplitRenderer({
 
   // `onLayoutChanged` fires after the user releases (or keyboard-nudges) a
   // resize handle, and we persist the result so it survives reloads. It also
-  // fires once on mount with the default sizes — that report changes nothing,
-  // and must neither hold off agent reveals nor teach `autoShares` a size the
-  // user never picked. A folded pop pane's header is not a size either: the
-  // split keeps the share the pane pops back to.
-  const onLayoutChanged = (layout: Record<string, number>): void => {
+  // fires when the group lays its panels out again on its own: on mount, or as
+  // a pop pane opens and its panel takes a minimum size back, still at its
+  // header's. Those reports must neither hold off agent reveals nor teach the
+  // split a size the user never picked. A folded pop pane's header is not a size
+  // either: the split keeps the share the pane pops back to.
+  const onLayoutChanged: GroupProps["onLayoutChanged"] = (layout, { isUserInteraction }) => {
+    if (!isUserInteraction) return;
     const sizeA = layout[ids[0]];
     const sizeB = layout[ids[1]];
     if (typeof sizeA !== "number" || typeof sizeB !== "number") return;
@@ -107,17 +112,19 @@ function SplitRenderer({
     noteUserLayoutChange(featureId);
     // `node` may come from a view that hid an unavailable plugin pane; size
     // the split it stands for in the stored layout.
-    setSplitSizes(featureId, storedSplitPath(node, path), [sizeA, sizeB]);
+    const sizes = openableSizes([sizeA, sizeB], pop.index);
+    setSplitSizes(featureId, storedSplitPath(node, path), sizes);
   };
 
   const renderChild = (index: 0 | 1): ReactNode => {
     const popping = pop.index === index;
     const childEdges = childGridEdges(edges, node.orientation, index);
+    const sibling = node.children[index === 0 ? 1 : 0];
     return (
       <ResizablePanel
         id={ids[index]}
         defaultSize={index === 0 ? defaultA : defaultB}
-        minSize={popping ? pop.foldedSize : 10}
+        minSize={popping ? pop.minSize : 10}
         panelRef={pop.panelRefs[index]}
         elementRef={pop.elementRefs[index]}
         onResize={popping ? pop.onResize : undefined}
@@ -137,7 +144,13 @@ function SplitRenderer({
             index,
             pops: popping,
             popCollapsed: popping && pop.collapsed,
+            besideRootGround:
+              popping &&
+              !childProps.rootPaneCard &&
+              // The sibling touches the pane along the edge of the same name.
+              getEdgeLeafIds(sibling, paneEdge(node.orientation, index)).includes(ROOT_LEAF_ID),
             slidingPx: popping ? pop.slidingPx : null,
+            slid: popping && pop.slid,
             onFoldedSize: pop.onFoldedSize,
             gridEdges: childEdges,
           }}

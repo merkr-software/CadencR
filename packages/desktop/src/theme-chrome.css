@@ -90,8 +90,8 @@
 }
 
 /* Seamless chassis: the sidebar's own hairline would cut the shared band in
- * two. The page card's left border takes over as the content boundary. On
- * mobile the sidebar is a drawer floating over the content, so it keeps its
+ * two. The page card's left border takes over as the content boundary (with
+ * segmented tabs, the color of the panes alone). On mobile the sidebar is a drawer floating over the content, so it keeps its
  * own hairline to separate itself from what's underneath. */
 :root[data-chassis="rail"]:where(:not([data-shell="phone"])) [data-app-sidebar],
 :root[data-chassis="rail"]:where(:not([data-shell="phone"])) [data-sidebar-rail] {
@@ -138,6 +138,8 @@
  *            selected tab's icon: one signal.
  *
  * All three derive from tokens every theme has, so there is no tab color to set.
+ * A terminal paints its own color (`--terminal-bg`): so does its tab.
+ *
  * A root pane is the page's ground and its body has no sides: its strip draws
  * the top line, which the selected tab interrupts. A floating pane is a card
  * whose border starts under its tabs, on the body. */
@@ -149,6 +151,15 @@
   [data-feature-chrome="standard"]
   [data-feature-layout-shell] {
   background-color: var(--tab-band);
+}
+/* On the rail chassis the band is one surface with the sidebar and the header:
+ * an edge and a corner around the page would only ring the tabs. */
+:root[data-chassis="rail"]:where(:not([data-shell="phone"]))[data-tabs="segmented"]
+  [data-feature-chrome="standard"]
+  [data-feature-layout-shell] {
+  --page-corner: 0px;
+  border-width: 0;
+  box-shadow: none;
 }
 
 /* The card moves from the pane to its body. */
@@ -183,6 +194,13 @@
   gap: 4px;
   padding: 4px 8px 0;
   border-bottom-color: var(--strip-edge);
+  /* The room in a tab. More after the label than before the icon: the icon is
+   * lighter than text and has a margin of its own in its box, so even sides look
+   * uneven. Then the gap between them, and what is past the close control. */
+  --tab-start: 16px;
+  --tab-end: 20px;
+  --tab-gap: 8px;
+  --tab-close-inset: 16px;
   container: pane-strip / inline-size;
 }
 :root[data-tabs="segmented"] [data-pane-id][data-pane-focused="true"] > [data-pane-tab-strip] {
@@ -209,10 +227,58 @@
 :root[data-tabs="segmented"] [data-pane-tab-strip] > [data-agent-pane-title] {
   height: 30px;
 }
-/* A folded pop pane's side rail stands on the band as well, padded like the
- * strip's ends so its toggle and a bottom strip's line up in one column. */
+/* A folded pop pane is its header and nothing else. Beside the root pane it
+ * continues the root's ground, a seam of the band (the split's handle) between
+ * the two; beside cards it stands on the band, like their tabs. A side rail is
+ * padded like the strip's ends, so its toggle and a bottom strip's line up in
+ * one column; at its top it leaves the root's band and line go through. */
+:root[data-tabs="segmented"] [data-pane-id][data-pop-folded="true"] > [data-pane-tab-strip] {
+  align-items: center;
+  height: 38px;
+  margin-bottom: 0;
+  padding-block: 0;
+}
+:root[data-tabs="segmented"] [data-root-ground] {
+  background-color: var(--background);
+}
+/* Its slide over, the pane gives its card's gutter up: its tabs glide to the
+ * root's line instead of jumping there. A pane folded from the start stays put. */
+:root[data-tabs="segmented"]
+  [data-pop-header="bar"][data-root-ground][data-pop-slid]
+  > [data-pane-id]
+  > [data-pane-tab-strip]
+  > [data-slot="tabs"] {
+  --settle-from: 0.375rem;
+  animation: pop-header-settle 160ms var(--ease-fluid);
+}
+:root[data-tabs="segmented"]
+  [data-pop-header="bar"][data-root-ground][data-pop-slid][data-grid-left]
+  > [data-pane-id]
+  > [data-pane-tab-strip]
+  > [data-slot="tabs"] {
+  --settle-from: var(--grid-gutter);
+}
+@keyframes pop-header-settle {
+  from {
+    transform: translate(var(--settle-from), 0.375rem);
+  }
+}
 :root[data-tabs="segmented"] [data-pop-pane-rail] {
   padding-inline: 8px;
+}
+:root[data-tabs="segmented"] [data-root-ground] [data-pop-pane-rail]:not([data-drop-over]) {
+  --rail-band: 35px;
+  background-image: linear-gradient(
+    var(--tab-band) calc(var(--rail-band) - 1px),
+    var(--pane-edge) calc(var(--rail-band) - 1px) var(--rail-band),
+    transparent var(--rail-band)
+  );
+}
+/* Away from the page's top, the root's strip drops by a gutter (feature-panes.css). */
+:root[data-tabs="segmented"]
+  [data-root-ground]:not([data-grid-top])
+  [data-pop-pane-rail]:not([data-drop-over]) {
+  --rail-band: calc(0.375rem + 35px);
 }
 
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs"] {
@@ -235,8 +301,8 @@
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"] {
   height: 30px;
   margin-bottom: 1px;
-  padding: 0 10px;
-  gap: 7px;
+  padding: 0 var(--tab-end) 0 var(--tab-start);
+  gap: var(--tab-gap);
   border: 1px solid transparent;
   border-bottom-width: 0;
   border-radius: 7px 7px 0 0;
@@ -277,6 +343,9 @@
   background-color: var(--strip-surface);
   color: var(--foreground);
 }
+:root[data-tabs="segmented"] [data-pane-tab-strip] [data-tab-ground="terminal"] {
+  --strip-surface: var(--terminal-bg);
+}
 :root[data-tabs="segmented"]
   [data-pane-id][data-pane-focused="true"]
   [data-pane-tab-strip]
@@ -299,7 +368,8 @@
  * showing one hides no letter and moves nothing. A touch screen, where nothing
  * hovers, always shows them. */
 :root[data-tabs="segmented"] [data-pane-tab-strip] [data-slot="tabs-trigger"][data-tab-closable] {
-  padding-inline-end: 26px;
+  /* The control is 16px wide. */
+  padding-inline-end: calc(var(--tab-close-inset) + 16px + var(--tab-gap));
 }
 :root[data-tabs="segmented"] [data-pane-tab] [data-tab-close] {
   border-radius: 4px;
@@ -315,12 +385,59 @@
   }
 }
 
-/* A narrow root pane names the tab on screen only. The others keep their name
- * for a screen reader, and in their tooltip. */
+/* Short of room, the tabs that are not selected, which have no outline, close up
+ * first, to keep their names. The room a strip needs depends on how many tabs it
+ * has. These rules only set the variables above: the Agents page, whose tabs have
+ * a padding of their own (agents-view.css), keeps it. */
+@container pane-strip (max-width: 760px) {
+  :root[data-tabs="segmented"]
+    :is([data-pane-root] > [data-pane-tab-strip], [data-remote-tab-strip])
+    :where([data-slot="tabs-list"]:has(> :nth-child(5)))
+    :is([data-pane-tab]:not([data-active]), [data-slot="tabs-trigger"]:not([data-state="active"])) {
+    --tab-start: 7px;
+    --tab-end: 8px;
+    --tab-gap: 6px;
+    --tab-close-inset: 6px;
+  }
+}
+@container pane-strip (max-width: 530px) {
+  :root[data-tabs="segmented"]
+    :is([data-pane-root] > [data-pane-tab-strip], [data-remote-tab-strip])
+    :is([data-pane-tab]:not([data-active]), [data-slot="tabs-trigger"]:not([data-state="active"])) {
+    --tab-start: 7px;
+    --tab-end: 8px;
+    --tab-gap: 6px;
+    --tab-close-inset: 6px;
+  }
+  :root[data-tabs="segmented"]
+    :is([data-pane-root] > [data-pane-tab-strip], [data-remote-tab-strip])
+    [data-slot="tabs-trigger"][data-state="active"] {
+    --tab-start: 14px;
+    --tab-end: 18px;
+  }
+}
 @container pane-strip (max-width: 430px) {
   :root[data-tabs="segmented"]
-    [data-pane-root]
+    [data-pane-id]:not([data-pane-root])
     > [data-pane-tab-strip]
+    :is([data-pane-tab]:not([data-active]), [data-slot="tabs-trigger"]:not([data-state="active"])) {
+    --tab-start: 7px;
+    --tab-end: 8px;
+    --tab-gap: 6px;
+    --tab-close-inset: 6px;
+  }
+}
+/* A narrow root pane names the tab on screen only. The others keep their name
+ * for a screen reader, and in their tooltip. */
+@container pane-strip (max-width: 450px) {
+  :root[data-tabs="segmented"]
+    :is([data-pane-root] > [data-pane-tab-strip], [data-remote-tab-strip])
+    :is([data-pane-tab]:not([data-active]), [data-slot="tabs-trigger"]:not([data-state="active"])) {
+    --tab-start: 10px;
+    --tab-end: 10px;
+  }
+  :root[data-tabs="segmented"]
+    :is([data-pane-root] > [data-pane-tab-strip], [data-remote-tab-strip])
     [data-slot="tabs-trigger"]:not([data-state="active"])
     [data-tab-label] {
     position: absolute;
@@ -331,7 +448,7 @@
   }
 }
 /* A popped pane has fewer tabs, and keeps their names longer. */
-@container pane-strip (max-width: 350px) {
+@container pane-strip (max-width: 370px) {
   :root[data-tabs="segmented"]
     [data-pane-id]:not([data-pane-root])
     > [data-pane-tab-strip]

@@ -96,6 +96,9 @@ section.agent-pane[data-agent-pane][data-drop-target] {
 section.agent-pane[data-agent-pane] [data-pane-tab-strip] {
   height: 2.125rem;
   padding-inline: 0;
+  /* Segmented tabs: no more room around their controls than around the icons. */
+  --tab-gap: 6px;
+  --tab-close-inset: 6px;
   cursor: grab;
 }
 .agent-pane [data-pane-tab-strip] :is(button, a) {

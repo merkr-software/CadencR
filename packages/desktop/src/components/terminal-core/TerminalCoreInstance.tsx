@@ -23,6 +23,7 @@ export const TerminalCoreInstance = forwardRef<
       className="relative h-full w-full"
       style={{
         backgroundColor: "var(--terminal-bg)",
+        paddingTop: 6,
         paddingLeft: 8,
         paddingRight: 8,
       }}

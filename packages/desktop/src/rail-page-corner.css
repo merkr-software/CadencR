@@ -38,10 +38,10 @@
   border-top-left-radius: max(0px, var(--page-corner) - 1px);
   transition: border-top-left-radius 220ms var(--ease-fluid);
 }
-/* The tab strip above it takes the same corner: the drop wash of a dragged tab,
- * and a segmented strip's band, would otherwise paint a square one. It keeps its
- * own color transition, so its corner snaps (unseen: the page behind a segmented
- * strip is the same band, and the others are transparent at rest). */
+/* The tab strip above it takes the same corner: the drop wash of a dragged tab
+ * would otherwise paint a square one. It keeps its own color transition, so its
+ * corner snaps (unseen: the strips are transparent at rest, and the page of
+ * segmented ones has no corner, `--page-corner: 0px`). */
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))
   [data-feature-chrome="standard"]
   [data-feature-layout-shell][data-root-pane-corner]

@@ -106,6 +106,29 @@ describe("feature panes CSS", () => {
     expect(getComputedStyle(mountRootStrip(false)).paddingTop).toBe("calc(6px + 4px)");
   });
 
+  it("folds a segmented pop pane to its header, without a card's gutter across the split", () => {
+    document.documentElement.dataset.tabs = "segmented";
+    const fold = (header: "bar" | "rail", rootGround: boolean): CSSStyleDeclaration => {
+      const frame = mountFrame("floating", false);
+      frame.dataset.gridRight = "";
+      frame.dataset.gridBottom = "";
+      frame.dataset.popHeader = header;
+      if (rootGround) frame.dataset.rootGround = "true";
+      return getComputedStyle(frame);
+    };
+    // Beside the root pane it is the root's ground, edge to edge.
+    for (const header of ["bar", "rail"] as const) {
+      expect(fold(header, true).padding, header).toMatch(/^0(px)?$/);
+    }
+    // Beside a card it keeps the card's sides, to line up with it.
+    const bar = fold("bar", false);
+    expect(bar.paddingBottom).toMatch(/^0(px)?$/);
+    expect(bar.paddingRight).toBe("calc(12px + 1px)");
+    const rail = fold("rail", false);
+    expect(rail.paddingRight).toMatch(/^0(px)?$/);
+    expect(rail.paddingBottom).toBe("calc(12px + 1px)");
+  });
+
   it("marks the selected view with the primary only where the keyboard is", () => {
     const mark = (focused: boolean, idleSplit = false): string => {
       const pane = document.createElement("div");

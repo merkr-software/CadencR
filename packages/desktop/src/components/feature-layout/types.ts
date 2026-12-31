@@ -78,10 +78,14 @@ export interface PaneSlot {
   pops: boolean;
   /** The pane pops and is folded to its header. */
   popCollapsed: boolean;
+  /** The pane pops against the root pane, itself no card: folded, it takes the root's ground. */
+  besideRootGround: boolean;
   /** A folded pop pane reports its header's size along the split axis here. */
   onFoldedSize: (px: number) => void;
   /** While a pop pane slides in or out, its open size in pixels. */
   slidingPx: number | null;
+  /** The pop pane has slid since it mounted: a folded one just slid shut. */
+  slid: boolean;
   /** The grid's outer edges the pane runs along (the top one is under the page header). */
   gridEdges: GridEdges;
 }
