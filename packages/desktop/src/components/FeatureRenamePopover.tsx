@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useUpdateFeatureTitle } from "@/api/generated";
@@ -42,6 +42,7 @@ export function FeatureRenameForm({
       onSuccess: () => {
         toast.success(
           translateUi("conversation.featureRenamePopover.featureRenamed", "Feature renamed"),
+          { scope: { featureId } },
         );
         onClose();
       },
@@ -54,6 +55,7 @@ export function FeatureRenameForm({
               "Failed to rename feature",
             ),
           ),
+          { scope: { featureId } },
         );
       },
     },

@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   useApplyStash,
   useDropStash,
@@ -93,6 +93,7 @@ function conflictOutcome(
 }
 
 function showConflictToast(
+  featureId: number,
   outcome: StashConflictOutcome,
   onOpenConflict: StashConflictOpenHandler | undefined,
 ): void {
@@ -126,6 +127,7 @@ function showConflictToast(
       ? translateUi("workspace.git.useStashMutations.popConflicts", "Stash pop has conflicts")
       : translateUi("workspace.git.useStashMutations.applyConflicts", "Stash apply has conflicts"),
     {
+      scope: { featureId },
       description: fileList
         ? translateUi(
             "workspace.git.useStashMutations.conflictFiles",
@@ -162,6 +164,7 @@ export function useStashMutations({
         await onRefresh();
       } catch (error) {
         toast.error(stashOperationCopy[operation].stale(), {
+          scope: { featureId },
           description: apiErrorMessage(
             error,
             translateUi(
@@ -172,7 +175,7 @@ export function useStashMutations({
         });
       }
     },
-    [onRefresh],
+    [onRefresh, featureId],
   );
 
   const execute = useCallback(
@@ -192,28 +195,28 @@ export function useStashMutations({
                 "workspace.git.useStashMutations.dropStashReturnedAnUnexpectedConflictOutcome",
                 "Drop stash returned an unexpected conflict outcome",
               ),
-              {
-                description: result.conflict_files.join(", "),
-              },
+              { scope: { featureId }, description: result.conflict_files.join(", ") },
             );
             return false;
           }
           const outcome = conflictOutcome(operation, stash, result.conflict_files);
           onConflicts?.(outcome);
-          showConflictToast(outcome, onOpenConflict);
+          showConflictToast(featureId, outcome, onOpenConflict);
         } else {
-          toast.success(stashOperationCopy[operation].success(stash.ref_name));
+          toast.success(stashOperationCopy[operation].success(stash.ref_name), {
+            scope: { featureId },
+          });
         }
         await refreshAfterMutation(operation);
         return true;
       } catch (error) {
-        toastError(error, stashOperationCopy[operation].failure(stash.ref_name));
+        toastError(error, stashOperationCopy[operation].failure(stash.ref_name), { featureId });
         return false;
       } finally {
         coordinator.release(lease);
       }
     },
-    [coordinator, onConflicts, onOpenConflict, refreshAfterMutation, selector, stash],
+    [coordinator, onConflicts, onOpenConflict, refreshAfterMutation, selector, stash, featureId],
   );
 
   const apply = useCallback(

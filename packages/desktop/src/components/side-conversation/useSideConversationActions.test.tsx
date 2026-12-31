@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useUpdateFeatureStatus } from "@/api/generated";
 import { useSideConversationStore } from "@/stores/side-conversation-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
@@ -9,7 +9,7 @@ import { useSideConversationActions } from "./useSideConversationActions";
 
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 vi.mock(import("@/api/generated"), async (importOriginal) => ({
   ...(await importOriginal()),
   useUpdateFeatureStatus: vi.fn(),

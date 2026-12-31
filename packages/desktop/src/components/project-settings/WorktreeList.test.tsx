@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useMutation, type UseMutationOptions } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { GitSuccessResponse } from "@/api/generated";
 import { act, render, screen, waitFor, within } from "@/test-utils";
 import { WorktreeList } from "./WorktreeList";
@@ -51,7 +51,7 @@ vi.mock("@/api/generated", () => ({
     useMutation({ ...mutation, mutationFn: (variables) => api.removeOrphan(variables) }),
   getListProjectWorktreesQueryKey: vi.fn(() => ["git", "worktrees"]),
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 const DIRTY: Reply = { success: false, error: "dirty", blocked_reason: "dirty_worktree" };
 
@@ -211,7 +211,7 @@ describe("WorktreeList", () => {
     const { user } = render(<WorktreeList projectId={1} />);
     await removeRow(user, "Feature A");
     await waitFor(() => expect(screen.getAllByRole("button")).toHaveLength(3));
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith("offline");
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("offline", { scope: { projectId: 1 } });
   });
 
   it("holds a refusal back until its row is on screen", async () => {
@@ -231,7 +231,7 @@ describe("WorktreeList", () => {
     await removeRow(user, "Feature A");
     unmount();
     await removal.reply(DIRTY);
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith("dirty");
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("dirty", { scope: { projectId: 1 } });
   });
 
   it("explains a failed destroy script and removes the worktree past it only on request", async () => {

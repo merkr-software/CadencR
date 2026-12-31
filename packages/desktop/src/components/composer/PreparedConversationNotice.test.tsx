@@ -11,9 +11,9 @@ import { PreparedConversationNotice } from "./PreparedConversationNotice";
 
 const mocks = vi.hoisted(() => ({ discard: vi.fn(), navigate: vi.fn(), toastError: vi.fn() }));
 const info = vi.hoisted(() => vi.fn());
-vi.mock("sonner", async (importOriginal) => {
-  const sonner = await importOriginal<typeof import("sonner")>();
-  return { ...sonner, toast: Object.assign(sonner.toast, { info }) };
+vi.mock("@/lib/toast", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/toast")>();
+  return { ...actual, toast: Object.assign(actual.toast, { info }) };
 });
 vi.mock("@/lib/plugin-pages/prepare-conversation", () => ({
   discardPreparedConversation: mocks.discard,

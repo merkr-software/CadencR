@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
+import { toastsOwnKeyEvent } from "@/lib/shortcuts/dom-targets";
 import { compileHotkeyMatcher } from "@/lib/shortcuts/match";
 import { isRecordingShortcut } from "@/lib/shortcuts/recording";
 import { shellOwnsKeyEvent } from "@/lib/shortcuts/shell-keys";
@@ -41,7 +42,7 @@ export function useGlobalShortcut(
     const matches = compileHotkeyMatcher(shortcut);
     const handler = (e: KeyboardEvent) => {
       if (!enabledRef.current || !activity.isActive() || isRecordingShortcut()) return;
-      if (shellOwnsKeyEvent(e)) return;
+      if (shellOwnsKeyEvent(e) || toastsOwnKeyEvent(e)) return;
       if (matches(e)) callbackRef.current(e);
     };
     window.addEventListener("keydown", handler, true);

@@ -1,7 +1,7 @@
 import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import { memo, useRef, useState, type ReactElement } from "react";
 import { History } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useScopedShortcut } from "@/hooks/useShortcut";
 import { useShortcutKeys, useShortcutLabel } from "@/hooks/useShortcutLabel";

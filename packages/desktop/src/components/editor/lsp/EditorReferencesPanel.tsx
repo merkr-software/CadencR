@@ -9,7 +9,7 @@ import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import { memo, useMemo } from "react";
 import type { EditorView } from "@codemirror/view";
 import { Virtuoso } from "react-virtuoso";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FileSymbolIcon } from "../file-icons";
 import { apiErrorMessage } from "@/lib/api-errors";

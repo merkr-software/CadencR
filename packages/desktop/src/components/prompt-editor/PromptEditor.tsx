@@ -23,7 +23,7 @@ import {
   type LexicalEditor,
 } from "lexical";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { MentionNode } from "./nodes/MentionNode";
 import { MentionPlugin } from "./plugins/MentionPlugin";
 import { SlashCommandNode } from "./nodes/SlashCommandNode";

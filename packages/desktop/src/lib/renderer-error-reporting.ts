@@ -2,7 +2,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { desktopBridge, type RendererErrorReportPayload } from "./desktop-bridge";
 
 import { relayBrowserDiagnostic } from "./telemetry-relay";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { createDiagnosticGate, type DiagnosticContext } from "@/shared/renderer-diagnostics";
 import { captureDiagnosticContext, recordDiagnosticSuppression } from "./renderer-diagnostics";
 import { normalizeRendererError } from "@/shared/renderer-error";

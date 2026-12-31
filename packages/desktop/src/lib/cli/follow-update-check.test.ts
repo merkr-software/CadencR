@@ -18,7 +18,7 @@ const toast = vi.hoisted(() => ({
   error: vi.fn(),
   info: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 
 /** The main process's state: every event is published to the renderer store. */
 let main: UpdateSnapshot = INITIAL_UPDATE_SNAPSHOT;

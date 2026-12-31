@@ -1,6 +1,6 @@
 import { translateUi as t } from "@/lib/i18n/ui";
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import type { WindowStateNotice } from "@/shared/window-state-notice";

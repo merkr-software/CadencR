@@ -1,6 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import type { ReactElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetProjectSettingsQueryKey, useSetProjectSetting } from "@/api/generated";
 import { useProjectEditorTooling } from "@/lib/lsp/useProjectEditorTooling";
@@ -97,7 +97,7 @@ export function ProjectEditorToolingSettings({
         });
       },
       onError: (err: Error) => {
-        toast.error(err.message);
+        toast.error(err.message, { scope: { projectId } });
       },
     },
   });

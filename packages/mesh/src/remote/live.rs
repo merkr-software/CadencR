@@ -13,9 +13,15 @@
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, SystemTime};
 
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
+
+/// How long a device stays away before its return is worth announcing. A phone
+/// drops its sockets each time its screen turns off, so without this an evening
+/// of remote control announces the same phone at every glance.
+const RETURN_ANNOUNCED_AFTER: Duration = Duration::from_secs(4 * 60 * 60);
 
 #[derive(Default)]
 struct Inner {
@@ -31,6 +37,29 @@ struct Inner {
     /// them lets a socket authenticated just before the revoke (its upgrade
     /// completing after it) be closed as it registers.
     revoked: HashSet<i64>,
+    /// The devices already announced, with when each was: then, or when it last
+    /// closed its last socket. Wall-clock time: a monotonic clock stops
+    /// while the computer sleeps, and would hide a device back after a night.
+    last_seen: HashMap<i64, SystemTime>,
+}
+
+impl Inner {
+    fn is_live(&self, device_id: i64) -> bool {
+        self.sessions.values().any(|(other, _)| *other == device_id)
+    }
+
+    /// Whether a socket opened now is worth announcing: the device never was, or
+    /// is back after long enough. A clock set back in between counts as long
+    /// enough.
+    fn is_arrival(&self, device_id: i64, now: SystemTime) -> bool {
+        let Some(seen) = self.last_seen.get(&device_id) else {
+            return true;
+        };
+        !self.is_live(device_id)
+            && now
+                .duration_since(*seen)
+                .map_or(true, |away| away >= RETURN_ANNOUNCED_AFTER)
+    }
 }
 
 /// Registry of live remote sessions keyed by an internal connection id.
@@ -50,7 +79,15 @@ pub struct SessionGuard {
 impl Drop for SessionGuard {
     fn drop(&mut self) {
         if let Some(registry) = self.registry.upgrade() {
-            registry.lock_inner().sessions.remove(&self.id);
+            let mut inner = registry.lock_inner();
+            let Some((device_id, _)) = inner.sessions.remove(&self.id) else {
+                return;
+            };
+            if !inner.is_live(device_id) {
+                if let Some(seen) = inner.last_seen.get_mut(&device_id) {
+                    *seen = SystemTime::now();
+                }
+            }
         }
     }
 }
@@ -65,41 +102,63 @@ impl LiveSessions {
     }
 
     /// Register a session for `device_id`, returning a guard whose `token` the
-    /// connection should select on, plus whether this is the device's *first*
-    /// live socket (it had none open before this one). The flag lets the caller
-    /// fire a one-per-connection "device connected" event without spamming for
-    /// the several sockets a single device opens — computed inside the lock so
-    /// concurrent upgrades can't both observe themselves as first. The guard
-    /// deregisters on drop.
+    /// connection should select on, plus whether the device *arrives* with it:
+    /// it was never announced, or had no socket open for the last
+    /// [`RETURN_ANNOUNCED_AFTER`]. The caller announces it then: once, however
+    /// many sockets it opens and however often it drops them — computed inside
+    /// the lock so concurrent upgrades can't both observe themselves as first.
+    /// The guard deregisters on drop.
     pub fn register(self: &std::sync::Arc<Self>, device_id: i64) -> (SessionGuard, bool) {
-        let (id, token, first_for_device) = {
-            let mut inner = self.lock_inner();
-            let token = inner.scope.child_token();
-            if inner.revoked.contains(&device_id) {
-                token.cancel();
-            }
-            // A session closed at birth (revoked device / stopped listener) is
-            // not a connection worth announcing.
-            let first_for_device = !token.is_cancelled()
-                && !inner
-                    .sessions
-                    .values()
-                    .any(|(other, _)| *other == device_id);
-            let id = inner.next_id;
-            inner.next_id += 1;
+        self.register_at(device_id, SystemTime::now())
+    }
+
+    fn register_at(
+        self: &std::sync::Arc<Self>,
+        device_id: i64,
+        now: SystemTime,
+    ) -> (SessionGuard, bool) {
+        let mut inner = self.lock_inner();
+        let arrives = inner.is_arrival(device_id, now);
+        let guard = self.open(&mut inner, device_id);
+        // A session closed at birth is not a connection worth announcing.
+        let arrives = arrives && !guard.token.is_cancelled();
+        if arrives {
+            inner.last_seen.insert(device_id, now);
+        }
+        (guard, arrives)
+    }
+
+    /// Open a session in `inner`. For a revoked device or a stopped listener it
+    /// is closed at birth, and never counts as live.
+    fn open(self: &std::sync::Arc<Self>, inner: &mut Inner, device_id: i64) -> SessionGuard {
+        let token = inner.scope.child_token();
+        if inner.revoked.contains(&device_id) {
+            token.cancel();
+        }
+        let id = inner.next_id;
+        inner.next_id += 1;
+        if !token.is_cancelled() {
             inner.sessions.insert(id, (device_id, token.clone()));
-            (id, token, first_for_device)
-        };
-        let guard = SessionGuard {
+        }
+        SessionGuard {
             registry: std::sync::Arc::downgrade(self),
             id,
             token,
-        };
-        (guard, first_for_device)
+        }
     }
 
-    /// Run `socket`, a connection of `device_id` beside its `/ws` one (whose
-    /// caller registers it itself, to announce the device): `true` once it
+    /// Open a session that announces nothing. When it brings the device back, it
+    /// ends the absence the `/ws` one goes by: that arrival is still to announce.
+    fn open_beside(self: &std::sync::Arc<Self>, device_id: i64, now: SystemTime) -> SessionGuard {
+        let mut inner = self.lock_inner();
+        if inner.is_arrival(device_id, now) {
+            inner.last_seen.remove(&device_id);
+        }
+        self.open(&mut inner, device_id)
+    }
+
+    /// Run `socket`, a connection of `device_id` beside its `/ws` one (the one
+    /// that announces the device, whichever comes first): `true` once it
     /// ends by itself, `false` when it was dropped because the device was
     /// revoked or remote access turned off. Registered as long as it runs.
     pub async fn run(
@@ -107,7 +166,7 @@ impl LiveSessions {
         device_id: i64,
         socket: impl Future<Output = ()>,
     ) -> bool {
-        let (guard, _) = self.register(device_id);
+        let guard = self.open_beside(device_id, SystemTime::now());
         tokio::select! {
             () = socket => true,
             () = guard.token.cancelled() => false,
@@ -225,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn register_flags_only_the_first_socket_per_device() {
+    fn register_flags_a_device_once_until_it_stays_away() {
         let registry = Arc::new(LiveSessions::default());
         let (first, first_flag) = registry.register(1);
         let (_second, second_flag) = registry.register(1); // same device, second tab
@@ -237,11 +296,87 @@ mod tests {
         );
         assert!(other_flag, "a different device's first socket is flagged");
 
-        // Once every socket for device 1 closes, the next one is "first" again.
+        // A phone locked and unlocked is the same visit, however often.
         drop(first);
         drop(_second);
-        let (_again, again_flag) = registry.register(1);
-        assert!(again_flag, "reconnecting after a full disconnect re-flags");
+        for _ in 0..3 {
+            let (_again, again_flag) = registry.register(1);
+            assert!(!again_flag, "a short absence is not a new arrival");
+        }
+
+        // The absence is counted from the last socket closed.
+        let later = SystemTime::now() + RETURN_ANNOUNCED_AFTER + Duration::from_secs(1);
+        let (_back, back_flag) = registry.register_at(1, later);
+        assert!(back_flag, "back after a long absence is announced");
+        let (_tab, tab_flag) = registry.register_at(1, later);
+        assert!(!tab_flag, "but only by its first socket");
+    }
+
+    #[test]
+    fn a_long_visit_is_announced_once() {
+        let registry = Arc::new(LiveSessions::default());
+        let (_first, first_flag) = registry.register(1);
+        assert!(first_flag);
+        let later = SystemTime::now() + RETURN_ANNOUNCED_AFTER * 2;
+        let (_tab, tab_flag) = registry.register_at(1, later);
+        assert!(!tab_flag, "it never left");
+    }
+
+    #[tokio::test]
+    async fn a_socket_beside_the_first_one_leaves_the_device_to_announce() {
+        let registry = Arc::new(LiveSessions::default());
+        // It ended before the app's own socket came.
+        assert!(registry.run(1, async {}).await);
+        let (first, first_flag) = registry.register(1);
+        assert!(first_flag);
+        drop(first);
+
+        // It is still open when the app's own socket comes.
+        registry
+            .run(2, async {
+                let (_guard, flag) = registry.register(2);
+                assert!(flag);
+            })
+            .await;
+    }
+
+    #[test]
+    fn a_device_back_by_another_socket_is_still_announced() {
+        let registry = Arc::new(LiveSessions::default());
+        drop(registry.register(1));
+        // Its terminal reconnects before the app's own socket.
+        let later = SystemTime::now() + RETURN_ANNOUNCED_AFTER * 2;
+        let _terminal = registry.open_beside(1, later);
+        let (_app, app_flag) = registry.register_at(1, later);
+        assert!(app_flag);
+
+        // A terminal opened during the visit changes nothing.
+        let _other_terminal = registry.open_beside(1, later);
+        let (_tab, tab_flag) = registry.register_at(1, later);
+        assert!(!tab_flag);
+    }
+
+    #[test]
+    fn a_socket_refused_while_the_listener_was_off_hides_no_arrival() {
+        let registry = Arc::new(LiveSessions::default());
+        registry.cancel_all();
+        let (refused, refused_flag) = registry.register(1);
+        assert!(!refused_flag);
+        assert!(registry.connected_device_ids().is_empty());
+        drop(refused);
+
+        registry.reopen();
+        let (_guard, flag) = registry.register(1);
+        assert!(flag);
+    }
+
+    #[test]
+    fn a_clock_set_back_announces_rather_than_hides() {
+        let registry = Arc::new(LiveSessions::default());
+        drop(registry.register(1));
+        let (_guard, flag) =
+            registry.register_at(1, SystemTime::now() - Duration::from_secs(24 * 60 * 60));
+        assert!(flag);
     }
 
     #[test]

@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 vi.mock("@/lib/open-external", () => ({ openExternalUrl: mocks.openExternal }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { success: mocks.success, warning: mocks.warning, error: mocks.error },
 }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({

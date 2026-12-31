@@ -14,10 +14,7 @@ vi.mock("@/api/generated", () => ({
   usePush: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
 }));
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (scope: unknown, description?: unknown) => ({ scope, description }),
-}));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: mocks.toastError, success: mocks.toastSuccess },
 }));
 
@@ -48,7 +45,9 @@ describe("usePushSubmission", () => {
     rerender({ open: true });
     resolvePush?.({ success: true, error: null });
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Pushed"));
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith("Pushed", { scope: { featureId: 11 } }),
+    );
     expect(mocks.mutateAsync).toHaveBeenCalledTimes(1);
     expect(mocks.mutateAsync).toHaveBeenCalledWith({
       data: { feature_id: 11, force: "force-with-lease" },
@@ -67,7 +66,7 @@ describe("usePushSubmission", () => {
     await act(() => result.current.submit("none"));
 
     expect(mocks.toastSuccess).toHaveBeenCalledWith("Background push completed", {
-      description: { scope: { featureId: 11 } },
+      scope: { featureId: 11 },
     });
     expect(onOpenChange).not.toHaveBeenCalled();
   });

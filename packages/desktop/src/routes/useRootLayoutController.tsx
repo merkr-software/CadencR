@@ -2,7 +2,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getGetFeatureQueryOptions,
   getListFeaturesQueryOptions,
@@ -175,8 +175,10 @@ function useRootFeatureActions(route: RootRouteIds) {
   const deleteNavTargetRef = useRef<number | null>(null);
   const { mutateAsync: deleteFeatureMutate } = useDeleteFeature({
     mutation: {
-      onError: () =>
-        toast.error(translateUi("projects.conversation.deleteFailed", "Failed to delete feature")),
+      onError: (_error, variables) =>
+        toast.error(translateUi("projects.conversation.deleteFailed", "Failed to delete feature"), {
+          scope: { featureId: variables.id },
+        }),
       onSuccess: (_data, variables) => {
         forgetDeletedFeature(queryClient, variables.id);
         void invalidateFeatureLists(queryClient, route.activeProjectId);
@@ -307,6 +309,7 @@ function useRootShortcuts(
     if (route.activeProjectId == null || route.activeFeatureId == null) return;
     const toastId = `feature-archive-check-${route.activeFeatureId}`;
     toast.loading(translateUi("projects.conversation.checking", "Checking conversation…"), {
+      scope: { projectId: route.activeProjectId, featureId: route.activeFeatureId },
       id: toastId,
     });
     try {
@@ -320,7 +323,11 @@ function useRootShortcuts(
       features.setArchiveActiveFeatures(prepared.activeFeatures);
       features.setConfirmAction(prepared.confirmAction);
     } catch (error) {
-      toastError(error, translateUi("projects.conversation.loadFailed", "Failed to load features"));
+      toastError(
+        error,
+        translateUi("projects.conversation.loadFailed", "Failed to load features"),
+        { projectId: route.activeProjectId },
+      );
     } finally {
       toast.dismiss(toastId);
     }

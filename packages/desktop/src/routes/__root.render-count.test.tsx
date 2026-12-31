@@ -8,7 +8,7 @@ import { installSessionIntegration } from "@/lib/session-integration";
  * Guards the cost of opening a conversation outside its workspace: the router
  * state changes several times per navigation (pending, loading, resolved), and
  * the root layout used to read all of it, re-rendering the sidebar, the
- * overlays and Sonner's toaster (a forced style recalculation) every time.
+ * overlays and the toaster every time.
  */
 interface MockLocation {
   pathname: string;
@@ -31,7 +31,7 @@ function snapshot(state: MockRouterState): MockRouterSnapshot {
 
 const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
-  const renders = { root: 0, sidebar: 0, sonner: 0, palette: 0 };
+  const renders = { root: 0, sidebar: 0, toaster: 0, palette: 0 };
   let state: MockRouterSnapshot = snapshot({
     status: "idle",
     location: { pathname: "/ws-session/ws-feature-1", search: { featureId: 1, projectId: 1 } },
@@ -117,15 +117,16 @@ vi.mock("@/components/CommandPalette", () => ({
   },
 }));
 
-// Sonner's own render is the expensive one (`getComputedStyle`); the themed
-// wrapper around it stays real.
-vi.mock("sonner", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("sonner")>()),
-  Toaster: () => {
-    mocks.renders.sonner += 1;
-    return null;
-  },
-}));
+vi.mock("@/components/toaster/Toaster", async () => {
+  const { memo } = await import("react");
+  return {
+    // Memoized, as the real one is.
+    Toaster: memo(() => {
+      mocks.renders.toaster += 1;
+      return null;
+    }),
+  };
+});
 
 vi.mock("@/components/ui/resizable", () => ({
   ResizablePanelGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -160,21 +161,21 @@ function openConversation(featureId: number): void {
 }
 
 function resetRenders(): void {
-  Object.assign(mocks.renders, { root: 0, sidebar: 0, sonner: 0, palette: 0 });
+  Object.assign(mocks.renders, { root: 0, sidebar: 0, toaster: 0, palette: 0 });
 }
 
 describe("root layout on a conversation switch", () => {
   it("renders the root once and leaves the sidebar and the toaster alone", () => {
     render(<App />);
     expect(screen.getByTestId("sidebar")).toBeInTheDocument();
-    expect(mocks.renders.sonner).toBeGreaterThan(0);
+    expect(mocks.renders.toaster).toBeGreaterThan(0);
     resetRenders();
 
     openConversation(2);
 
     expect(mocks.renders.root).toBe(1);
     expect(mocks.renders.sidebar).toBe(0);
-    expect(mocks.renders.sonner).toBe(0);
+    expect(mocks.renders.toaster).toBe(0);
   });
 
   it("ignores router updates that keep the location", () => {
@@ -185,6 +186,6 @@ describe("root layout on a conversation switch", () => {
     act(() => mocks.setState({ ...mocks.getState(), status: "pending" }));
     act(() => mocks.setState({ ...mocks.getState(), status: "idle" }));
 
-    expect(mocks.renders).toEqual({ root: 0, sidebar: 0, sonner: 0, palette: 0 });
+    expect(mocks.renders).toEqual({ root: 0, sidebar: 0, toaster: 0, palette: 0 });
   });
 });

@@ -20,6 +20,3 @@ body {
 [data-modal-open] > [data-modal-shield] {
   display: block;
 }
-[data-modal-open] [data-sonner-toaster] {
-  pointer-events: none;
-}

@@ -188,6 +188,15 @@ describe("answer-newest-request shortcut", () => {
   });
 });
 
+describe("clear-toasts shortcut", () => {
+  it("closes every toast from anywhere without firing anything else", () => {
+    const everyScope = [...new Set(SHORTCUTS.map((shortcut) => shortcut.scope))];
+    expect(clashesWith("clear-toasts", everyScope)).toEqual([]);
+    // Ctrl+Alt+Backspace can end the session on Linux.
+    expect(shortcutKeys("clear-toasts")).not.toContain("backspace");
+  });
+});
+
 describe("goal shortcuts", () => {
   it("collide with nothing live at the same time in the agent tab", () => {
     expect(shortcutKeys("agent-goal-toggle")).toEqual(["mod", "alt", "g"]);

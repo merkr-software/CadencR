@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useUpdateFeaturePinned } from "@/api/generated";
 import { useLatestRef } from "@/hooks/useLatestRef";
 import { ACTIVE_GRID_ID, isFollowedBy } from "@/lib/agents-view/agents-grid";
@@ -287,12 +287,13 @@ function useTogglePin(latest: { readonly current: { data: AgentsData } }): (id: 
   const { mutate } = useUpdateFeaturePinned({
     mutation: {
       onSuccess: () => void invalidateFeatureLists(queryClient),
-      onError: (error) =>
+      onError: (error, variables) =>
         toast.error(
           apiErrorMessage(
             error,
             translateUi("agents.view.toast.pinFailed", "Could not change the pin"),
           ),
+          { scope: { featureId: variables.id } },
         ),
     },
   });

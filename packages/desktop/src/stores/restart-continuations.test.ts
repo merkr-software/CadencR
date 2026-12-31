@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { RestartContinuationEntry, RestartContinuationReport } from "@/api/generated";
 import {
   applyRestartContinuationsEvent,
@@ -10,7 +10,7 @@ import {
 const navigate = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/router", () => ({ router: { navigate } }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: Object.assign(vi.fn(), {
     success: vi.fn(),
     warning: vi.fn(),

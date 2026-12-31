@@ -1,5 +1,5 @@
 import { INDICATOR_ICONS, MAX_INDICATORS } from "@cadencr/tab-sdk/protocol";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 
 import { PluginIndicatorTone } from "@/api/generated";
@@ -33,7 +33,7 @@ async function showToast(params: unknown, runtime: BrokerRuntime): Promise<Metho
   // Named after the plugin: a toast is app chrome, and the user must be able
   // to tell a tab's message from Cadencr's own.
   const message = `${runtime.plugin.name}: ${title}`;
-  const options = description === undefined ? undefined : { description };
+  const options = { description, scope: { featureId: runtime.featureId } };
   if (variant === "success") toast.success(message, options);
   else if (variant === "error") toast.error(message, options);
   else toast(message, options);

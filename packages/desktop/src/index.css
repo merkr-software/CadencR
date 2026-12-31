@@ -23,7 +23,7 @@
 @import "./theme-cadencr-material.css";
 @import "./theme-frost.css";
 @import "./theme-square.css";
-@import "./toast.css";
+@import "./toaster.css";
 @import "./pierre-tree.css";
 @import "./agent-stream-perf.css";
 @import "./auto-layout.css";
@@ -464,7 +464,7 @@ html[data-animations="off"] .pr-chip-checks-running::after {
 .titlebar-drag [data-slot="context-menu-trigger"],
 body > :not(#root):not([data-modal-shield]),
 body > :not(#root) > *,
-[data-sonner-toast],
+[data-toaster] *,
 [role="dialog"],
 [role="alertdialog"],
 [role="menu"],

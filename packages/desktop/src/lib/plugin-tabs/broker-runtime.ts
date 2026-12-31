@@ -43,6 +43,8 @@ export interface PageRuntime {
 /** Everything a method handler may use; one per broker. */
 export interface BrokerRuntime {
   instanceId: string;
+  /** `null` for a page. */
+  featureId: number | null;
   plugin: PluginIdentity;
   grant: GrantHolder;
   http: PluginHttp;

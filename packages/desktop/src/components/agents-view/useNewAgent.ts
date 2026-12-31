@@ -52,8 +52,10 @@ export function useNewAgent(
       setNewId(id);
       setAwaitedId(id);
     },
-    onError: (error) =>
-      toastError(error, translateUi("agents.view.add.failed", "Could not create the agent")),
+    onError: (error, projectId) =>
+      toastError(error, translateUi("agents.view.add.failed", "Could not create the agent"), {
+        projectId,
+      }),
   });
   const hasArrived = awaitedId !== null && features.has(awaitedId);
   useEffect(() => {

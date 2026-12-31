@@ -12,7 +12,7 @@ vi.mock("@/api/codexProfiles", () => ({
   useSaveCodexProfile: () => mocks.save,
   useValidateCodexProfile: () => mocks.validate,
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const initial = {
   id: "profile-id",

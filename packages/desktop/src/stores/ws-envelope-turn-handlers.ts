@@ -85,7 +85,7 @@ export function handleTurnComplete(ctx: StoreAccessors, sessionId: string, paylo
   const ended = parseEndedPayload(payload);
   if (!ended) {
     console.warn("[ws-session] dropped malformed session.ended envelope", payload);
-    showInvalidTurn();
+    showInvalidTurn(sessionId);
     return;
   }
   const state = session.streamingState;
@@ -105,7 +105,7 @@ export function handleTurnComplete(ctx: StoreAccessors, sessionId: string, paylo
       state.tailRepairNeeded = true;
       // The reconnect owns a network failure once the socket is gone.
       if (isNetworkError(err) && !ctx.transport.get(sessionId)?.conn?.isOpen()) return;
-      showTailRepairFailure(ctx.presentation, sessionId, session.featureId, err);
+      showTailRepairFailure(sessionId, session.featureId, err);
     });
   }
   // The turn only ends once every subagent — foreground and background — has

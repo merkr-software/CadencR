@@ -40,7 +40,7 @@ vi.mock("@/hooks/useSetting", () => ({
 vi.mock("@/components/editor/neovim/editor-adapter", () => ({
   builtinNeovimEditor: { open: mocks.nativeOpen, focus: mocks.nativeFocus },
 }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     loading: mocks.loading,
     dismiss: mocks.dismiss,

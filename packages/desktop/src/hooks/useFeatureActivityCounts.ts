@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useEffect, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useListFeatureActivity } from "@/api/generated";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { showBrowserError } from "@/components/browser/browser-errors";

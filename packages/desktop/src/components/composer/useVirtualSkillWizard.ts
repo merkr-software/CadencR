@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useAgentCatalog } from "@/api/agentRuntime";
 import type { VirtualSkillPayload } from "@/api/generated";
 import { isSettingSaving } from "@/hooks/setting-persistence";

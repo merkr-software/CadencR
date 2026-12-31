@@ -10,14 +10,11 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
 }));
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (scope: unknown, description?: unknown) => ({ scope, description }),
-}));
 vi.mock("@/api/generated", () => ({
   useCommit: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: mocks.toastError, success: mocks.toastSuccess },
 }));
 
@@ -54,7 +51,9 @@ describe("useCommitSubmission", () => {
     rerender({ open: true });
     resolveCommit?.({ success: true, error: null });
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Committed"));
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith("Committed", { scope: { featureId: 11 } }),
+    );
     expect(mocks.mutateAsync).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });

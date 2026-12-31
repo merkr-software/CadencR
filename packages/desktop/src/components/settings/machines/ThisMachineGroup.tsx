@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getGetSelfNodeQueryKey, useUpdateSelfNode, type NodeInfo } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

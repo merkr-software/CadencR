@@ -1,5 +1,5 @@
 import { translateUi } from "./i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   parsePromptReferences,
   type PromptReferenceMatch,
@@ -134,7 +134,7 @@ export function toSlackMrkdwn(md: string): string {
 
 /**
  * Convert markdown source to the requested format and write to the system
- * clipboard. On success shows a sonner toast; on failure surfaces the error
+ * clipboard. On success shows a toast; on failure surfaces the error
  * (per `error-handling.md` rule). Email writes both HTML and plain-text MIME
  * representations; the other formats deliberately remain plain text.
  */

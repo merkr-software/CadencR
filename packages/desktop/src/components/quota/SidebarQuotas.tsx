@@ -160,8 +160,8 @@ function ProviderQuotaMark({
           align="start"
           side="top"
           sideOffset={6}
-          // The toasts stack where it opens: over Sonner's own 999999999.
-          className="z-[1000000000] max-h-[var(--radix-popover-content-available-height)] w-80 overflow-y-auto p-3"
+          // The toasts stack where it opens (`toaster.css`): it goes over them.
+          className="z-[101] max-h-[var(--radix-popover-content-available-height)] w-80 overflow-y-auto p-3"
           aria-label={title}
           sheetTitle={title}
           sheetClassName="px-4 pb-4"

@@ -16,7 +16,7 @@ const toastError = vi.fn();
 
 vi.mock("@/lib/fonts/mono-font-setting", () => ({ useMonoFont: () => monoState }));
 vi.mock("@/lib/fonts/useSystemFonts", () => ({ useSystemFonts: () => systemState }));
-vi.mock("sonner", () => ({ toast: { error: (m: string) => toastError(m) } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: (m: string) => toastError(m) } }));
 
 afterEach(async () => {
   await act(() => uiI18n.changeLanguage("en"));

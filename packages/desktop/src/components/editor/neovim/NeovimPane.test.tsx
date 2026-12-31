@@ -52,7 +52,7 @@ vi.mock("@/components/terminal-core", () => ({
 }));
 
 const toastErrorMock = vi.fn();
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: (...args: unknown[]) => toastErrorMock(...args) },
 }));
 

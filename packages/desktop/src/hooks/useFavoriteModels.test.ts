@@ -8,7 +8,7 @@ const setValue = vi.fn<(next: Update) => Promise<boolean>>(() => Promise.resolve
 const toastError = vi.fn();
 let storedValue: string | null = null;
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: (...args: unknown[]) => toastError(...args) },
 }));
 

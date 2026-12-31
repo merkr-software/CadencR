@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { handleAgentArchived } from "@/lib/agent-archived";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
 }));
 
@@ -32,6 +32,7 @@ describe("handleAgentArchived", () => {
     );
 
     expect(toast.success).toHaveBeenCalledWith("Orchestrator archived “Archive target”", {
+      scope: { projectId: 1 },
       description: "Cleanup finished: terminals, worktree.",
     });
   });
@@ -46,7 +47,7 @@ describe("handleAgentArchived", () => {
 
     expect(toast.warning).toHaveBeenCalledWith(
       "Orchestrator archived “Archive target” and 1 related session, but cleanup is incomplete",
-      { description: "Review it to resume or force the remaining steps." },
+      { scope: { projectId: 1 }, description: "Review it to resume or force the remaining steps." },
     );
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -58,6 +59,7 @@ describe("handleAgentArchived", () => {
 
     expect(toast.warning).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith("Orchestrator archived “Archive target”", {
+      scope: { projectId: 1 },
       description: undefined,
     });
   });

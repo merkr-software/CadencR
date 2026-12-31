@@ -1,7 +1,7 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useDeletePendingDiffComments, getListDiffCommentsQueryKey } from "@/api/generated";
 import { formatCommentsForAgent } from "@/lib/format-diff-comments";
 import type { AgentPathMapper } from "@/lib/git-paths";
@@ -81,6 +81,7 @@ export function useSendPendingComments(
           "workspace.git.useSendPendingComments.failedToSendComments",
           "Failed to send comments",
         ),
+        { scope: { featureId } },
       );
     } finally {
       setSending(false);

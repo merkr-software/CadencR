@@ -26,7 +26,7 @@ vi.mock("@/api/generated", () => ({
   }),
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: mocks.toastSuccess,
     warning: mocks.toastWarning,
@@ -83,6 +83,7 @@ describe("GitUpdateRecoveryRegion", () => {
 
     await user.click(screen.getByRole("button", { name: "Continue rebase" }));
     expect(mocks.toastWarning).toHaveBeenCalledWith("Update paused for conflicts", {
+      scope: { featureId: 42 },
       description: "src/http-first.ts",
     });
     expect(screen.queryByText("src/http-first.ts")).not.toBeInTheDocument();

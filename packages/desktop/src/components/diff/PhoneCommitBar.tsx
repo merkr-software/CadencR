@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { GitCommit } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { useGitActionDisabledReason } from "@/components/git-actions/useGitActionDisabledReason";
 import { useUiTranslation } from "@/lib/i18n/ui";

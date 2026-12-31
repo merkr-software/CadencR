@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getImportJob,
   getListProviderConversationsQueryKey,
@@ -133,7 +133,7 @@ function announceEnd(projectId: number, runId: number): void {
           defaultValue_other: "{{count}} not imported",
         })
       : undefined;
-  if (failed > 0) toast.error(importedText, { description });
-  else if (imported > 0) toast.success(importedText, { description });
-  else toast.warning(importedText, { description });
+  if (failed > 0) toast.error(importedText, { scope: { projectId }, description });
+  else if (imported > 0) toast.success(importedText, { scope: { projectId }, description });
+  else toast.warning(importedText, { scope: { projectId }, description });
 }

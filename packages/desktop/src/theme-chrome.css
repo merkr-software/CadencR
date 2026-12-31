@@ -497,7 +497,8 @@
     [data-slot="command"],
     .cm-tooltip,
     .glass-surface.absolute,
-    [data-sonner-toast][data-styled="true"]
+    [data-toast],
+    .toast-bar
   ) {
   backdrop-filter: blur(28px) saturate(140%);
 }

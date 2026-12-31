@@ -27,6 +27,14 @@ export function isEditableShortcutElement(target: EventTarget | null): boolean {
   return target instanceof Element && target.matches(EDITABLE_SHORTCUT_SELECTOR);
 }
 
+/**
+ * While the phone layout's toasts are open in full, Escape folds them and does
+ * nothing else: it must not also reject the plan they cover.
+ */
+export function toastsOwnKeyEvent(event: KeyboardEvent): boolean {
+  return event.key === "Escape" && document.querySelector(".phone-toasts[data-open]") !== null;
+}
+
 export function getDeepestActiveElement(): Element | null {
   let active: Element | null = document.activeElement;
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;

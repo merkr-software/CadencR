@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CHECKOUT_WORKTREE,
@@ -233,9 +233,13 @@ describe("ProjectImportPage", () => {
     expect(screen.queryByRole("checkbox", { name: /Fix the cart/ })).not.toBeInTheDocument();
     unmount();
     api.finishes = true;
-    await waitFor(() => expect(success).toHaveBeenCalledWith("1 conversation imported", {}), {
-      timeout: 3000,
-    });
+    await waitFor(
+      () =>
+        expect(success).toHaveBeenCalledWith("1 conversation imported", {
+          scope: { projectId: 1 },
+        }),
+      { timeout: 3000 },
+    );
     render(page(true));
     expect(await screen.findByText("1 conversation imported")).toBeInTheDocument();
     success.mockRestore();

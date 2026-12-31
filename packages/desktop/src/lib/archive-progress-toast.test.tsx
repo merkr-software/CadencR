@@ -17,10 +17,7 @@ const toast = vi.hoisted(() => ({
   dismiss: vi.fn(),
 }));
 
-vi.mock("sonner", () => ({ toast }));
-const scopedToastDescription = vi.hoisted(() => vi.fn((): ReactNode => undefined));
-
-vi.mock("@/components/ToastScope", () => ({ scopedToastDescription }));
+vi.mock("@/lib/toast", () => ({ toast }));
 
 const TOAST_ID = "archive-progress-2";
 
@@ -36,7 +33,7 @@ describe("archive progress toast", () => {
     startArchiveProgress(2);
     expect(toast.loading).toHaveBeenCalledExactlyOnceWith("Archiving session…", {
       id: TOAST_ID,
-      description: undefined,
+      scope: { featureId: 2 },
     });
 
     updateArchiveProgress(2, {
@@ -62,20 +59,6 @@ describe("archive progress toast", () => {
     // A step event arriving after the response must not reopen the spinner.
     updateArchiveProgress(2, { branch: { status: "done" } });
     expect(toast.loading).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps the scope line read when the archive started above the steps", () => {
-    scopedToastDescription.mockReturnValueOnce(<div>qa-archive · With cleanup</div>);
-    startArchiveProgress(2);
-    updateArchiveProgress(2, { worktree: { status: "running" } });
-    render(<>{lastDescription(toast.loading)}</>);
-    expect(screen.getByText("qa-archive · With cleanup")).toBeInTheDocument();
-    expect(screen.getByRole("listitem")).toHaveTextContent("WorktreeIn progress");
-    finishArchiveProgress(2, { worktree: { status: "done" } });
-    expect(toast.success).toHaveBeenCalledWith(
-      "Session archived",
-      expect.objectContaining({ id: TOAST_ID }),
-    );
   });
 
   it("follows archives of different conversations on their own toasts", () => {

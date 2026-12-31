@@ -1,5 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import type { FeatureLayout, FeatureSetting } from "@/api/generated";
 import {
@@ -44,6 +44,7 @@ function parseFeatureLayout(
  *  3. The app's own default: the agent, and Home beside it.
  */
 function resolveInitialLayout(
+  featureId: number,
   settings: readonly FeatureSetting[],
   layouts: readonly FeatureLayout[] | undefined,
 ): FeatureLayoutState {
@@ -56,6 +57,7 @@ function resolveInitialLayout(
         "workspace.tools.featureLayoutHydration.savedFeatureLayoutIsMalformedAndWas",
         "Saved feature layout is malformed and was skipped.",
       ),
+      { scope: { featureId } },
     );
   }
   const defaultLayout = layouts?.find((layout) => layout.is_default);
@@ -68,6 +70,7 @@ function resolveInitialLayout(
         'Default layout "{{name}}" is malformed and was skipped.',
         { name: defaultLayout.name },
       ),
+      { scope: { featureId } },
     );
   }
   return defaultLayoutState();
@@ -85,5 +88,5 @@ export function hydrateFeatureLayout(
 ): void {
   const store = useFeatureLayoutStore.getState();
   if (store.features[featureId]) return;
-  store.setState(featureId, resolveInitialLayout(settings, layouts));
+  store.setState(featureId, resolveInitialLayout(featureId, settings, layouts));
 }

@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AxiosError, AxiosHeaders } from "axios";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import * as api from "@/api/generated";
 import { clearRateLimit, RECONNECT_INTERVAL_MS, WS_RATE_LIMIT_RETRY_MS } from "@/lib/ws-reconnect";
 import { installSessionPresentationEffects, useWsSessionStore } from "./ws-session-store";
@@ -14,7 +14,7 @@ import { rejectApiRequests } from "@/test/reject-api-requests";
 
 beforeEach(rejectApiRequests);
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: Object.assign(vi.fn(), {
     error: vi.fn(),
     warning: vi.fn(),

@@ -26,7 +26,7 @@ const useIsTouchDevice = vi.hoisted(() => vi.fn(() => false));
 vi.mock("@/hooks/useIsTouchDevice", () => ({ useIsTouchDevice }));
 const rangeToEmailHtml = vi.hoisted(() => vi.fn((_range: Range) => "<p>hello</p>"));
 vi.mock("@/lib/email-export", () => ({ rangeToEmailHtml }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: (...args: unknown[]) => toastError(...args) },
 }));
 import { extractPromptBlobs, resetPromptBlobCacheForTest } from "@/lib/prompt-image-cache";

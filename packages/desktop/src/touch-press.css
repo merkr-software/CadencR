@@ -40,7 +40,7 @@
     .cm-editor,
     diffs-container,
     [role="alert"],
-    [data-sonner-toast] :is([data-title], [data-description])
+    :is(.toast-title, .toast-detail)
   ) {
     -webkit-user-select: text;
     user-select: text;

@@ -1,5 +1,5 @@
 import { translateUi } from "@/shared/ui-i18n";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { z } from "zod";
 import { parseJsonSetting } from "./json-setting";
 

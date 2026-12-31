@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { translateUi } from "@/lib/i18n/ui";
 import { needsProtection } from "@/stores/editor-helpers";
 import { useEditorStore } from "@/stores/editor-store";
@@ -95,6 +95,7 @@ export function useEditorClose(featureId: number, paneId: string) {
           error,
           translateUi("workspace.editor.editorSubTabs.saveFailed", "Failed to save file"),
         ),
+        { scope: { featureId } },
       );
     } finally {
       busy.current = false;

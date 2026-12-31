@@ -7,7 +7,7 @@ import {
 } from "./CodexProfileEditorFields";
 import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   useSaveCodexProfile,
   useValidateCodexProfile,

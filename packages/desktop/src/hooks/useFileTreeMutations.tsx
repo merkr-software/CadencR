@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getReadFileQueryKey,
   resolveEditorPath,
@@ -29,7 +29,7 @@ export type FileTreeMutations = ReturnType<typeof useFileTreeMutations>;
  * "Reveal in Finder" desktop command. Every mutation invalidates the
  * `/api/editor/tree` cache on success so the tree refreshes via the
  * canonical refetch (no optimistic updates — see `no-optimistic-updates.md`).
- * Errors surface as sonner toasts (see `error-handling.md`).
+ * Errors surface as toasts (see `error-handling.md`).
  *
  * The prefix `"/api/editor/tree"` covers both the per-directory `tree` query
  * (still used by ad-hoc callers) and the recursive `tree-all` query the
@@ -53,7 +53,9 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
     mutation: {
       onSuccess: () => {
         void invalidateTree();
-        toast.success(translateUi("workspace.editor.fileActions.fileCreated", "File created"));
+        toast.success(translateUi("workspace.editor.fileActions.fileCreated", "File created"), {
+          scope: { projectId, featureId },
+        });
       },
       onError: (err) =>
         toast.error(
@@ -61,6 +63,7 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
             err,
             translateUi("workspace.editor.fileActions.createFileFailed", "Failed to create file"),
           ),
+          { scope: { projectId, featureId } },
         ),
     },
   });
@@ -69,7 +72,9 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
     mutation: {
       onSuccess: () => {
         void invalidateTree();
-        toast.success(translateUi("workspace.editor.fileActions.folderCreated", "Folder created"));
+        toast.success(translateUi("workspace.editor.fileActions.folderCreated", "Folder created"), {
+          scope: { projectId, featureId },
+        });
       },
       onError: (err) =>
         toast.error(
@@ -80,6 +85,7 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
               "Failed to create folder",
             ),
           ),
+          { scope: { projectId, featureId } },
         ),
     },
   });
@@ -95,6 +101,7 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
             err,
             translateUi("workspace.editor.fileActions.renameFailed", "Failed to rename"),
           ),
+          { scope: { projectId, featureId } },
         ),
     },
   });
@@ -110,6 +117,7 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
             err,
             translateUi("workspace.editor.fileActions.moveFailed", "Failed to move"),
           ),
+          { scope: { projectId, featureId } },
         ),
     },
   });
@@ -118,7 +126,9 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
     mutation: {
       onSuccess: () => {
         void invalidateTree();
-        toast.success(translateUi("workspace.editor.fileActions.movedToTrash", "Moved to trash"));
+        toast.success(translateUi("workspace.editor.fileActions.movedToTrash", "Moved to trash"), {
+          scope: { projectId, featureId },
+        });
       },
       onError: (err) =>
         toast.error(
@@ -126,6 +136,7 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
             err,
             translateUi("workspace.editor.fileActions.trashFailed", "Failed to move to trash"),
           ),
+          { scope: { projectId, featureId } },
         ),
     },
   });

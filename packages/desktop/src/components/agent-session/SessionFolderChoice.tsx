@@ -15,7 +15,9 @@ export function SessionFolderChoice({ featureId }: { featureId: number }): React
       onSuccess: () =>
         client.invalidateQueries({ queryKey: getGetFeatureSettingsQueryKey(featureId) }),
       onError: (error) =>
-        toastError(error, t("settings.general.json.saveError", "Failed to save settings")),
+        toastError(error, t("settings.general.json.saveError", "Failed to save settings"), {
+          featureId,
+        }),
     },
   });
   return (

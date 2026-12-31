@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import { createWsConnection, type WsConnection } from "@/lib/ws-connection";
 import { getNeovimWsUrl, getWsProtocols } from "@/lib/ws-url";
@@ -78,9 +78,7 @@ function handleMessage(
           "Neovim input was not delivered: {{error}}",
           { error: message.message },
         ),
-        {
-          id: INPUT_ERROR_TOAST_ID,
-        },
+        { id: INPUT_ERROR_TOAST_ID, scope: { featureId: optionsRef.current.featureId } },
       );
       break;
   }
@@ -100,9 +98,7 @@ function useNeovimWriter(
             "workspace.editor.useNeovimWebSocket.inputDropped",
             "Neovim disconnected — your input was dropped. Reconnecting…",
           ),
-          {
-            id: WRITE_DROPPED_TOAST_ID,
-          },
+          { id: WRITE_DROPPED_TOAST_ID, scope: { featureId: optionsRef.current.featureId } },
         );
         optionsRef.current.onError("Write dropped: connection is not open");
       }

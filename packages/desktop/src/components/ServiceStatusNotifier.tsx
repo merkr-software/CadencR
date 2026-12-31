@@ -1,6 +1,6 @@
 import { translateUi as t } from "@/lib/i18n/ui";
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { showServiceStatus } from "./service-status-toast";
 

@@ -12,7 +12,7 @@ vi.mock("@/api/generated", () => ({
   getFeatureAgentState: api.getFeatureAgentState,
   getListFeatureSubagentsQueryKey: (featureId: number) => [`/api/features/${featureId}/subagents`],
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 function setup(texts = ["repaired output"]) {
   const session = createSessionEntry();

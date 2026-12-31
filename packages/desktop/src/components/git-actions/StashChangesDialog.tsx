@@ -13,7 +13,7 @@ import {
   type ReactElement,
   type SetStateAction,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import {
   getListStashesQueryKey,
@@ -265,6 +265,7 @@ async function submitStashPush(options: SubmitStashPushOptions): Promise<void> {
             { name: submittedName },
           )
         : translateUi("workspace.git.stashChangesDialog.stashedChanges", "Stashed changes"),
+      { scope: { featureId: options.featureId } },
     );
     options.onOpenChange(false);
   } catch {
@@ -315,6 +316,7 @@ function useRefreshStashes(featureId: number): () => Promise<void> {
           "Stashed changes, but could not refresh the stash list",
         ),
         {
+          scope: { featureId },
           description: apiErrorMessage(
             caught,
             translateUi(

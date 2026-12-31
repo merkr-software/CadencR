@@ -441,9 +441,9 @@
   box-shadow: var(--glass-shadow-overlay);
 }
 
-/* Sonner toasts paint the translucent `--popover` too (see toast.css). */
-:root[data-theme="frost-dark"] [data-sonner-toaster] [data-sonner-toast][data-styled="true"],
-:root[data-theme="frost-light"] [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+/* Toasts paint the translucent `--popover` too (see toaster.css). */
+:root[data-theme="frost-dark"] :is([data-toast], .toast-bar),
+:root[data-theme="frost-light"] :is([data-toast], .toast-bar) {
   backdrop-filter: var(--glass-backdrop);
   box-shadow: var(--glass-shadow-overlay);
 }

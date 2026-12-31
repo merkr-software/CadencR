@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { setFeatureSetting, type PlacementSummary } from "@/api/generated";
 import { locationFeatureId } from "@/hooks/useRouteFeatureIds";
 import { toastError } from "@/lib/api-errors";
@@ -57,6 +57,7 @@ export function useLaunchOnMachine(
                 machine,
               },
             ),
+            { projectId, featureId },
           );
           throw error;
         }
@@ -69,6 +70,7 @@ export function useLaunchOnMachine(
             "Queued for {{machine}}: the conversation starts there when it is back online",
             { machine },
           ),
+          { scope: { projectId, featureId } },
         );
         return true;
       }
@@ -91,6 +93,7 @@ export function useLaunchOnMachine(
               { machine },
             ),
             {
+              scope: { projectId, featureId },
               duration: Infinity,
               action: {
                 label: translateUi("common.open", "Open"),

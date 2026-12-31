@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useSettingWriter } from "./useSetting";
 import { settingsArrayToMap, useGetWorkspaceSettings } from "@/api/settings";
 import { FAVORITE_MODELS_SETTING_KEY, parseFavoriteModels } from "@/lib/favorite-models";

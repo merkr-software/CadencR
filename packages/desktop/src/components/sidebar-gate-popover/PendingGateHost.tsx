@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, type ReactElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useSidebarAttention } from "@/components/SidebarAttentionProvider";
 import { GatePopoverSheet } from "@/components/sidebar-gate-popover/GatePopoverSheet";
 import { useCrossProjectNavigate } from "@/hooks/useCrossProjectNavigate";
@@ -41,6 +41,7 @@ export function PendingGateHost({
             "sidebar.pendingGateHost.couldNotOpenTheConversationIt",
             "Could not open the conversation: it is no longer in the sidebar",
           ),
+          { scope: { featureId } },
         );
     },
     [actions, items, navigate],
@@ -62,7 +63,7 @@ function useAnswerNewestShortcut(): void {
     event.preventDefault();
     trackFeature("sidebar_next_attention");
     if (mode === "off") {
-      toast.message(
+      toast(
         translateUi(
           "sidebar.pendingGateHost.quickReplyIsOffChangeIt",
           "Quick reply is off: change it in the sidebar's display options",
@@ -75,7 +76,7 @@ function useAnswerNewestShortcut(): void {
       accept: (id) => queued.has(id),
     });
     if (featureId == null) {
-      toast.message(
+      toast(
         translateUi("sidebar.pendingGateHost.noRequestToAnswerHere", "No request to answer here"),
       );
       return;

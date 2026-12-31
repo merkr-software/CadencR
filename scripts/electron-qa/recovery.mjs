@@ -147,7 +147,7 @@ async function serviceCrash(ctx) {
   );
   // With a full sidebar the restart notification covers the second project's row.
   await ui.see(`Resumed 1 agent that was working: ${parallel.title}.`);
-  await ui.select(parallel, '[data-sonner-toast][data-type="success"] button[data-action]');
+  await ui.select(parallel, '[data-toast][data-tone="success"] .toast-action');
   checkVisibleRecovery(await visibleHistory(ui, "QA session"));
   await until("continuation settled", async () => (await activeWork(state)).length === 0);
   const [after, control] = await Promise.all([history(state, parallel), history(state, reconnect)]);

@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { translateUi } from "@/lib/i18n/ui";
 
 const TOAST_ID = "agents-view-screen";
@@ -43,7 +43,7 @@ export function toastNobodyWaits(): void {
 /** The lists are being read again, and nothing else changes: say when it is done. */
 export function toastRefresh(reading: Promise<void>, failure: (error: unknown) => string): void {
   toast.promise(reading, {
-    // Its own id: under the same one it would keep the "Undo" of the last toast.
+    // Its own id: under the page's, it would take the last toast's "Undo" away.
     id: `${TOAST_ID}-refresh`,
     loading: translateUi("agents.view.toast.refreshing", "Updating the agents…"),
     success: translateUi("agents.view.toast.upToDate", "The grid is up to date."),

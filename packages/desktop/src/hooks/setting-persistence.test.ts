@@ -29,7 +29,7 @@ vi.mock("@/api/client", () => ({
     }),
 }));
 
-vi.mock("sonner", () => ({ toast: { error: (message: string) => toastError(message) } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: (message: string) => toastError(message) } }));
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await Promise.resolve();

@@ -1,7 +1,7 @@
 import { formattingLocale } from "@/lib/i18n/formatting-locale";
 import { formatExactNumber } from "@/lib/format-number";
 import { AlertTriangle, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetUsageStatsQueryKey,

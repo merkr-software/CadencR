@@ -13,7 +13,7 @@ const query = vi.hoisted(() => ({
 }));
 vi.mock("@/api/generated", () => ({ useAlacrittyConfigRoute: () => ({ ...query }) }));
 const toastMock = vi.hoisted(() => ({ warning: vi.fn(), dismiss: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 describe("terminal options", () => {
   beforeEach(() => {

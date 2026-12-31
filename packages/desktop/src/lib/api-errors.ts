@@ -1,5 +1,6 @@
 import { isAxiosError } from "axios";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import type { ToastScope } from "@/lib/toast/types";
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 
 interface ApiErrorBody {
@@ -33,8 +34,8 @@ export function apiErrorMessage(
 }
 
 /** Surface an error to the user as a toast, using the shared message extraction. */
-export function toastError(err: unknown, fallback: string): void {
-  toast.error(apiErrorMessage(err, fallback));
+export function toastError(err: unknown, fallback: string, scope?: ToastScope): void {
+  toast.error(apiErrorMessage(err, fallback), { scope });
 }
 
 function apiErrorBody(err: unknown): ApiErrorBody | null {

@@ -9,9 +9,8 @@ import { translateUi } from "@/lib/i18n/ui";
  * later" work — reopening remounts a view over state that never went away.
  */
 import { useCallback, useMemo, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
-import { scopedToastDescription } from "@/components/ToastScope";
 import { apiErrorMessage } from "@/lib/api-errors";
 import type {
   GitOutputOutcome,
@@ -126,7 +125,8 @@ export function useGitOutputSubmission<TArgs>({
         useStore.getState().fail(featureId, detail);
         if (openRef.current) return;
         toast.error(text.failure, {
-          description: scopedToastDescription({ featureId }, text.failureHint),
+          scope: { featureId },
+          description: text.failureHint,
           action: {
             label: translateUi("workspace.git.useGitOutputSubmission.viewOutput", "View output"),
             onClick: () => onDialogOpenChange(true),
@@ -147,8 +147,9 @@ export function useGitOutputSubmission<TArgs>({
         succeeded?.();
         const notice = result.notice;
         if (openRef.current) {
-          if (notice) toast.warning(notice.title, { description: notice.description });
-          else toast.success(text.success);
+          if (notice)
+            toast.warning(notice.title, { scope: { featureId }, description: notice.description });
+          else toast.success(text.success, { scope: { featureId } });
           // Close *this* dialog only. There is a single `activeDialog` slot,
           // so a backgrounded run resolving must not slam shut whatever the
           // user opened in the meantime.
@@ -156,12 +157,11 @@ export function useGitOutputSubmission<TArgs>({
         } else if (notice) {
           // A backgrounded run can land while the user is in another project.
           toast.warning(notice.title, {
-            description: scopedToastDescription({ featureId }, notice.description),
+            scope: { featureId },
+            description: notice.description,
           });
         } else {
-          toast.success(text.backgroundSuccess, {
-            description: scopedToastDescription({ featureId }),
-          });
+          toast.success(text.backgroundSuccess, { scope: { featureId } });
         }
       } catch (error) {
         fail(apiErrorMessage(error, `${text.failure}.`));

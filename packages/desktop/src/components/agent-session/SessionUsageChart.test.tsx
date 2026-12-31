@@ -7,7 +7,7 @@ import { SessionUsageChart } from "./SessionUsageChart";
 const useGetUsageStats = vi.fn();
 const toastError = vi.fn();
 
-vi.mock("sonner", () => ({ toast: { error: (...args: unknown[]) => toastError(...args) } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: (...args: unknown[]) => toastError(...args) } }));
 
 vi.mock("@/api/generated", () => ({
   useGetUsageStats: (...args: unknown[]) => useGetUsageStats(...args),

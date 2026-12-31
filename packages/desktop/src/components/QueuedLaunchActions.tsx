@@ -97,19 +97,22 @@ export function LaunchActions({
   const queryClient = useQueryClient();
   // An unpaired machine takes nothing more: its failed launch can only be dismissed.
   const paired = useMachineRegistryStore((state) => state.peerIds.includes(launch.target_node_id));
+  const scope = { projectId: launch.project_id };
   const settle = {
     onSettled: () => queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() }),
   };
   const cancel = useCancelLaunch({
     mutation: {
       ...settle,
-      onError: (error) => toastError(error, t("mesh.queue.cancelFailed", "Couldn't cancel it")),
+      onError: (error) =>
+        toastError(error, t("mesh.queue.cancelFailed", "Couldn't cancel it"), scope),
     },
   });
   const retry = useRetryLaunch({
     mutation: {
       ...settle,
-      onError: (error) => toastError(error, t("mesh.queue.retryFailed", "Couldn't retry it")),
+      onError: (error) =>
+        toastError(error, t("mesh.queue.retryFailed", "Couldn't retry it"), scope),
     },
   });
   if (deliveredWithoutPrompt(launch))

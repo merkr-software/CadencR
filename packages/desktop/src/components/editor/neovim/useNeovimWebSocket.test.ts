@@ -40,7 +40,7 @@ vi.mock("@/stores/connection-status-store", () => ({
   useConnectionStatusStore: { getState: () => ({ reportSource: vi.fn(), clearSource: vi.fn() }) },
 }));
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
 
 const { useNeovimWebSocket } = await import("./useNeovimWebSocket");
 
@@ -103,7 +103,7 @@ describe("useNeovimWebSocket", () => {
   });
 
   it("toasts undelivered input and keeps the session usable", async () => {
-    const { toast } = await import("sonner");
+    const { toast } = await import("@/lib/toast");
     const onError = vi.fn();
     const { result } = renderHook(() =>
       useNeovimWebSocket({ featureId: 1, onData: vi.fn(), onAttached: vi.fn(), onError }),
@@ -116,6 +116,7 @@ describe("useNeovimWebSocket", () => {
     expect(result.current.lastError).toBeNull();
     expect(toast.error).toHaveBeenCalledWith("Neovim input was not delivered: EIO", {
       id: "neovim-input-error",
+      scope: { featureId: 1 },
     });
   });
 

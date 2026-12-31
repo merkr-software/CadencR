@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Package } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getPluginBundleListQueryKey,
   usePluginBundleRegisterProvider,

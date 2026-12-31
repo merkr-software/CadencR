@@ -1,7 +1,7 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { type ReactElement } from "react";
 import { Loader2Icon, RefreshCwIcon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { useRefreshSession } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -52,6 +52,7 @@ export function SyncFromCliRow({
                 "conversation.stream.syncFromCliRow.alreadyUpToDate",
                 "Already up to date",
               ),
+          { scope: { featureId } },
         );
       },
       onError: (err) => {
@@ -63,6 +64,7 @@ export function SyncFromCliRow({
               "Failed to sync from the CLI",
             ),
           ),
+          { scope: { featureId } },
         );
       },
     },

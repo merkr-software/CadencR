@@ -181,6 +181,7 @@ function UnlinkButton({
             "workspace.git.threadBranchRow.failedToUnlinkTheBranch",
             "Failed to unlink the branch.",
           ),
+          { featureId },
         ),
     },
   });

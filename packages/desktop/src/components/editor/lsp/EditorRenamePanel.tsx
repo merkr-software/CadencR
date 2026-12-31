@@ -21,7 +21,7 @@ import {
 } from "react";
 import type { EditorView } from "@codemirror/view";
 import { Pencil, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
@@ -112,6 +112,7 @@ export function EditorRenamePanel({ view, reopenSignal, host, onClose }: EditorR
           defaultValue_one: "Renamed in {{count, number}} file.",
           defaultValue_other: "Renamed in {{count, number}} files.",
         }),
+        { scope: host.scope },
       );
       handleClose();
     } catch (err) {
@@ -119,6 +120,7 @@ export function EditorRenamePanel({ view, reopenSignal, host, onClose }: EditorR
         translateUi("workspace.editor.renameSymbol.failed", "Rename failed: {{error}}", {
           error: apiErrorMessage(err, String(err)),
         }),
+        { scope: host.scope },
       );
     } finally {
       setBusy(false);

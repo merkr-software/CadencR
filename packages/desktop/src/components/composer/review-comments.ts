@@ -24,6 +24,7 @@ export async function settleSentReviewComments(
         "conversation.composer.review-comments.clearFailed",
         "Sent, but couldn't clear the review comments from the Git pane",
       ),
+      { featureId },
     );
   } finally {
     void queryClient.invalidateQueries({ queryKey: getListDiffCommentsQueryKey(featureId) });

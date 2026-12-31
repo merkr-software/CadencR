@@ -1,5 +1,5 @@
 import { translateUi as t } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import {
   cancelCustomActionRun,
@@ -53,7 +53,7 @@ export async function launchCustomAction(
   options: { promptVariables?: boolean; showOutput?: boolean } = {},
 ): Promise<void> {
   const showOutput = options.showOutput ?? false;
-  const { action } = target;
+  const { action, projectId, featureId } = target;
   if (action.variable_names.length > 0) {
     let values: Record<string, string>;
     try {
@@ -67,6 +67,7 @@ export async function launchCustomAction(
             t("customActions.launch.variablesUnavailable", "could not read its variables"),
           ),
         }),
+        { scope: { projectId, featureId } },
       );
       return;
     }
@@ -133,6 +134,7 @@ async function startCustomAction(
         name: action.name,
         error: apiErrorMessage(error, t("common.unknownError", "Unknown error")),
       }),
+      { scope: { projectId, featureId } },
     );
   } finally {
     useCustomActionsUiStore.getState().setStarting(action.id, featureId, false);
@@ -141,17 +143,18 @@ async function startCustomAction(
 
 /** Interrupt a background run (Ctrl-C, escalating to SIGKILL server-side). */
 export async function stopCustomActionRun(
-  target: CustomActionLaunchTarget,
+  { action, projectId, featureId }: CustomActionLaunchTarget,
   runId: number,
 ): Promise<void> {
   try {
-    await cancelCustomActionRun(target.action.id, runId);
+    await cancelCustomActionRun(action.id, runId);
   } catch (error) {
     toast.error(
       t("customActions.launch.couldNotStop", "Could not stop {{name}}: {{error}}", {
-        name: target.action.name,
+        name: action.name,
         error: apiErrorMessage(error, t("common.unknownError", "Unknown error")),
       }),
+      { scope: { projectId, featureId } },
     );
   }
 }
@@ -178,6 +181,7 @@ export function showCustomActionOutput(target: {
       const store = useCustomActionsUiStore.getState();
       if (store.menu?.featureId === featureId) store.closeMenu();
       toast.error(t("customActions.launch.openError", "Could not open the conversation"), {
+        scope: { projectId, featureId },
         description: apiErrorMessage(
           error,
           t("customActions.launch.navigationFailed", "navigation failed"),
@@ -194,23 +198,29 @@ export function showCustomActionOutput(target: {
 export async function announceFinishedRun(runId: number): Promise<void> {
   const tracked = useCustomActionsUiStore.getState().untrackRun(runId);
   if (!tracked) return;
+  const { projectId, featureId } = tracked;
+  const scope = { projectId, featureId };
   const showOutput = () => ({
     label: t("customActions.launch.showOutput", "Show output"),
     onClick: () => showCustomActionOutput(tracked),
   });
   try {
     const runs = await getCustomActionRuns(tracked.actionId, {
-      feature_id: tracked.featureId,
+      feature_id: featureId,
       limit: 5,
     });
     const run = runs.find((candidate) => candidate.id === runId);
     if (run?.exit_code === 0) {
       toast.success(
         t("customActions.launch.passed", "{{name}} passed", { name: tracked.actionName }),
-        { action: showOutput() },
+        {
+          scope,
+          action: showOutput(),
+        },
       );
     } else if (run?.exit_code === STOPPED_EXIT_CODE) {
       toast(t("customActions.launch.stopped", "{{name}} stopped", { name: tracked.actionName }), {
+        scope,
         action: showOutput(),
       });
     } else {
@@ -221,7 +231,10 @@ export async function announceFinishedRun(runId: number): Promise<void> {
               name: tracked.actionName,
               exit: run.exit_code,
             });
-      toast.error(message, { action: showOutput() });
+      toast.error(message, {
+        scope,
+        action: showOutput(),
+      });
     }
   } catch (error) {
     toast.error(
@@ -231,6 +244,7 @@ export async function announceFinishedRun(runId: number): Promise<void> {
         { name: tracked.actionName },
       ),
       {
+        scope,
         description: apiErrorMessage(error, t("common.unknownError", "Unknown error")),
         action: showOutput(),
       },

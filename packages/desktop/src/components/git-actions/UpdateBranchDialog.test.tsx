@@ -12,15 +12,11 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (_scope: unknown, description?: unknown) => description,
-}));
-
 vi.mock("@/api/generated", () => ({
   useUpdateBranch: () => ({ mutateAsync: mocks.mutateAsync, isPending: mocks.isPending }),
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: mocks.toastSuccess,
     warning: mocks.toastWarning,
@@ -139,7 +135,9 @@ describe("UpdateBranchDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Update branch" }));
 
-    expect(mocks.toastSuccess).toHaveBeenCalledWith("Updated main from origin/main");
+    expect(mocks.toastSuccess).toHaveBeenCalledWith("Updated main from origin/main", {
+      scope: { featureId: 42 },
+    });
   });
 
   it("submits Rebase by default and the exact Merge strategy when selected", async () => {
@@ -173,7 +171,9 @@ describe("UpdateBranchDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Update branch" }));
 
-    expect(mocks.toastSuccess).toHaveBeenCalledWith("Updated feature/update-ui from origin/main");
+    expect(mocks.toastSuccess).toHaveBeenCalledWith("Updated feature/update-ui from origin/main", {
+      scope: { featureId: 42 },
+    });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -190,6 +190,7 @@ describe("UpdateBranchDialog", () => {
     await user.click(screen.getByRole("button", { name: "Update branch" }));
 
     expect(mocks.toastWarning).toHaveBeenCalledWith("Update paused for conflicts", {
+      scope: { featureId: 42 },
       description: "src/a.ts, src/b.ts",
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -249,6 +250,7 @@ describe("UpdateBranchDialog", () => {
     finish({ outcome: "conflicts", conflict_files: ["src/a.ts"] });
     await vi.waitFor(() =>
       expect(mocks.toastWarning).toHaveBeenCalledWith("Update paused for conflicts", {
+        scope: { featureId: 42 },
         description: "src/a.ts",
       }),
     );

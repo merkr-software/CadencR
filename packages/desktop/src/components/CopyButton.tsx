@@ -1,7 +1,7 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useEffect, useRef, useState, type MouseEvent, type ReactElement } from "react";
 import { Check, Copy } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 interface CopyButtonProps {

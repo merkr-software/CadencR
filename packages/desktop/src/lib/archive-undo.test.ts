@@ -9,7 +9,7 @@ import {
 } from "./archive-undo";
 
 const toast = vi.hoisted(() => ({ loading: vi.fn(), success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 
 const api = vi.hoisted(() => ({ updateFeatureStatus: vi.fn() }));
 vi.mock("@/api/generated", async (importOriginal) => ({
@@ -19,8 +19,6 @@ vi.mock("@/api/generated", async (importOriginal) => ({
 
 const lists = vi.hoisted(() => ({ invalidateFeatureLists: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/lib/featureUpdated", () => lists);
-
-const RESET = { description: undefined, action: undefined, cancel: undefined, duration: undefined };
 
 function deferred() {
   let resolve: () => void = () => {};
@@ -51,8 +49,8 @@ describe("undoArchive", () => {
     expect(api.updateFeatureStatus).toHaveBeenCalledWith(4, { status: "active" });
     expect(api.updateFeatureStatus).toHaveBeenCalledWith(9, { status: "active" });
     expect(toast.loading).toHaveBeenCalledWith("Restoring session…", {
-      ...RESET,
       id: "archive-undo-4",
+      scope: { projectId: 1, featureId: 4 },
     });
     // Nothing on screen changes before the answer: no list refresh, no success.
     await Promise.resolve();
@@ -63,7 +61,6 @@ describe("undoArchive", () => {
     await done;
     expect(lists.invalidateFeatureLists).toHaveBeenCalledWith(client, 1);
     expect(toast.success).toHaveBeenCalledWith("2 sessions restored", {
-      ...RESET,
       id: "archive-undo-4",
       description: undefined,
     });
@@ -73,7 +70,6 @@ describe("undoArchive", () => {
     api.updateFeatureStatus.mockResolvedValue(undefined);
     await undoArchive(createTestQueryClient(), undo([4], "Its terminals stay closed."));
     expect(toast.success).toHaveBeenCalledWith("Session restored", {
-      ...RESET,
       id: "archive-undo-4",
       description: "Its terminals stay closed.",
     });
@@ -84,7 +80,6 @@ describe("undoArchive", () => {
     await undoArchive(createTestQueryClient(), undo([4]));
     expect(lists.invalidateFeatureLists).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith("Could not restore session", {
-      ...RESET,
       id: "archive-undo-4",
       description: "status refused",
     });
@@ -100,7 +95,6 @@ describe("undoArchive", () => {
     expect(lists.invalidateFeatureLists).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith("2 of 3 sessions restored", {
-      ...RESET,
       id: "archive-undo-4",
       description: "gone",
     });

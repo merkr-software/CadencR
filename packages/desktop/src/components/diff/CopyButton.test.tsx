@@ -5,7 +5,7 @@ import { CopyButton } from "./CopyButton";
 const toastErrorMock = vi.hoisted(() => vi.fn());
 const writeTextMock = vi.fn().mockResolvedValue(undefined);
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: toastErrorMock },
 }));
 

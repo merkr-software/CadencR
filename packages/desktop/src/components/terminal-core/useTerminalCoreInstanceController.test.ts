@@ -27,7 +27,7 @@ vi.mock("@/api/generated", () => ({
   }),
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     error: vi.fn(),
     success: vi.fn(),

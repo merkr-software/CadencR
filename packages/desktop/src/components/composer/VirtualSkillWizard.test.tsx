@@ -2,7 +2,7 @@ import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { useState, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { act, createTestQueryClient, screen, waitFor } from "@/test-utils";
 import * as apiClient from "@/api/client";
 import {

@@ -1,6 +1,6 @@
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useListThemes, type UserTheme } from "@/api/generated";
 import { settingsArrayToMap, useGetWorkspaceSettings } from "@/api/settings";
 import { useSettingWriter } from "@/hooks/useSetting";
@@ -162,11 +162,6 @@ export function useUserThemes(): UseUserThemesResult {
 export function useUserThemeRegistry(): void {
   const { entries, enabledThemes, selectedThemeIds } = useUserThemes();
   const didToastRef = useRef<string | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Unmount-scoped, deliberately: tying this to the effect below would let one
-  // of its frequent re-runs cancel a toast it had already marked as fired.
-  useEffect(() => () => clearTimeout(toastTimerRef.current ?? undefined), []);
 
   // Registering notifies the registry's subscribers, which re-renders
   // `useTheme` and lets `useThemeSync` apply/re-inject. This hook never touches
@@ -185,23 +180,16 @@ export function useUserThemeRegistry(): void {
     const signature = `${broken.id}:${broken.issues.map((i) => i.message).join("|")}`;
     if (didToastRef.current === signature) return;
     didToastRef.current = signature;
-    // Deferred by a task, not fired inline: on a cold start this effect can run
-    // in the same commit that mounts the toaster, and sonner drops anything
-    // emitted before its `<Toaster>` subscribes — the toast would vanish, which
-    // is precisely the silent revert it exists to prevent. Every effect in the
-    // commit has run by the time a zero-delay timeout fires.
-    toastTimerRef.current = setTimeout(() => {
-      const detail = broken.issues[0];
-      const summary = detail
-        ? `${detail.token ? `${detail.token}: ` : ""}${detail.message}`
-        : translateUi("appearance.library.unknownValidationError", "unknown error");
-      toast.error(
-        translateUi(
-          "appearance.library.invalidSelection",
-          'Theme "{{theme}}" is not valid, so it was not applied — {{error}}',
-          { theme: userThemeLabel(broken), error: summary },
-        ),
-      );
-    }, 0);
+    const detail = broken.issues[0];
+    const summary = detail
+      ? `${detail.token ? `${detail.token}: ` : ""}${detail.message}`
+      : translateUi("appearance.library.unknownValidationError", "unknown error");
+    toast.error(
+      translateUi(
+        "appearance.library.invalidSelection",
+        'Theme "{{theme}}" is not valid, so it was not applied — {{error}}',
+        { theme: userThemeLabel(broken), error: summary },
+      ),
+    );
   }, [entries, selectedThemeIds]);
 }

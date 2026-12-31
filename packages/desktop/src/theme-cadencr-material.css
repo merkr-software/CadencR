@@ -80,8 +80,7 @@
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
   .glass-surface.absolute,
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-sonner-toaster]
-  [data-sonner-toast][data-styled="true"] {
+  [data-toast] {
   box-shadow: var(--glass-shadow-overlay);
 }
 

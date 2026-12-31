@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test-utils";
+import { render as renderBare } from "@testing-library/react";
+import { getGetProjectSettingsQueryKey, getListProjectsQueryKey } from "@/api/generated";
+import { queryClient } from "@/lib/queryClient";
+import { act, render, screen } from "@/test-utils";
 import {
   clearDesktopBridgeOverrideForTests,
   setDesktopBridgeOverrideForTests,
 } from "@/lib/desktop-bridge";
 import { GlobalErrorBoundary } from "./GlobalErrorBoundary";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 import { mockDiagnosticDelivery } from "@/test-fixtures/diagnostics";
 
@@ -67,6 +70,27 @@ describe("GlobalErrorBoundary", () => {
       screen.getByText(/Copy the error details before reloading.*Disk full/),
     ).toBeInTheDocument();
     toast.dismiss("renderer-diagnostics-persistence");
+    errSpy.mockRestore();
+  });
+
+  it("names the project of a toast shown once the app's providers are gone", () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    queryClient.setQueryData(getListProjectsQueryKey(), [
+      { id: 1, name: "cadencr", path: "/cadencr" },
+    ]);
+    queryClient.setQueryData(getGetProjectSettingsQueryKey(1), []);
+    // Without the provider `@/test-utils` adds: the crash took the app's away.
+    renderBare(
+      <GlobalErrorBoundary>
+        <Boom />
+      </GlobalErrorBoundary>,
+    );
+    act(() => void toast.success("Pushed", { id: "push", scope: { projectId: 1 } }));
+
+    expect(screen.getByText("Pushed")).toBeInTheDocument();
+    expect(screen.getByText("cadencr")).toBeInTheDocument();
+    act(() => toast.dismiss("push"));
+    queryClient.clear();
     errSpy.mockRestore();
   });
 

@@ -25,7 +25,7 @@ vi.mock("./xterm-compatibility", () => ({
     }
   },
 }));
-vi.mock("sonner", () => ({ toast: { warning: mocks.warning } }));
+vi.mock("@/lib/toast", () => ({ toast: { warning: mocks.warning } }));
 const options = {} as TerminalOptions;
 let createTerminalEngine: typeof import("./create-terminal-engine").createTerminalEngine;
 beforeEach(async () => {

@@ -1,3 +1,7 @@
+import type { ToastScope } from "@/lib/toast/types";
+
+const PREFIX = "ws-feature-";
+
 /**
  * Derive a stable WS session ID from a feature ID.
  *
@@ -7,5 +11,12 @@
  * identifier and does not imply any legacy code path.
  */
 export function wsSessionIdFromFeature(featureId: number): string {
-  return `ws-feature-${featureId}`;
+  return `${PREFIX}${featureId}`;
+}
+
+/** The conversation a session's toast is about; none for one of another machine. */
+export function sessionToastScope(sessionId: string | null | undefined): ToastScope | undefined {
+  if (!sessionId?.startsWith(PREFIX)) return undefined;
+  const featureId = Number(sessionId.slice(PREFIX.length));
+  return Number.isInteger(featureId) ? { featureId } : undefined;
 }

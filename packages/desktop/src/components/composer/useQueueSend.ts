@@ -1,4 +1,5 @@
 import { isAxiosError } from "axios";
+import type { ToastScope } from "@/lib/toast/types";
 import { toastError } from "@/lib/api-errors";
 import {
   promptQueueTargetKey,
@@ -7,7 +8,7 @@ import {
 } from "@/lib/prompt-queue";
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { SendFn } from "../agent-prompt-send";
 import { usePromptQueue, type PromptQueueApi } from "./usePromptQueue";
 
@@ -22,6 +23,8 @@ interface UseQueueSendArgs {
   isBlocked?: () => boolean;
   isShellCommandMode: boolean;
   attachmentCount: number;
+  /** Where what goes wrong with the queue is reported. */
+  featureId: number | undefined;
   textRef: { current: string };
   runSend: (send: SendFn, trimmed: string) => Promise<void>;
   /** Appends the context tray to whatever is sent (see `useContextualSend`). */
@@ -53,6 +56,7 @@ async function submit(
   draft: string,
   content: string,
   enqueue: PromptQueueApi["enqueue"],
+  scope: ToastScope,
 ): Promise<void> {
   const key = promptQueueTargetKey(target);
   const prior = unresolved.get(key);
@@ -79,6 +83,7 @@ async function submit(
           "conversation.composer.usePromptQueue.queueFailed",
           "Couldn't queue the message",
         ),
+        scope,
       );
     } else {
       toast.error(
@@ -86,6 +91,7 @@ async function submit(
           "conversation.composer.usePromptQueue.unconfirmed",
           "Queue request unconfirmed. Retry the unchanged draft to avoid sending it twice.",
         ),
+        { scope },
       );
     }
     throw error;
@@ -107,12 +113,13 @@ export function useQueueSend({
   isBlocked,
   isShellCommandMode,
   attachmentCount,
+  featureId,
   textRef,
   runSend,
   withContext,
   handleEnterSend,
 }: UseQueueSendArgs) {
-  const queue = usePromptQueue(queueTarget);
+  const queue = usePromptQueue(queueTarget, featureId);
   const retry =
     queueTarget != null &&
     attachmentCount === 0 &&
@@ -134,7 +141,7 @@ export function useQueueSend({
     }
     const trimmed = textRef.current.trim();
     void runSend(
-      withContext((text) => submit(queueTarget, trimmed, text, queue.enqueue)),
+      withContext((text) => submit(queueTarget, trimmed, text, queue.enqueue, { featureId })),
       trimmed,
     );
   }, [
@@ -146,6 +153,7 @@ export function useQueueSend({
     runSend,
     textRef,
     withContext,
+    featureId,
   ]);
 
   const handleModEnterSend = useCallback((): boolean => {

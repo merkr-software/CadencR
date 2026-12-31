@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
 
 const mocks = vi.hoisted(() => ({ phone: false, warning: vi.fn(), message: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { warning: mocks.warning, message: mocks.message } }));
+vi.mock("@/lib/toast", () => ({ toast: Object.assign(mocks.message, { warning: mocks.warning }) }));
 vi.mock("@/lib/form-factor", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/form-factor")>()),
   getPhoneShellSnapshot: () => mocks.phone,

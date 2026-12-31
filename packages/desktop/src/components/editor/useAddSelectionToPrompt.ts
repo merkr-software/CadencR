@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import type { EditorView } from "@codemirror/view";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
 import { addToPrompt } from "@/lib/add-to-prompt";
 import { langFromPath } from "@/lib/parse-unified-diff";

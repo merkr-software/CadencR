@@ -44,9 +44,6 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (scope: unknown, description?: unknown) => ({ scope, description }),
-}));
 vi.mock("@/api/generated", async (importOriginal) => {
   // `PushForceMode` is a plain const object in the generated client; the
   // dialog indexes it, so keep the real value and stub only the hooks.
@@ -58,7 +55,7 @@ vi.mock("@/api/generated", async (importOriginal) => {
   };
 });
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: mocks.toastSuccess,
     error: mocks.toastError,
@@ -349,7 +346,7 @@ describe("PushDialog success", () => {
     await user.click(screen.getByRole("button", { name: /^Push$/ }));
 
     await waitFor(() => {
-      expect(mocks.toastSuccess).toHaveBeenCalledWith("Pushed");
+      expect(mocks.toastSuccess).toHaveBeenCalledWith("Pushed", { scope: { featureId: 7 } });
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

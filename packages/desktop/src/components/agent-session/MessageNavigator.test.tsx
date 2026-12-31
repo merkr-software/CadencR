@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
 import type { SessionPrompt } from "@/api/generated";
 import { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";

@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/hooks/useGitPathPrefix", () => ({ useGitPathPrefix: () => mocks.gitPrefix }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: mocks.toastSuccess,
     error: mocks.toastError,
@@ -134,6 +134,7 @@ describe("useGitFileIndexActions", () => {
       message: "Save the open Editor buffer before staging this file.",
     });
     expect(mocks.toastError).toHaveBeenCalledWith("Could not stage src/conflict.ts", {
+      scope: { featureId: 42 },
       description: "Save the open Editor buffer before staging this file.",
     });
   });
@@ -167,6 +168,7 @@ describe("useGitFileIndexActions", () => {
 
     expect(mocks.stageMutate).not.toHaveBeenCalled();
     expect(mocks.toastError).toHaveBeenCalledWith("Could not stage src/a.ts", {
+      scope: { featureId: 42 },
       description: "The project's Git root is still loading; try again.",
     });
   });
@@ -186,6 +188,7 @@ describe("useGitFileIndexActions", () => {
       message: "index is locked",
     });
     expect(mocks.toastError).toHaveBeenCalledWith("Could not stage src/conflict.ts", {
+      scope: { featureId: 42 },
       description: "index is locked",
     });
   });
@@ -212,6 +215,7 @@ describe("useGitFileIndexActions", () => {
 
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
     expect(mocks.toastWarning).toHaveBeenCalledWith("Staged src/conflict.ts with conflicts", {
+      scope: { featureId: 42 },
       description: "Confirm conflict markers are resolved before continuing the merge.",
     });
   });

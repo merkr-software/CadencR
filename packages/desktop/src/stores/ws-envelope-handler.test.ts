@@ -1,7 +1,7 @@
 import { SessionTransportRegistry } from "./ws-session-transport";
 import { describe, expect, it, vi } from "vitest";
 import { AxiosError } from "axios";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import * as api from "@/api/generated";
 
 import type { AgentBlockData } from "@/types/agent-block";
@@ -18,7 +18,7 @@ import {
   unregisterReconnector,
 } from "@/lib/ws-reconnect";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
 
@@ -113,6 +113,7 @@ describe("handleEnvelope turn_complete", () => {
     expect(ctx.getSession("s1")).toBe(before);
     expect(toast.error).toHaveBeenCalledWith(
       "The agent sent an invalid turn-complete update. The conversation was not changed.",
+      { scope: undefined },
     );
     warnSpy.mockRestore();
   });
@@ -164,6 +165,7 @@ describe("handleEnvelope turn_complete", () => {
           expect(toast.error).not.toHaveBeenCalled();
         } else {
           expect(toast.error).toHaveBeenCalledWith("Could not refresh this conversation", {
+            scope: { featureId: 42 },
             id: "tail-repair:s1",
             description: reported,
           });
@@ -903,7 +905,7 @@ describe("handleEnvelope error handling", () => {
       payload: { code: "RUNTIME_CHANGE_DEFERRED", message },
     });
 
-    expect(toast.info).toHaveBeenCalledWith(message, { id: "RUNTIME_CHANGE_DEFERRED" });
+    expect(toast.info).toHaveBeenCalledWith(message, { id: "RUNTIME_CHANGE_DEFERRED:s1" });
     expect(toast.error).not.toHaveBeenCalled();
     const updated = ctx.getSession("s1");
     expect(updated.lifecycle).toEqual({ phase: "active" });
@@ -927,6 +929,7 @@ describe("handleEnvelope error handling", () => {
 
     expect(toast.error).toHaveBeenCalledWith(
       "Provider opencode does not support permission mode auto",
+      { scope: undefined },
     );
     const updated = ctx.getSession("s1");
     // Lifecycle untouched (no turn was active) and no error block injected.
@@ -947,7 +950,7 @@ describe("handleEnvelope error handling", () => {
       payload: { code: "SESSION_STATE_NOT_SAVED", message },
     });
 
-    expect(toast.error).toHaveBeenCalledWith(message);
+    expect(toast.error).toHaveBeenCalledWith(message, { scope: undefined });
     const updated = ctx.getSession("s1");
     expect(updated.lifecycle).toEqual({ phase: "active" });
     expect(updated.blocks).toHaveLength(0);
@@ -966,7 +969,7 @@ describe("handleEnvelope error handling", () => {
       payload: { code: "SESSION_STATE_UNREADABLE", message },
     });
 
-    expect(toast.error).toHaveBeenCalledWith(message);
+    expect(toast.error).toHaveBeenCalledWith(message, { scope: undefined });
     const updated = ctx.getSession("s1");
     expect(updated.lifecycle).toEqual({ phase: "active" });
     expect(updated.blocks).toHaveLength(0);
@@ -1059,7 +1062,9 @@ describe("handleEnvelope error handling", () => {
     });
 
     expect(setPermissionMode).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("bypassPermissions was rejected");
+    expect(toast.error).toHaveBeenCalledWith("bypassPermissions was rejected", {
+      scope: undefined,
+    });
     expect(ctx.getSession("s1").blocks).toHaveLength(0);
   });
 

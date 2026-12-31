@@ -1,6 +1,6 @@
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { documentErrorMessage, type ZoomableViewer } from "../DocumentChrome";
 import { loadOfficeFonts } from "./office-fonts";
 import { prepareOfficeBytes } from "./office-bytes";

@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useArchiveProjectSessions, useListFeatures } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { invalidateByUrlPrefix } from "@/lib/queryClient";
@@ -37,7 +37,12 @@ function keptSessionSummary(pinned: number, running: number): string | undefined
   return undefined;
 }
 
-function reportArchiveResult(archived: number, pinned: number, running: number): void {
+function reportArchiveResult(
+  projectId: number,
+  archived: number,
+  pinned: number,
+  running: number,
+): void {
   const summary =
     archived === 0
       ? translateUi("project.archiveSessions.empty", "No sessions to archive in this project")
@@ -53,8 +58,8 @@ function reportArchiveResult(archived: number, pinned: number, running: number):
         kept,
       })
     : summary;
-  if (archived === 0) toast.info(message);
-  else toast.success(message);
+  if (archived === 0) toast.info(message, { scope: { projectId } });
+  else toast.success(message, { scope: { projectId } });
 }
 
 /**
@@ -87,6 +92,7 @@ export function useArchiveProjectSessionsAction({
           leaveConversation(navigate, projectId, remaining[0]?.id);
         }
         reportArchiveResult(
+          projectId,
           response.archived_ids.length,
           response.skipped_pinned,
           response.skipped_running,
@@ -97,6 +103,7 @@ export function useArchiveProjectSessionsAction({
           translateUi("project.archiveSessions.failed", "Could not archive sessions: {{error}}", {
             error: apiErrorMessage(error, translateUi("common.unknownError", "Unknown error")),
           }),
+          { scope: { projectId } },
         );
       },
     },

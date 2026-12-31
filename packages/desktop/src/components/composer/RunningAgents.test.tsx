@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { SubagentRun } from "@/api/generated";
 import { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import { SubagentCards } from "@/components/agent-session/subagent-cards";
@@ -20,7 +20,7 @@ vi.mock("@/hooks/useIsMobile", () => ({
 }));
 const inHome = vi.hoisted(() => ({ current: new Set<string>() }));
 vi.mock("@/components/home/home-beside", () => ({ useHomeBeside: () => inHome.current }));
-vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn() } }));
 
 function run(overrides: Partial<SubagentRun>): SubagentRun {
   return {

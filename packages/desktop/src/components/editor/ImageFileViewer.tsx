@@ -28,7 +28,7 @@ import {
   type SyntheticEvent,
 } from "react";
 import { Loader2Icon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { formatBytes } from "@/lib/diff-thresholds";
 import { getFileName } from "@/lib/file-language";
@@ -271,9 +271,9 @@ function ImageFileViewerImpl({ filePath, projectId, featureId }: ImageFileViewer
       imageQuery.error,
       translateUi("workspace.editor.imageFileViewer.loadFailed", "Failed to load image"),
     );
-    // Sonner dedupes by `id`, so unrelated re-renders won't stack toasts.
-    toast.error(message, { id: `image-viewer:${filePath}` });
-  }, [filePath, imageQuery.error]);
+    // One toast per file: unrelated re-renders show the same one again.
+    toast.error(message, { scope: { projectId, featureId }, id: `image-viewer:${filePath}` });
+  }, [filePath, imageQuery.error, projectId, featureId]);
 
   const handleImgLoad = useCallback((event: React.SyntheticEvent<HTMLImageElement>) => {
     const img = event.currentTarget;
@@ -286,8 +286,8 @@ function ImageFileViewerImpl({ filePath, projectId, featureId }: ImageFileViewer
       "Failed to decode image",
     );
     setDecodeError(message);
-    toast.error(message, { id: `image-viewer:${filePath}` });
-  }, [filePath]);
+    toast.error(message, { scope: { projectId, featureId }, id: `image-viewer:${filePath}` });
+  }, [filePath, projectId, featureId]);
 
   useImageFitView(containerRef, rectRef, dimensions, setFitView);
   useImageWheelNavigation(containerRef, rectRef, dimensions, fitView, setUserView);

@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { FileTree as FileTreeModel, FileTreeRenameEvent } from "@pierre/trees";
 import type { FileTreeMutations } from "@/hooks/useFileTreeMutations";
 import { fromPierrePath, toPierrePath } from "@/components/file-tree/CadencrFileTree";

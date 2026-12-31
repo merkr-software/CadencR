@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => ({
   toastDismiss: vi.fn(),
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     info: mocks.toastInfo,
     success: vi.fn(),
@@ -334,6 +334,8 @@ describe("useDiffData stale comment invalidation", () => {
     renderDiffData();
 
     expect(mocks.deleteMutate).toHaveBeenCalledWith({ id: 41 }, expect.any(Object));
-    expect(mocks.toastInfo).toHaveBeenCalledWith("Removed 1 comment on changed files");
+    expect(mocks.toastInfo).toHaveBeenCalledWith("Removed 1 comment on changed files", {
+      scope: { featureId: 7 },
+    });
   });
 });

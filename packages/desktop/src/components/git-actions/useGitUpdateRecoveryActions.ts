@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import {
   useAbortUpdateBranch,
@@ -51,6 +51,7 @@ export function useGitUpdateRecoveryActions({
             "Update paused for conflicts",
           ),
           {
+            scope: { featureId },
             description: describeGitUpdateConflictFiles(result.conflict_files),
           },
         );
@@ -63,9 +64,10 @@ export function useGitUpdateRecoveryActions({
               "workspace.git.useGitUpdateRecoveryActions.updateCompleted",
               "Update completed",
             ),
+        { scope: { featureId } },
       );
     },
-    [operation],
+    [operation, featureId],
   );
 
   const continueUpdate = useCallback(async (): Promise<void> => {
@@ -88,7 +90,7 @@ export function useGitUpdateRecoveryActions({
           "workspace.git.useGitUpdateRecoveryActions.couldNotContinueTheUpdate",
           "Could not continue the update",
         ),
-        { description: message },
+        { scope: { featureId }, description: message },
       );
     }
   }, [conflictCount, continueBranch, featureId, handleResponse, operation, pending]);
@@ -113,7 +115,7 @@ export function useGitUpdateRecoveryActions({
           "workspace.git.useGitUpdateRecoveryActions.couldNotAbortTheUpdate",
           "Could not abort the update",
         ),
-        { description: message },
+        { scope: { featureId }, description: message },
       );
     }
   }, [abortBranch, featureId, handleResponse, operation, pending]);

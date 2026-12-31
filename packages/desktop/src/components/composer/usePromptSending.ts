@@ -130,6 +130,7 @@ export function usePromptSending(
     isBlocked: skillWizard.isBusyNow,
     isShellCommandMode,
     attachmentCount: state.attachments.attachments.length,
+    featureId: props.featureId,
     textRef: state.textRef,
     runSend: send.runSend,
     withContext: contextual.withContext,

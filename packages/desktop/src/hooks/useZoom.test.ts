@@ -6,7 +6,7 @@ import {
   setDesktopBridgeOverrideForTests,
 } from "@/lib/desktop-bridge";
 import { subscribeZoomApplied } from "@/lib/zoom-coordinator";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { CadencrDesktopBridge } from "@/lib/desktop-bridge";
 import { useAppZoom, useZoom, zoomDevice } from "./useZoom";
 
@@ -94,7 +94,7 @@ vi.mock("@/api/generated", () => ({
   }),
 }));
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 vi.mock("@tanstack/react-hotkeys", () => ({
   useHotkeys: vi.fn(),

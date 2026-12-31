@@ -1,5 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import { cleanupReportSchema } from "@/lib/archive-cleanup-events";
 import { doneSummary, stepsNeedingAttention } from "@/lib/archive-cleanup-report";
@@ -58,6 +58,7 @@ export function handleAgentArchived(payload: unknown): void {
         { title },
       ),
       {
+        scope: { projectId: event.project_id },
         description: translateUi(
           "conversation.agentArchived.reviewItToResumeOrForceTheRemainingSteps",
           "Review it to resume or force the remaining steps.",
@@ -66,5 +67,8 @@ export function handleAgentArchived(payload: unknown): void {
     );
     return;
   }
-  toast.success(title, { description: doneSummary(event.cleanup) });
+  toast.success(title, {
+    scope: { projectId: event.project_id },
+    description: doneSummary(event.cleanup),
+  });
 }

@@ -1,7 +1,8 @@
 import { translateUi } from "@/lib/i18n/ui";
+import { sessionToastScope } from "@/lib/ws-session-id";
 import { z } from "zod";
 import { PersistenceStatusState, type SessionPersistenceStatusPayload } from "@/api/generated";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { StoreAccessors } from "./ws-envelope-types";
 import { updateSession } from "./ws-session-types";
 import { repairRecoveredPersistence } from "./ws-persistence-resync";
@@ -26,6 +27,7 @@ export function handlePersistenceStatus(
         "conversation.history.invalidSave",
         "The service sent an invalid transcript saving update.",
       ),
+      { scope: sessionToastScope(sessionId) },
     );
     return;
   }
@@ -39,7 +41,10 @@ export function handlePersistenceStatus(
   // Initial/replayed healthy state is quiet; announce a confirmed repair only
   // when this viewer actually saw the warning it resolves.
   if (next.status === "recovered" && previous && previous.status !== "recovered") {
-    toast.success(next.message, { id: `transcript-persistence:${sessionId}` });
+    toast.success(next.message, {
+      scope: sessionToastScope(sessionId),
+      id: `transcript-persistence:${sessionId}`,
+    });
   }
   if (next.status === "recovered") repairRecoveredPersistence(ctx, sessionId);
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { usePluginTabPutConfiguration, type PluginTabSummary } from "@/api/generated";
 import { apiErrorCode, apiErrorDetailString, toastError } from "@/lib/api-errors";

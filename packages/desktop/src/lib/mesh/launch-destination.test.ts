@@ -19,7 +19,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
     queryFn: mocks.projectSettings,
   }),
 }));
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 
 const {
   launchDestination,
@@ -140,7 +140,9 @@ describe("resolveLaunchDestination", () => {
     await expect(resolveLaunchDestination(new QueryClient(), 5, 3)).rejects.toBeInstanceOf(
       LaunchTargetGoneError,
     );
-    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringMatching(/no longer paired/));
+    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringMatching(/no longer paired/), {
+      scope: { featureId: 5, projectId: 3 },
+    });
   });
 
   it("waits for the bundle before deciding a pick or a preferred machine", async () => {
@@ -175,7 +177,7 @@ describe("resolveLaunchDestination", () => {
   it("says so and keeps the draft when the pin cannot be read", async () => {
     mocks.projectSettings.mockRejectedValue(new Error("service down"));
     await expect(resolveLaunchDestination(new QueryClient(), 5, 3)).rejects.toThrow("service down");
-    expect(mocks.toastError).toHaveBeenCalledWith("service down");
+    expect(mocks.toastError).toHaveBeenCalledWith("service down", { scope: { projectId: 3 } });
   });
 });
 
@@ -212,6 +214,7 @@ describe("resolveAutoPlacement", () => {
     await expect(sending).rejects.toBeInstanceOf(PlacementBlockedError);
     expect(mocks.toastError).toHaveBeenCalledWith(
       "No machine can take this conversation: laptop (offline) · devbox (offline). Pick a machine instead.",
+      { scope: { projectId: 3 } },
     );
   });
 

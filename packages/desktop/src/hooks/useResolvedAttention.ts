@@ -2,7 +2,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FeatureStatus, getGetFeatureQueryOptions, type Feature } from "@/api/generated";
 import { useAttentionIndex } from "@/hooks/useAttentionIndex";
 import { apiErrorMessage } from "@/lib/api-errors";

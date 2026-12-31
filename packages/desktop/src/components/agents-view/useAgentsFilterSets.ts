@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getSearchMessagesQueryOptions,
   useListProjects,

@@ -26,7 +26,7 @@ const trackFeature = vi.hoisted(() => vi.fn());
 const viewing = vi.hoisted(() => ({ featureId: 2 }));
 const router = vi.hoisted(() => ({ navigate: vi.fn() }));
 
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 vi.mock("@/api/generated", () => ({
   runCustomAction: api.runCustomAction,
   resolveCommand: api.resolveCommand,
@@ -164,6 +164,7 @@ describe("launchCustomAction", () => {
     });
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining("Feature has no working directory yet"),
+      { scope: { featureId: 2, projectId: 1 } },
     );
   });
 

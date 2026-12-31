@@ -1,5 +1,5 @@
 import { useState, type Dispatch, type ReactElement, type SetStateAction } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useAutoNameFeature, useGetFeature } from "@/api/generated";
 import { CustomActionsLauncher } from "./custom-actions/CustomActionsLauncher";
@@ -68,7 +68,8 @@ export function FeatureTopBar({
 
   const autoNameMutation = useAutoNameFeature({
     mutation: {
-      onError: (error) => toast.error(autoNameErrorMessage(error)),
+      onError: (error) =>
+        toast.error(autoNameErrorMessage(error), { scope: { projectId, featureId } }),
     },
   });
 

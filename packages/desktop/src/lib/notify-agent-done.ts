@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import type { QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getGetWorkspaceSettingQueryKey,
   getListProjectsQueryKey,
@@ -16,7 +16,6 @@ import {
   type NotificationFallbackPayload,
 } from "@/lib/desktop-bridge";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { scopedToastDescription } from "@/components/ToastScope";
 import { NOTIFICATION_MODE_KEY, parseNotificationMode } from "@/lib/notification-mode";
 import { readNotificationBody } from "@/lib/notification-body";
 import { plainPreview } from "@/lib/notch/notch-action";
@@ -258,7 +257,7 @@ export function listenForNotificationClicks(
 /**
  * In dev mode the main process can't deliver native notifications under
  * the Cadencr bundle id (the running binary is `com.github.Electron`),
- * so it forwards the payload here and we render an in-app Sonner toast
+ * so it forwards the payload here and we render an in-app toast
  * with an "Open" action that uses the same routing as a real click.
  * Returns a cleanup function for use in useEffect.
  */
@@ -268,12 +267,10 @@ export function listenForNotificationFallbacks(
 ): () => void {
   return desktopBridge.onNotificationFallback((payload: NotificationFallbackPayload) => {
     const click = payload.click;
-    toast.message(payload.title, {
+    toast(payload.title, {
       // The title already names the conversation; the scope adds its project.
-      description: scopedToastDescription(
-        { projectId: click?.route_type === "session" ? click.project_id : undefined },
-        payload.body,
-      ),
+      scope: click?.route_type === "session" ? { projectId: click.project_id } : undefined,
+      description: payload.body,
       action: click
         ? {
             label: translateUi("common.open", "Open"),

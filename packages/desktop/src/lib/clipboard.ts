@@ -1,9 +1,9 @@
 import { createElement, type ReactNode } from "react";
 import { UiTrans } from "@/lib/i18n/ui";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
- * Write `text` to the system clipboard and surface a sonner toast on success
+ * Write `text` to the system clipboard and surface a toast on success
  * (with `successLabel`) or failure. Centralizes the try/catch + toast pattern
  * shared by every "copy X" context-menu item and `CopyButton`.
  *

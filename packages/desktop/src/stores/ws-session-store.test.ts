@@ -2,7 +2,7 @@ import { installSessionPresentationEffects } from "./ws-session-store";
 import { updateQuestionDraft, useQuestionDraftStore } from "./question-drafts";
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useWsSessionStore } from "./ws-session-store";
 import { applyMutations, createStreamingState } from "./ws-message-processing";
 import { BLOCK_CONTENT_MAX_CHARS, TRUNCATION_NOTICE } from "@/lib/block-content-budget";

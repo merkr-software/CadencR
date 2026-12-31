@@ -73,8 +73,9 @@ export function useProjectArchivedFeatures({
     toastError(
       archivedCountQuery.error,
       translateUi("sidebar.fold.archivedCountFailed", "Failed to load archived conversation count"),
+      { projectId },
     );
-  }, [archivedCountQuery.error]);
+  }, [archivedCountQuery.error, projectId]);
 
   const inlineArchived = useMemo(
     () => listedFeatures.filter((feature) => feature.status === ARCHIVED_STATUS),

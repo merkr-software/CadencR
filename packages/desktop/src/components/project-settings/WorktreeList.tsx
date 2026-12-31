@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   type GitSuccessResponse,
@@ -35,6 +35,7 @@ function createMutationCallbacks(queryClient: QueryClient, projectId: number) {
           error,
           translateUi("project.worktreeList.failedToRemoveWorktree", "Failed to remove worktree"),
         ),
+        { scope: { projectId } },
       );
     },
   };
@@ -107,6 +108,7 @@ function useWorktreeRemoval(projectId: number) {
     toast.error(
       result.error ??
         translateUi("project.worktreeList.failedToRemoveWorktree", "Failed to remove worktree"),
+      { scope: { projectId } },
     );
   }
 

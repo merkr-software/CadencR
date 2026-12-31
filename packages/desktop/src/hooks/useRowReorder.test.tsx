@@ -13,8 +13,8 @@ vi.mock("@/hooks/useManualConversationOrder", () => ({
   moveConversation: mocks.move,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
-vi.mock("sonner", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("sonner")>();
+vi.mock("@/lib/toast", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/toast")>();
   return { ...actual, toast: Object.assign(actual.toast, { message: mocks.toastMessage }) };
 });
 vi.mock("@/lib/shortcuts/format", async (importOriginal) => ({

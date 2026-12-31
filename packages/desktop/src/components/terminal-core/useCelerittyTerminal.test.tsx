@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
     diagnostic: ((error: Error) => void) | undefined;
   }>,
 }));
-vi.mock("sonner", () => ({ toast: { warning: mocks.warning } }));
+vi.mock("@/lib/toast", () => ({ toast: { warning: mocks.warning } }));
 vi.mock("./xterm-compatibility", () => ({
   XtermCompatibility: class {
     constructor() {

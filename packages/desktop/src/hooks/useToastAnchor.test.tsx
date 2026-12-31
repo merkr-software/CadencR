@@ -83,20 +83,6 @@ describe("useToastAnchor", () => {
     expect(anchor()?.left).toBe(21);
   });
 
-  it("waits for the phone's drawer to finish sliding in", () => {
-    const { ref, aside, sidebarBox } = sidebar();
-    const drawer = document.createElement("div");
-    drawer.setAttribute("data-drawer-panel", "");
-    drawer.appendChild(aside);
-    sidebarBox.left = -390;
-    renderHook(() => useToastAnchor(ref, true));
-    expect(anchor()).toBeNull();
-
-    sidebarBox.left = 0;
-    drawer.dispatchEvent(Object.assign(new Event("transitionend"), { propertyName: "translate" }));
-    expect(anchor()?.left).toBe(13);
-  });
-
   it("clears the anchor once disabled", () => {
     const { ref } = sidebar();
     const { rerender } = renderHook(({ enabled }) => useToastAnchor(ref, enabled), {

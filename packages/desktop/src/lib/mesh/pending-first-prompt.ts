@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import { translateUi } from "@/lib/i18n/ui";
 import { readLocalJson, writeLocalJson } from "@/lib/local-json";

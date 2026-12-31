@@ -109,9 +109,10 @@ export function useExcalidrawSave({
       toastError(
         err,
         translateUi("workspace.editor.useExcalidrawSave.saveFailed", "Failed to save drawing"),
+        { projectId, featureId },
       );
     }
-  }, [enqueue, write]);
+  }, [enqueue, write, projectId, featureId]);
 
   const saveQuiet = useCallback(async () => {
     try {
@@ -127,9 +128,10 @@ export function useExcalidrawSave({
           "workspace.editor.useExcalidrawSave.autoSaveFailed",
           "Failed to auto-save drawing",
         ),
+        { projectId, featureId },
       );
     }
-  }, [enqueue, write]);
+  }, [enqueue, write, projectId, featureId]);
 
   useEffect(() => {
     return () => {

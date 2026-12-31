@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getGetProjectSettingsQueryOptions,
   type PlacementAnswer,
@@ -87,6 +87,7 @@ async function projectPrefersAMachine(
     toastError(
       error,
       translateUi("mesh.placement.pinUnread", "Couldn't read this project's preferred machine"),
+      { projectId },
     );
     throw error;
   }
@@ -135,7 +136,10 @@ export async function resolveLaunchDestination(
     }
     return launchDestination(featureId, pinned);
   } catch (error) {
-    toastError(error, translateUi("mesh.launch.notStarted", "The conversation was not started"));
+    toastError(error, translateUi("mesh.launch.notStarted", "The conversation was not started"), {
+      projectId,
+      featureId,
+    });
     throw error;
   }
 }
@@ -198,7 +202,7 @@ export async function resolveAutoForSend(
         ? translateUi("mesh.placement.noProject", "Auto chooses a machine for a project only.")
         : translateUi("mesh.placement.noProvider", "Pick an agent before Auto chooses a machine."),
     );
-    toast.error(error.message);
+    toast.error(error.message, { scope: { projectId } });
     throw error;
   }
   try {
@@ -212,6 +216,7 @@ export async function resolveAutoForSend(
     toastError(
       error,
       translateUi("mesh.placement.failed", "Couldn't choose a machine for this conversation"),
+      { projectId },
     );
     throw error;
   }

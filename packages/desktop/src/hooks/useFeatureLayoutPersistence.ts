@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { getGetFeatureSettingsQueryKey, useSetFeatureSetting } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -107,6 +107,7 @@ function useLayoutWrite(
                 },
               ),
               {
+                scope: { featureId },
                 id: toastId,
                 description: translateUi(
                   "workspace.tools.useFeatureLayoutPersistence.unsavedNotice",

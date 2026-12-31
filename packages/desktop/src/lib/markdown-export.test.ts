@@ -3,7 +3,7 @@ import { copyAs, toPlainText, toSlackMrkdwn } from "./markdown-export";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 
 describe("toPlainText", () => {
   it("strips headings", () => {

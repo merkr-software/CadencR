@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PendingFirstPrompt } from "./pending-first-prompt";
 
 const toasts = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 
 type Module = typeof import("./pending-first-prompt");
 

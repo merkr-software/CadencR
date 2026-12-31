@@ -57,13 +57,15 @@ pub struct RemoteStatus {
     pub audit_tail: Vec<RemoteAuditEntry>,
 }
 
-/// Broadcast when a remote device opens its first live socket (so the host UI
-/// can show a one-per-connection "device connected" toast). Forwarded to
-/// subscribed clients as an `app/remote_connected` WS envelope; never part of
-/// the REST surface.
+/// Broadcast when a remote device arrives: its first live socket, unless it
+/// only dropped off for a moment (see `LiveSessions::register`), so the host UI
+/// can name it in a "device connected" toast. Forwarded to subscribed clients
+/// as an `app/remote_connected` WS envelope; never part of the REST surface.
 #[derive(Debug, Clone, Serialize)]
 pub struct RemoteConnectedEvent {
     pub device_id: i64,
+    /// What the user calls the device; `None` when it was never named.
+    pub label: Option<String>,
 }
 
 /// Response to a pairing-code mint: the code plus connect URLs/QR payloads. The

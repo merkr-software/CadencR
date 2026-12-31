@@ -1,7 +1,7 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useState } from "react";
 import { Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   useCodexProfiles,
   useDeleteCodexProfile,

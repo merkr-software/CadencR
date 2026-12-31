@@ -6,7 +6,7 @@ import { translateUi } from "@/lib/i18n/ui";
  * dismissed "Fix CI". Still per-client: nothing goes to the backend, and a
  * remote phone and the host each keep their own.
  */
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 import { parseJsonSetting } from "@/lib/json-setting";
 
@@ -101,29 +101,20 @@ export function loadUnreadMarks(): UnreadMarks {
 }
 
 /**
- * Toast a restore failure once the app can show it. The store hydrates while
- * modules load, before `<Toaster>` subscribes, and sonner drops anything
- * emitted earlier; a zero-delay timeout from a mounted effect runs after every
- * effect of the commit, the toaster's included.
+ * Toast a restore failure once the app is mounted: the store hydrates while
+ * modules load, before the interface's language is known.
  */
 export function reportUnreadRestoreError(): void {
   const message = pendingRestoreError;
   if (!message) return;
   pendingRestoreError = null;
-  window.setTimeout(
-    () =>
-      toast.error(
-        message === "invalid"
-          ? translateUi(
-              "sidebar.unread.invalidSavedMarks",
-              "Saved unread and failed marks were unreadable, so they were cleared.",
-            )
-          : translateUi(
-              "sidebar.unread.restoreError",
-              "Could not restore unread and failed marks.",
-            ),
-      ),
-    0,
+  toast.error(
+    message === "invalid"
+      ? translateUi(
+          "sidebar.unread.invalidSavedMarks",
+          "Saved unread and failed marks were unreadable, so they were cleared.",
+        )
+      : translateUi("sidebar.unread.restoreError", "Could not restore unread and failed marks."),
   );
 }
 

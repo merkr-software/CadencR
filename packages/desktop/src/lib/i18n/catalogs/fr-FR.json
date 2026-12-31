@@ -5102,9 +5102,10 @@
         "never": "jamais"
       },
       "connection": {
-        "deviceConnectedDetail": "Un appareil distant s’est connecté à cet ordinateur.",
         "viewDevices": "Voir les appareils",
-        "openError": "Impossible d’ouvrir les appareils"
+        "openError": "Impossible d’ouvrir les appareils",
+        "namedDeviceConnected": "{{name}} vient de se connecter",
+        "unnamedDeviceConnected": "Un appareil vient de se connecter"
       },
       "devices": {
         "revoke": "Révoquer l’accès",
@@ -6964,7 +6965,8 @@
         "agents-grid-1-9": "Aller à la grille 1–9",
         "git-pr-create": "Créer ou ouvrir la pull request",
         "agent-launch-project": "Choisir le projet avant le premier message",
-        "pane-home": "Onglet Accueil"
+        "pane-home": "Onglet Accueil",
+        "clear-toasts": "Fermer toutes les notifications"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8535,7 +8537,16 @@
       },
       "toasts": {
         "close": "Fermer la notification",
-        "notifications": "Notifications"
+        "notifications": "Notifications",
+        "repeated_one": "{{count, number}} fois",
+        "repeated_other": "{{count, number}} fois",
+        "repeated_many": "{{count, number}} fois",
+        "hideWork": "Masquer (le travail continue)",
+        "more_one": "{{count, number}} de plus",
+        "more_other": "{{count, number}} de plus",
+        "more_many": "{{count, number}} de plus",
+        "clearAll": "Tout fermer",
+        "open": "Afficher tout le message"
       },
       "updateInstallActions": {
         "restartNow": "Redémarrer maintenant"

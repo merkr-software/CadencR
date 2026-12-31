@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { toastError } from "@/lib/api-errors";
 import type { DisplayItem } from "@/types/agent-stream";
 import { useScopedShortcut } from "@/hooks/useShortcut";

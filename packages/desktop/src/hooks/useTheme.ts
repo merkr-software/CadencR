@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useSettingWriter } from "@/hooks/useSetting";
 import { useSystemAppearance } from "@/hooks/useSystemAppearance";
 import { settingsArrayToMap, useGetWorkspaceSettings } from "@/api/settings";

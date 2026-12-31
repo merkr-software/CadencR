@@ -2,7 +2,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   FeatureStatus,
   getListFeatureWorktreesQueryOptions,
@@ -63,7 +63,7 @@ function applyOpenPlan(plan: CliOpenPlan, path: string, navigate: Navigate): voi
       return;
     case "project":
       void navigate({ to: "/", search: { projectId: plan.projectId } });
-      if (plan.notice) toast.info(plan.notice);
+      if (plan.notice) toast.info(plan.notice, { scope: { projectId: plan.projectId } });
       return;
     case "feature":
       if (plan.file) {

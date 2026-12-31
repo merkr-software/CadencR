@@ -1,6 +1,6 @@
 import { translateUi, UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FolderOpen, RefreshCw } from "lucide-react";
 import { useScanProjectIcons } from "@/api/generated";
 import { Button } from "@/components/ui/button";
@@ -52,9 +52,7 @@ function useProjectIconScanError(error: unknown, projectId: number): void {
         error,
         translateUi("project.iconField.scanFailed", "Could not scan this project for logos"),
       ),
-      {
-        id: `project-icon-scan:${projectId}`,
-      },
+      { scope: { projectId }, id: `project-icon-scan:${projectId}` },
     );
   }, [error, projectId]);
 }

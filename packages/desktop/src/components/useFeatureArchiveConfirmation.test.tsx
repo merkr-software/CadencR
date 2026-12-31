@@ -13,7 +13,7 @@ import { useFeatureArchiveConfirmation } from "./useFeatureArchiveConfirmation";
 const customInstance = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/client", () => ({ customInstance }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { dismiss: vi.fn(), error: vi.fn(), loading: vi.fn() },
 }));
 

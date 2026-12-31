@@ -1,7 +1,7 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   useFileSearch,
   useListConversationIndex,

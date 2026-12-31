@@ -9,7 +9,7 @@ import {
 } from "./api-errors";
 
 const toastErrorMock = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: { error: toastErrorMock } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: toastErrorMock } }));
 
 describe("apiErrorMessage", () => {
   it("uses backend JSON error messages from Axios errors", () => {
@@ -58,13 +58,15 @@ describe("toastError", () => {
       "Fallback",
     );
 
-    expect(toastErrorMock).toHaveBeenCalledWith("worktree has uncommitted changes");
+    expect(toastErrorMock).toHaveBeenCalledWith("worktree has uncommitted changes", {
+      scope: undefined,
+    });
   });
 
   it("surfaces the fallback when the error carries no useful message", () => {
     toastError({}, "Something went wrong");
 
-    expect(toastErrorMock).toHaveBeenCalledWith("Something went wrong");
+    expect(toastErrorMock).toHaveBeenCalledWith("Something went wrong", { scope: undefined });
   });
 });
 

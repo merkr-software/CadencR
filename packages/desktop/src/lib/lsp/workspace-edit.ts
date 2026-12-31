@@ -1,4 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
+import type { ToastScope } from "@/lib/toast/types";
 /**
  * Apply an LSP `WorkspaceEdit` to Cadencr's files.
  *
@@ -43,6 +44,8 @@ export interface LspWorkspaceEdit {
  * context the pure applier shouldn't reach for directly.
  */
 export interface WorkspaceEditHost {
+  /** The conversation whose files are edited, for what is reported about it. */
+  scope: ToastScope;
   /** Save an open file by URI through the editor's normal save path. */
   saveOpenFile: (uri: string) => Promise<void>;
   /** Read a closed file's full text by absolute path. */

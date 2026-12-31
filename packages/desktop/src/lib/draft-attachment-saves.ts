@@ -5,7 +5,7 @@
  * Kept apart from any component, so what was attached last is saved even when
  * its conversation is left at once.
  */
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   deleteDraftAttachment,
   getDraftAttachment,
@@ -127,32 +127,32 @@ async function write(featureId: number, { added, removed }: Changes): Promise<vo
       if (isFeatureDeleted(featureId)) return;
       // With the next change, or the next time the conversation opens.
       retryLater();
-      reportSaveError(error);
+      reportSaveError(featureId, error);
     }
   }
   // They say whether there is something to load the next time it opens.
   await queryClient.invalidateQueries({ queryKey: getGetFeatureSettingsQueryKey(featureId) });
 }
 
-function reportSaveError(error: unknown): void {
+function reportSaveError(featureId: number, error: unknown): void {
   toast.error(
     translateUi(
       "conversation.composer.draftAttachments.saveFailed",
       "Could not save the draft's attachments: {{error}}",
       { error: apiErrorMessage(error, unknownError()) },
     ),
-    { id: "draft-attachments-save" },
+    { scope: { featureId }, id: "draft-attachments-save" },
   );
 }
 
-export function reportLoadError(error: unknown): void {
+export function reportLoadError(featureId: number, error: unknown): void {
   toast.error(
     translateUi(
       "conversation.composer.draftAttachments.loadFailed",
       "Could not load the draft's attachments: {{error}}",
       { error: apiErrorMessage(error, unknownError()) },
     ),
-    { id: "draft-attachments-load" },
+    { scope: { featureId }, id: "draft-attachments-load" },
   );
 }
 

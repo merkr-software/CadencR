@@ -12,9 +12,6 @@ const mocks = vi.hoisted(() => ({
   settingPending: false,
 }));
 
-vi.mock("@/components/ToastScope", () => ({
-  scopedToastDescription: (_scope: unknown, description: unknown) => description,
-}));
 vi.mock("@/api/generated", () => ({
   getGetFeatureSettingsQueryKey: (featureId: number) => ["/api/features/settings", featureId],
   useGetFeatureSettings: () => ({ data: [{ key: "git_view_mode", value: "stashes" }] }),

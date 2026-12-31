@@ -4,10 +4,11 @@ import { render, screen } from "@/test-utils";
 import {
   getGetFeatureQueryKey,
   getListActiveFeaturesQueryKey,
+  getListFeaturesQueryKey,
   getListProjectsQueryKey,
 } from "@/api/generated";
-import { scopedToastDescription } from "@/components/ToastScope";
 import { queryClient } from "@/lib/queryClient";
+import { ToastScopeLine } from "./ToastScopeLine";
 
 const sessions = vi.hoisted(() => ({ current: {} as Record<string, { featureTitle?: string }> }));
 
@@ -23,7 +24,7 @@ function feature(id: number, projectId: number, title: string) {
   return { id, project_id: projectId, title };
 }
 
-describe("scopedToastDescription", () => {
+describe("ToastScopeLine", () => {
   beforeEach(() => {
     queryClient.clear();
     sessions.current = {};
@@ -35,36 +36,55 @@ describe("scopedToastDescription", () => {
 
   it("resolves a conversation's project, badge and title from the cache", () => {
     queryClient.setQueryData(getGetFeatureQueryKey(7), feature(7, 2, "Fix the footer"));
-    render(<>{scopedToastDescription({ featureId: 7 }, "Open the output to see why.")}</>);
+    render(<ToastScopeLine scope={{ featureId: 7 }} />);
 
     expect(screen.getByTestId("badge-2")).toBeTruthy();
     expect(screen.getByText("landing")).toBeTruthy();
     expect(screen.getByText("Fix the footer")).toBeTruthy();
-    expect(screen.getByText("Open the output to see why.")).toBeTruthy();
   });
 
-  it("finds a conversation in the sidebar's active list and prefers its live title", () => {
+  it("finds a conversation that is not open in its project's sidebar list", () => {
+    const listOf = (project_id: number) => getListFeaturesQueryKey({ project_id });
+    queryClient.setQueryData(listOf(1), [feature(3, 1, "Other work")]);
+    queryClient.setQueryData(listOf(2), [feature(9, 2, "Pricing page")]);
+    // Archived conversations are paged: an object under the same key.
+    queryClient.setQueryData([...listOf(2), "archived"], { pages: [], pageParams: [] });
+    render(<ToastScopeLine scope={{ featureId: 9 }} />);
+
+    expect(screen.getByText("landing")).toBeTruthy();
+    expect(screen.getByText("Pricing page")).toBeTruthy();
+  });
+
+  it("prefers the title a session was just given", () => {
     queryClient.setQueryData(getListActiveFeaturesQueryKey(), [feature(9, 1, "Session 9")]);
     sessions.current = { "ws-feature-9": { featureTitle: "Rename the exporter" } };
-    render(<>{scopedToastDescription({ featureId: 9 })}</>);
+    render(<ToastScopeLine scope={{ featureId: 9 }} />);
 
-    expect(screen.getByText("cadencr")).toBeTruthy();
     expect(screen.getByText("Rename the exporter")).toBeTruthy();
     expect(screen.queryByText("Session 9")).toBeNull();
   });
 
   it("shows only the project when no conversation is given", () => {
-    render(<>{scopedToastDescription({ projectId: 1 })}</>);
+    render(<ToastScopeLine scope={{ projectId: 1 }} />);
 
-    expect(screen.getByTestId("badge-1")).toBeTruthy();
     expect(screen.getByText("cadencr")).toBeTruthy();
     expect(screen.queryByText("·")).toBeNull();
   });
 
-  it("keeps the plain description when nothing is cached", () => {
-    queryClient.clear();
+  it("keeps naming a conversation archived while its toast is up", () => {
+    queryClient.setQueryData(getListActiveFeaturesQueryKey(), [feature(9, 1, "Session 9")]);
+    const scope = { featureId: 9 };
+    render(<ToastScopeLine scope={scope} />).unmount();
+    queryClient.setQueryData(getListActiveFeaturesQueryKey(), []);
+    render(<ToastScopeLine scope={scope} />);
 
-    expect(scopedToastDescription({ featureId: 7 }, "Pushed.")).toBe("Pushed.");
-    expect(scopedToastDescription({ projectId: undefined }, "Body")).toBe("Body");
+    expect(screen.getByText("Session 9")).toBeTruthy();
+  });
+
+  it("is left out when nothing is loaded", () => {
+    queryClient.clear();
+    const { container } = render(<ToastScopeLine scope={{ featureId: 7 }} />);
+
+    expect(container).toBeEmptyDOMElement();
   });
 });

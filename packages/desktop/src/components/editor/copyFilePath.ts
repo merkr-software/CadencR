@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { isUntitledPath } from "@/stores/editor-store";
 import { copyToClipboard } from "@/lib/clipboard";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * Copy an editor file's project-relative path to the clipboard, surfacing a

@@ -24,7 +24,7 @@ vi.mock("@/lib/auto-layout/auto-layout-controller", () => ({
   requestAutoReveal: mocks.requestAutoReveal,
 }));
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("@/stores/feature-layout-store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/stores/feature-layout-store")>();
   return { ...original, activateFeatureTab: mocks.activateFeatureTab };

@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { desktopBridge, isDesktopShell } from "@/lib/desktop-bridge";
 import { isBrowserRemote } from "@/lib/remote/device-token";

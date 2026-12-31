@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import {
   useGetPrCreation,
@@ -10,7 +10,6 @@ import {
   type PrCreationPlan,
   type PrSummary,
 } from "@/api/generated";
-import { scopedToastDescription } from "@/components/ToastScope";
 import { translateUi } from "@/lib/i18n/ui";
 import { openPullRequestExternally } from "@/lib/pr-merge";
 import {
@@ -278,7 +277,7 @@ function useSubmit({
       const response = await createPullRequest(draftKey, request);
       const open = openRef.current;
       if (response) {
-        announceCreated(response, open ? undefined : request.feature_id);
+        announceCreated(response, request.feature_id);
         if (open) onCreated();
         // In the same update as the closing, so the form never shows without
         // its text. A form opened again meanwhile shows the pull request.
@@ -295,7 +294,7 @@ function useSubmit({
             "workspace.git.createPullRequest.failedInBackground",
             "The pull request was not created",
           ),
-          { description: scopedToastDescription({ featureId: request.feature_id }, error) },
+          { scope: { featureId: request.feature_id }, description: error },
         );
     },
     [draftKey, onCreated, retry],
@@ -304,7 +303,7 @@ function useSubmit({
 
 function announceCreated(
   { pr, already_existed, draft_ignored }: PrCreateResponse,
-  scopeFeatureId: number | undefined,
+  featureId: number,
 ): void {
   const label = already_existed ? proposalExistsLabel : proposalCreatedLabel;
   const detail = draft_ignored
@@ -315,10 +314,8 @@ function announceCreated(
     : undefined;
   const show = already_existed || draft_ignored ? toast.warning : toast.success;
   show(label(pr.pr_label, pr.number, translateUi), {
-    description:
-      scopeFeatureId === undefined
-        ? detail
-        : scopedToastDescription({ featureId: scopeFeatureId }, detail),
+    scope: { featureId },
+    description: detail,
     action: {
       label: translateUi("workspace.git.createPullRequest.view", "View"),
       onClick: () => void openPullRequestExternally(pr),

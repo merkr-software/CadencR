@@ -7,7 +7,7 @@ import {
   useConnectionStatusStore,
 } from "@/stores/connection-status-store";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() },
 }));
 

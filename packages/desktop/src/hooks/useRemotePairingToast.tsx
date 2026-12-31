@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { takeJustPaired, takePairingError } from "@/api/remote-pairing";
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { trustCurrentDevice } from "@/lib/remote/device-token";

@@ -67,9 +67,13 @@ export default function UntitledCodeMirrorEditor({
 
   const handleSave = useCallback(() => {
     void save().catch((err: unknown) =>
-      toastError(err, translateUi("workspace.editor.untitled.saveFailed", "Failed to save buffer")),
+      toastError(
+        err,
+        translateUi("workspace.editor.untitled.saveFailed", "Failed to save buffer"),
+        { projectId, featureId },
+      ),
     );
-  }, [save]);
+  }, [save, projectId, featureId]);
 
   const handleEditorViewChange = useCallback(
     (view: EditorView | null): void => {

@@ -17,7 +17,7 @@ vi.mock("@/lib/mesh/machine-registry", () => ({
   getMachineClient: () => client,
 }));
 const toasts = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 
 const TARGET = { kind: "machine", nodeId: "node-b", sessionId: 31 } as const;
 const QUEUED = { id: 4, content: "after this turn" } as unknown as QueuedPrompt;

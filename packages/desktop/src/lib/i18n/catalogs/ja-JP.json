@@ -4900,9 +4900,10 @@
         "never": "なし"
       },
       "connection": {
-        "deviceConnectedDetail": "リモートデバイスがこのコンピューターに接続しました。",
         "viewDevices": "デバイスを表示",
-        "openError": "デバイスを開けませんでした"
+        "openError": "デバイスを開けませんでした",
+        "namedDeviceConnected": "{{name}} が接続しました",
+        "unnamedDeviceConnected": "デバイスが接続しました"
       },
       "devices": {
         "revoke": "アクセスを取り消す",
@@ -6710,7 +6711,8 @@
         "agents-grid-1-9": "グリッド 1–9 へ移動",
         "git-pr-create": "プルリクエストを作成または開く",
         "agent-launch-project": "最初のメッセージの前にプロジェクトを選択",
-        "pane-home": "ホームタブ"
+        "pane-home": "ホームタブ",
+        "clear-toasts": "すべての通知を閉じる"
       },
       "keyCap": {
         "alt": "Alt",
@@ -8191,7 +8193,12 @@
       },
       "toasts": {
         "close": "通知を閉じる",
-        "notifications": "通知"
+        "notifications": "通知",
+        "repeated_other": "{{count, number}} 回",
+        "hideWork": "非表示にする（作業は続行されます）",
+        "more_other": "ほか {{count, number}} 件",
+        "clearAll": "すべて閉じる",
+        "open": "メッセージ全体を表示"
       },
       "updateInstallActions": {
         "restartNow": "今すぐ再起動"

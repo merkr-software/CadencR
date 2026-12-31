@@ -1,6 +1,6 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   useGetFeatureArchivePreview,
   useIsFeatureEmpty,
@@ -63,7 +63,7 @@ export function useFeatureArchiveConfirmation(
           "conversation.useFeatureArchiveConfirmation.checkingConversation",
           "Checking conversation…",
         ),
-        { id: toastId },
+        { scope: { featureId: confirmFeatureId }, id: toastId },
       );
     else toast.dismiss(toastId);
     return () => {
@@ -80,6 +80,7 @@ export function useFeatureArchiveConfirmation(
           "Failed to check whether session is empty",
         ),
       ),
+      { scope: { featureId: confirmFeatureId } },
     );
   }, [confirmFeatureId, emptyCheck.error, isDelete]);
   useEffect(() => {
@@ -92,6 +93,7 @@ export function useFeatureArchiveConfirmation(
           "Failed to load related conversations",
         ),
       ),
+      { scope: { featureId: confirmFeatureId } },
     );
   }, [confirmFeatureId, isDelete, relationCheck.error]);
   return useMemo(

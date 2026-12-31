@@ -26,7 +26,7 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@/api/generated", () => ({
   useCreateProviderWorkspace: () => ({ mutate, isPending: false }),
 }));
-vi.mock("sonner", () => ({ toast: { success: toastSuccess } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: toastSuccess } }));
 vi.mock("@/lib/api-errors", () => ({ toastError }));
 vi.mock("@/lib/queryClient", () => ({ invalidateByExactUrl }));
 vi.mock("@/components/project-feature-navigation", () => ({ navigateToFeatureIdOrHome }));

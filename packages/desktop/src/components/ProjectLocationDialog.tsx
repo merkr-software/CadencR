@@ -3,7 +3,7 @@ import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FolderOpen, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useUpdateProject } from "@/api/generated";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
 import { DialogSubmitHint } from "@/components/KbdShortcut";

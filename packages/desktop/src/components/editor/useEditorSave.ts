@@ -75,7 +75,7 @@ export function useEditorSave(args: UseEditorSaveArgs): UseEditorSaveResult {
     enqueue,
   });
 
-  const { clear, report, errorMessage } = useEditorSyncError();
+  const { clear, report, errorMessage } = useEditorSyncError(featureId);
   const run = useCallback(
     async (operation: () => Promise<unknown>, propagate = false) => {
       setPendingSaveCount((count) => count + 1);
@@ -157,20 +157,23 @@ async function writeAndCheckDirty(
   }
 }
 
-function useEditorSyncError() {
+function useEditorSyncError(featureId: number) {
   const { t } = useUiTranslation();
   const [failure, setFailure] = useState<{ reason: unknown } | null>(null);
   const clear = useCallback(() => setFailure(null), []);
-  const report = useCallback((reason: unknown, handledByCaller: boolean) => {
-    setFailure({ reason });
-    // Close, leave and LSP callers already show the propagated error.
-    if (handledByCaller) return;
-    const fallback =
-      reason instanceof EditorOperationError
-        ? reason.localize(translateUi)
-        : editorSyncFailed(translateUi);
-    toastError(reason instanceof EditorOperationError ? null : reason, fallback);
-  }, []);
+  const report = useCallback(
+    (reason: unknown, handledByCaller: boolean) => {
+      setFailure({ reason });
+      // Close, leave and LSP callers already show the propagated error.
+      if (handledByCaller) return;
+      const fallback =
+        reason instanceof EditorOperationError
+          ? reason.localize(translateUi)
+          : editorSyncFailed(translateUi);
+      toastError(reason instanceof EditorOperationError ? null : reason, fallback, { featureId });
+    },
+    [featureId],
+  );
   const errorMessage = failure ? editorErrorMessage(failure.reason, editorSyncFailed(t), t) : null;
   return { clear, report, errorMessage };
 }

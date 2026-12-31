@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { FeatureSetting } from "@/api/generated";
 import { noteFeatureDeleted } from "@/lib/saved-feature";
 import { resetPromptDraftMemoryForTest, usePromptDraft } from "./usePromptDraft";
@@ -30,7 +30,7 @@ interface SetFeatureSettingVariables {
   data: { key: string; value: string };
 }
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { error: vi.fn() },
 }));
 
@@ -249,8 +249,12 @@ describe("usePromptDraft", () => {
     act(() => vi.advanceTimersByTime(500));
     await settleSave(0, new Error("save failed"));
 
-    expect(toast.error).toHaveBeenCalledWith("Could not load draft: load failed");
-    expect(toast.error).toHaveBeenCalledWith("Could not save draft: save failed");
+    expect(toast.error).toHaveBeenCalledWith("Could not load draft: load failed", {
+      scope: { featureId: 7 },
+    });
+    expect(toast.error).toHaveBeenCalledWith("Could not save draft: save failed", {
+      scope: { featureId: 7 },
+    });
   });
 
   it("drops the draft of a conversation deleted here instead of writing to it", () => {
@@ -269,6 +273,8 @@ describe("usePromptDraft", () => {
     unmount();
 
     await settleSave(0, new Error("save failed"));
-    expect(toast.error).toHaveBeenCalledWith("Could not save draft: save failed");
+    expect(toast.error).toHaveBeenCalledWith("Could not save draft: save failed", {
+      scope: { featureId: 7 },
+    });
   });
 });

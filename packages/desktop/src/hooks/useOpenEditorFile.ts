@@ -1,7 +1,7 @@
 import { translateUi } from "@/lib/i18n/ui";
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { EditorOpenFileParams } from "@cadencr/tab-sdk/protocol";
 import { pluginTabsAvailable } from "@/lib/plugin-tabs/availability";
 import { editorNavigation } from "@/lib/editors/editor-runtime";
@@ -163,6 +163,7 @@ export function useEditorFileNavigator() {
       const path = params.path;
       const pending = toast.loading(
         translateUi("workspace.editor.openEditorFile.opening", "Opening {{path}}…", { path }),
+        { scope: { featureId } },
       );
       const layoutFeatureId = options.layoutFeatureId ?? featureId;
       const focus = trackEditorFocus(layoutFeatureId, activity);
@@ -220,6 +221,7 @@ export function useEditorFileNavigator() {
               error,
               translateUi("workspace.editor.openEditorFile.cannotOpen", "Cannot open file"),
             ),
+            { scope: { featureId } },
           );
         } finally {
           focus.stop();

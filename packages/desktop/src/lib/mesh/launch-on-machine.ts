@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   deleteFeature,
   getLaunchOrigin,
@@ -206,6 +206,7 @@ export async function cancelLaunch(featureId: number): Promise<void> {
           { machine: start.machineName },
         ),
       ),
+      { scope: { featureId } },
     );
   }
 }
@@ -286,6 +287,7 @@ export async function dropLocalPlaceholder({
             "The conversation started on the other machine, but its empty copy here could not be removed",
           ),
         ),
+        { scope: { projectId } },
       );
       return;
     }

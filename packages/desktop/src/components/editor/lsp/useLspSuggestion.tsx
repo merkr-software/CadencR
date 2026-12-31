@@ -2,7 +2,7 @@ import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -43,20 +43,34 @@ export function useLspSuggestion(projectId: number, resolution: LspResolution | 
       toast.dismiss(key);
     };
     if (!prompt.dismissed)
-      toast.custom(
-        () => (
-          <Suggestion
-            projectId={projectId}
-            language={language}
-            candidates={JSON.parse(candidates) as Candidate[]}
-            dismiss={dismiss}
-            alternatives={() => {
-              dismiss();
-              void navigate({ to: "/marketplace", search: { kind: "lsp" } });
-            }}
-          />
+      toast.info(
+        translateUi(
+          "workspace.editor.lspSuggestion.addTools",
+          "Add language tools for {{language}}?",
+          {
+            language,
+          },
         ),
-        { id: key, duration: Infinity },
+        {
+          id: key,
+          scope: { projectId },
+          duration: Infinity,
+          onDismiss: () => {
+            prompt.dismissed = true;
+          },
+          description: (
+            <Suggestion
+              projectId={projectId}
+              language={language}
+              candidates={JSON.parse(candidates) as Candidate[]}
+              dismiss={dismiss}
+              alternatives={() => {
+                dismiss();
+                void navigate({ to: "/marketplace", search: { kind: "lsp" } });
+              }}
+            />
+          ),
+        },
       );
     return () => {
       prompt.owners -= 1;
@@ -95,23 +109,13 @@ function Suggestion({
       )
     : null;
   return (
-    <div
-      className="w-[360px] space-y-3 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg"
-      role="status"
-    >
-      <div>
-        <p className="text-sm font-medium">
-          {t("workspace.editor.lspSuggestion.addTools", "Add language tools for {{language}}?", {
-            language,
-          })}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t(
-            "workspace.editor.lspSuggestion.chooseLanguageToolsForCompletionsNavigationAnd",
-            "Choose language tools for completions, navigation and diagnostics.",
-          )}
-        </p>
-      </div>
+    <div className="flex flex-col gap-2">
+      <p>
+        {t(
+          "workspace.editor.lspSuggestion.chooseLanguageToolsForCompletionsNavigationAnd",
+          "Choose language tools for completions, navigation and diagnostics.",
+        )}
+      </p>
       <ServerSelect
         candidates={candidates}
         selected={selected}
@@ -124,9 +128,9 @@ function Suggestion({
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1">
         <Button
-          size="sm"
+          size="xs"
           disabled={mutation.isPending || !candidate}
           onClick={() =>
             candidate &&
@@ -153,7 +157,7 @@ function Suggestion({
               ? t("workspace.editor.lspSuggestion.retryInstall", "Retry install")
               : t("workspace.editor.lspSuggestion.install", "Install")}
         </Button>
-        <Button size="sm" variant="outline" disabled={mutation.isPending} onClick={alternatives}>
+        <Button size="xs" variant="raised" disabled={mutation.isPending} onClick={alternatives}>
           {t("workspace.editor.lspSuggestion.alternatives", "Alternatives")}
         </Button>
         <IgnoreButton ignore={ignore} disabled={mutation.isPending || isLoading} />
@@ -167,7 +171,7 @@ function IgnoreButton({ ignore, disabled }: { ignore: () => Promise<void>; disab
   const mutation = useMutation({ mutationFn: ignore });
   return (
     <Button
-      size="sm"
+      size="xs"
       variant="ghost"
       disabled={disabled || mutation.isPending}
       onClick={() => mutation.mutate()}
@@ -251,7 +255,8 @@ function ServerSelect({
               )}
             />
           </SelectTrigger>
-          <SelectContent>
+          {/* Over the toast it belongs to (`toaster.css`). */}
+          <SelectContent className="z-[101]">
             {candidates.map((entry) => (
               <SelectItem key={entry.lsp_id} value={entry.lsp_id}>
                 {entry.lsp_id}
@@ -260,7 +265,7 @@ function ServerSelect({
           </SelectContent>
         </Select>
       ) : (
-        <p className="text-xs">{candidate?.lsp_id}</p>
+        <p className="text-popover-foreground">{candidate?.lsp_id}</p>
       )}
     </>
   );

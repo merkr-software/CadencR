@@ -2,7 +2,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   getGetFeatureQueryKey,
   useDeleteFeature,
@@ -60,7 +60,7 @@ export function useFeatureRowMutations({
   const { mutate: updatePinned } = useUpdateFeaturePinned({
     mutation: {
       onSuccess: refreshFeature,
-      onError: (error) =>
+      onError: (error, variables) =>
         toast.error(
           apiErrorMessage(
             error,
@@ -69,13 +69,14 @@ export function useFeatureRowMutations({
               "Failed to update pinned state",
             ),
           ),
+          { scope: { featureId: variables.id } },
         ),
     },
   });
   const { mutate: updateStatus } = useUpdateFeatureStatus({
     mutation: {
       onSuccess: refreshFeature,
-      onError: (error) =>
+      onError: (error, variables) =>
         toast.error(
           apiErrorMessage(
             error,
@@ -84,6 +85,7 @@ export function useFeatureRowMutations({
               "Failed to update feature status",
             ),
           ),
+          { scope: { featureId: variables.id } },
         ),
     },
   });
@@ -93,7 +95,7 @@ export function useFeatureRowMutations({
         forgetDeletedFeature(queryClient, variables.id);
         invalidateFeatures();
       },
-      onError: (error) =>
+      onError: (error, variables) =>
         toast.error(
           apiErrorMessage(
             error,
@@ -102,6 +104,7 @@ export function useFeatureRowMutations({
               "Failed to delete conversation",
             ),
           ),
+          { scope: { featureId: variables.id } },
         ),
     },
   });
