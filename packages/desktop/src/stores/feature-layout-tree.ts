@@ -229,12 +229,12 @@ export function childGridEdges(
   return index === 0 ? { ...edges, bottom: false } : { ...edges, top: false };
 }
 
-/** The leaves along the grid's top edge, left to right. */
-export function getTopEdgeLeafIds(node: LayoutNode): string[] {
+/** The leaves along one of the grid's outer edges, left to right or top to bottom. */
+export function getEdgeLeafIds(node: LayoutNode, edge: keyof GridEdges): string[] {
   if (node.type === "leaf") return [node.id];
   return ([0, 1] as const)
-    .filter((index) => childGridEdges(ALL_GRID_EDGES, node.orientation, index).top)
-    .flatMap((index) => getTopEdgeLeafIds(node.children[index]));
+    .filter((index) => childGridEdges(ALL_GRID_EDGES, node.orientation, index)[edge])
+    .flatMap((index) => getEdgeLeafIds(node.children[index], edge));
 }
 
 /**
@@ -242,7 +242,7 @@ export function getTopEdgeLeafIds(node: LayoutNode): string[] {
  * right: the top edge of the largest subtree that has it on its own top edge.
  */
 export function getRowLeafIds(node: LayoutNode, leafId: string): string[] {
-  const topEdge = getTopEdgeLeafIds(node);
+  const topEdge = getEdgeLeafIds(node, "top");
   if (topEdge.includes(leafId)) return topEdge;
   return node.type === "leaf" ? [] : node.children.flatMap((child) => getRowLeafIds(child, leafId));
 }

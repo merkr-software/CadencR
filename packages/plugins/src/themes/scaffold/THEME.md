@@ -115,7 +115,8 @@ unless the derived one is wrong.
 
 Segmented tabs have no color of their own: their strip is `--sidebar`, the
 selected tab is the surface of its pane (`--background`), and its outline is
-`--pane-border`, tinted with `--primary` in the pane that has the keyboard. To
+`--pane-border`, tinted with `--primary` in the pane that has the keyboard. A
+terminal's tab is `--terminal-bg`, like its content. To
 recolor them, change those — not the app's stylesheet, which would change every
 theme at once. `--tab-track-border` and `--tab-active-bg` are still accepted for
 themes written before that, and paint nothing.
@@ -167,7 +168,8 @@ the app — which is the right answer for most themes.
 
 `segmented` draws the selected tab as part of the pane under it, on a strip in
 the sidebar's color, so `--sidebar` and `--background` need to differ enough for
-the tab to stand out.
+the tab to stand out. With the `rail` chassis, that strip is one surface with the
+sidebar and the header: the page then has no edge and no rounded corner.
 
 #### `texture`
 

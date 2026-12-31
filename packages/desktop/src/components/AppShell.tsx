@@ -19,7 +19,7 @@ interface AppShellProps {
   onSearch: () => void;
   sidebarPanelRef: RefObject<PanelImperativeHandle | null>;
   leftSidebarRef: RefObject<HTMLDivElement | null>;
-  defaultLeftSize: string;
+  defaultLeftSize: `${number}px`;
   onLayoutChanged: () => void;
   /** The sidebar panel's resizes; the first after it mounts says it can be driven. */
   onSidebarResize: () => void;

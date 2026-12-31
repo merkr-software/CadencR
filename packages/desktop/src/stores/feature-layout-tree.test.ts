@@ -10,10 +10,10 @@ import {
 } from "./feature-layout-schema";
 import {
   getPluginTabs,
+  getEdgeLeafIds,
   getRowLeafIds,
   ALL_GRID_EDGES,
   childGridEdges,
-  getTopEdgeLeafIds,
   restrictLayoutToTabs,
   storedSplitPath,
 } from "./feature-layout-tree";
@@ -119,13 +119,16 @@ describe("grid edges and rows", () => {
   });
 
   it("is the lone pane of an unsplit grid", () => {
-    expect(getTopEdgeLeafIds(leaf("root"))).toEqual(["root"]);
+    expect(getEdgeLeafIds(leaf("root"), "top")).toEqual(["root"]);
   });
 
   it("takes both sides of a side-by-side split and only the upper pane of a stack", () => {
-    expect(getTopEdgeLeafIds(split("horizontal", leaf("root"), leaf("a")))).toEqual(["root", "a"]);
-    expect(getTopEdgeLeafIds(split("vertical", leaf("root"), leaf("a")))).toEqual(["root"]);
-    expect(getTopEdgeLeafIds(split("vertical", leaf("a"), leaf("root")))).toEqual(["a"]);
+    expect(getEdgeLeafIds(split("horizontal", leaf("root"), leaf("a")), "top")).toEqual([
+      "root",
+      "a",
+    ]);
+    expect(getEdgeLeafIds(split("vertical", leaf("root"), leaf("a")), "top")).toEqual(["root"]);
+    expect(getEdgeLeafIds(split("vertical", leaf("a"), leaf("root")), "top")).toEqual(["a"]);
   });
 
   it("follows nested splits left to right", () => {
@@ -134,7 +137,16 @@ describe("grid edges and rows", () => {
       split("vertical", leaf("root"), leaf("a")),
       split("horizontal", leaf("b"), split("vertical", leaf("c"), leaf("d"))),
     );
-    expect(getTopEdgeLeafIds(tree)).toEqual(["root", "b", "c"]);
+    expect(getEdgeLeafIds(tree, "top")).toEqual(["root", "b", "c"]);
+  });
+
+  it("reads the other edges the same way", () => {
+    const row = split("horizontal", leaf("root"), leaf("a"));
+    const tree = split("vertical", row, leaf("b"));
+    expect(getEdgeLeafIds(row, "right")).toEqual(["a"]);
+    expect(getEdgeLeafIds(row, "bottom")).toEqual(["root", "a"]);
+    expect(getEdgeLeafIds(tree, "left")).toEqual(["root", "b"]);
+    expect(getEdgeLeafIds(tree, "bottom")).toEqual(["b"]);
   });
 
   it("finds the panes that line up with a pane, in any row of the grid", () => {

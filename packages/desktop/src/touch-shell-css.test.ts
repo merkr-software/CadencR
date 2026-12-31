@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { readCssRules } from "@/test/css-rules";
+
 /**
  * Neither happy-dom nor jsdom evaluates pointer media queries or computes the
  * cascade of these files, so this pins the rules instead. Dropping the hint
@@ -50,6 +52,17 @@ describe("rail chassis CSS", () => {
         /^:root\[data-chassis="rail"\]:where\(:not\(\[data-shell="phone"\]\)\)/,
       );
     }
+  });
+
+  it("draws no edge around the page of segmented tabs, whose band is the sidebar's", () => {
+    const page = readCssRules(new URL("./theme-chrome.css", import.meta.url)).filter(
+      ({ selector }) =>
+        selector.includes('[data-chassis="rail"]') &&
+        selector.endsWith('[data-feature-chrome="standard"] [data-feature-layout-shell]'),
+    );
+    // Last of its page rules, at their specificity: the collapsed sidebar's too.
+    expect(page.at(-1)?.selector).toContain('[data-tabs="segmented"]');
+    expect(page.at(-1)?.body).toBe("--page-corner: 0px; border-width: 0; box-shadow: none;");
   });
 });
 

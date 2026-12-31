@@ -170,6 +170,26 @@
   [data-pane-frame="root"][data-grid-top] {
   --root-strip-drop: 4px;
 }
+/* A folded pop pane is no card, and takes no gutter across its split: a bar is as
+ * tall as its tabs, a rail as wide as its icons. Along the split it keeps a
+ * card's, to line up with the card it folds beside; the root pane has none. */
+:root[data-tabs="segmented"]
+  [data-feature-layout-shell][data-has-floating-pane="true"]
+  [data-pane-frame="floating"][data-pop-header="bar"] {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+:root[data-tabs="segmented"]
+  [data-feature-layout-shell][data-has-floating-pane="true"]
+  [data-pane-frame="floating"][data-pop-header="rail"] {
+  padding-left: 0;
+  padding-right: 0;
+}
+:root[data-tabs="segmented"]
+  [data-feature-layout-shell][data-has-floating-pane="true"]
+  [data-pane-frame="floating"][data-root-ground] {
+  padding: 0;
+}
 /* The composer keeps a card's distance from the sides of the root pane's own
  * ground, and bottoms out with the cards beside it. */
 :root[data-tabs="segmented"]

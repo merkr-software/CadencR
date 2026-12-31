@@ -96,6 +96,21 @@ describe("TabPane", () => {
     expect(strip.scrollLeft).toBe(40);
   });
 
+  it("marks the terminal's tab, which takes its color, but not a plugin's in its place", () => {
+    const ground = (terminal: FeatureTabs["terminal"]): string | null => {
+      const view = render(
+        <DndContext>
+          <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={{ ...tabs, terminal }} />
+        </DndContext>,
+      );
+      const value = screen.getByRole("tab", { name: "Terminal" }).getAttribute("data-tab-ground");
+      view.unmount();
+      return value;
+    };
+    expect(ground(tabs.terminal)).toBe("terminal");
+    expect(ground({ label: "Terminal", iconNode: null, content: null })).toBeNull();
+  });
+
   it("puts the root pane's tabs in the phone tab bar, driving the same pane state", () => {
     const onTerminalActivate = vi.fn();
     const { container } = render(
@@ -473,7 +488,9 @@ describe("TabPane", () => {
       index: 0,
       pops: false,
       popCollapsed: false,
+      besideRootGround: false,
       slidingPx: null,
+      slid: false,
       onFoldedSize: vi.fn(),
       gridEdges: ALL_GRID_EDGES,
     };
@@ -505,7 +522,9 @@ describe("TabPane", () => {
               index: 1,
               pops: false,
               popCollapsed: false,
+              besideRootGround: false,
               slidingPx: null,
+              slid: false,
               onFoldedSize: vi.fn(),
               gridEdges: { ...ALL_GRID_EDGES, top: gridTop },
             }}
@@ -544,7 +563,15 @@ describe("TabPane", () => {
             featureId={FEATURE_ID}
             leaf={popLeaf}
             tabs={tabs}
-            slot={{ ...slot, pops: true, popCollapsed: true, slidingPx: null, onFoldedSize }}
+            slot={{
+              ...slot,
+              pops: true,
+              popCollapsed: true,
+              besideRootGround: true,
+              slidingPx: null,
+              slid: false,
+              onFoldedSize,
+            }}
             onTerminalActivate={onTerminalActivate}
           />
         </DndContext>,
@@ -554,6 +581,9 @@ describe("TabPane", () => {
       const host = useTabHostRegistry.getState().hosts[makeTabHostKey(FEATURE_ID, "term")];
       expect(host?.parentElement).toHaveClass("hidden");
       expect(onFoldedSize).toHaveBeenCalled();
+      const frame = host?.closest("[data-pane-frame]");
+      expect(frame).toHaveAttribute("data-pop-header", "bar");
+      expect(frame).toHaveAttribute("data-root-ground", "true");
 
       fireEvent.click(screen.getByRole("tab", { name: "Terminal" }));
       expect(useFeatureLayoutStore.getState().features[FEATURE_ID]?.focusedPaneId).toBe("term");
@@ -589,7 +619,9 @@ describe("TabPane", () => {
               index: 1,
               pops: true,
               popCollapsed: !focused,
+              besideRootGround: false,
               slidingPx: null,
+              slid: false,
               onFoldedSize: vi.fn(),
               gridEdges: ALL_GRID_EDGES,
             }}
@@ -638,7 +670,9 @@ describe("TabPane", () => {
               ...slot,
               pops: true,
               popCollapsed: false,
+              besideRootGround: false,
               slidingPx: null,
+              slid: false,
               onFoldedSize: vi.fn(),
             }}
           />

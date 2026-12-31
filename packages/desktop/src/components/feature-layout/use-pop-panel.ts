@@ -53,8 +53,14 @@ export interface PopPanel {
    * terminal, an editor) never reflows frame by frame.
    */
   slidingPx: number | null;
-  /** The folded size, as a panel size (`"40px"`). */
-  foldedSize: string;
+  /** The pane has slid since it mounted. */
+  slid: boolean;
+  /**
+   * The panel's smallest size: its header while open. None while folded: the group
+   * learns a new minimum a commit late, and would hold the panel at the default
+   * folded size when the header measures less.
+   */
+  minSize: string;
   /** Takes the folded header's measured size (see `useReportFoldedSize`). */
   onFoldedSize: (px: number) => void;
   /** Handles of the split's two panels, by child index. */
@@ -94,6 +100,24 @@ function slides(leaf: LayoutLeaf, replacedTabs: readonly TabKind[]): boolean {
   return tab !== "browser" && !isPluginTabKind(tab) && !(tab && replacedTabs.includes(tab));
 }
 
+/** One ref per child of a split. */
+function refPair<T>(): readonly [RefObject<T | null>, RefObject<T | null>] {
+  return [createRef<T>(), createRef<T>()];
+}
+
+/**
+ * `sizes` as the user left them, with the popping child (`index`) at a share it
+ * can open at: whatever reads the stored split opens the pane from it.
+ */
+export function openableSizes(
+  [a, b]: readonly [number, number],
+  index: 0 | 1 | null,
+): [number, number] {
+  if (index === 0 && a < MIN_OPEN_SHARE) return [MIN_OPEN_SHARE, 100 - MIN_OPEN_SHARE];
+  if (index === 1 && b < MIN_OPEN_SHARE) return [100 - MIN_OPEN_SHARE, MIN_OPEN_SHARE];
+  return [a, b];
+}
+
 /** The popping child of `split`, and the leaf it is. */
 function poppingChild(split: LayoutSplit): { index: 0 | 1 | null; leaf: LayoutLeaf | null } {
   const index = popChildIndex(split);
@@ -122,24 +146,20 @@ export function usePopPanel(
   const horizontal = split.orientation === "horizontal";
   const share = index === null ? null : Math.max(split.sizes?.[index] ?? 50, MIN_OPEN_SHARE);
   // One per child: a pane that stops popping is resized back as well.
-  const [panelRefs] = useState(
-    () => [createRef<PanelImperativeHandle>(), createRef<PanelImperativeHandle>()] as const,
-  );
+  const [panelRefs] = useState(refPair<PanelImperativeHandle>);
   // Also one per child: a panel attaches its element once, at mount, and
   // either child may pop later.
-  const [elementRefs] = useState(
-    () => [createRef<HTMLDivElement>(), createRef<HTMLDivElement>()] as const,
-  );
+  const [elementRefs] = useState(refPair<HTMLDivElement>);
   // The child that popped at the last layout, and whether it was folded.
   const popped = useRef<{ index: 0 | 1; folded: boolean } | null>(null);
   // The running slide's open size, which the pane holds.
   const [slidingPx, setSlidingPx] = useState<number | null>(null);
+  const [slid, setSlid] = useState(false);
   // The same, for effects and callbacks between renders.
   const slideRef = useRef<number | null>(null);
   // Ends the running slide once its transition has run.
   const slideEnd = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [foldedPx, setFoldedPx] = useState(DEFAULT_FOLDED_PX);
-  const foldedSize = `${foldedPx}px`;
   const onFoldedSize = useCallback((px: number): void => {
     // Fractional, as laid out (zoom makes it so): rounding up to whole pixels
     // would leave the card short of the panel's far edge.
@@ -190,6 +210,7 @@ export function usePopPanel(
     // slide reversed midway waits for its new resize to time its end.
     slideRef.current = Math.round(openPx);
     setSlidingPx(slideRef.current);
+    setSlid(true);
     clearTimeout(slideEnd.current);
     // Move two frames later, not in this commit. A focus change re-renders
     // whatever follows the focused tab, and a transition is timed from its
@@ -234,7 +255,8 @@ export function usePopPanel(
     folded,
     collapsed: folded && slidingPx === null,
     slidingPx,
-    foldedSize,
+    slid,
+    minSize: folded ? "0px" : `${foldedPx}px`,
     onFoldedSize,
     panelRefs,
     elementRefs,

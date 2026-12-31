@@ -73,8 +73,16 @@ describe("scrollbar CSS", () => {
 
   it("reserves end padding on closable tabs for their close control", () => {
     const rule =
-      /:root\[data-tabs="segmented"\]\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\]\[data-tab-closable\]\s*{[^}]*padding-inline-end:\s*26px;/s;
+      /:root\[data-tabs="segmented"\]\s*\[data-pane-tab-strip\]\s*\[data-slot="tabs-trigger"\]\[data-tab-closable\]\s*{[^}]*padding-inline-end:\s*calc\(var\(--tab-close-inset\) \+ 16px/s;
     expect(chromeCss).toMatch(rule);
+  });
+
+  it("closes the tabs up through variables, so the Agents page keeps its own padding", () => {
+    // Its rule (agents-view.css) only outweighs the base one: a padding set again
+    // in a container query would win over it.
+    const queries = [...chromeRules.matchAll(/@container pane-strip[^{]*{([\s\S]*?)\n}/g)];
+    expect(queries.length).toBeGreaterThan(0);
+    for (const [, rules] of queries) expect(rules).not.toMatch(/(?<!-)\b(?:padding|gap)\b/);
   });
 
   it("keys the chrome layer on the theme's declared shape, never on a theme id", () => {
@@ -139,6 +147,10 @@ describe("scrollbar CSS", () => {
     // The strip is the sidebar's ground and the selected tab the pane's own
     // surface. A color of its own for either would detach the tab from its pane.
     expect(chromeRules).toContain("--tab-band: var(--sidebar);");
+    // A terminal paints its own color, and its tab has to match it.
+    expect(chromeRules).toMatch(
+      /\[data-tab-ground="terminal"\]\s*{\s*--strip-surface: var\(--terminal-bg\);/,
+    );
     expect(chromeRules).not.toMatch(/var\(\s*--tab-(?:track|active)/);
   });
 

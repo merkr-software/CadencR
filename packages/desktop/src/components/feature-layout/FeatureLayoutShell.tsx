@@ -22,7 +22,7 @@ import {
 import {
   getPluginTabs,
   getRowLeafIds,
-  getTopEdgeLeafIds,
+  getEdgeLeafIds,
   restrictLayoutToTabs,
 } from "@/stores/feature-layout-tree";
 
@@ -112,7 +112,7 @@ export function FeatureLayoutShell({
   // the rail chassis need not clip the page to its rounded corner (see
   // rail-page-corner.css). Drawn as a card in a split, it is inset from the
   // corner instead, and the shell's own background paints the arc.
-  const rootPaneInCorner = getTopEdgeLeafIds(splitRoot)[0] === ROOT_LEAF_ID;
+  const rootPaneInCorner = getEdgeLeafIds(splitRoot, "top")[0] === ROOT_LEAF_ID;
   const rootPaneCard = useRootPaneCard(viewSplits);
   // A floating card sits in the row of a root pane that is not one: the root's
   // tab strip lines up with the card's, under the card's top gutter
