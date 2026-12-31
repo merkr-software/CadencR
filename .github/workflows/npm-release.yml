@@ -3,10 +3,9 @@ run-name: Release @cadencr/${{ inputs.package }}${{ inputs.dry_run && ' (dry run
 
 # Manual release of the independently versioned custom-tab packages. They
 # have their own semver, unrelated to the Cadencr app version, and are never
-# bumped by an app release. Bump the package's `version` in its package.json by
-# hand in a normal PR first (for tab-sdk, `SDK_VERSION` in src/version.ts too),
-# then run this from main once it has landed; it refuses a version that is
-# already on npm.
+# set to it by an app release. Bump the package first with
+# `pnpm release:prepare --tool <package>=X.Y.Z`, then run this from main once it
+# has landed; it refuses a version that is already on npm.
 #
 # Publishing uses the `NPM_TOKEN` secret of the `npm` environment, whose
 # required reviewers gate every real publish. After a package's first

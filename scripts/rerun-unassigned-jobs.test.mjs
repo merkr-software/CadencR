@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
-import { AGGREGATORS, MAX_ATTEMPTS, rerunUnassigned, sortJobs } from "./rerun-unassigned-jobs.mjs";
+import {
+  AGGREGATORS,
+  awaitsRerun,
+  FOLLOWED_WORKFLOWS,
+  MAX_ATTEMPTS,
+  rerunUnassigned,
+  sortJobs,
+} from "./rerun-unassigned-jobs.mjs";
 
 const workflowsDir = new URL("../.github/workflows/", import.meta.url);
 const read = (name) => parse(readFileSync(new URL(name, workflowsDir), "utf8"));
@@ -33,6 +40,7 @@ function fakeRun(attempts, { event = "push", latest = true, from = 1 } = {}) {
       const green = jobs.every(({ conclusion }) => conclusion === "success");
       return {
         event,
+        path: ".github/workflows/ci.yml",
         run_attempt: attempt,
         status: "completed",
         conclusion: green ? "success" : "failure",
@@ -121,7 +129,28 @@ test("the workflow follows every workflow that has a macOS job", () => {
     .filter(({ jobs }) => /"macos-/.test(JSON.stringify(jobs)))
     .map(({ name }) => name);
   assert.ok(withMacos.length > 0);
-  assert.deepEqual([...workflow.on.workflow_run.workflows].sort(), withMacos.sort());
+  const followed = [...workflow.on.workflow_run.workflows].sort();
+  assert.deepEqual(followed, withMacos.sort());
+  assert.deepEqual(FOLLOWED_WORKFLOWS.map((file) => read(file).name).sort(), followed);
+});
+
+test("a red run is about to be rerun only when nothing but runners was missing", async () => {
+  const ended = "2026-01-01T10:00:00Z";
+  const soon = Date.parse("2026-01-01T10:05:00Z");
+  const awaits = async (jobs, { from = 1, now = soon, ...overrides } = {}) => {
+    const github = fakeRun([jobs], { from });
+    const run = { ...(await github.run()), updated_at: ended, ...overrides };
+    return awaitsRerun(run, github, now);
+  };
+  assert.equal(await awaits([linux, macos, aggregator]), true);
+  assert.equal(await awaits([linux]), false, "a green run");
+  assert.equal(await awaits([macos], { status: "in_progress" }), false, "a run under way");
+  assert.equal(await awaits([macos, job("Rust", "failure")]), false, "a real failure");
+  assert.equal(await awaits([macos], { from: MAX_ATTEMPTS }), false, "no attempt left");
+  const path = ".github/workflows/cli-release.yml";
+  assert.equal(await awaits([macos], { path }), false, "a workflow nobody follows");
+  const late = Date.parse("2026-01-01T11:00:00Z");
+  assert.equal(await awaits([macos], { now: late }), false, "nobody reran it");
 });
 
 test("the workflow runs trusted code only, with the rights a rerun needs", () => {

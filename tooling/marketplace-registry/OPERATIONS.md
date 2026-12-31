@@ -101,7 +101,9 @@ before publication writes, and the renewal helper refuses to renew one there.
   bytes. Continue with ordinary existing-baseline CAS; never an empty
   `bootstrap` request. A version signed before the fork never gains media on
   the new channel.
-- **Publication.** Publish each submission to every live channel. The plan,
+- **Publication.** Publish each submission to `marketplace-v2-media` and, unless
+  it is a page, to `marketplace-v2-admin`. `marketplace-v2` is only renewed: it
+  takes no new package. The plan,
   its mirrored release and its staged images are the same everywhere; only a
   request with `discovery_branch: "marketplace-v2-media"` signs the media entry
   after the package. A manual catalog signs it with `"listing_media": true` in

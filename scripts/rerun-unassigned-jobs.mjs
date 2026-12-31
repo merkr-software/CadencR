@@ -10,17 +10,25 @@
 // workflow token may not trigger that workflow again.
 //
 // A job that did start and failed is never rerun: that would hide a flaky test.
-import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parseArgs, promisify } from "node:util";
+import { parseArgs } from "node:util";
+import { gh, read, sleep } from "./github-api.mjs";
 
 /** Attempts of one run, the first included. v0.18.0 needed four. */
 export const MAX_ATTEMPTS = 6;
+/** The workflows it follows, by file: those with a macOS job. */
+export const FOLLOWED_WORKFLOWS = [
+  "ci.yml",
+  "cursor-provider-build.yml",
+  "desktop-release.yml",
+  "lsp-catalog-qualification.yml",
+  "release-rust-cache.yml",
+];
 /** Jobs that only report on the others (`ci.yml`): red because those are. */
 export const AGGREGATORS = ["Pre-commit checks"];
 const POLL_MS = 60_000;
-const READ_ATTEMPTS = 5;
-const RETRY_MS = 10_000;
+/** Past this, a finished attempt that needed a rerun is not getting one. */
+const RERUN_GRACE_MS = 20 * 60_000;
 
 const NEVER_ACQUIRED = /was not acquired by Runner/i;
 
@@ -40,6 +48,20 @@ export async function sortJobs(jobs, annotations) {
     sorted[unassigned ? "unassigned" : "failed"].push(job.name);
   }
   return sorted;
+}
+
+/**
+ * Whether a finished run is about to get another attempt from this script: who
+ * waits for the run must not take its red state for a failure.
+ */
+export async function awaitsRerun(run, github, now = Date.now()) {
+  if (run.status !== "completed" || run.conclusion === "success") return false;
+  const file = run.path.split("@")[0].replace(".github/workflows/", "");
+  if (!FOLLOWED_WORKFLOWS.includes(file)) return false;
+  if (run.run_attempt >= MAX_ATTEMPTS) return false;
+  if (now - Date.parse(run.updated_at) > RERUN_GRACE_MS) return false;
+  const { unassigned, failed } = await sortJobs(await github.jobs(run), github.annotations);
+  return unassigned.length > 0 && failed.length === 0;
 }
 
 // Quoted, so that no name can start a line and pass for a workflow command.
@@ -90,29 +112,7 @@ export async function rerunUnassigned(github, { dryRun = false, log = console.lo
   }
 }
 
-const execute = promisify(execFile);
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function gh(...args) {
-  const { stdout } = await execute("gh", ["api", ...args], { maxBuffer: 64 * 1024 * 1024 });
-  return stdout;
-}
-
-/** A read of the API, tried again: one lost request must not end an hour of waiting. */
-async function read(path) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return JSON.parse(await gh(path));
-    } catch (error) {
-      if (attempt === READ_ATTEMPTS) throw error;
-      console.error(`Reading ${path} failed, trying again: ${error.message.trim()}`);
-      await sleep(RETRY_MS);
-    }
-  }
-}
-
-function githubRun(id) {
-  const repository = "repos/{owner}/{repo}";
+export function githubRun(id, repository = "repos/{owner}/{repo}") {
   const runPath = `${repository}/actions/runs/${id}`;
   return {
     run: () => read(runPath),

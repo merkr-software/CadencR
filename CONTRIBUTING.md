@@ -397,8 +397,8 @@ git switch -c feat/my-thing
 
 ### Promoting to `main`
 
-Promotion is a maintainer action and always a merge commit, so a release range maps cleanly onto the set
-of promotions it contains:
+Promotion is a maintainer action, which `/release X.Y.0` includes, and always a merge commit, so a release
+range maps cleanly onto the set of promotions it contains:
 
 ```bash
 git switch main && git pull
@@ -428,18 +428,27 @@ version branch right away. Skip it once and the next promotion turns into confli
 
 ### Releasing
 
-Releases run from `main` via the `release` skill (`.claude/skills/release/SKILL.md`), which writes the
-changelog, bumps versions, runs a security review, and tags once `origin/main` is green. For a feature
-release:
+Releases run from `main` via the `release` skill (`.claude/skills/release/SKILL.md`). `/release vX.Y.Z`
+ships the app, the Linux alpha, and every SDK, CLI and official plugin that changed. The agent needs you
+twice, and does the rest on its own, including the pushes to `main`:
+
+- **The words.** You validate the changelog, and the news post of a minor or major version. Nothing leaves
+  the machine before: pushing `main` puts the news online, and pushing the app tag publishes the changelog.
+- **The approvals.** The agent stops once every publication job waits in its protected environment, and
+  gives you the list. `node scripts/release-gates.mjs --wait gate <run> …` is how it knows. Plugins need two
+  more approvals afterwards, because the marketplace signs files that are already published.
+
+What happens, for a feature release:
 
 1. Promote the `release/X.Y` branch into `main`.
 2. Prepare the release: write the changelog, then run `pnpm release:prepare vX.Y.Z`. It sets the version
    of every package of the app and refreshes both Cargo lockfiles and the digests of the official pages.
    `--tool cli=0.16.0` and `--plugin provider-cursor=0.1.7` bump what ships on its own version.
-3. Push the preparation commit to `main`, and wait for its CI.
+3. Push the preparation commit to `main`, and wait for its CI: `node scripts/release-ci-status.mjs --wait`.
 4. Run `scripts/release.sh vX.Y.Z`. It checks the versions, the changelog, the CI of that very commit and
    the secret scan, then creates the local tag. Push the tag it names.
-5. Delete the version branch, and create the next one from the released `main`.
+
+Then, by hand, delete the version branch and create the next one from the released `main`.
 
 A tag spends its version for good, so what can fail runs before it:
 
@@ -455,16 +464,16 @@ A tag spends its version for good, so what can fail runs before it:
 ### Releasing the SDKs and the CLI
 
 The SDKs and the `cadencr` CLI have their own semver, independent of the app: an app release never sets
-them to the app version, and they need not ship with one. To release one, bump its version in a normal
-PR, let it land on `main` with green CI, then dispatch its workflow from `main`. Each workflow:
+them to the app version, and they need not ship with one. To release one, land its version bump on `main`
+with green CI, then dispatch its workflow from `main`. Each workflow:
 
-- is a dry run unless you untick `dry_run`;
-- publishes from a protected environment with required reviewers;
+- checks the package first, then publishes from a protected environment with required reviewers. Its checks
+  are the same with `dry_run`, which only leaves the publication out: no need for a dry run before the real one;
 - refuses a version that already exists.
 
-The release skill does all of it. `release --tools [tool …]` releases only the tools. `release vX.Y.Z` also
-detects which tools changed since their last release, and offers to release them after the app.
-`node scripts/release-tools.mjs` shows that state on its own.
+The release skill does all of it. `/release vX.Y.Z` includes the tools that changed since their last release,
+and `/release --tools [tool …]` releases only the tools. `node scripts/release-tools.mjs` shows that state on
+its own.
 
 | Artifact                                                 | Version lives in                                                        | Workflow                                       | Tag                    |
 | -------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------- | ---------------------- |
