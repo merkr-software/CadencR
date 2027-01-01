@@ -136,7 +136,7 @@
     "lightningcss": "^1.33.0",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.90.0",
-    "mermaid": "^11.16.1",
+    "mermaid": "^13.0.0",
     "msw": "^3.0.10",
     "orval": "8.52.0",
     "oxlint": "^1.97.0",
