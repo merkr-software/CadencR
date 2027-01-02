@@ -83,6 +83,20 @@ describe("useHomePresence", () => {
     expect(presence.current.tasks).toBeUndefined();
   });
 
+  it("has no changes to speak of once the repository is gone", () => {
+    answerEmpty();
+    useGitStatusStore.getState().setStatus(gitStatus());
+    const presence = present();
+    expect(presence.current.changes).toBe(true);
+
+    act(() =>
+      useGitStatusStore
+        .getState()
+        .setStatus(gitStatus({ computed_at: 2, current_branch: "", ahead_of_target: 0 })),
+    );
+    expect(presence.current.changes).toBe(false);
+  });
+
   it("proposes a pull request only once the forge said there is none", () => {
     answerEmpty();
     useGitStatusStore.getState().setStatus(gitStatus({ ahead_of_target: 3 }));

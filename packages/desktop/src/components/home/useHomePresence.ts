@@ -86,7 +86,8 @@ function useGitPresence(
   if (hasGit === false) return { changes: false, branches: false, "pull-requests": false };
   if (!snapshot) return { changes: undefined, branches: undefined, "pull-requests": undefined };
   return {
-    changes: true,
+    // No branch: the folder or its repository is gone, and a status of zeros would read as all committed.
+    changes: snapshot.current_branch !== "",
     branches: true,
     "pull-requests":
       threadPrs(prs).length > 0 || snapshotError(prs) !== null || canPropose(snapshot, prs),
