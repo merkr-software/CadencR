@@ -231,6 +231,27 @@ mod tests {
     }
 
     #[test]
+    fn the_attached_proposal_wins_over_a_namesake_updated_later() {
+        let mut attached = tracked("patch-1");
+        attached.stored_pr = Some((17, "open".into()));
+        let group = group(vec![attached, tracked("fix/b")]);
+        let prs = vec![
+            pr(17, "patch-1", PrState::Open, "2026-10-16T09:00:00Z"),
+            pr(20, "patch-1", PrState::Open, "2026-10-16T11:00:00Z"),
+            pr(21, "fix/b", PrState::Open, "2026-10-16T09:00:00Z"),
+            pr(22, "fix/b", PrState::Open, "2026-10-16T11:00:00Z"),
+        ];
+        let matches = matched_prs(&group, &prs);
+        let number = |branch: &str| {
+            matches[&(1, branch.to_string())]
+                .as_ref()
+                .map(|pr| pr.number)
+        };
+        assert_eq!(number("patch-1"), Some(17));
+        assert_eq!(number("fix/b"), Some(22));
+    }
+
+    #[test]
     fn publishes_the_current_branch_pr_and_every_other_branch_pr() {
         let group = group(vec![
             tracked("feature/a"),

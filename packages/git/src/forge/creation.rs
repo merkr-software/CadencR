@@ -25,6 +25,7 @@ pub type PrCreationFlights = Singleflight<String, Result<PrCreateResponse, AppEr
 
 pub use digest::{change_digest, ChangeDigest};
 pub use model::*;
+pub(crate) use submit::{creation_error, proposal_forge};
 pub use text::{clip_title, BranchCommit};
 
 #[cfg(test)]

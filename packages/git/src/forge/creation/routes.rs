@@ -11,7 +11,7 @@ use super::model::{
     PrFollowUp, PrFollowUpParams,
 };
 use super::plan::{follow_up, plan};
-use super::submit::submit;
+use super::submit::{proposal_forge, submit};
 use crate::error::AppError;
 use crate::forge::poller::request_refresh;
 use crate::forge::provider::{FeaturePrParams, ForgeError};
@@ -60,11 +60,7 @@ pub async fn post_pr_create_handler(
     State(state): State<GitState>,
     Json(body): Json<PrCreateRequest>,
 ) -> Result<Json<PrCreateResponse>, AppError> {
-    let forge = match feature_forge(&state, body.feature_id).await {
-        Ok(forge) => forge,
-        Err(ForgeAccessError::Forge(error)) => return Err(super::submit::creation_error(&error)),
-        Err(ForgeAccessError::App(error)) => return Err(error),
-    };
+    let forge = proposal_forge(&state, body.feature_id).await?;
     submit(&state, forge, body).await.map(Json)
 }
 
