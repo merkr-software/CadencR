@@ -9,6 +9,7 @@ import { splitGitPath } from "@/lib/git-display-path";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { useHomeDetail } from "@/stores/home-details-store";
+import type { DiffFileView } from "@/stores/view-request-store";
 import { HOME_META_CLASS, HOME_ROW_CLASS, HOME_ROW_INDENT_CLASS } from "./home-row";
 import { HomeMore } from "./HomeSection";
 
@@ -24,17 +25,20 @@ function changedLines({ additions, deletions }: ChangedFile): number {
 /** The files behind the figures, the most changed first; each opens its own diff. */
 export function HomeChangedFiles({
   featureId,
+  view,
   files,
   onOpen,
   onOpenAll,
 }: {
   featureId: number;
+  /** The diff they come from: each remembers how far its own list is unfolded. */
+  view: DiffFileView;
   files: readonly ChangedFile[];
   onOpen: (file: string) => void;
   onOpenAll: () => void;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const [all, toggleAll] = useHomeDetail(featureId, "changed-files");
+  const [all, toggleAll] = useHomeDetail(featureId, `changed-files-${view}`);
   const sorted = useMemo(
     () =>
       files.toSorted((a, b) => changedLines(b) - changedLines(a) || a.file.localeCompare(b.file)),
