@@ -1,8 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { animationsDisabled } from "@/lib/animations/animations-disabled";
-
-/** `--ease-fluid`: scripted animations take no CSS variable. */
-const EASE_FLUID = "cubic-bezier(0.32, 0.72, 0, 1)";
+import { EASE_FLUID } from "@/lib/animations/easing";
 
 /**
  * Rows the graph moved when it gained or lost others glide to their new place.

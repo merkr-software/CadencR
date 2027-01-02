@@ -95,9 +95,11 @@ function openPixels(before: PanelSize, folded: boolean, share: number): number {
  * placed by bounds, not clipped by the panel: a pane showing one opens and
  * folds without sliding.
  */
-function slides(leaf: LayoutLeaf, replacedTabs: readonly TabKind[]): boolean {
-  const tab = leaf.activeTabId;
-  return tab !== "browser" && !isPluginTabKind(tab) && !(tab && replacedTabs.includes(tab));
+export function showsNativeView(
+  { activeTabId: tab }: LayoutLeaf,
+  replacedTabs: readonly TabKind[],
+): boolean {
+  return tab !== null && (tab === "browser" || isPluginTabKind(tab) || replacedTabs.includes(tab));
 }
 
 /** One ref per child of a split. */
@@ -142,7 +144,7 @@ export function usePopPanel(
 ): PopPanel {
   const { index, leaf } = poppingChild(split);
   const folded = leaf !== null && leaf.id !== focusedPaneId;
-  const canSlide = leaf !== null && slides(leaf, replacedTabs);
+  const canSlide = leaf !== null && !showsNativeView(leaf, replacedTabs);
   const horizontal = split.orientation === "horizontal";
   const share = index === null ? null : Math.max(split.sizes?.[index] ?? 50, MIN_OPEN_SHARE);
   // One per child: a pane that stops popping is resized back as well.

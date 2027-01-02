@@ -1,0 +1,45 @@
+/* -------------------------------------------------------------------------
+ * The interface opening on a conversation's first message
+ * (`components/feature-layout/interface-opening.ts`): what is drawn over the
+ * panes while it plays. With animations off, none of it is ever created.
+ * ------------------------------------------------------------------------- */
+[data-interface-opening] {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* A tab on its way to its pane: the surface it lands as, so the tabs it passes
+ * over do not show through. */
+[data-opening-tab] {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: var(--foreground);
+  --opening-tab-flat: 0 0 0 1px transparent, 0 4px 12px transparent;
+  --opening-tab-shadow: 0 0 0 1px var(--border), 0 4px 12px rgb(0 0 0 / 0.25);
+  white-space: nowrap;
+  will-change: transform;
+}
+
+[data-opening-light] {
+  position: absolute;
+  height: 2px;
+  overflow: hidden;
+}
+[data-opening-light] > span {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 30%;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in oklab, var(--primary) 75%, var(--foreground)) 80%,
+    transparent
+  );
+  will-change: transform;
+}

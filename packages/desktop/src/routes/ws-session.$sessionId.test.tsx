@@ -103,6 +103,7 @@ vi.mock("@/components/plugin-tabs/usePluginTabContext", () => ({
   usePluginTabContext: () => null,
 }));
 vi.mock("@/components/plugin-tabs/usePluginTabDefs", () => ({
+  usePluginTabsAhead: (): void => {},
   usePluginTabDefs: () => ({ plugin: {}, replacements: {} }),
 }));
 
