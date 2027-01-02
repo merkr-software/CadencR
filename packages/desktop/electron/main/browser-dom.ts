@@ -144,6 +144,12 @@ export async function evaluateInPage(wc: WebContents, script: string): Promise<B
   }
 }
 
+export interface CapturedElement {
+  context: BrowserElementContext;
+  /** What the page says of the element's source; see `browser-source/`. */
+  probe: unknown;
+}
+
 export async function captureElementContext(
   wc: WebContents,
   meta: { tabId: string; url: string; title: string; capturedAt: string },
@@ -151,16 +157,23 @@ export async function captureElementContext(
   anchorId: string | null,
   screenshotCoordinateScale: () => number = () => 1,
   authorize: () => void = () => undefined,
-): Promise<BrowserElementContext> {
+  pickerId?: string,
+): Promise<CapturedElement> {
   authorize();
-  const context = await executeBrowserScript(wc, elementContextScript(anchorId));
+  const picked = await executeBrowserScript(wc, elementContextScript(anchorId, pickerId));
   authorize();
-  if (!isElementPayload(context)) throw new Error("Browser element context capture failed.");
+  const element = isRecord(picked) ? picked.element : null;
+  if (!isRecord(picked) || !isElementPayload(element)) {
+    throw new Error("Browser element context capture failed.");
+  }
   const screenshotPngBase64 = await captureScreenshot(
     wc,
-    context.boundingBox,
+    element.boundingBox,
     screenshotCoordinateScale(),
   );
   authorize();
-  return { ...meta, screenshotPngBase64, element: context, diagnostics };
+  return {
+    context: { ...meta, screenshotPngBase64, element, diagnostics },
+    probe: picked.probe,
+  };
 }

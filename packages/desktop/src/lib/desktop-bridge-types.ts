@@ -32,6 +32,7 @@ import type {
   BrowserAgentAccessRequest,
   BrowserAgentActivity,
 } from "@/shared/browser-types";
+import type { BrowserElementSource } from "@/shared/browser-source";
 import type { BrowserResponsiveRequest } from "@/shared/browser-responsive";
 import type { PluginTabsBridge } from "@/shared/plugin-tab-host";
 
@@ -280,7 +281,17 @@ export interface CadencrBrowserBridge extends CadencrDesktopBridge {
     request: BrowserResponsiveRequest,
   ) => Promise<BrowserTabMetadata>;
   getBrowserScreenshot: (tabId: string) => Promise<string>;
-  selectBrowserElementContext: (tabId: string, anchorId: string) => Promise<BrowserElementContext>;
+  /** `null` when the user cancels. */
+  selectBrowserElementContext: (
+    tabId: string,
+    anchorId: string,
+  ) => Promise<BrowserElementContext | null>;
+  cancelBrowserElementSelection: (tabId: string) => Promise<void>;
+  /** For a context returned with `sourcePending`. */
+  resolveBrowserElementSource: (
+    tabId: string,
+    anchorId: string,
+  ) => Promise<BrowserElementSource | null>;
   removeBrowserCommentBadge: (tabId: string, anchorId: string) => Promise<void>;
   clearBrowserCommentBadges: (tabId: string) => Promise<void>;
   onBrowserState: (cb: (state: BrowserStateSnapshot) => void) => () => void;

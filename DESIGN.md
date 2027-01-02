@@ -412,7 +412,7 @@ A conversation's content area is a binary tree of panes (`stores/feature-layout-
 
 - **Default layout** (`defaultLayoutState`, `stores/feature-layout-store.ts`): the root pane with the Agent in front on 60% of the width, and Home in a pane on its right on 40%, the share auto layout gives a pane by default. A conversation shows the Agent alone until its first message. A single pane saved before Home existed was the default of its time, not a choice: it moves to this one and keeps its front tab, unless the user's default is a layout of their own. Splits and named layouts saved before Home get it as one more root tab, never as a split the user did not make.
 
-- **Auto layout** (`lib/auto-layout/`) opens the tab an agent shows beside the agent's pane and never hides the agent.
+- **Auto layout** (`lib/auto-layout/`) opens the tab an agent shows beside the agent's pane and never hides the agent. A file opened from the Browser's page keeps the page in view instead: the Editor goes to another pane, or splits off when there is room.
 - **Single pane** is what the Agents page and the phone layout show: no split inside a conversation there.
 
 **Session vs Agents page.** The Agents page shows several conversations side by side, each in a single pane. A conversation's own page shows its split tree. Both render the same workspace components.
@@ -623,6 +623,16 @@ Supported text hunks offer `Accept Current branch` and `Accept Incoming branch` 
 - The per-file Git banner owns explicit `Stage` and watcher-confirmed resolution; the operation-wide banner owns Continue and Abort, and Continue stays disabled until every conflict is staged. It is state-aware: while conflicts remain it wears the warm `--acc-orange` "paused on conflicts" identity, and once every conflict is staged it flips to the `--acc-green` "ready to continue" identity with Continue enabled — the two accents follow the documented in-progress/ready status semantics. Continue and Abort read as the operation Git itself is running (`Continue merge`/`Abort rebase`), never the internal "update" wording. The per-file banners stay visually subordinate to this one command bar — a quiet accent stripe rather than a stack of repeated alarm bands.
 - Loading, failures, and actions have visible progress or error states. Action groups are keyboard reachable with clear focus, disabled actions explain why, and updates use one polite status region.
 - The resolver is for bounded review and conflict resolution, not general three-way authoring.
+
+### BrowserPanel: picking an element (`components/browser/`)
+
+⌘S (or the comment button) arms the picker on the page. The page belongs to someone else, so what CadencR draws on it is small, has its own fixed colors and keeps out of the way of the pointer.
+
+- **On the page:** the hovered element gets the purple outline. In a React or Vue app running in development, its file and line follow in a small dark monospace label (11px, purple hairline) once the pointer has rested; it sits above the element, or below when there is no room. No label when the file is not known.
+- **Dock while picking:** the spinner and "Click an element to comment…" on the left, a ghost **Cancel** with its Esc hint on the right. Discard and Send come back once picking ends.
+- **Comment form:** the element's selector, then the source row, then the field. The source row is a file icon, the path in monospace (the folders are muted and give way first, the name and line never do) and an outline `xs` **Open** with its ⌘O hint. When the element belongs to a shared component, one muted 11px line below leads to the other place ("Defined in Button.tsx:6", "Component used in App.tsx:18").
+- **States:** a spinner with "Looking for its file…" when the source takes longer than the click; the file alone when the line is not certain; no row at all when nothing is known. A missing source is normal on most pages: never a warning, never an empty slot.
+- **Leaving:** Esc cancels the picker, and closes the form while its text is untouched. Open closes an untouched form too; a comment being written stays.
 
 ### Sidebar
 

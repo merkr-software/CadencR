@@ -27,6 +27,8 @@ import {
  *  - sharing the agent's pane    → move it into the last secondary pane that
  *                                  is not a pop pane, or, with none, split it
  *                                  off beside the agent
+ * `keep` names another tab to leave in view instead of the agent, for a file
+ * opened from the page the user is looking at.
  * When there is no room to split (`placement: null`) the reveal is `blocked`
  * rather than falling back to hiding the agent — the caller decides.
  */
@@ -40,6 +42,8 @@ export interface RevealOptions {
   placement: RevealPlacement | null;
   /** Move `focusedPaneId` (hotkey routing) to the revealed pane. */
   focus: boolean;
+  /** The tab whose pane stays as it is. */
+  keep?: TabKind;
 }
 
 export type RevealResult =
@@ -53,8 +57,9 @@ export function planReveal(
   options: RevealOptions,
 ): RevealResult {
   const host = findPaneContaining(state.splitRoot, tab);
-  const agentPane = findPaneContaining(state.splitRoot, "agent");
-  if (!host || tab === "agent") return { kind: "noop" };
+  const keep = options.keep ?? "agent";
+  const keptPane = findPaneContaining(state.splitRoot, keep);
+  if (!host || tab === "agent" || tab === keep) return { kind: "noop" };
 
   if (host.activeTabId === tab) {
     if (state.focusedPaneId === host.id) return { kind: "noop" };
@@ -65,7 +70,7 @@ export function planReveal(
     return { kind: "activated", state: { ...state, focusedPaneId: host.id }, paneId: host.id };
   }
 
-  if (host.id !== agentPane?.id) {
+  if (host.id !== keptPane?.id) {
     const splitRoot = mapLeaf(state.splitRoot, host.id, (leaf) => ({ ...leaf, activeTabId: tab }));
     return {
       kind: "activated",
@@ -78,9 +83,9 @@ export function planReveal(
   // A pop pane folds away once focus leaves it: a reveal landing there would
   // hide the tab again, so it only targets panes that stay open.
   const secondary = getLeaves(plucked).filter(
-    (leaf) => leaf.id !== agentPane.id && !isPopLeaf(plucked, leaf.id),
+    (leaf) => leaf.id !== keptPane.id && !isPopLeaf(plucked, leaf.id),
   );
-  const target = secondary.at(-1);
+  const target = secondary.findLast((leaf) => !leaf.tabIds.includes("agent")) ?? secondary.at(-1);
   if (target) {
     const splitRoot = mapLeaf(plucked, target.id, (leaf) => ({
       ...leaf,
@@ -97,7 +102,7 @@ export function planReveal(
   if (options.placement === null) return { kind: "blocked" };
   const newLeaf = makeLeaf([tab], tab);
   const share = state.autoShares?.[tab] ?? DEFAULT_AUTO_SHARE;
-  const splitRoot = splitLeafAt(plucked, agentPane.id, options.placement, newLeaf, share);
+  const splitRoot = splitLeafAt(plucked, keptPane.id, options.placement, newLeaf, share);
   return {
     kind: "split",
     state: withFocus(state, splitRoot, newLeaf.id, options.focus),

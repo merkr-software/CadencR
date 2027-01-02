@@ -6810,6 +6810,7 @@
         "attention-next-needs-you": "Prochaine action pour moi",
         "attention-next-unread": "Conversation non lue suivante",
         "browser-add-comment": "Ajouter un commentaire sur la page",
+        "browser-open-source": "Ouvrir le fichier de l'élément choisi",
         "browser-close": "Fermer l’onglet du navigateur",
         "browser-devtools": "Afficher ou masquer les DevTools du navigateur",
         "browser-downloads": "Afficher les téléchargements du navigateur",
@@ -10933,7 +10934,8 @@
           "discard": "Abandonner",
           "sendCount_many": "Envoyer ({{count}})",
           "sendCount_one": "Envoyer ({{count}})",
-          "sendCount_other": "Envoyer ({{count}})"
+          "sendCount_other": "Envoyer ({{count}})",
+          "cancelPicking": "Annuler"
         },
         "browserCommentOverlay": {
           "attachScreenshot": "Joindre la capture d'écran",
@@ -10941,6 +10943,12 @@
           "removeComment": "Supprimer le commentaire",
           "screenshotAttached": "Capture d'écran jointe",
           "update": "Mettre à jour"
+        },
+        "browserCommentSource": {
+          "looking": "Recherche de son fichier…",
+          "open": "Ouvrir",
+          "definedIn": "Défini dans {{place}}",
+          "usedIn": "Composant utilisé dans {{place}}"
         },
         "browserDownloadsPanel": {
           "activeCount_many": "{{count}} actifs",
@@ -11335,7 +11343,8 @@
           "couldNotUpdateBrowserBadges": "Impossible de mettre à jour les badges du navigateur",
           "sent_many": "{{count}} commentaires du navigateur envoyés à l'agent actif.",
           "sent_one": "Commentaire du navigateur envoyé à l'agent actif.",
-          "sent_other": "{{count}} commentaires du navigateur envoyés à l'agent actif."
+          "sent_other": "{{count}} commentaires du navigateur envoyés à l'agent actif.",
+          "couldNotCancelSelection": "Impossible d'annuler la sélection"
         },
         "useBrowserDownloads": {
           "theDownloadActionFailed": "L'action de téléchargement a échoué."

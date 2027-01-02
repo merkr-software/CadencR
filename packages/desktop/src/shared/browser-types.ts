@@ -1,3 +1,4 @@
+import type { BrowserElementSource } from "./browser-source";
 import type { BrowserResponsiveState } from "./browser-responsive";
 import type { BrowserScopeIssue } from "./browser-scope-error-copy";
 
@@ -401,6 +402,10 @@ export interface BrowserElementContext {
   tabId: string;
   url: string;
   title: string;
+  /** Absent when it is not known for certain. */
+  source?: BrowserElementSource;
+  /** The source is still being looked up: ask for it with the anchor id. */
+  sourcePending?: true;
   capturedAt: string;
   screenshotPngBase64: string;
   element: {

@@ -48,11 +48,12 @@ export function registerAutoLayoutTarget(featureId: number, target: AutoLayoutTa
  */
 export type AutoRevealOutcome = "declined" | "held" | "noop" | AutoRevealKind;
 
-/** Reveal `tab` for `featureId` if auto layout is on. */
+/** Reveal `tab` for `featureId` if auto layout is on, beside `keep` (the agent by default). */
 export function requestAutoReveal(
   featureId: number,
   tab: TabKind,
   source: RevealSource,
+  keep?: TabKind,
 ): AutoRevealOutcome {
   const target = targets.get(featureId);
   if (!target) return "declined";
@@ -63,6 +64,7 @@ export function requestAutoReveal(
   const result = planReveal(before, tab, {
     placement: choosePlacement(target.measure()),
     focus: source === "user-link",
+    keep,
   });
   if (result.kind === "blocked") return "declined";
   // Whatever happened, the agent has had its say this turn: if the user hides

@@ -107,6 +107,17 @@ Each comment is marked by a numbered circle on the page; click it to edit the no
 
 That keeps visual feedback close to the page instead of turning it into a vague prompt like “the button looks weird.”
 
+### Find the code behind an element
+
+When the page is a React or Vue app running in development, CadencR also tells you where the element is written. Nothing to install or configure in your project.
+
+- While you choose an element, its file and line appear next to it.
+- After the click, the comment form shows that file. **Open** (<Kbd>⌘</Kbd> <Kbd>O</Kbd>) shows it in the Editor at that line, beside the page when **Auto layout** is on.
+- For a shared component such as a button, you get the place where it is used first, and its definition one click away.
+- Write a comment instead, and the agent receives the file and line with it.
+
+CadencR shows a line only when it is sure of it. If the file changed and the element cannot be matched any more, or if two elements of a component cannot be told apart, you get the file alone. Nothing is shown for a production build, for a page served from another folder than the conversation's, or for an element inside an iframe; page comments work there as usual.
+
 ## Local files and permission-gated URLs
 
 You can open a local file from the address bar. Agents cannot: their tools refuse local files and CadencR's own pages.
@@ -181,16 +192,16 @@ Browser MCP tools default to the active tab in the current feature. Pass `tab_id
 
 ### Interact and verify
 
-| Tool                             | What it does                                                                                                                                                              | Important inputs                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `browser_click`                  | Clicks an element by snapshot `ref` or CSS `selector`; viewport coordinates are a fallback.                                                                               | Optional `tab_id`; `ref` or `selector`, otherwise both `x` and `y` |
-| `browser_fill`                   | Replaces the value of an input, textarea, select, or contenteditable and fires framework-friendly input/change events.                                                    | Required `value`; optional `tab_id`; plus `ref` or `selector`      |
-| `browser_hover`                  | Moves over a referenced or selected element to reveal hover UI such as tooltips and menus.                                                                                | Optional `tab_id`; plus `ref` or `selector`                        |
-| `browser_type`                   | Inserts text into the currently focused element. Prefer `browser_fill` for ordinary form fields.                                                                          | Required `text`; optional `tab_id`                                 |
-| `browser_keypress`               | Presses one key such as `Enter`, `Tab`, or `Escape` in the active page.                                                                                                   | Required `key`; optional `tab_id`                                  |
-| `browser_wait_for`               | Waits for a CSS selector to appear or visible text to be present, returning whether it appeared and how long it took.                                                     | `selector` or `text`; optional `tab_id`, `timeout_ms`              |
-| `browser_evaluate`               | Runs JavaScript in the page and returns the last expression's value.                                                                                                      | Required `script`; optional `tab_id`                               |
-| `browser_select_element_context` | Puts the Browser into a user-selection mode, then returns selector candidates, attributes, computed styles, a region screenshot, and diagnostics for the clicked element. | Optional `tab_id`                                                  |
+| Tool                             | What it does                                                                                                                                                                                                 | Important inputs                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `browser_click`                  | Clicks an element by snapshot `ref` or CSS `selector`; viewport coordinates are a fallback.                                                                                                                  | Optional `tab_id`; `ref` or `selector`, otherwise both `x` and `y` |
+| `browser_fill`                   | Replaces the value of an input, textarea, select, or contenteditable and fires framework-friendly input/change events.                                                                                       | Required `value`; optional `tab_id`; plus `ref` or `selector`      |
+| `browser_hover`                  | Moves over a referenced or selected element to reveal hover UI such as tooltips and menus.                                                                                                                   | Optional `tab_id`; plus `ref` or `selector`                        |
+| `browser_type`                   | Inserts text into the currently focused element. Prefer `browser_fill` for ordinary form fields.                                                                                                             | Required `text`; optional `tab_id`                                 |
+| `browser_keypress`               | Presses one key such as `Enter`, `Tab`, or `Escape` in the active page.                                                                                                                                      | Required `key`; optional `tab_id`                                  |
+| `browser_wait_for`               | Waits for a CSS selector to appear or visible text to be present, returning whether it appeared and how long it took.                                                                                        | `selector` or `text`; optional `tab_id`, `timeout_ms`              |
+| `browser_evaluate`               | Runs JavaScript in the page and returns the last expression's value.                                                                                                                                         | Required `script`; optional `tab_id`                               |
+| `browser_select_element_context` | Puts the Browser into a user-selection mode, then returns selector candidates, attributes, computed styles, a region screenshot, diagnostics, and the source file when it is known, for the clicked element. | Optional `tab_id`                                                  |
 
 Tools that act on the page (`click`, `fill`, `hover`, `type`, `keypress`, and `evaluate`) work on pages served by this machine and on the external origin you approved. `browser_evaluate` follows the provider's permission flow like `browser_open_external_url`; the other browser tools run without a prompt once the agent has access to the tab.
 
@@ -214,6 +225,7 @@ The Browser has its own shortcut scope. The full list appears on [Shortcuts](../
 | <Kbd>⌘</Kbd> <Kbd>L</Kbd>              | Focus the address bar   |
 | <Kbd>⌘</Kbd> <Kbd>R</Kbd>              | Reload the page         |
 | <Kbd>⌘</Kbd> <Kbd>S</Kbd>              | Add a page comment      |
+| <Kbd>⌘</Kbd> <Kbd>O</Kbd>              | Open the element's file |
 | <Kbd>⌘</Kbd> <Kbd>F</Kbd>              | Find in page            |
 | <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>M</Kbd> | Toggle responsive mode  |
 | <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>J</Kbd> | Show downloads          |

@@ -131,6 +131,8 @@ function bridge(): CadencrBrowserBridge {
     setBrowserResponsive: vi.fn(),
     getBrowserScreenshot: vi.fn(),
     selectBrowserElementContext: vi.fn(),
+    cancelBrowserElementSelection: vi.fn(),
+    resolveBrowserElementSource: vi.fn(),
     removeBrowserCommentBadge: vi.fn(() => Promise.resolve()),
     clearBrowserCommentBadges: vi.fn(() => Promise.resolve()),
     onBrowserState: vi.fn(() => () => undefined),

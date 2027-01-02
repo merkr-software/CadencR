@@ -25,6 +25,7 @@ export const BROWSER_ERROR = {
   missingSelector: "Expected a selector or ref.",
   missingWaitTarget: "Expected a selector or text to wait for.",
   invalidClip: "Expected clip to be an object.",
+  selectionCancelled: "The user cancelled the element selection.",
   noTab: "No active browser tab.",
   managerUnavailable: "Browser manager is not ready.",
   missingScope: "browser_close_scope_tabs needs a feature scope.",

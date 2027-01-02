@@ -6683,6 +6683,7 @@
         "attention-next-needs-you": "Nächste Aktion für mich",
         "attention-next-unread": "Nächste ungelesene Unterhaltung",
         "browser-add-comment": "Seitenkommentar hinzufügen",
+        "browser-open-source": "Datei des ausgewählten Elements öffnen",
         "browser-close": "Browser-Tab schließen",
         "browser-devtools": "Browser-Entwicklertools ein- oder ausblenden",
         "browser-downloads": "Browser-Downloads anzeigen",
@@ -10685,7 +10686,8 @@
           "commentsReady_other": "{{count}} Kommentare bereit · zum Bearbeiten auf einen Kreis klicken",
           "discard": "Verwerfen",
           "sendCount_one": "{{count}} senden",
-          "sendCount_other": "{{count}} senden"
+          "sendCount_other": "{{count}} senden",
+          "cancelPicking": "Abbrechen"
         },
         "browserCommentOverlay": {
           "attachScreenshot": "Screenshot anhängen",
@@ -10693,6 +10695,12 @@
           "removeComment": "Kommentar entfernen",
           "screenshotAttached": "Screenshot angehängt",
           "update": "Aktualisieren"
+        },
+        "browserCommentSource": {
+          "looking": "Datei wird gesucht …",
+          "open": "Öffnen",
+          "definedIn": "Definiert in {{place}}",
+          "usedIn": "Komponente verwendet in {{place}}"
         },
         "browserDownloadsPanel": {
           "activeCount_one": "{{count}} aktiv",
@@ -11077,7 +11085,8 @@
           "couldNotClearBrowserBadges": "Browser-Markierungen konnten nicht entfernt werden",
           "couldNotUpdateBrowserBadges": "Browser-Markierungen konnten nicht aktualisiert werden",
           "sent_one": "Browserkommentar an den aktiven Agenten gesendet.",
-          "sent_other": "{{count}} Browserkommentare an den aktiven Agenten gesendet."
+          "sent_other": "{{count}} Browserkommentare an den aktiven Agenten gesendet.",
+          "couldNotCancelSelection": "Auswahl konnte nicht abgebrochen werden"
         },
         "useBrowserDownloads": {
           "theDownloadActionFailed": "Die Download-Aktion ist fehlgeschlagen."

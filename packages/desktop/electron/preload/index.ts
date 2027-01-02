@@ -355,6 +355,10 @@ contextBridge.exposeInMainWorld("cadencr", {
     ipcRenderer.invoke("browser:screenshot", tabId),
   selectBrowserElementContext: (tabId: string, anchorId: string): Promise<unknown> =>
     ipcRenderer.invoke("browser:select-element-context", tabId, anchorId),
+  cancelBrowserElementSelection: (tabId: string): Promise<void> =>
+    ipcRenderer.invoke("browser:cancel-element-selection", tabId),
+  resolveBrowserElementSource: (tabId: string, anchorId: string): Promise<unknown> =>
+    ipcRenderer.invoke("browser:resolve-element-source", tabId, anchorId),
   removeBrowserCommentBadge: (tabId: string, anchorId: string): Promise<void> =>
     ipcRenderer.invoke("browser:remove-comment-badge", tabId, anchorId),
   clearBrowserCommentBadges: (tabId: string): Promise<void> =>

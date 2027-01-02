@@ -2,12 +2,17 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import * as React from "react";
 import { Loader2Icon, MousePointerClickIcon, SendIcon, XIcon } from "lucide-react";
 
+import { KeyboardOnlyShortcutHint } from "@/components/KbdShortcut";
 import { Button } from "@/components/ui/button";
+import { useGlobalShortcut } from "@/hooks/useGlobalShortcut";
+
+const CANCEL_KEYS = ["esc"];
 
 export interface BrowserCommentDockProps {
   count: number;
   /** True while the element picker is armed (show a spinner hint). */
   picking: boolean;
+  onCancelPicking: () => void;
   onSend: () => void;
   onDiscardAll: () => void;
 }
@@ -20,7 +25,17 @@ export interface BrowserCommentDockProps {
  */
 function BrowserCommentDockImpl(props: BrowserCommentDockProps): React.JSX.Element | null {
   const { t } = useUiTranslation();
-  const { count, picking, onSend, onDiscardAll } = props;
+  const { count, picking, onCancelPicking, onSend, onDiscardAll } = props;
+  // The page answers Escape itself while it has the keyboard.
+  useGlobalShortcut(
+    "Escape",
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancelPicking();
+    },
+    { enabled: picking },
+  );
   if (count === 0 && !picking) return null;
 
   return (
@@ -45,22 +60,23 @@ function BrowserCommentDockImpl(props: BrowserCommentDockProps): React.JSX.Eleme
           </>
         )}
       </span>
-      <div className="flex items-center gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onDiscardAll}
-          disabled={count === 0}
-        >
-          <XIcon className="size-3.5" />
-          {t("workspace.tools.browserCommentDock.discard", "Discard")}
+      {picking ? (
+        <Button type="button" variant="ghost" size="sm" onClick={onCancelPicking}>
+          {t("workspace.tools.browserCommentDock.cancelPicking", "Cancel")}
+          <KeyboardOnlyShortcutHint keys={CANCEL_KEYS} />
         </Button>
-        <Button type="button" size="sm" onClick={onSend} disabled={count === 0}>
-          <SendIcon className="size-3.5" />
-          {t("workspace.tools.browserCommentDock.sendCount", "Send {{count}}", { count })}
-        </Button>
-      </div>
+      ) : (
+        <div className="flex items-center gap-1.5">
+          <Button type="button" variant="ghost" size="sm" onClick={onDiscardAll}>
+            <XIcon className="size-3.5" />
+            {t("workspace.tools.browserCommentDock.discard", "Discard")}
+          </Button>
+          <Button type="button" size="sm" onClick={onSend}>
+            <SendIcon className="size-3.5" />
+            {t("workspace.tools.browserCommentDock.sendCount", "Send {{count}}", { count })}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

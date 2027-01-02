@@ -1,6 +1,8 @@
 import {
+  cancelElementSelection,
   clearCommentBadges,
   removeCommentBadge,
+  resolvePendingSource,
   selectElementContext,
 } from "./browser-comment-context";
 import type { BrowserDomOutline, BrowserDomSnapshot, BrowserEvalResult } from "./browser-dom";
@@ -23,6 +25,7 @@ import {
   typeTextPage,
   waitForPage,
 } from "./browser-page-actions";
+import type { BrowserElementSource } from "../../src/shared/browser-source";
 import type { ManagedTab } from "./browser-tab-events";
 import type { BrowserBounds, BrowserElementContext } from "./browser-types";
 
@@ -109,8 +112,20 @@ export class BrowserInspectionController {
     tabId: string,
     anchorId?: string,
     authorize?: () => void,
-  ): Promise<BrowserElementContext> {
+  ): Promise<BrowserElementContext | null> {
     return selectElementContext(this.requireTab(tabId), anchorId, authorize);
+  }
+
+  cancelElementSelection(tabId: string): void {
+    cancelElementSelection(this.requireTab(tabId));
+  }
+
+  /** For a context returned with `sourcePending`. */
+  async resolvePendingSource(
+    tabId: string,
+    anchorId: string,
+  ): Promise<BrowserElementSource | null> {
+    return resolvePendingSource(this.requireTab(tabId), anchorId);
   }
 
   async removeCommentBadge(tabId: string, anchorId: string): Promise<void> {

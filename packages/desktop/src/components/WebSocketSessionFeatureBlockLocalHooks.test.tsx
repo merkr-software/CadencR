@@ -88,7 +88,7 @@ describe("useOpenDiffFileInEditor beside the agent", () => {
   it("splits the editor in and tucks its tree away", () => {
     const { result } = openBesideAgent("split");
     act(() => result.current("/repo/src/a.ts", 3));
-    expect(mocks.requestAutoReveal).toHaveBeenCalledWith(featureId, "editor", "user-link");
+    expect(mocks.requestAutoReveal).toHaveBeenCalledWith(featureId, "editor", "user-link", "agent");
     expect(mocks.activateFeatureTab).not.toHaveBeenCalled();
     expect(useEditorStore.getState().features[featureId]).toMatchObject({
       sidebarVisible: false,

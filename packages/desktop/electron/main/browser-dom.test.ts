@@ -112,14 +112,20 @@ describe("captureElementContext", () => {
     );
     screenshotScale = 1.2;
     resolveSelection({
-      selectorCandidates: ["h1"],
-      tagName: "h1",
-      attributes: {},
-      boundingBox: { x: 10, y: 20, width: 30, height: 40 },
-      computedStyles: {},
+      element: {
+        selectorCandidates: ["h1"],
+        tagName: "h1",
+        attributes: {},
+        boundingBox: { x: 10, y: 20, width: 30, height: 40 },
+        computedStyles: {},
+      },
+      probe: null,
     });
 
-    await expect(result).resolves.toMatchObject({ screenshotPngBase64: "png-data" });
+    await expect(result).resolves.toMatchObject({
+      context: { screenshotPngBase64: "png-data" },
+      probe: null,
+    });
     expect(wc.debugger.sendCommand).toHaveBeenCalledWith("Page.captureScreenshot", {
       format: "png",
       clip: { x: 12, y: 24, width: 36, height: 48, scale: 1 },

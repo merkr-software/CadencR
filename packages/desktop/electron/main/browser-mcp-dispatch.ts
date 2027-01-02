@@ -162,7 +162,11 @@ export async function dispatchBrowserMcpTool(
     case "browser_close_scope_tabs":
       return closeScopeTabs(target, scopeId);
     case "browser_select_element_context":
-      return runText((id, auth) => target.inspection.selectElementContext(id, undefined, auth));
+      return runText(async (id, auth) => {
+        const context = await target.inspection.selectElementContext(id, undefined, auth);
+        if (!context) throw new Error(BROWSER_ERROR.selectionCancelled);
+        return context;
+      });
     default:
       throw new Error(`Unknown Browser MCP tool: ${toolName}`);
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { BROWSER_ERROR } from "./browser-bridge-errors";
 import { dispatchBrowserMcpTool, type BrowserMcpTarget } from "./browser-mcp-dispatch";
 import type { BrowserTabMetadata } from "./browser-types";
 
@@ -435,6 +436,18 @@ describe("dispatchBrowserMcpTool", () => {
     expect(result).toEqual({
       text: JSON.stringify({ found: true, elapsedMs: 5 }),
     });
+  });
+
+  it("gives the agent the source of the picked element, and says when the user cancels", async () => {
+    const fake = target();
+    const source = { framework: "react", primary: "element", element: { path: "a.tsx", line: 1 } };
+    fake.inspection.selectElementContext = vi.fn(async () => ({ source }));
+    const picked = await dispatchBrowserMcpTool(fake, "browser_select_element_context", {});
+    expect(JSON.parse(picked.text)).toEqual({ source });
+    fake.inspection.selectElementContext = vi.fn(async () => null);
+    await expect(
+      dispatchBrowserMcpTool(fake, "browser_select_element_context", {}),
+    ).rejects.toThrow(BROWSER_ERROR.selectionCancelled);
   });
 
   it("requires a selector or text for browser_wait_for", async () => {

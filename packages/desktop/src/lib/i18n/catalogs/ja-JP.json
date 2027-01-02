@@ -6556,6 +6556,7 @@
         "attention-next-needs-you": "自分の対応が必要な次の項目",
         "attention-next-unread": "次の未読の会話",
         "browser-add-comment": "ページにコメントを追加",
+        "browser-open-source": "選択した要素のファイルを開く",
         "browser-close": "ブラウザータブを閉じる",
         "browser-devtools": "ブラウザーの DevTools を切り替え",
         "browser-downloads": "ブラウザーのダウンロードを表示",
@@ -10437,7 +10438,8 @@
           "clickAnElementToComment": "要素をクリックしてコメント…",
           "commentsReady_other": "コメント {{count}} 件の準備ができました · 丸印をクリックして編集",
           "discard": "破棄",
-          "sendCount_other": "{{count}} 件を送信"
+          "sendCount_other": "{{count}} 件を送信",
+          "cancelPicking": "キャンセル"
         },
         "browserCommentOverlay": {
           "attachScreenshot": "スクリーンショットを添付",
@@ -10445,6 +10447,12 @@
           "removeComment": "コメントを削除",
           "screenshotAttached": "スクリーンショットを添付しました",
           "update": "更新"
+        },
+        "browserCommentSource": {
+          "looking": "ファイルを探しています…",
+          "open": "開く",
+          "definedIn": "{{place}} で定義",
+          "usedIn": "コンポーネントの使用箇所：{{place}}"
         },
         "browserDownloadsPanel": {
           "activeCount_other": "{{count}} 件が進行中",
@@ -10819,7 +10827,8 @@
         "useBrowserComments": {
           "couldNotClearBrowserBadges": "ブラウザーのバッジを消去できませんでした",
           "couldNotUpdateBrowserBadges": "ブラウザーのバッジを更新できませんでした",
-          "sent_other": "ブラウザーのコメント {{count}} 件をアクティブなエージェントに送信しました。"
+          "sent_other": "ブラウザーのコメント {{count}} 件をアクティブなエージェントに送信しました。",
+          "couldNotCancelSelection": "選択をキャンセルできませんでした"
         },
         "useBrowserDownloads": {
           "theDownloadActionFailed": "ダウンロードの操作に失敗しました。"

@@ -184,7 +184,7 @@ export function useOpenDiffFileInEditor({
           filePath,
           lineNumber,
           column,
-          () => revealEditorBesideAgent(featureId, layoutFeatureId),
+          () => revealEditorBeside("agent", featureId, layoutFeatureId),
           true,
         ),
     }),
@@ -192,15 +192,19 @@ export function useOpenDiffFileInEditor({
   );
 }
 
-function revealEditorBesideAgent(featureId: number, layoutFeatureId: number): void {
+export function revealEditorBeside(
+  keep: "agent" | "browser",
+  featureId: number,
+  layoutFeatureId: number,
+): void {
   // The file shows in the built-in Editor, even where a custom tab replaces it.
   showBuiltinTab(layoutFeatureId, "editor");
-  const outcome = requestAutoReveal(layoutFeatureId, "editor", "user-link");
+  const outcome = requestAutoReveal(layoutFeatureId, "editor", "user-link", keep);
   if (outcome === "declined") {
     activateFeatureTab(layoutFeatureId, "editor");
     return;
   }
-  // The Editor just landed in a narrow pane beside the agent: give the file
+  // The Editor just landed in a narrow pane beside the agent or the page: give the file
   // its width by tucking the tree away (session-only, the preference stays).
   // Not on later clicks, so a tree the user reopened stays open.
   if (outcome === "split" || outcome === "moved") {
