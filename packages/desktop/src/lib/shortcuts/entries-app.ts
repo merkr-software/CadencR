@@ -290,6 +290,15 @@ export const APP_SHORTCUTS = [
     scope: "feature",
   },
   {
+    id: "branch-menu",
+    keys: ["mod", "alt", "v"],
+    describe(t) {
+      return t("shortcuts.descriptions.branch-menu", "Branch, target and worktree menu");
+    },
+    scope: "feature",
+    aliases: ["base", "pull request", "merge request", "setup"],
+  },
+  {
     id: "git-actions",
     keys: ["mod", "g"],
     describe(t) {

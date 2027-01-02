@@ -4654,6 +4654,18 @@ export const LaunchState = {
   skipped: "skipped",
 } as const;
 
+export interface LinkPullRequestBody {
+  /** @minimum 0 */
+  pr_number: number;
+  /**
+   * The link the number was read from, refused with `PR_OTHER_REPOSITORY`
+   * when it is not one of this repository: the number would name another
+   * proposal here.
+   * @nullable
+   */
+  url?: string | null;
+}
+
 export interface ListImportConversationsResponse {
   conversations: ImportConversationSummary[];
 }
@@ -5986,6 +5998,19 @@ export interface OpenLspSessionResponse {
    * `GET /api/lsp/sessions/{session_id}/connect` to WebSocket.
    */
   session_id: string;
+}
+
+/**
+ * What it takes to recognize a proposal in a list. Not its description, which
+ * can be long.
+ */
+export interface OpenPr {
+  /** @minimum 0 */
+  number: number;
+  source_branch: string;
+  target_branch: string;
+  title: string;
+  url: string;
 }
 
 /**
@@ -12040,6 +12065,10 @@ export type GetPrMergeStatusParams = {
   feature_id: number;
   /** @minimum 0 */
   pr_number: number;
+};
+
+export type ListOpenPrsParams = {
+  feature_id: number;
 };
 
 export type ListStashesParams = {
@@ -25107,6 +25136,83 @@ export const useDraftPullRequestText = <TError = ErrorType<unknown>, TContext = 
   return useMutation(getDraftPullRequestTextMutationOptions(options), queryClient);
 };
 
+export const linkPullRequest = (
+  id: number,
+  linkPullRequestBody: LinkPullRequestBody,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PrSummary>({
+    url: `/api/features/${id}/pull-requests/link`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: linkPullRequestBody,
+    signal,
+  });
+};
+
+export const getLinkPullRequestMutationKey = () => ["linkPullRequest"] as const;
+
+export const getLinkPullRequestMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof linkPullRequest>>,
+    TError,
+    LinkPullRequestMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof linkPullRequest>>,
+  TError,
+  LinkPullRequestMutationVariables,
+  TContext
+> => {
+  const mutationKey = getLinkPullRequestMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof linkPullRequest>>,
+    LinkPullRequestMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return linkPullRequest(id, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LinkPullRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof linkPullRequest>>
+>;
+export type LinkPullRequestMutationBody = LinkPullRequestBody;
+export type LinkPullRequestMutationError = ErrorType<unknown>;
+export type LinkPullRequestMutationVariables = { id: number; data: LinkPullRequestBody };
+
+export const useLinkPullRequest = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof linkPullRequest>>,
+      TError,
+      LinkPullRequestMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof linkPullRequest>>,
+  TError,
+  LinkPullRequestMutationVariables,
+  TContext
+> => {
+  return useMutation(getLinkPullRequestMutationOptions(options), queryClient);
+};
+
 /**
  * @summary What a conversation here follows on other machines.
  */
@@ -28970,6 +29076,112 @@ export function useGetPrMergeStatus<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getGetPrMergeStatusQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary The repository's open proposals, as many as the forge gives in one page.
+ */
+export const listOpenPrs = (params: ListOpenPrsParams, signal?: AbortSignal) => {
+  return customInstance<OpenPr[]>({ url: `/api/git/pr/open`, method: "GET", params, signal });
+};
+
+export const getListOpenPrsQueryKey = (params?: ListOpenPrsParams) => {
+  return [`/api/git/pr/open`, ...(params ? [params] : [])] as const;
+};
+
+export const getListOpenPrsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOpenPrs>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListOpenPrsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPrs>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOpenPrsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpenPrs>>> = ({ signal }) =>
+    listOpenPrs(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOpenPrs>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListOpenPrsQueryResult = NonNullable<Awaited<ReturnType<typeof listOpenPrs>>>;
+export type ListOpenPrsQueryError = ErrorType<unknown>;
+
+/** @summary The repository's open proposals, as many as the forge gives in one page. */
+export function useListOpenPrs<
+  TData = Awaited<ReturnType<typeof listOpenPrs>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListOpenPrsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPrs>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpenPrs>>,
+          TError,
+          Awaited<ReturnType<typeof listOpenPrs>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The repository's open proposals, as many as the forge gives in one page. */
+export function useListOpenPrs<
+  TData = Awaited<ReturnType<typeof listOpenPrs>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListOpenPrsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPrs>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpenPrs>>,
+          TError,
+          Awaited<ReturnType<typeof listOpenPrs>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The repository's open proposals, as many as the forge gives in one page. */
+export function useListOpenPrs<
+  TData = Awaited<ReturnType<typeof listOpenPrs>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListOpenPrsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPrs>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The repository's open proposals, as many as the forge gives in one page. */
+export function useListOpenPrs<
+  TData = Awaited<ReturnType<typeof listOpenPrs>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListOpenPrsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenPrs>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListOpenPrsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

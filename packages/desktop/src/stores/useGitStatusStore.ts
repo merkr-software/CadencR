@@ -43,7 +43,7 @@ interface GitStatusState {
    * the backend then re-resolves `worktree_path` and binds its `notify`
    * watcher to the new worktree. Otherwise the watcher stays bound to the path
    * resolvable at first subscribe (typically the project's, while the worktree
-   * was being created), and the chip never leaves the base branch.
+   * was being created), and the header never leaves the base branch.
    */
   watcherEpoch: Record<number, number>;
   hydrateStatus: (featureId: number, result: GitStatusSnapshot | string, code?: string) => void;

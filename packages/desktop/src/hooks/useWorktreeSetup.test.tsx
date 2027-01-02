@@ -38,19 +38,26 @@ describe("useWorktreeSetup branch", () => {
 
   it("shows the WS-pushed branch until the feature's settings record one", () => {
     const { result } = renderHook(() => useWorktreeSetup(input));
-    expect(result.current?.header.branch).toBe(PROVISIONAL);
+    expect(result.current?.branch).toBe(PROVISIONAL);
   });
 
   it("follows the provisional branch's rename once the settings refetch", () => {
     mocks.settings = [{ key: "worktree_branch", value: PROVISIONAL }];
     const { result, rerender } = renderHook(() => useWorktreeSetup(input));
-    expect(result.current?.header.branch).toBe(PROVISIONAL);
+    expect(result.current?.branch).toBe(PROVISIONAL);
 
     // The rename sends `feature.updated` ["settings"]; the WS session entry
     // keeps the provisional name it got from `worktree.created`.
     mocks.settings = [{ key: "worktree_branch", value: RENAMED }];
     rerender();
-    expect(result.current?.header.branch).toBe(RENAMED);
-    expect(result.current?.details.branch).toBe(RENAMED);
+    expect(result.current?.branch).toBe(RENAMED);
+  });
+
+  it("hands the same object to a re-render that changes nothing", () => {
+    mocks.settings = [{ key: "worktree_branch", value: RENAMED }];
+    const { result, rerender } = renderHook(() => useWorktreeSetup(input));
+    const first = result.current;
+    rerender();
+    expect(result.current).toBe(first);
   });
 });

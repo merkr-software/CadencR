@@ -5,9 +5,10 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { GitActionController } from "@/components/git-actions/useGitActionController";
 import { NO_GIT_ACTIVITIES, type GitActivities } from "@/components/git-actions/gitActivity";
 import type { GitActionState } from "@/components/git-actions/useGitAction";
-import type { WorktreeSetupHeaderProps } from "@/components/WorktreeSetupHeader";
+import type { WorktreeSetupState } from "@/hooks/useWorktreeSetup";
+import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { useCustomActionsUiStore } from "@/stores/custom-actions-ui-store";
-import { createMockCustomAction } from "@/test-fixtures";
+import { createMockCustomAction, createMockGitStatus } from "@/test-fixtures";
 
 import { PhoneFeatureMoreSheet } from "./PhoneFeatureMoreSheet";
 
@@ -29,8 +30,10 @@ vi.mock("@/hooks/useFeatureCustomActions", () => ({
 vi.mock("@/components/custom-actions/useCustomActionsLauncher", () => ({
   activateAction: mocks.activateAction,
 }));
-vi.mock("@/components/branch-chip/BranchChip", () => ({
-  BranchChip: () => <button type="button">Branch chip</button>,
+vi.mock("@/components/branch-menu/BranchMenuContent", () => ({
+  BranchMenuContent: ({ initialView }: { initialView?: { kind: string } }) => (
+    <div data-testid="branch-menu">{initialView?.kind ?? "home"}</div>
+  ),
 }));
 vi.mock("@/components/git-actions/useGitUpdateRecoveryActions", () => ({
   useGitUpdateRecoveryActions: () => ({
@@ -61,15 +64,40 @@ const STATE: GitActionState = {
     pr: "No commits to propose",
     merge: "Nothing to merge",
   },
+  details: {
+    commit: "2 files",
+    stash: "2 files",
+    update: null,
+    push: "1 commit",
+    pr: null,
+    merge: null,
+  },
+  primaryCount: 2,
   proposalLabel: "Create pull request",
   updatePending: false,
   recovery: null,
 };
 const IDLE: GitActivities = NO_GIT_ACTIVITIES;
 
-function worktree(onToggle: () => void): WorktreeSetupHeaderProps {
-  return { branch: "feature/x", branchExists: true, status: "ready", isOpen: false, onToggle };
-}
+const WORKTREE: WorktreeSetupState = {
+  branch: "feature/x",
+  branchExists: true,
+  status: "ready",
+  place: {
+    kind: "worktree",
+    ready: true,
+    error: null,
+    base: "main",
+    branch: "feature/x",
+    reused: false,
+    setup: null,
+  },
+  path: "/worktrees/x",
+  healthError: null,
+  isMissing: false,
+  sessionId: undefined,
+  onRetrySetup: undefined,
+};
 
 function Harness({
   runAction,
@@ -79,7 +107,7 @@ function Harness({
 }: {
   runAction: (action: string) => boolean | undefined;
   activities?: GitActivities;
-  worktree?: WorktreeSetupHeaderProps | null;
+  worktree?: WorktreeSetupState | null;
   featureLabel?: string | null;
 }): ReactElement {
   const [open, setOpen] = useState(false);
@@ -118,6 +146,7 @@ describe("PhoneFeatureMoreSheet", () => {
     vi.clearAllMocks();
     mocks.query = { data: [], isPending: false, isSuccess: true, isError: false, error: null };
     useCustomActionsUiStore.setState({ menu: null });
+    useGitStatusStore.setState(useGitStatusStore.getInitialState());
   });
 
   it("lists the Git actions with their reasons and runs the one picked", () => {
@@ -127,7 +156,8 @@ describe("PhoneFeatureMoreSheet", () => {
 
     expect(within(sheet).getByRole("button", { name: /^Update/ })).toBeDisabled();
     expect(within(sheet).getByText("Commit or stash your changes first")).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole("button", { name: "Commit" }));
+    expect(within(sheet).getByRole("button", { name: /^Push/ })).toHaveTextContent("1 commit");
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Commit/ }));
     expect(runAction).toHaveBeenCalledWith("commit");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -138,13 +168,13 @@ describe("PhoneFeatureMoreSheet", () => {
     const runAction = vi.fn(() => true);
     render(<Harness runAction={runAction} />);
     const trigger = screen.getByRole("button", { name: /^Conversation actions/ });
-    fireEvent.click(within(openSheet()).getByRole("button", { name: "Commit" }));
+    fireEvent.click(within(openSheet()).getByRole("button", { name: /^Commit/ }));
     await settle();
     expect(trigger).not.toHaveFocus();
 
     // A blocked stash only toasts: focus must not be left on the page body.
     runAction.mockReturnValue(false);
-    fireEvent.click(within(openSheet()).getByRole("button", { name: "Stash changes" }));
+    fireEvent.click(within(openSheet()).getByRole("button", { name: /^Stash changes/ }));
     await settle();
     expect(runAction).toHaveBeenLastCalledWith("stash");
     expect(trigger).toHaveFocus();
@@ -163,16 +193,38 @@ describe("PhoneFeatureMoreSheet", () => {
     expect(within(openSheet()).getByText("Review")).toBeInTheDocument();
   });
 
-  it("shows the branch with a copy button and opens the worktree's setup details", () => {
-    const onToggle = vi.fn();
-    render(<Harness runAction={vi.fn()} worktree={worktree(onToggle)} />);
+  it("shows the branch, its target and the worktree, each opening the menu on itself", () => {
+    useGitStatusStore.getState().setStatus(
+      createMockGitStatus({
+        feature_id: 4,
+        current_branch: "feature/x",
+        target_branch: "release/1",
+        has_remote: true,
+        thread_branches: [
+          {
+            name: "feature/x",
+            origin: "provisioned",
+            target_branch: "release/1",
+            is_current: true,
+          },
+        ],
+      }),
+    );
+    render(<Harness runAction={vi.fn()} worktree={WORKTREE} />);
     const sheet = openSheet();
-
-    expect(within(sheet).getByRole("button", { name: "Branch chip" })).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: "Copy branch name" })).toBeInTheDocument();
-    expect(within(sheet).getByText("ready")).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole("button", { name: /Worktree/ }));
-    expect(onToggle).toHaveBeenCalledOnce();
+
+    for (const [name, view] of [
+      [/^feature\/x/, "home"],
+      [/^release\/1 Target branch/, "target"],
+      [/^Attach a pull request/, "link-pr"],
+      [/^Worktree/, "setup"],
+    ] as const) {
+      const row = within(sheet).getByRole("button", { name });
+      fireEvent.click(row);
+      expect(row).toHaveAttribute("aria-expanded", "true");
+      expect(row).toHaveAttribute("data-phone-branch-row", view);
+    }
   });
 
   it("runs a custom action and opens another's details in the custom actions sheet", () => {

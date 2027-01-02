@@ -13,6 +13,7 @@ import { notifyRemoteOnly } from "@/lib/mesh/remote-workspace";
  * the digit's `e.key` into ¡ on macOS or & on AZERTY).
  */
 const CAPTURE_PHASE: ReadonlySet<RemoteUnavailableShortcut> = new Set([
+  "branch-menu",
   "git-actions",
   "custom-actions",
   "custom-action-run-1-9",

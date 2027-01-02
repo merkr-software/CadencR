@@ -14,7 +14,7 @@ use crate::error::AppError;
 use crate::forge::poller::created::publish_created_pr;
 use crate::forge::poller::request_refresh;
 use crate::forge::provider::{proposal_noun, ForgeError, PrState, PrSummary};
-use crate::forge::repository::FeatureForge;
+use crate::forge::repository::{feature_forge, FeatureForge, ForgeAccessError};
 use crate::refs::normalize_branch_identity;
 use crate::state::GitState;
 
@@ -151,8 +151,19 @@ fn opened(pr: PrSummary, new_pr: &NewPr) -> PrCreateResponse {
     }
 }
 
-/// The forge's own words, whatever went wrong: this is the one place where the
-/// user can act on them, by changing the form.
+/// The forge a proposal is created on or attached from, failing with the codes
+/// of [`creation_error`].
+pub async fn proposal_forge(state: &GitState, feature_id: i64) -> Result<FeatureForge, AppError> {
+    feature_forge(state, feature_id)
+        .await
+        .map_err(|error| match error {
+            ForgeAccessError::Forge(error) => creation_error(&error),
+            ForgeAccessError::App(error) => error,
+        })
+}
+
+/// The forge's own words, whatever went wrong: where a proposal is created or
+/// attached, the user can act on them. `PR_FORGE_SETUP`: connect it first.
 pub fn creation_error(error: &ForgeError) -> AppError {
     let (status, code) = match error {
         ForgeError::Authentication(_) | ForgeError::Configuration(_) => {

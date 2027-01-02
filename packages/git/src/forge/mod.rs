@@ -13,6 +13,7 @@ pub mod issues;
 pub mod merge_routes;
 pub mod merging;
 mod poller;
+pub mod pr_link;
 pub mod pr_lookup;
 mod provider;
 pub mod pulls;

@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useGetFeatureSettings } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";
 import type { WorktreeStatus } from "@/types/workflow";
 import { useFeatureWorktreeInfo } from "@/hooks/useFeatureWorktreePath";
 import { useLaunchSource } from "@/hooks/useLaunchSource";
 import { currentWorktreeStatus, launchPlace, type LaunchPlace } from "@/lib/launch/launch-plan";
-import type {
-  WorktreeSetupDisplayStatus,
-  WorktreeSetupHeaderProps,
-} from "@/components/WorktreeSetupHeader";
+
+export type WorktreeSetupDisplayStatus =
+  | "creating"
+  | "setting-up"
+  | "checking"
+  | "ready"
+  | "removed"
+  | "health-error"
+  | "create-error"
+  | "setup-error";
 
 export interface WorktreeSetupInput {
   featureId: number;
@@ -20,29 +26,19 @@ export interface WorktreeSetupInput {
   onRetrySetup?: () => void;
 }
 
-export interface WorktreeSetupDetailsProps {
+/** A conversation's worktree: where it is, how far its setup is, what went wrong. */
+export interface WorktreeSetupState {
+  /** The branch recorded for it, "" while it is not named; the checkout may have moved since. */
   branch: string;
   branchExists: boolean | null;
+  status: WorktreeSetupDisplayStatus;
+  place: LaunchPlace;
+  /** Its directory, once it is made. */
+  path: string | null;
   healthError: unknown;
   isMissing: boolean;
-  place: LaunchPlace;
-  featureId: number;
-  sessionId?: string;
-  onRetrySetup?: () => void;
-}
-
-export interface WorktreeSetupState {
-  header: WorktreeSetupHeaderProps;
-  details: WorktreeSetupDetailsProps;
-}
-
-/** Folded until asked for: the transcript's launch row says when a setup fails. */
-function useWorktreeSetupDisclosure(featureId: number): [boolean, () => void] {
-  const [isOpen, setIsOpen] = useState(false);
-  useEffect((): void => setIsOpen(false), [featureId]);
-  // Stable, so the memoized header (and the memo'd Git host showing it) holds.
-  const toggle = useCallback(() => setIsOpen((open) => !open), []);
-  return [isOpen, toggle];
+  sessionId: string | undefined;
+  onRetrySetup: (() => void) | undefined;
 }
 
 function displayStatusOf(
@@ -60,10 +56,10 @@ function displayStatusOf(
 }
 
 /**
- * A feature's worktree setup state — WS-pushed when live, persisted settings
- * otherwise — plus the details disclosure; `null` when it has no worktree.
- * Kept apart from the rendering so the feature header can put the summary in
- * its title block and the details below it.
+ * A feature's worktree and its setup, WS-pushed when live and persisted
+ * settings otherwise; `null` when it has no worktree. One memoized object, so
+ * a parent re-rendering on every stream delta hands the same one down (the
+ * header's branch line and Git host are memo'd on it).
  */
 export function useWorktreeSetup(input: WorktreeSetupInput): WorktreeSetupState | null {
   const { featureId, projectId, sessionId, onRetrySetup } = input;
@@ -72,44 +68,41 @@ export function useWorktreeSetup(input: WorktreeSetupInput): WorktreeSetupState 
   const { data: settingsArray } = useGetFeatureSettings(featureId);
   const settings = useMemo(() => settingsArrayToMap(settingsArray), [settingsArray]);
   const place = useMemo(() => launchPlace(source, settings), [settings, source]);
-  const status = currentWorktreeStatus(source?.worktreeStatus, settings);
-  const branch = place.branch ?? "";
-  const isReady = status === "ready";
+  const setupStatus = currentWorktreeStatus(source?.worktreeStatus, settings);
+  const isReady = setupStatus === "ready";
   const health = useFeatureWorktreeInfo(featureId, projectId, isReady);
   const isMissing = Boolean(
     isReady && health.worktree && !health.worktree.is_main_worktree && !health.worktree.live,
   );
   const branchExists = health.worktree?.branch_exists ?? null;
-  const displayStatus = displayStatusOf(status, isMissing, health.error != null, health.isLoading);
-  const [isOpen, toggleOpen] = useWorktreeSetupDisclosure(featureId);
-
-  // Memoized, so a parent re-rendering on every stream delta hands the same
-  // objects down (the header's Git host is memo'd on `header`).
-  const header = useMemo<WorktreeSetupHeaderProps>(
-    () => ({
-      branch,
+  const status = displayStatusOf(setupStatus, isMissing, health.error != null, health.isLoading);
+  const path = health.worktree?.worktree_path || settings.worktree_path || null;
+  const hasWorktree = setupStatus !== "idle";
+  return useMemo(
+    () =>
+      hasWorktree
+        ? {
+            branch: place.branch ?? "",
+            branchExists,
+            status,
+            place,
+            path,
+            healthError: health.error,
+            isMissing,
+            sessionId,
+            onRetrySetup,
+          }
+        : null,
+    [
       branchExists,
-      status: displayStatus,
-      setup: place.setup,
-      createError: place.error,
-      isOpen,
-      onToggle: toggleOpen,
-    }),
-    [branch, branchExists, displayStatus, place.error, place.setup, isOpen, toggleOpen],
-  );
-  const details = useMemo<WorktreeSetupDetailsProps>(
-    () => ({
-      place,
-      branch,
-      branchExists,
-      healthError: health.error,
+      hasWorktree,
+      health.error,
       isMissing,
-      featureId,
-      sessionId,
       onRetrySetup,
-    }),
-    [branch, branchExists, featureId, health.error, isMissing, onRetrySetup, place, sessionId],
+      path,
+      place,
+      sessionId,
+      status,
+    ],
   );
-  const hasWorktree = status !== "idle";
-  return useMemo(() => (hasWorktree ? { header, details } : null), [details, hasWorktree, header]);
 }

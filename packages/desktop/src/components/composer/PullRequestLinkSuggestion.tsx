@@ -8,18 +8,11 @@ import {
   useComposerContextStore,
 } from "@/stores/composer-context-store";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { findPrLink, isSameRepoLink } from "@/lib/pr-link";
 import { useComposerContext, useComposerDraftText } from "./ComposerContext";
 
-const PR_LINK = /https?:\/\/[^\s)]+?\/(?:pull|pulls|merge_requests|pull-requests)\/(\d+)/i;
 const MAX_BODY = 4000;
 const LOOKUP_DEBOUNCE_MS = 400;
-
-/** `host/owner/repo` of a forge link, for comparing a pasted link to the repo's. */
-function repoOf(url: string): string {
-  const match =
-    /^https?:\/\/([^/]+)\/(.+?)\/(?:-\/)?(?:pull|pulls|merge_requests|pull-requests)\//i.exec(url);
-  return match ? `${match[1]}/${match[2]}`.toLowerCase() : "";
-}
 
 /**
  * A pull request link in the draft becomes an offer: attach its title,
@@ -35,15 +28,15 @@ export function PullRequestLinkSuggestion(): ReactElement | null {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const key = composerKeyFor(featureId);
   const items = useComposerContextItems(key);
-  const match = useMemo(() => PR_LINK.exec(draftText), [draftText]);
-  const link = match?.[0] ?? null;
-  const prNumber = match ? Number(match[1]) : 0;
+  const found = useMemo(() => findPrLink(draftText), [draftText]);
+  const link = found?.url ?? null;
+  const prNumber = found?.number ?? 0;
   const { data: pr } = useLookupFeatureRepoPr(
     { feature_id: featureId ?? 0, pr_number: prNumber },
     { query: { enabled: !!link && featureId != null && prNumber > 0, retry: false } },
   );
   if (!link || !pr || dismissed === link) return null;
-  if (repoOf(pr.url) !== repoOf(link)) return null;
+  if (!isSameRepoLink(pr.url, link)) return null;
   if (items.some((item) => item.kind === "pull_request" && item.content.includes(pr.url))) {
     return null;
   }

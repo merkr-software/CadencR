@@ -29,6 +29,19 @@ function snapshot(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapshot
 }
 
 describe("GitActionPopover", () => {
+  it("says what an action would act on, or why it can't run", () => {
+    render(
+      <GitActionPopover
+        state={deriveGitAction(snapshot({ uncommitted_count: 2, unstaged_count: 2 }))}
+        onPick={vi.fn()}
+      />,
+    );
+    const row = (label: string) => screen.getByText(label).closest("[cmdk-item]");
+    expect(row("Commit")).toHaveTextContent("2 files");
+    expect(row("Merge")).toHaveTextContent("into origin/main");
+    expect(row("Update")).toHaveTextContent("Commit or stash your changes first");
+  });
+
   it("registers searchable Stash changes after Commit without making it primary", async () => {
     const onPick = vi.fn();
     const state = deriveGitAction(

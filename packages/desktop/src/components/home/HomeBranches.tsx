@@ -1,8 +1,8 @@
 import { useState, type ReactElement } from "react";
 import { ArrowRightIcon, GitBranchIcon } from "lucide-react";
 import type { ThreadBranch } from "@/api/generated";
-import { TargetBranchPicker } from "@/components/branch-chip/BranchPicker";
-import { checkoutOf, threadBranchesOf } from "@/components/branch-chip/thread-branches";
+import { TargetBranchPicker } from "@/components/branch-menu/BranchPicker";
+import { checkoutOf, threadBranchesOf } from "@/components/branch-menu/thread-branches";
 import {
   AdaptivePopover,
   AdaptivePopoverContent,

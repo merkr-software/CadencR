@@ -257,6 +257,7 @@ pub fn forge_router() -> Router<GitState> {
             "/api/git/pr/lookup",
             get(super::pr_lookup::lookup_feature_repo_pr),
         )
+        .merge(super::pr_link::link_router())
         .merge(super::merge_routes::merge_router())
         .merge(super::creation::routes::creation_router())
         .route(

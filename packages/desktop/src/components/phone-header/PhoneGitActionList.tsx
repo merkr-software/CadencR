@@ -23,8 +23,8 @@ interface PhoneGitActionListProps {
 
 /**
  * The Git actions of the header's picker as sheet rows: same order, labels
- * and disabled reasons (`gitActionRows`), a reason shown under its action
- * since a finger has no hover. A paused update adds its Continue / Abort.
+ * and notes (`gitActionRows`): what an action would do, or why it can't, under
+ * its name. A paused update adds its Continue / Abort.
  */
 export function PhoneGitActionList({
   featureId,
@@ -35,7 +35,7 @@ export function PhoneGitActionList({
   const { t } = useUiTranslation();
   return (
     <ul className="flex flex-col">
-      {gitActionRows(state, activities, t).map(({ action, label, Icon, reason }) => (
+      {gitActionRows(state, activities, t).map(({ action, label, Icon, reason, note }) => (
         <li key={action}>
           <button
             type="button"
@@ -46,9 +46,7 @@ export function PhoneGitActionList({
             <Icon className="size-4 shrink-0" />
             <span className="flex min-w-0 flex-col">
               <span className="truncate">{label}</span>
-              {reason && !state.statusUnavailable && (
-                <span className="truncate text-xs text-muted-foreground">{reason}</span>
-              )}
+              {note && <span className="truncate text-xs text-muted-foreground">{note}</span>}
             </span>
           </button>
         </li>

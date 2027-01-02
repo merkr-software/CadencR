@@ -13,6 +13,11 @@ import type { CustomAction } from "@/api/generated";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  SPLIT_BUTTON_CLASS,
+  SPLIT_MENU_CLASS,
+  SPLIT_PRIMARY_CLASS,
+} from "@/components/ui/split-button";
 import { useFeatureCustomActions, useIsActionStarting } from "@/hooks/useFeatureCustomActions";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
@@ -20,14 +25,11 @@ import type { CustomActionRunState } from "@/lib/custom-actions/run-state";
 import { cn } from "@/lib/utils";
 import { useCustomActionsUiStore } from "@/stores/custom-actions-ui-store";
 import { CustomActionDetails } from "./CustomActionDetails";
+import { CustomActionIcon } from "./CustomActionIcon";
 import { CustomActionsMenu } from "./CustomActionsMenu";
 import { DeleteCustomActionDialog } from "./DeleteCustomActionDialog";
 import { MobileCustomActionsSheet } from "./MobileCustomActionsSheet";
 import { useCustomActionsLauncher } from "./useCustomActionsLauncher";
-
-/** Same chrome as the Git split button beside it. */
-const LAUNCHER_BUTTON_CLASS =
-  "border-border/80 bg-muted/20 text-xs text-foreground hover:bg-muted/35 disabled:opacity-100 disabled:bg-muted/20 disabled:text-muted-foreground";
 
 interface CustomActionsLauncherProps {
   featureId: number;
@@ -101,7 +103,7 @@ export function CustomActionsLauncher({
     );
   }
   return (
-    <div className="inline-flex items-center">
+    <div className={SPLIT_BUTTON_CLASS}>
       {launcher.primary && (
         <PrimaryButton
           action={launcher.primary.action}
@@ -220,20 +222,24 @@ function PrimaryButton({
     <Button
       variant="outline"
       size="xs"
-      className={cn(LAUNCHER_BUTTON_CLASS, "max-w-48 rounded-r-none border-r-0")}
+      className={cn(SPLIT_PRIMARY_CLASS, "max-w-48")}
       disabled={starting}
       onClick={onTrigger}
       title={label}
       aria-label={label}
     >
-      <Icon
-        aria-hidden
-        className={cn(
-          "size-3.5",
-          starting && "animate-spin",
-          running && "fill-current text-[var(--acc-orange)]",
-        )}
-      />
+      {action.icon_data && !starting && !running ? (
+        <CustomActionIcon iconData={action.icon_data} name={action.name} />
+      ) : (
+        <Icon
+          aria-hidden
+          className={cn(
+            "size-3.5",
+            starting && "animate-spin",
+            running && "fill-current text-[var(--acc-orange)]",
+          )}
+        />
+      )}
       <span className="truncate">{action.name}</span>
     </Button>
   );
@@ -257,7 +263,7 @@ function MenuTrigger({ aggregate }: { aggregate: CustomActionRunState }): ReactE
         <Button
           variant="outline"
           size="xs"
-          className={cn(LAUNCHER_BUTTON_CLASS, "relative rounded-l-none px-1.5")}
+          className={SPLIT_MENU_CLASS}
           aria-label={
             status ?? t("customActions.customActionsLauncher.customActions", "Custom actions")
           }

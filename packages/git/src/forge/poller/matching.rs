@@ -4,6 +4,10 @@
 //! is no longer in that list (merged, closed) keeps the one it had: from the
 //! in-memory snapshot when the service has been up, else from the number
 //! stored on the branch, re-read once from the forge.
+//!
+//! Two proposals can have the same source branch name (forks, or one branch
+//! into two targets). The one stored on the branch, attached by the user or
+//! followed so far, stays while it is open; else the latest updated wins.
 
 use std::collections::HashMap;
 
@@ -27,10 +31,14 @@ pub(super) fn matched_prs(
         .flat_map(|feature| {
             feature.tracked.iter().map(|branch| {
                 let name = normalize_branch_identity(&branch.name);
+                let stored = branch.stored_pr.as_ref().map(|(number, _)| *number);
                 let matched = prs
                     .iter()
                     .filter(|pr| normalize_branch_identity(&pr.source_branch) == name)
-                    .max_by(|left, right| left.updated_at.cmp(&right.updated_at))
+                    .max_by(|left, right| {
+                        let rank = |pr: &PrSummary| Some(pr.number) == stored;
+                        (rank(left), &left.updated_at).cmp(&(rank(right), &right.updated_at))
+                    })
                     .cloned();
                 ((feature.feature_id, branch.name.clone()), matched)
             })
@@ -65,16 +73,17 @@ pub(super) async fn restore_known_prs(
             if matches.get(&key).is_some_and(Option::is_some) {
                 continue;
             }
-            let previous = cached.get(normalize_branch_identity(&branch.name)).cloned();
+            let stored = branch.stored_pr.as_ref().map(|(number, _)| *number);
+            // Another number was stored since: attached by the user.
+            let previous = cached
+                .get(normalize_branch_identity(&branch.name))
+                .filter(|pr| stored.is_none_or(|number| number == pr.number))
+                .cloned();
             if let Some(previous) = previous.as_ref().filter(|pr| pr.state.is_closed()) {
                 matches.insert(key, Some(previous.clone()));
                 continue;
             }
-            let Some(number) = previous
-                .as_ref()
-                .map(|pr| pr.number)
-                .or(branch.stored_pr.as_ref().map(|(number, _)| *number))
-            else {
+            let Some(number) = previous.as_ref().map(|pr| pr.number).or(stored) else {
                 continue;
             };
             candidates

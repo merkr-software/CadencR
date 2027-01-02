@@ -24,7 +24,7 @@ pub(super) const GRACE_PERIOD: Duration = Duration::from_secs(30);
 /// One subscriber tied to a specific WebSocket connection.
 ///
 /// `target_branch` is intentionally **not** cached here: it's mutable state
-/// (the user can change it via the branch chip → PATCH), and a stale cached
+/// (the user can change it via the branch menu → PATCH), and a stale cached
 /// value made target-branch changes silently no-op the recompute. The
 /// recompute path resolves it fresh from the DB per (feature_id) on every
 /// run; the cost is one indexed `feature_settings` lookup per debounce

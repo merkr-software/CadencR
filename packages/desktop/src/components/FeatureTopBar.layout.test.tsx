@@ -31,8 +31,8 @@ vi.mock("./FeatureSettingsPopover", () => ({
 vi.mock("./custom-actions/CustomActionsLauncher", () => ({
   CustomActionsLauncher: () => <div data-testid="custom-actions-launcher" />,
 }));
-vi.mock("./branch-chip/BranchChip", () => ({
-  BranchChip: () => <div data-testid="branch-chip" />,
+vi.mock("./branch-menu/BranchBar", () => ({
+  BranchBar: () => <div data-testid="branch-bar" />,
 }));
 
 // The controller's state lives in React state, so a remount would lose it.
@@ -85,23 +85,23 @@ describe("FeatureTopBar layouts", () => {
     mocks.controllerRenders = 0;
   });
 
-  it("renders the desktop header's branch chip, custom actions and Git button", () => {
+  it("renders the desktop header's branch line, custom actions and Git button", () => {
     render(<FeatureTopBar featureId={1} projectId={2} />);
-    expect(screen.getByTestId("branch-chip")).toBeInTheDocument();
+    expect(screen.getByTestId("branch-bar")).toBeInTheDocument();
     expect(screen.getByTestId("custom-actions-launcher")).toBeInTheDocument();
     expect(screen.getByTestId("git-action-button")).toBeInTheDocument();
     expect(screen.getByText("Review")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Conversation actions" })).toBeNull();
   });
 
-  it("is one phone line: menu, title and …, with no branch chip or settings", () => {
+  it("is one phone line: menu, title and …, with no branch line or settings", () => {
     mocks.isMobile = true;
     const { container } = render(<FeatureTopBar featureId={1} projectId={2} />);
     expect(container.querySelector("[data-phone-feature-header]")).toHaveClass("h-11");
     expect(screen.getByRole("heading", { name: "My Test Feature" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Conversation actions" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open menu" })).toBeInTheDocument();
-    expect(screen.queryByTestId("branch-chip")).toBeNull();
+    expect(screen.queryByTestId("branch-bar")).toBeNull();
     expect(screen.queryByTestId("feature-settings")).toBeNull();
     expect(screen.queryByTestId("git-action-button")).toBeNull();
   });

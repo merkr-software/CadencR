@@ -190,7 +190,7 @@ describe("GitActionButton status recovery", () => {
       screen.getByRole("button", { name: "Conversation actions, something failed" }),
     );
     expect(screen.getByText(/inotify limit/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Commit" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Commit/ })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Retry Git status" }));
     expect(useGitStatusStore.getState().watcherEpoch[42]).toBe(1);
     act(() => git.setStatus({ ...snapshot, computed_at: 3 }, null));
@@ -594,21 +594,6 @@ describe("GitActionButton shortcuts", () => {
     expect(
       await screen.findByRole("dialog", { name: "Update current branch" }),
     ).toBeInTheDocument();
-  });
-
-  it("reaches the exact target selector through the branch chip in the Git actions menu", async () => {
-    useGitStatusStore.getState().setStatus({
-      ...makeMergeableSnapshot(42),
-      behind_target: 3,
-    });
-
-    const { user } = render(<GitActionButton featureId={42} projectId={7} />);
-    await user.click(screen.getByRole("button", { name: /more git actions/i }));
-    await user.click(await screen.findByRole("button", { name: /^Branch feature\/test/ }));
-
-    expect(
-      await screen.findByRole("button", { name: "Change target of feature/test" }),
-    ).toHaveTextContent("origin/main");
   });
 
   it("shows Continue and Abort actions while a rebase is active", async () => {

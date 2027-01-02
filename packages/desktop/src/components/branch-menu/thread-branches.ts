@@ -1,9 +1,12 @@
 import type { GitStatusSnapshot, ThreadBranch } from "@/api/generated";
 
+/** What `git status` reports as the branch of a detached HEAD: no name to copy or link. */
+export const DETACHED_HEAD = "(detached)";
+
 /**
  * The conversation's branches, current first. A snapshot the backend could
  * not enrich (degraded, or from before the list existed) still yields the
- * live checkout, so the chip never has less to show than it used to.
+ * live checkout, so the branch line always names it.
  */
 export function threadBranchesOf(snapshot: GitStatusSnapshot): ThreadBranch[] {
   if (snapshot.thread_branches && snapshot.thread_branches.length > 0) {

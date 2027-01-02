@@ -198,6 +198,16 @@ export const PALETTE_SHORTCUT_COMMANDS = {
         "search, transcript, messages",
       ),
   },
+  "branch-menu": {
+    title: (t) => t("palette.shortcuts.branch-menu", "Branch, target and worktree…"),
+    group: "Git",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.branch-menu",
+        "git, base, attach, pull request, merge request, setup",
+      ),
+  },
   "git-actions": {
     title: (t) => t("palette.shortcuts.git-actions", "Git actions…"),
     group: "Git",

@@ -14,6 +14,13 @@ export function createProposalLabel(hostLabel: string | null | undefined, t: UiT
     : t("workspace.git.createPullRequest.createPullRequest", "Create pull request");
 }
 
+/** The title of the picker that attaches an open proposal to the conversation. */
+export function attachProposalLabel(hostLabel: string | null | undefined, t: UiTranslator): string {
+  return isMergeRequest(hostLabel)
+    ? t("workspace.git.branchMenu.attachMergeRequest", "Attach a merge request")
+    : t("workspace.git.branchMenu.attachPullRequest", "Attach a pull request");
+}
+
 export function proposalCreatedLabel(hostLabel: string, number: number, t: UiTranslator): string {
   return isMergeRequest(hostLabel)
     ? t(
