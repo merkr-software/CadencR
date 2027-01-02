@@ -16,6 +16,9 @@ pub(super) mod merge;
 mod review_threads;
 pub(super) use review_threads::{graphql_url, split_full_name};
 
+/// A commit with more checks than this is read in part.
+const MAX_CHECK_PAGES: usize = 5;
+
 pub struct GitHubProvider;
 
 #[async_trait]
@@ -50,20 +53,15 @@ impl ForgeProvider for GitHubProvider {
 
     async fn ci_rollup(&self, ctx: &ForgeContext, pr: &PrSummary) -> Result<CiRollup, ForgeError> {
         let repo = resolve_pull_repo(ctx).await?;
-        let checks_url = format!(
-            "{}/repos/{}/commits/{}/check-runs?per_page=100",
-            ctx.api_base_url, repo.api_full_name, pr.head_sha
-        );
         let status_url = format!(
-            "{}/repos/{}/commits/{}/status",
+            "{}/repos/{}/commits/{}/status?per_page=100",
             ctx.api_base_url, repo.api_full_name, pr.head_sha
         );
-        let (checks, statuses): (GitHubCheckRuns, GitHubCombinedStatus) = tokio::try_join!(
-            ctx.http.request_json(github_get(ctx, &checks_url)),
+        let (checks, statuses): (Vec<GitHubCheckRun>, GitHubCombinedStatus) = tokio::try_join!(
+            check_runs(ctx, &repo.api_full_name, &pr.head_sha),
             ctx.http.request_json(github_get(ctx, &status_url)),
         )?;
         let mut mapped = checks
-            .check_runs
             .into_iter()
             .map(|check| CiCheck {
                 name: check.name,
@@ -196,6 +194,34 @@ pub(super) fn map_user(user: GitHubUser) -> ForgeUser {
     }
 }
 
+/// Every check of a commit: a failure past the first page is a failure too.
+async fn check_runs(
+    ctx: &ForgeContext,
+    repo: &str,
+    sha: &str,
+) -> Result<Vec<GitHubCheckRun>, ForgeError> {
+    let mut runs = Vec::new();
+    for page in 1..=MAX_CHECK_PAGES {
+        // The first page keeps its own address, so its cached answer serves.
+        let suffix = if page == 1 {
+            String::new()
+        } else {
+            format!("&page={page}")
+        };
+        let url = format!(
+            "{}/repos/{repo}/commits/{sha}/check-runs?per_page=100{suffix}",
+            ctx.api_base_url
+        );
+        let listed: GitHubCheckRuns = ctx.http.request_json(github_get(ctx, &url)).await?;
+        let last = listed.check_runs.is_empty();
+        runs.extend(listed.check_runs);
+        if last || runs.len() >= listed.total_count {
+            break;
+        }
+    }
+    Ok(runs)
+}
+
 pub(super) fn github_check_state(status: &str, conclusion: Option<&str>) -> CiState {
     if status != "completed" {
         return CiState::Running;
@@ -264,6 +290,8 @@ pub(super) struct GitHubUser {
 #[derive(Default, Deserialize)]
 struct GitHubCheckRuns {
     #[serde(default)]
+    total_count: usize,
+    #[serde(default)]
     check_runs: Vec<GitHubCheckRun>,
 }
 
@@ -331,6 +359,64 @@ mod tests {
         assert_eq!(pulls[0].number, 17);
         assert_eq!(pulls[0].source_branch, "feature/forge");
         assert_eq!(pulls[0].pr_label, "Pull request");
+    }
+
+    #[tokio::test]
+    async fn checks_are_those_of_the_head_commit() {
+        let mut routes = HashMap::new();
+        routes.insert(
+            "/repos/acme/repo".into(),
+            serde_json::json!({ "full_name": "acme/repo", "fork": false, "parent": null }),
+        );
+        routes.insert(
+            "/repos/acme/repo/commits/head/check-runs".into(),
+            serde_json::json!({ "total_count": 1, "check_runs": [
+                { "name": "unit", "status": "completed", "conclusion": "failure", "html_url": "https://forge.test/1" },
+            ] }),
+        );
+        routes.insert(
+            "/repos/acme/repo/commits/head/status".into(),
+            serde_json::json!({ "statuses": [{ "context": "lint", "state": "success" }] }),
+        );
+        let context = context(json_fixture_server(routes).await, GitHost::GitHub);
+        let mut pr = map_pull(
+            serde_json::from_value(fixture("github_pulls")[0].clone()).expect("recorded pull"),
+            GitHost::GitHub,
+        );
+        pr.head_sha = "head".into();
+
+        let ci = GitHubProvider
+            .ci_rollup(&context, &pr)
+            .await
+            .expect("checks read");
+
+        assert_eq!(ci.state, CiState::Failing);
+        assert_eq!(ci.checks.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_failure_past_the_first_page_of_checks_counts() {
+        use axum::extract::RawQuery;
+        let run = |name: &str, conclusion: &str| serde_json::json!({ "name": name, "status": "completed", "conclusion": conclusion, "html_url": null });
+        let first = (0..100)
+            .map(|index| run(&format!("job {index}"), "success"))
+            .collect::<Vec<_>>();
+        let pages = [first, vec![run("last", "failure")]];
+        let app = axum::Router::new().fallback(move |RawQuery(query): RawQuery| {
+            let second = query.unwrap_or_default().contains("&page=2");
+            let runs = pages[usize::from(second)].clone();
+            async move { axum::Json(serde_json::json!({ "total_count": 101, "check_runs": runs })) }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let runs = check_runs(&context(base, GitHost::GitHub), "acme/repo", "head")
+            .await
+            .expect("both pages read");
+
+        assert_eq!(runs.len(), 101);
+        assert_eq!(runs[100].conclusion.as_deref(), Some("failure"));
     }
 
     #[tokio::test]

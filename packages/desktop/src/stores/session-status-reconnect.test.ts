@@ -23,6 +23,7 @@ import { isSessionIdle } from "./session-status-selectors";
 import { useConnectionStatusStore } from "./connection-status-store";
 
 vi.mock("./forge-visibility", () => ({ subscribeForgeStatus: vi.fn(() => vi.fn()) }));
+vi.mock("./pr-autopilot-store", () => ({ refreshPrAutopilots: vi.fn() }));
 vi.mock("./pr-status-hydration", () => ({
   hydratePrStatuses: vi.fn().mockResolvedValue(undefined),
 }));

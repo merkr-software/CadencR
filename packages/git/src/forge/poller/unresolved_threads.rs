@@ -67,7 +67,7 @@ fn worth_counting(
 /// Measured against real PRs, the loose rule reported 7/9/6 outstanding threads
 /// on three PRs whose forges reported 3/5/0 — turning every green proposal
 /// yellow and leaving the chip with nothing left to distinguish.
-fn count_unresolved(threads: &[CommentThread]) -> u32 {
+pub(in crate::forge) fn count_unresolved(threads: &[CommentThread]) -> u32 {
     threads
         .iter()
         .filter(|thread| thread.resolved == Some(false))

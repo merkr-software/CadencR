@@ -1240,6 +1240,11 @@ export interface CheckoutBody {
   refuse_work_in_progress?: boolean;
 }
 
+export interface CiBriefResponse {
+  /** Ready to send to the agent. */
+  text: string;
+}
+
 export interface ClaudeCodeSuccessResponse {
   ok: boolean;
 }
@@ -2915,6 +2920,11 @@ export interface EffortSetPayload {
   session_id: string;
   /** @nullable */
   thinking_effort?: string | null;
+}
+
+export interface EnablePrAutopilotRequest {
+  /** @minimum 0 */
+  pr_number: number;
 }
 
 /**
@@ -7647,6 +7657,75 @@ export interface PrApprovals {
   satisfied?: boolean | null;
 }
 
+/**
+ * Why it stands there. Which reasons go with which state is up to `decide`.
+ */
+export type PrAutopilotReason = (typeof PrAutopilotReason)[keyof typeof PrAutopilotReason];
+
+export const PrAutopilotReason = {
+  checks_running: "checks_running",
+  checks_finishing: "checks_finishing",
+  no_checks: "no_checks",
+  draft: "draft",
+  approval: "approval",
+  review: "review",
+  conflicts: "conflicts",
+  behind: "behind",
+  blocked: "blocked",
+  forge_unavailable: "forge_unavailable",
+  agent_busy: "agent_busy",
+  agent_asks: "agent_asks",
+  queued_messages: "queued_messages",
+  user_typing: "user_typing",
+  other_branch: "other_branch",
+  unpushed_commits: "unpushed_commits",
+  usage_limit: "usage_limit",
+  attempts_exhausted: "attempts_exhausted",
+  no_push: "no_push",
+  user_stopped: "user_stopped",
+  turn_failed: "turn_failed",
+  launch_failed: "launch_failed",
+} as const;
+
+export type PrAutopilotReasonProperty = null | PrAutopilotReason;
+
+/**
+ * Where a follow-up stands.
+ */
+export type PrAutopilotState = (typeof PrAutopilotState)[keyof typeof PrAutopilotState];
+
+export const PrAutopilotState = {
+  watching: "watching",
+  waiting: "waiting",
+  fixing: "fixing",
+  ready: "ready",
+  handed_over: "handed_over",
+} as const;
+
+/**
+ * The follow-up of a conversation's pull request, as clients show it.
+ */
+export interface PrAutopilot {
+  /** Messages sent to the agent since the checks were last green. */
+  attempts: number;
+  /** The only branch the agent is allowed to push to. */
+  branch: string;
+  /**
+   * The forge's or the agent's own words, when there are some.
+   * @nullable
+   */
+  detail?: string | null;
+  feature_id: number;
+  max_attempts: number;
+  pr_number: number;
+  reason?: PrAutopilotReasonProperty;
+  state: PrAutopilotState;
+}
+
+export interface PrAutopilotStopped {
+  stopped: boolean;
+}
+
 export interface PrCommentsResponse {
   feature_id: number;
   fetched_at: number;
@@ -12016,6 +12095,12 @@ export type GetGitPathPrefixParams = {
 
 export type GetPrParams = {
   feature_id: number;
+};
+
+export type GetPrCiBriefParams = {
+  feature_id: number;
+  /** @minimum 0 */
+  pr_number: number;
 };
 
 export type GetPrCommentsParams = {
@@ -22113,6 +22198,248 @@ export function useListFeatureObjects<
 }
 
 /**
+ * @summary Have the conversation's agent look after its pull request: it may commit
+and push to that pull request's branch until the user stops it.
+ */
+export const enablePrAutopilot = (
+  featureId: number,
+  enablePrAutopilotRequest: EnablePrAutopilotRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PrAutopilot>({
+    url: `/api/features/${featureId}/pr-autopilot`,
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    data: enablePrAutopilotRequest,
+    signal,
+  });
+};
+
+export const getEnablePrAutopilotMutationKey = () => ["enablePrAutopilot"] as const;
+
+export const getEnablePrAutopilotMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof enablePrAutopilot>>,
+    TError,
+    EnablePrAutopilotMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof enablePrAutopilot>>,
+  TError,
+  EnablePrAutopilotMutationVariables,
+  TContext
+> => {
+  const mutationKey = getEnablePrAutopilotMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof enablePrAutopilot>>,
+    EnablePrAutopilotMutationVariables
+  > = (props) => {
+    const { featureId, data } = props ?? {};
+
+    return enablePrAutopilot(featureId, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EnablePrAutopilotMutationResult = NonNullable<
+  Awaited<ReturnType<typeof enablePrAutopilot>>
+>;
+export type EnablePrAutopilotMutationBody = EnablePrAutopilotRequest;
+export type EnablePrAutopilotMutationError = ErrorType<void>;
+export type EnablePrAutopilotMutationVariables = {
+  featureId: number;
+  data: EnablePrAutopilotRequest;
+};
+
+/**
+ * @summary Have the conversation's agent look after its pull request: it may commit
+and push to that pull request's branch until the user stops it.
+ */
+export const useEnablePrAutopilot = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof enablePrAutopilot>>,
+      TError,
+      EnablePrAutopilotMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof enablePrAutopilot>>,
+  TError,
+  EnablePrAutopilotMutationVariables,
+  TContext
+> => {
+  return useMutation(getEnablePrAutopilotMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Stop following it. The agent's turn under way is left alone: the user
+stops it from the conversation if they want to.
+ */
+export const stopPrAutopilot = (featureId: number, signal?: AbortSignal) => {
+  return customInstance<PrAutopilotStopped>({
+    url: `/api/features/${featureId}/pr-autopilot`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getStopPrAutopilotMutationKey = () => ["stopPrAutopilot"] as const;
+
+export const getStopPrAutopilotMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof stopPrAutopilot>>,
+    TError,
+    StopPrAutopilotMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof stopPrAutopilot>>,
+  TError,
+  StopPrAutopilotMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStopPrAutopilotMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof stopPrAutopilot>>,
+    StopPrAutopilotMutationVariables
+  > = (props) => {
+    const { featureId } = props ?? {};
+
+    return stopPrAutopilot(featureId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StopPrAutopilotMutationResult = NonNullable<
+  Awaited<ReturnType<typeof stopPrAutopilot>>
+>;
+
+export type StopPrAutopilotMutationError = ErrorType<unknown>;
+export type StopPrAutopilotMutationVariables = { featureId: number };
+
+/**
+ * @summary Stop following it. The agent's turn under way is left alone: the user
+stops it from the conversation if they want to.
+ */
+export const useStopPrAutopilot = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof stopPrAutopilot>>,
+      TError,
+      StopPrAutopilotMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof stopPrAutopilot>>,
+  TError,
+  StopPrAutopilotMutationVariables,
+  TContext
+> => {
+  return useMutation(getStopPrAutopilotMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Start over after it handed back, with all its attempts.
+ */
+export const resumePrAutopilot = (featureId: number, signal?: AbortSignal) => {
+  return customInstance<PrAutopilot>({
+    url: `/api/features/${featureId}/pr-autopilot/resume`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getResumePrAutopilotMutationKey = () => ["resumePrAutopilot"] as const;
+
+export const getResumePrAutopilotMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumePrAutopilot>>,
+    TError,
+    ResumePrAutopilotMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resumePrAutopilot>>,
+  TError,
+  ResumePrAutopilotMutationVariables,
+  TContext
+> => {
+  const mutationKey = getResumePrAutopilotMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resumePrAutopilot>>,
+    ResumePrAutopilotMutationVariables
+  > = (props) => {
+    const { featureId } = props ?? {};
+
+    return resumePrAutopilot(featureId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResumePrAutopilotMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resumePrAutopilot>>
+>;
+
+export type ResumePrAutopilotMutationError = ErrorType<void>;
+export type ResumePrAutopilotMutationVariables = { featureId: number };
+
+/** @summary Start over after it handed back, with all its attempts. */
+export const useResumePrAutopilot = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof resumePrAutopilot>>,
+      TError,
+      ResumePrAutopilotMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof resumePrAutopilot>>,
+  TError,
+  ResumePrAutopilotMutationVariables,
+  TContext
+> => {
+  return useMutation(getResumePrAutopilotMutationOptions(options), queryClient);
+};
+
+/**
  * @summary The resume offered to a conversation a spent limit stopped, if any.
  */
 export const getQuotaPause = (featureId: number, signal?: AbortSignal) => {
@@ -28229,6 +28556,117 @@ export function useGetPrStatuses<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getGetPrStatusesQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary The text that asks the agent to repair a proposal's checks.
+ */
+export const getPrCiBrief = (params: GetPrCiBriefParams, signal?: AbortSignal) => {
+  return customInstance<CiBriefResponse>({
+    url: `/api/git/pr/ci-brief`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetPrCiBriefQueryKey = (params?: GetPrCiBriefParams) => {
+  return [`/api/git/pr/ci-brief`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPrCiBriefQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPrCiBrief>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCiBriefParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCiBrief>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPrCiBriefQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPrCiBrief>>> = ({ signal }) =>
+    getPrCiBrief(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPrCiBrief>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPrCiBriefQueryResult = NonNullable<Awaited<ReturnType<typeof getPrCiBrief>>>;
+export type GetPrCiBriefQueryError = ErrorType<unknown>;
+
+/** @summary The text that asks the agent to repair a proposal's checks. */
+export function useGetPrCiBrief<
+  TData = Awaited<ReturnType<typeof getPrCiBrief>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCiBriefParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCiBrief>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPrCiBrief>>,
+          TError,
+          Awaited<ReturnType<typeof getPrCiBrief>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The text that asks the agent to repair a proposal's checks. */
+export function useGetPrCiBrief<
+  TData = Awaited<ReturnType<typeof getPrCiBrief>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCiBriefParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCiBrief>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPrCiBrief>>,
+          TError,
+          Awaited<ReturnType<typeof getPrCiBrief>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The text that asks the agent to repair a proposal's checks. */
+export function useGetPrCiBrief<
+  TData = Awaited<ReturnType<typeof getPrCiBrief>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCiBriefParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCiBrief>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The text that asks the agent to repair a proposal's checks. */
+export function useGetPrCiBrief<
+  TData = Awaited<ReturnType<typeof getPrCiBrief>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetPrCiBriefParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPrCiBrief>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPrCiBriefQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;
@@ -40758,6 +41196,118 @@ export const usePluginTabWorkspace = <TError = ErrorType<unknown>, TContext = un
 > => {
   return useMutation(getPluginTabWorkspaceMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary Every pull request an agent looks after. A conversation absent from the
+list has its follow-up off.
+ */
+export const listPrAutopilots = (signal?: AbortSignal) => {
+  return customInstance<PrAutopilot[]>({ url: `/api/pr-autopilots`, method: "GET", signal });
+};
+
+export const getListPrAutopilotsQueryKey = () => {
+  return [`/api/pr-autopilots`] as const;
+};
+
+export const getListPrAutopilotsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPrAutopilots>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrAutopilots>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPrAutopilotsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPrAutopilots>>> = ({ signal }) =>
+    listPrAutopilots(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPrAutopilots>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListPrAutopilotsQueryResult = NonNullable<Awaited<ReturnType<typeof listPrAutopilots>>>;
+export type ListPrAutopilotsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Every pull request an agent looks after. A conversation absent from the
+list has its follow-up off.
+ */
+export function useListPrAutopilots<
+  TData = Awaited<ReturnType<typeof listPrAutopilots>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrAutopilots>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPrAutopilots>>,
+          TError,
+          Awaited<ReturnType<typeof listPrAutopilots>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every pull request an agent looks after. A conversation absent from the
+list has its follow-up off.
+ */
+export function useListPrAutopilots<
+  TData = Awaited<ReturnType<typeof listPrAutopilots>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrAutopilots>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPrAutopilots>>,
+          TError,
+          Awaited<ReturnType<typeof listPrAutopilots>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every pull request an agent looks after. A conversation absent from the
+list has its follow-up off.
+ */
+export function useListPrAutopilots<
+  TData = Awaited<ReturnType<typeof listPrAutopilots>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrAutopilots>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Every pull request an agent looks after. A conversation absent from the
+list has its follow-up off.
+ */
+export function useListPrAutopilots<
+  TData = Awaited<ReturnType<typeof listPrAutopilots>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrAutopilots>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListPrAutopilotsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const listProjects = (signal?: AbortSignal) => {
   return customInstance<Project[]>({ url: `/api/projects`, method: "GET", signal });

@@ -7640,11 +7640,13 @@
         "fixCi": "CI reparieren",
         "fixCiDescription": "Die Prüfungen des Pull-Requests schlagen fehl",
         "merge": "Mergen",
-        "mergeDescription": "Der Pull-Request ist freigegeben und die Prüfungen waren erfolgreich",
         "respond": "Reagieren",
         "respondDescription": "Der Agent wartet auf dich",
         "review": "Prüfen",
-        "reviewDescription": "Der Agent ist fertig: Seine Antwort ist ungelesen"
+        "reviewDescription": "Der Agent ist fertig: Seine Antwort ist ungelesen",
+        "takeOver": "Übernehmen",
+        "takeOverDescription": "Der Agent versucht nicht mehr, die CI des Pull Requests zu reparieren",
+        "canMerge": "Der Pull Request kann gemergt werden"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Anfragedetails nicht verfügbar"
@@ -11241,7 +11243,8 @@
           "openInBrowser": "Im Browser öffnen",
           "aheadOf_one": "{{count, number}} Commit vor {{branch}}",
           "aheadOf_other": "{{count, number}} Commits vor {{branch}}",
-          "notProposed": "Noch nicht vorgeschlagen"
+          "notProposed": "Noch nicht vorgeschlagen",
+          "ciBriefFailed": "Die fehlgeschlagenen Prüfungen konnten nicht abgerufen werden"
         },
         "branches": {
           "open": "Branches im Git-Tab öffnen"
@@ -12048,6 +12051,42 @@
           "title": "Nimm deine Agenten mit",
           "body": "Schalte den Fernzugriff ein und scanne den Code mit deinem Handy. Die Agenten bleiben auf diesem Rechner; du antwortest ihnen von überall, wo er erreichbar ist."
         }
+      }
+    },
+    "prAutopilot": {
+      "label": "Der Agent kümmert sich um die CI",
+      "terms": "Schlägt eine Prüfung fehl, korrigiert er den Code, committet und pusht nur auf {{branch}}. Mergen musst du selbst. Funktioniert, solange Cadencr geöffnet ist.",
+      "attempt": "Versuch {{number, number}} von {{total, number}}",
+      "fixing": "Der Agent repariert die CI",
+      "willFix": "Der Agent wird die CI reparieren",
+      "handedOver": "Du bist dran: Die CI ist noch rot",
+      "stoodDown": "Der Agent repariert die CI nicht mehr",
+      "onceChecksFinish": "Sobald alle Prüfungen abgeschlossen sind",
+      "noChecks": "Für diesen Commit lief keine Prüfung",
+      "noChecksDetail": "Keine Benachrichtigung, bis eine erfolgreich ist",
+      "forgeUnavailable": "Die Forge antwortet nicht, neuer Versuch läuft",
+      "agentBusy": "Sobald sein laufender Durchgang beendet ist",
+      "agentAsks": "Sobald du seine Anfrage beantwortet hast",
+      "queuedMessages": "Sobald deine Nachrichten in der Warteschlange gesendet sind",
+      "userTyping": "Sobald du eine Minute lang nichts getippt hast",
+      "otherBranch": "Sobald `{{branch}}` hier wieder ausgecheckt ist",
+      "unpushedCommits": "Sobald deine Commits gepusht sind",
+      "usageLimit": "Sobald dein Nutzungslimit zurückgesetzt ist",
+      "attemptsExhausted": "Der Agent hat es {{total, number}}-mal versucht",
+      "noPush": "Der Agent hat nichts gepusht: Seine Antwort sagt, warum",
+      "userStopped": "Du hast den Agenten gestoppt",
+      "turnFailed": "Der Agent wurde durch einen Fehler gestoppt",
+      "launchFailed": "Der Agent konnte nicht starten",
+      "resume": "Erneut versuchen lassen",
+      "unread": "Es ließ sich nicht feststellen, ob der Agent sich darum kümmert",
+      "changeFailed": "Die Betreuung des Pull Requests konnte nicht geändert werden",
+      "turnGoesOn": "Der Agent beendet seinen laufenden Durchgang",
+      "turnGoesOnDescription": "Danach wird er nicht mehr losgeschickt. Bei Bedarf kannst du ihn in der Unterhaltung stoppen.",
+      "sentBy": "Automatische CI-Reparatur",
+      "sentByDescription": "Von Cadencr gesendet: Du hast dem Agenten die CI dieses Pull Requests anvertraut",
+      "notice": {
+        "ready": "#{{number}} kann gemergt werden",
+        "handedOver": "Du bist dran: Die CI von #{{number}} ist noch rot"
       }
     }
   }

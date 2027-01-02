@@ -134,7 +134,7 @@ pub(super) fn message_uuid(schedule_id: i64, occurrence: &str) -> Uuid {
 /// Unlike the live prompt path this never forces an existing session to
 /// `paused`: dispatch drives status itself and must not disturb a session that
 /// is mid-turn.
-pub(super) async fn resolve_or_create_session(
+pub(crate) async fn resolve_or_create_session(
     write_pool: &SqlitePool,
     feature_id: i64,
 ) -> Result<i64, AppError> {

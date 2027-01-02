@@ -1,6 +1,6 @@
 pub mod condition;
 mod custom_action;
-mod dispatch;
+pub(crate) mod dispatch;
 mod events;
 mod fire;
 pub mod machine_target;

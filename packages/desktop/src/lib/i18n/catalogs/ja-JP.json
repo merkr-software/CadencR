@@ -7500,11 +7500,13 @@
         "fixCi": "CI を修正",
         "fixCiDescription": "プルリクエストのチェックが失敗しています",
         "merge": "マージ",
-        "mergeDescription": "プルリクエストは承認済みで、チェックも成功しています",
         "respond": "対応",
         "respondDescription": "エージェントが応答を待っています",
         "review": "レビュー",
-        "reviewDescription": "エージェントが完了しました。返信は未読です"
+        "reviewDescription": "エージェントが完了しました。返信は未読です",
+        "takeOver": "引き継ぐ",
+        "takeOverDescription": "エージェントはプルリクエストのチェックの修正を中止しました",
+        "canMerge": "プルリクエストをマージできます"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "リクエストの詳細を表示できません"
@@ -10977,7 +10979,8 @@
           "seeReview": "レビューを見る",
           "openInBrowser": "ブラウザーで開く",
           "aheadOf_other": "{{branch}} より {{count, number}} 件のコミットが先行",
-          "notProposed": "まだ提案されていません"
+          "notProposed": "まだ提案されていません",
+          "ciBriefFailed": "失敗したチェックを取得できませんでした"
         },
         "branches": {
           "open": "ブランチを Git タブで開く"
@@ -11779,6 +11782,42 @@
           "title": "エージェントを持ち歩く",
           "body": "リモートアクセスをオンにし、スマートフォンでコードを読み取ります。エージェントはこのコンピューターに残り、接続できる場所ならどこからでも返信できます。"
         }
+      }
+    },
+    "prAutopilot": {
+      "label": "エージェントが CI に対応",
+      "terms": "チェックが失敗すると、コードを修正し、{{branch}} にのみコミットしてプッシュします。マージはあなたが行います。Cadencr を開いている間だけ動作します。",
+      "attempt": "試行 {{number, number}}/{{total, number}}",
+      "fixing": "エージェントが CI を修正中",
+      "willFix": "エージェントが CI を修正します",
+      "handedOver": "CI がまだ失敗しています。対応してください",
+      "stoodDown": "エージェントは CI の修正を中止しました",
+      "onceChecksFinish": "すべてのチェックが終わりしだい",
+      "noChecks": "このコミットではチェックが実行されていません",
+      "noChecksDetail": "1 つ成功するまで通知しません",
+      "forgeUnavailable": "フォージが応答しません。再試行しています",
+      "agentBusy": "現在のターンが終わりしだい",
+      "agentAsks": "リクエストに回答しだい",
+      "queuedMessages": "待機中のメッセージが送信されしだい",
+      "userTyping": "入力が 1 分間止まりしだい",
+      "otherBranch": "ここで `{{branch}}` が再びチェックアウトされしだい",
+      "unpushedCommits": "コミットがプッシュされしだい",
+      "usageLimit": "使用量の上限がリセットされしだい",
+      "attemptsExhausted": "エージェントは {{total, number}} 回試しました",
+      "noPush": "エージェントは何もプッシュしませんでした。理由は返信にあります",
+      "userStopped": "エージェントを停止しました",
+      "turnFailed": "エージェントがエラーで停止しました",
+      "launchFailed": "エージェントを開始できませんでした",
+      "resume": "もう一度試させる",
+      "unread": "エージェントが対応しているか確認できませんでした",
+      "changeFailed": "プルリクエストの対応設定を変更できませんでした",
+      "turnGoesOn": "エージェントは現在のターンを最後まで実行します",
+      "turnGoesOnDescription": "その後は再開されません。必要な場合は会話から停止してください。",
+      "sentBy": "CI の自動修正",
+      "sentByDescription": "Cadencr が送信しました。このプルリクエストの CI 修正が有効になっています",
+      "notice": {
+        "ready": "#{{number}} はマージできます",
+        "handedOver": "#{{number}} の CI がまだ失敗しています。対応してください"
       }
     }
   }

@@ -1,4 +1,9 @@
-import type { GitStatusSnapshot, PrMergeStatus, PrStatusSnapshot } from "@/api/generated";
+import type {
+  GitStatusSnapshot,
+  PrAutopilot,
+  PrMergeStatus,
+  PrStatusSnapshot,
+} from "@/api/generated";
 import type { PrIndicatorTone } from "@/components/PrStatusIndicators";
 import { prAction } from "@/lib/next-actions";
 import { readinessTone } from "@/lib/pr-merge";
@@ -94,9 +99,12 @@ export function prStepTone(
  * The open pull request to talk about first: the one "For me" names in the
  * sidebar, else the current branch's, else the first of the others.
  */
-export function leadPr(snapshot: PrStatusSnapshot | undefined): ThreadPr | undefined {
+export function leadPr(
+  snapshot: PrStatusSnapshot | undefined,
+  autopilot?: PrAutopilot,
+): ThreadPr | undefined {
   const open = threadPrs(snapshot).filter(({ pr }) => isOpenPr(pr));
-  const asked = prAction(snapshot)?.pr.number;
+  const asked = prAction(snapshot, autopilot)?.pr.number;
   return open.find(({ pr }) => pr.number === asked) ?? open[0];
 }
 

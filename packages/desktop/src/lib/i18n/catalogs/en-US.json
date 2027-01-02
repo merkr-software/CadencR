@@ -7640,11 +7640,13 @@
         "fixCi": "Fix CI",
         "fixCiDescription": "The pull request's checks are failing",
         "merge": "Merge",
-        "mergeDescription": "The pull request is approved and its checks pass",
         "respond": "Respond",
         "respondDescription": "The agent waits on you",
         "review": "Review",
-        "reviewDescription": "The agent finished: its reply is unread"
+        "reviewDescription": "The agent finished: its reply is unread",
+        "takeOver": "Take over",
+        "takeOverDescription": "The agent stopped trying to fix the pull request's checks",
+        "canMerge": "The pull request can be merged"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Request details unavailable"
@@ -11241,7 +11243,8 @@
           "openInBrowser": "Open in the browser",
           "aheadOf_one": "{{count, number}} commit ahead of {{branch}}",
           "aheadOf_other": "{{count, number}} commits ahead of {{branch}}",
-          "notProposed": "Not proposed yet"
+          "notProposed": "Not proposed yet",
+          "ciBriefFailed": "Couldn't gather the failing checks"
         },
         "branches": {
           "open": "Open the branches in the Git tab"
@@ -12048,6 +12051,42 @@
           "title": "Take your agents with you",
           "body": "Turn on remote access and scan the code with your phone. The agents stay on this computer; you answer them from anywhere it can be reached."
         }
+      }
+    },
+    "prAutopilot": {
+      "label": "The agent takes care of CI",
+      "terms": "When a check fails, it fixes the code, commits and pushes to {{branch}} only. You merge. Works while Cadencr is open.",
+      "attempt": "Attempt {{number, number}} of {{total, number}}",
+      "fixing": "The agent is fixing CI",
+      "willFix": "The agent will fix CI",
+      "handedOver": "Over to you: CI is still red",
+      "stoodDown": "The agent no longer fixes CI",
+      "onceChecksFinish": "Once every check has finished",
+      "noChecks": "No check has run on this commit",
+      "noChecksDetail": "No notification until one passes",
+      "forgeUnavailable": "The forge doesn't answer, trying again",
+      "agentBusy": "Once its current turn is over",
+      "agentAsks": "Once you have answered its request",
+      "queuedMessages": "Once your queued messages are sent",
+      "userTyping": "Once you have stopped typing for a minute",
+      "otherBranch": "Once `{{branch}}` is checked out here again",
+      "unpushedCommits": "Once your commits are pushed",
+      "usageLimit": "Once your usage limit resets",
+      "attemptsExhausted": "The agent tried {{total, number}} times",
+      "noPush": "The agent pushed nothing: its reply says why",
+      "userStopped": "You stopped the agent",
+      "turnFailed": "The agent stopped on an error",
+      "launchFailed": "The agent could not start",
+      "resume": "Let it try again",
+      "unread": "Couldn't read whether the agent takes care of it",
+      "changeFailed": "Couldn't change the pull request's follow-up",
+      "turnGoesOn": "The agent finishes the turn it is on",
+      "turnGoesOnDescription": "It won't be sent back after that. Stop it from the conversation if you need to.",
+      "sentBy": "Automatic CI repair",
+      "sentByDescription": "Cadencr sent this: you turned on CI repairs for this pull request",
+      "notice": {
+        "ready": "#{{number}} is ready to merge",
+        "handedOver": "Over to you: CI is still red on #{{number}}"
       }
     }
   }

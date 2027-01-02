@@ -7780,11 +7780,13 @@
         "fixCi": "Corriger la CI",
         "fixCiDescription": "Les vérifications de la pull request échouent",
         "merge": "Fusionner",
-        "mergeDescription": "La pull request est approuvée et ses vérifications ont réussi",
         "respond": "Répondre",
         "respondDescription": "L’agent vous attend",
         "review": "Examiner",
-        "reviewDescription": "L’agent a terminé : sa réponse n’est pas lue"
+        "reviewDescription": "L’agent a terminé : sa réponse n’est pas lue",
+        "takeOver": "Prendre le relais",
+        "takeOverDescription": "L’agent a cessé d’essayer de corriger la CI de la pull request",
+        "canMerge": "La pull request peut être fusionnée"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Détails de la demande indisponibles"
@@ -11505,7 +11507,8 @@
           "aheadOf_one": "{{count, number}} commit en avance sur {{branch}}",
           "aheadOf_many": "{{count, number}} commits en avance sur {{branch}}",
           "aheadOf_other": "{{count, number}} commits en avance sur {{branch}}",
-          "notProposed": "Pas encore proposé"
+          "notProposed": "Pas encore proposé",
+          "ciBriefFailed": "Impossible de réunir les vérifications en échec"
         },
         "branches": {
           "open": "Ouvrir les branches dans l’onglet Git"
@@ -12317,6 +12320,42 @@
           "title": "Emportez vos agents avec vous",
           "body": "Activez l’accès distant et scannez le code avec votre téléphone. Les agents restent sur cet ordinateur ; vous leur répondez de partout où il est joignable."
         }
+      }
+    },
+    "prAutopilot": {
+      "label": "L’agent s’occupe de la CI",
+      "terms": "Si une vérification échoue, il corrige le code, le commite et l’envoie sur {{branch}} uniquement. C’est vous qui fusionnez. Fonctionne tant que Cadencr est ouvert.",
+      "attempt": "Essai {{number, number}} sur {{total, number}}",
+      "fixing": "L’agent corrige la CI",
+      "willFix": "L’agent va corriger la CI",
+      "handedOver": "À vous : la CI est toujours rouge",
+      "stoodDown": "L’agent ne corrige plus la CI",
+      "onceChecksFinish": "Dès que toutes les vérifications seront terminées",
+      "noChecks": "Aucune vérification n’a tourné sur ce commit",
+      "noChecksDetail": "Pas de notification tant qu’aucune n’a réussi",
+      "forgeUnavailable": "La forge ne répond pas, nouvelle tentative en cours",
+      "agentBusy": "Dès que son tour en cours sera terminé",
+      "agentAsks": "Dès que vous aurez répondu à sa demande",
+      "queuedMessages": "Dès que vos messages en file seront partis",
+      "userTyping": "Dès que vous n’aurez rien écrit depuis une minute",
+      "otherBranch": "Dès que `{{branch}}` sera de nouveau la branche ouverte ici",
+      "unpushedCommits": "Dès que vos commits seront envoyés",
+      "usageLimit": "Dès que votre limite d’utilisation sera réinitialisée",
+      "attemptsExhausted": "L’agent a essayé {{total, number}} fois",
+      "noPush": "L’agent n’a rien envoyé : sa réponse dit pourquoi",
+      "userStopped": "Vous avez arrêté l’agent",
+      "turnFailed": "L’agent s’est arrêté sur une erreur",
+      "launchFailed": "L’agent n’a pas pu démarrer",
+      "resume": "Le laisser réessayer",
+      "unread": "Impossible de savoir si l’agent s’en occupe",
+      "changeFailed": "Impossible de modifier le suivi de la pull request",
+      "turnGoesOn": "L’agent termine le tour en cours",
+      "turnGoesOnDescription": "Il ne sera plus relancé ensuite. Arrêtez-le depuis la conversation si besoin.",
+      "sentBy": "Correction automatique de la CI",
+      "sentByDescription": "Envoyé par Cadencr : vous avez confié la CI de cette pull request à l’agent",
+      "notice": {
+        "ready": "#{{number}} est prête à être fusionnée",
+        "handedOver": "À vous : la CI de #{{number}} est toujours rouge"
       }
     }
   }

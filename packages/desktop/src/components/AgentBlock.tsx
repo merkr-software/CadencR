@@ -18,10 +18,12 @@ import { renderFileChangeBlocks } from "@/components/file-change-block";
 import { UserMessageBlock } from "@/components/UserMessageBlock";
 import { WidgetActionScope } from "@/components/generative-ui/ConversationUiActionsContext";
 import { AgentMessageSender } from "@/components/AgentMessageSender";
+import { PrAutopilotSender } from "@/components/pr-autopilot/PrAutopilotSender";
 import {
   interruptedToolResultText,
   isAgentSentMessage,
   continuationCause,
+  isPrAutopilotMessage,
 } from "@/lib/agent-message-origin";
 import { toolResultOf } from "@/lib/tool-results";
 import { renderGeneratedSessionMessage } from "@/components/session-generated-message";
@@ -386,11 +388,7 @@ function UserMessageContent({
   return (
     <UserMessageBlock
       content={block.content}
-      senderTab={
-        isAgentSentMessage(block) ? (
-          <AgentMessageSender origin={block.origin} sentAt={block.createdAt} />
-        ) : undefined
-      }
+      senderTab={senderTab(block)}
       deliveryState={block.promptDeliveryState}
       renderActions={
         actions
@@ -399,6 +397,13 @@ function UserMessageContent({
       }
     />
   );
+}
+
+/** Who wrote the message, when it is not the person. */
+function senderTab(block: AgentBlockData): ReactNode {
+  if (isPrAutopilotMessage(block)) return <PrAutopilotSender sentAt={block.createdAt} />;
+  if (!isAgentSentMessage(block)) return undefined;
+  return <AgentMessageSender origin={block.origin} sentAt={block.createdAt} />;
 }
 
 function isPlanPresentationTool(toolName: string | undefined): boolean {

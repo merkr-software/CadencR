@@ -13,7 +13,7 @@ use sqlx::SqlitePool;
 use crate::sessions::repository::preview_snippet;
 
 /// The form timestamps here are stored and compared in.
-pub(super) fn stamp(at: DateTime<Utc>) -> String {
+pub(crate) fn stamp(at: DateTime<Utc>) -> String {
     at.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
 }
 

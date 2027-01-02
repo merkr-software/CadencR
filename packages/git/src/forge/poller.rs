@@ -12,11 +12,12 @@ mod group;
 mod matching;
 mod schedule;
 mod targets;
-mod unresolved_threads;
+pub(super) mod unresolved_threads;
 
 use self::group::{
     build_single_group, group_targets, poll_group, publish_all, Publication, PR_FANOUT,
 };
+pub(super) use self::schedule::interval;
 use self::schedule::{
     compute_next_due, has_any_configured_auth, should_poll, should_skip_periodic_tick,
     PollSchedule, RUNNING_CI_POLL_INTERVAL,

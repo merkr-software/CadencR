@@ -7,7 +7,10 @@
 //! (under the spawn claim for a runtime to start, before the turn reservation
 //! for a live one), and is only ever admitted as the start of its own turn.
 
+use chrono::{DateTime, Utc};
+
 use crate::error::AppError;
+use crate::restart_continuations::stop_stamp;
 
 /// Stable code of the error a resume the conversation outran returns.
 const SUPERSEDED_CODE: &str = "LIVE_RESUME_SUPERSEDED";
@@ -18,12 +21,16 @@ const SUPERSEDED_MESSAGE: &str = "The conversation moved on before Cadencr resum
 pub(crate) struct ResumeAdmission {
     /// Newest user message when the turn failed.
     pub(crate) last_user_message_id: i64,
+    /// A Stop up to then does not count: a prompt that starts something new,
+    /// unlike a "continue", may follow a turn the user stopped before.
+    pub(crate) forgives_stops_until: Option<DateTime<Utc>>,
 }
 
 impl ResumeAdmission {
     /// Whether the conversation still waits for this resume: no turn runs,
     /// no message but the resume's own (`own_message_uuid`) arrived since the
-    /// failure, and no user Stop is recorded since that turn started.
+    /// failure, and no user Stop is recorded since that turn started (or since
+    /// `forgives_stops_until`).
     pub(crate) async fn still_owed(
         self,
         pool: &sqlx::SqlitePool,
@@ -35,13 +42,17 @@ impl ResumeAdmission {
                 AND NOT EXISTS (
                     SELECT 1 FROM agent_messages m
                     WHERE m.session_id = s.id AND m.message_type = 'user_message'
-                      AND m.id > ? AND m.message_uuid IS NOT ?
+                      AND m.id > ?1 AND m.message_uuid IS NOT ?2
                 )
-                AND NOT EXISTS (SELECT 1 FROM agent_user_stops u WHERE u.session_id = s.id)
-             FROM agent_sessions s WHERE s.id = ?",
+                AND NOT EXISTS (
+                    SELECT 1 FROM agent_user_stops u
+                    WHERE u.session_id = s.id AND (?3 IS NULL OR u.stopped_at > ?3)
+                )
+             FROM agent_sessions s WHERE s.id = ?4",
         )
         .bind(self.last_user_message_id)
         .bind(own_message_uuid)
+        .bind(self.forgives_stops_until.map(stop_stamp))
         .bind(session_id)
         .fetch_one(pool)
         .await
@@ -105,6 +116,7 @@ mod tests {
         let baseline = user_message(&pool, id, "before").await;
         let admission = ResumeAdmission {
             last_user_message_id: baseline,
+            forgives_stops_until: None,
         };
         user_message(&pool, id, "own").await;
         assert!(admission.still_owed(&pool, id, Some("own")).await.unwrap());
@@ -115,6 +127,7 @@ mod tests {
         let fresh = session(&pool, feature_id, "running").await;
         let admission = ResumeAdmission {
             last_user_message_id: 0,
+            forgives_stops_until: None,
         };
         assert!(!admission.still_owed(&pool, fresh, None).await.unwrap());
 
@@ -123,6 +136,20 @@ mod tests {
             .await
             .unwrap();
         assert!(!admission.still_owed(&pool, stopped, None).await.unwrap());
+
+        // A prompt that starts something new follows that Stop, not a later one.
+        let now = Utc::now();
+        let since = |at| ResumeAdmission {
+            forgives_stops_until: Some(at),
+            ..admission
+        };
+        let later = now + chrono::Duration::seconds(5);
+        let earlier = now - chrono::Duration::seconds(5);
+        assert!(since(later).still_owed(&pool, stopped, None).await.unwrap());
+        assert!(!since(earlier)
+            .still_owed(&pool, stopped, None)
+            .await
+            .unwrap());
     }
 
     #[test]

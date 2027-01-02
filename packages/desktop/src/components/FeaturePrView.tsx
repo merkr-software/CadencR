@@ -31,7 +31,7 @@ import { PrEmptyIcon, PrViewError, PrViewLoading } from "@/components/FeaturePrV
 import { ForgeImageScope } from "@/components/ForgeImage";
 import { PrStatusBand } from "@/components/PrStatusBand";
 import { PrSwitcher } from "@/components/PrSwitcher";
-import { snapshotForPr } from "@/lib/thread-prs";
+import { snapshotForPr, type ThreadPr } from "@/lib/thread-prs";
 import {
   TIMELINE_COMPONENTS,
   useTimelineContext,
@@ -110,6 +110,7 @@ export const FeaturePrView = memo(function FeaturePrView({
           // the open check list all belong to the one being read.
           key={viewed.pr.number}
           status={snapshotForPr(status, viewed)}
+          entry={viewed}
           threads={filter === "unresolved" ? reviews.unresolved : reviews.threads}
           unresolvedCount={reviews.unresolvedCount}
           totalCount={reviews.threads.length}
@@ -150,6 +151,7 @@ function WithSwitcher({
 }
 
 interface PrTimelineProps extends TimelineHeaderSource {
+  entry: ThreadPr;
   onViewThread?: (thread: CommentThread) => void;
   onSendThread?: (thread: CommentThread) => void;
   registerNavigationAdapter?: GitNavigationAdapterRegistrar;
@@ -229,6 +231,7 @@ function PrTimeline(props: PrTimelineProps): ReactElement {
       )}
       <PrStatusBand
         status={status}
+        entry={props.entry}
         unresolvedCount={props.unresolvedCount}
         unresolvedFiltered={filter === "unresolved"}
         onToggleUnresolved={toggleUnresolved}

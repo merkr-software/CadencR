@@ -5,17 +5,20 @@ import type { PrStatusSnapshot } from "@/api/generated";
 import { PrRelativeTime } from "@/components/FeaturePrViewParts";
 import { ForgeAvatar } from "@/components/ForgeImage";
 import { PrApprovalsFact } from "@/components/PrApprovalsFact";
+import { PrAutopilotSwitch } from "@/components/pr-autopilot/PrAutopilotSwitch";
 import { PrMergeBar } from "@/components/PrMergeBar";
 import { ChecksDisclosure } from "@/components/PrStatusBandChecks";
 import { PrToneDot } from "@/components/PrStatusIndicators";
 import { Button } from "@/components/ui/button";
 import { usePrMergeStatus } from "@/hooks/usePrMergeStatus";
 import { openPullRequestExternally } from "@/lib/pr-merge";
-import { isOpenPr } from "@/lib/thread-prs";
+import { isOpenPr, type ThreadPr } from "@/lib/thread-prs";
 import { cn } from "@/lib/utils";
 
 export interface PrStatusBandProps {
   status: PrStatusSnapshot;
+  /** The same pull request, with whether its branch is the one checked out. */
+  entry?: ThreadPr;
   unresolvedCount: number;
   /** True while the unresolved-only filter is the one in force. */
   unresolvedFiltered: boolean;
@@ -37,6 +40,7 @@ export interface PrStatusBandProps {
  */
 export function PrStatusBand({
   status,
+  entry,
   unresolvedCount,
   unresolvedFiltered,
   onToggleUnresolved,
@@ -81,6 +85,15 @@ export function PrStatusBand({
         onToggleUnresolved={onToggleUnresolved}
         reviewFact={showApprovals ? <PrApprovalsFact approvals={approvals} /> : undefined}
       />
+      {entry && (
+        <PrAutopilotSwitch
+          key={pr.number}
+          featureId={status.feature_id}
+          entry={entry}
+          forgeErrorShown={Boolean(merge.errorMessage ?? status.error)}
+          className="border-t border-border/70 px-4 pt-1 pb-2"
+        />
+      )}
       {isOpenPr(pr) && (
         <PrMergeBar
           // Per proposal: a dialog left open must never reappear on another one.

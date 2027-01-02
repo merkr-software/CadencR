@@ -6,8 +6,8 @@
 //! [`crate::dev_env::FRESH_CLONE_MARKER_SUFFIX`]). That copy still holds the
 //! main service's *live* runtime bookkeeping: the pids of agents it is running
 //! right now (`agent_process_ledger`), the turns it will resume
-//! (`restart_continuations`, sessions left `running`), its schedules and its
-//! queued agent-to-agent messages. All of it points at the same worktrees and
+//! (`restart_continuations`, sessions left `running`), its schedules, the
+//! pull requests its agents look after and its queued agent-to-agent messages. All of it points at the same worktrees and
 //! provider sessions as the main checkout, on the same machine. A service that
 //! treated the copy as its own past would reap the main service's agents, run
 //! a second process on their conversations, and fire every schedule twice.
@@ -61,6 +61,7 @@ pub struct InheritedRuntimeState {
     pub running_sessions: u64,
     pub enabled_schedules: u64,
     pub queued_messages: u64,
+    pub pr_autopilots: u64,
 }
 
 /// Drop the runtime state a cloned database inherited from the checkout it
@@ -72,7 +73,8 @@ pub struct InheritedRuntimeState {
 ///   here keeps the crash capture from queueing a resume);
 /// - schedules are paused, not deleted, so the user can re-enable one to test
 ///   it in the worktree;
-/// - queued agent-to-agent messages are cancelled: the source delivers them.
+/// - queued agent-to-agent messages are cancelled: the source delivers them;
+/// - pull requests are no longer followed: the source sends the agent its fixes.
 pub async fn forget_inherited_runtime_state(
     pool: &SqlitePool,
 ) -> Result<InheritedRuntimeState, sqlx::Error> {
@@ -112,6 +114,10 @@ pub async fn forget_inherited_runtime_state(
     .execute(&mut *tx)
     .await?
     .rows_affected();
+    let pr_autopilots = sqlx::query("DELETE FROM pr_autopilots")
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
     tx.commit().await?;
     Ok(InheritedRuntimeState {
         agent_processes,
@@ -120,6 +126,7 @@ pub async fn forget_inherited_runtime_state(
         running_sessions,
         enabled_schedules,
         queued_messages,
+        pr_autopilots,
     })
 }
 
@@ -224,6 +231,13 @@ mod tests {
         .execute(pool)
         .await
         .unwrap();
+        sqlx::query(
+            "INSERT INTO pr_autopilots (feature_id, activation, pr_number, branch, state)
+             VALUES (1, 'a', 7, 'feature/x', 'watching')",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
         session_id
     }
 
@@ -247,6 +261,7 @@ mod tests {
         assert_eq!(forgotten.running_sessions, 1);
         assert_eq!(forgotten.queued_messages, 1);
         assert_eq!(forgotten.enabled_schedules, 1);
+        assert_eq!(forgotten.pr_autopilots, 1);
         assert_eq!(
             scalar(&pool, "SELECT COUNT(*) FROM schedules WHERE enabled = 1").await,
             0,

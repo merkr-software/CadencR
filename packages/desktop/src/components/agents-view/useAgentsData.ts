@@ -6,6 +6,7 @@ import {
   useListActiveFeatures,
   useListProjects,
   type Feature,
+  type PrAutopilot,
   type PrStatusSnapshot,
   type Project,
 } from "@/api/generated";
@@ -16,6 +17,7 @@ import type { StateOf } from "@/lib/agents-view/screen-members";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { prActionKind } from "@/lib/next-actions";
 import { isOpenPr, threadPrs } from "@/lib/thread-prs";
+import { usePrAutopilotStore } from "@/stores/pr-autopilot-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 
@@ -187,6 +189,7 @@ function useAgentFacts(
   stateOf: StateOf,
 ): readonly AgentFacts[] {
   const pullRequests = usePrStatusStore((state) => state.byFeature);
+  const autopilots = usePrAutopilotStore((state) => state.byFeature);
   const missions = useMemo(() => missionsOf(features), [features]);
   return useMemo(
     () =>
@@ -200,17 +203,20 @@ function useAgentFacts(
         missionName: missions.get(feature.id)?.name ?? null,
         provider: feature.runtime_provider ?? null,
         state: stateOf(feature.id),
-        pr: prStatusOf(pullRequests[feature.id]),
+        pr: prStatusOf(pullRequests[feature.id], autopilots[feature.id]),
         origin: feature.spawned_by_feature_id == null ? "me" : "agent",
       })),
-    [features, missions, projects, pullRequests, stateOf],
+    [autopilots, features, missions, projects, pullRequests, stateOf],
   );
 }
 
 /** Failing and ready are the verdicts of the sidebar's "For me" actions. */
-function prStatusOf(snapshot: PrStatusSnapshot | undefined): PrStatus {
-  const action = prActionKind(snapshot);
-  if (action === "fix_ci") return "failing";
+function prStatusOf(
+  snapshot: PrStatusSnapshot | undefined,
+  autopilot: PrAutopilot | undefined,
+): PrStatus {
+  const action = prActionKind(snapshot, autopilot);
+  if (action === "fix_ci" || action === "take_over") return "failing";
   if (action === "merge") return "ready";
   return threadPrs(snapshot).some((entry) => isOpenPr(entry.pr)) ? "open" : "none";
 }

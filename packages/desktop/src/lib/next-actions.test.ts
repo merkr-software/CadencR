@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CiState, PrState, PrStatusSnapshot, ReviewState } from "@/api/generated";
 import type { AttentionEntry } from "@/lib/attention-index";
+import { prAutopilot } from "@/test-fixtures/pr-autopilot";
 import { deriveNextActions, prActionKey, prActionKind } from "./next-actions";
 
 interface PrInput {
@@ -223,5 +224,43 @@ describe("deriveNextActions", () => {
       pr(2, { state: "draft", ci: "failing" }),
     );
     expect(deriveNextActions([], prs)).toEqual([{ featureId: 2, kind: "fix_ci" }]);
+  });
+});
+
+describe("a pull request an agent looks after", () => {
+  const red = pr(1, { ci: "failing" });
+  const follow = (over: Parameters<typeof prAutopilot>[0]) =>
+    prAutopilot({ pr_number: 1, ...over });
+
+  it("does not ask the user to fix what the agent repairs", () => {
+    for (const state of ["watching", "waiting", "fixing"] as const) {
+      expect(prActionKind(red, follow({ state, reason: null }))).toBeNull();
+    }
+    expect(deriveNextActions([], { 1: red }, {}, { 1: follow({ state: "fixing" }) })).toEqual([]);
+  });
+
+  it("asks for what only the user can do in the working copy", () => {
+    for (const reason of ["other_branch", "unpushed_commits"] as const) {
+      expect(prActionKind(red, follow({ state: "waiting", reason }))).toBe("fix_ci");
+    }
+  });
+
+  it("comes back once handed over, even if Fix CI was dismissed for this commit", () => {
+    const given = follow({ state: "handed_over", reason: "attempts_exhausted" });
+    const dismissed = { 1: prActionKey(red)! };
+    expect(deriveNextActions([], { 1: red }, dismissed)).toEqual([]);
+    expect(deriveNextActions([], { 1: red }, dismissed, { 1: given })).toEqual([
+      { featureId: 1, kind: "take_over" },
+    ]);
+  });
+
+  it("offers the merge the service found ready, review asked or not", () => {
+    const green = pr(1, { ci: "passing" });
+    expect(prActionKind(green)).toBeNull();
+    expect(prActionKind(green, follow({ state: "ready", reason: null }))).toBe("merge");
+  });
+
+  it("says nothing of another pull request of the conversation", () => {
+    expect(prActionKind(red, follow({ pr_number: 9, state: "fixing" }))).toBe("fix_ci");
   });
 });

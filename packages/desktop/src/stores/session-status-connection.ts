@@ -6,6 +6,7 @@ import { getWsProtocols, getWsUrl } from "@/lib/ws-url";
 import type { WsConnection } from "@/lib/ws-connection";
 import { openLifecycleSocket, registerSocketRetry, retireSocket } from "@/lib/ws-lifecycle";
 import { isBrowserRemote } from "@/lib/remote/device-token";
+import { refreshPrAutopilots } from "@/stores/pr-autopilot-store";
 import { hydratePrStatuses } from "@/stores/pr-status-hydration";
 import { subscribeForgeStatus } from "@/stores/forge-visibility";
 import { clearStorageMaintenanceStatus } from "@/stores/storage-maintenance-store";
@@ -68,6 +69,9 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   sendAppEnvelope(ws, "subscribe.prompt_queue_events");
   // Accounts' usage limits, and conversations one stopped.
   sendAppEnvelope(ws, "subscribe.quota_events");
+  // The pull requests agents look after.
+  sendAppEnvelope(ws, "subscribe.pr_autopilot_events");
+  void refreshPrAutopilots();
   // The goals agents work towards.
   sendAppEnvelope(ws, "subscribe.goal_events");
   // Agents' project_ask_ui asks: one answered on another device leaves here.

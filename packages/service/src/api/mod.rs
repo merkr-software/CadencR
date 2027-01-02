@@ -47,6 +47,7 @@ use crate::domain::plugin_bundles::provider::routes::provider_development_router
 use crate::domain::plugin_bundles::{plugin_bundles_loopback_router, plugin_bundles_router};
 use crate::domain::plugin_tabs::{plugin_tabs_loopback_router, plugin_tabs_router};
 use crate::domain::ports::routes::ports_router;
+use crate::domain::pr_autopilot::routes::pr_autopilots_router;
 use crate::domain::projects::clone::CloneCaller;
 use crate::domain::projects::routes::projects_router;
 use crate::domain::prompt_queue::routes::prompt_queue_router;
@@ -351,10 +352,12 @@ fn plugins_loopback_routes() -> Router<PluginsState> {
         .merge(plugin_bundles_loopback_router())
 }
 
-/// The schedules domain's routes: schedules, and the usage limits a schedule
-/// waits out.
+/// The schedules domain's routes: schedules, the usage limits a schedule waits
+/// out, and the pull requests agents look after.
 fn schedules_routes() -> Router<SchedulesContext> {
-    schedules_router().merge(quotas_router())
+    schedules_router()
+        .merge(quotas_router())
+        .merge(pr_autopilots_router())
 }
 
 /// The editor domain's routes: files, and the language servers reading them.

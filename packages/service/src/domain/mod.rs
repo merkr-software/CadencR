@@ -18,5 +18,5 @@ pub use cadencr_projects::{
     custom_actions, diff_comments, feature_events, feature_layouts, features, projects, search,
     workflow, workspace,
 };
-pub use cadencr_schedules::{quotas, schedules};
+pub use cadencr_schedules::{pr_autopilot, quotas, schedules};
 pub use cadencr_terminal::{neovim, ports, resources, terminal};

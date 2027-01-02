@@ -2,7 +2,9 @@ mod activity;
 mod auth;
 mod bitbucket;
 mod cache;
+pub mod ci_brief;
 pub mod creation;
+pub mod follow;
 mod github;
 mod github_query;
 mod github_repository;
@@ -191,7 +193,10 @@ pub(crate) mod test_support {
     use axum::{Json, Router};
     use serde_json::Value;
 
-    use super::{ForgeAuthSource, ForgeContext, ForgeCredentials, ForgeHttp};
+    use super::{
+        ForgeAuthSource, ForgeContext, ForgeCredentials, ForgeHttp, ForgeUser, PrState, PrSummary,
+        ReviewState,
+    };
     use crate::host::{GitHost, RemoteInfo};
 
     pub async fn json_fixture_server(routes: HashMap<String, Value>) -> String {
@@ -237,6 +242,28 @@ pub(crate) mod test_support {
             _ => panic!("unknown fixture"),
         };
         serde_json::from_str(raw).expect("valid recorded forge fixture")
+    }
+
+    /// An open proposal from `branch-<number>` to `main`.
+    pub fn pr(number: u64) -> PrSummary {
+        PrSummary {
+            number,
+            title: "Demo".into(),
+            body_markdown: String::new(),
+            state: PrState::Open,
+            url: format!("https://forge.test/{number}"),
+            source_branch: format!("branch-{number}"),
+            target_branch: "main".into(),
+            head_sha: "abc".into(),
+            review_state: ReviewState::None,
+            author: ForgeUser {
+                username: "me".into(),
+                display_name: None,
+                avatar_url: None,
+            },
+            updated_at: String::new(),
+            pr_label: "Pull request".into(),
+        }
     }
 
     pub fn context(api_base_url: String, host: GitHost) -> ForgeContext {

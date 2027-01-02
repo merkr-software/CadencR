@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AgentBlockData } from "@/types/agent-block";
 import { uiI18n } from "@/lib/i18n/ui";
-import { continuationCause, hasSenderTab, interruptedToolResultText } from "./agent-message-origin";
+import {
+  continuationCause,
+  hasSenderTab,
+  interruptedToolResultText,
+  isPrAutopilotMessage,
+} from "./agent-message-origin";
 
 function generated(type: AgentBlockData["type"], note: string): AgentBlockData {
   return {
@@ -32,6 +37,16 @@ describe("continuationCause", () => {
   it("gives every automatic resume its own divider instead of a user bubble", () => {
     expect(hasSenderTab(generated("user_message", "agent_exit_continuation"))).toBe(true);
     expect(hasSenderTab(generated("user_message", "provider_retry_continuation"))).toBe(true);
+  });
+});
+
+describe("isPrAutopilotMessage", () => {
+  it("tells the automatic repair from the person's words, with a sender tab of its own", () => {
+    const sent = generated("user_message", "pr_autopilot");
+    expect(isPrAutopilotMessage(sent)).toBe(true);
+    expect(hasSenderTab(sent)).toBe(true);
+    expect(continuationCause(sent)).toBeNull();
+    expect(isPrAutopilotMessage({ id: "u", type: "user_message", content: "fix CI" })).toBe(false);
   });
 });
 

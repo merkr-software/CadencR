@@ -5,12 +5,13 @@ use serde::Deserialize;
 use super::creation::{CreationBase, NewPr};
 use super::merging::{MergeCommand, PrMergeResponse, PrMergeStatus};
 use super::provider::{
-    proposal_noun, CiCheck, CiRollup, CiState, CommentThread, ForgeAuthContext, ForgeContext,
-    ForgeError, ForgeProvider, ForgeUser, PrComment, PrState, PrSummary, ReviewState, ThreadSide,
+    proposal_noun, CiRollup, CommentThread, ForgeAuthContext, ForgeContext, ForgeError,
+    ForgeProvider, ForgeUser, PrComment, PrState, PrSummary, ReviewState, ThreadSide,
 };
 
 mod create;
 mod merge;
+mod pipelines;
 
 pub struct GitLabProvider;
 
@@ -41,39 +42,7 @@ impl ForgeProvider for GitLabProvider {
     }
 
     async fn ci_rollup(&self, ctx: &ForgeContext, pr: &PrSummary) -> Result<CiRollup, ForgeError> {
-        let project = encoded_project(ctx);
-        let pipelines_url = format!(
-            "{}/projects/{project}/merge_requests/{}/pipelines?per_page=1",
-            ctx.api_base_url, pr.number
-        );
-        let pipelines: Vec<GitLabPipeline> = ctx
-            .http
-            .request_json(gitlab_get(ctx, &pipelines_url))
-            .await?;
-        let Some(pipeline) = pipelines.into_iter().next() else {
-            return Ok(CiRollup::from_checks(Vec::new()));
-        };
-        let jobs_url = format!(
-            "{}/projects/{project}/pipelines/{}/jobs?per_page=100",
-            ctx.api_base_url, pipeline.id
-        );
-        let jobs: Vec<GitLabJob> = ctx.http.request_json(gitlab_get(ctx, &jobs_url)).await?;
-        let mut checks = jobs
-            .into_iter()
-            .map(|job| CiCheck {
-                name: job.name,
-                state: gitlab_ci_state(&job.status),
-                url: job.web_url,
-            })
-            .collect::<Vec<_>>();
-        if checks.is_empty() {
-            checks.push(CiCheck {
-                name: "Pipeline".into(),
-                state: gitlab_ci_state(&pipeline.status),
-                url: pipeline.web_url,
-            });
-        }
-        Ok(CiRollup::from_checks(checks))
+        pipelines::ci_rollup(ctx, pr).await
     }
 
     async fn comments(
@@ -263,17 +232,6 @@ fn map_user(user: GitLabUser) -> ForgeUser {
     }
 }
 
-fn gitlab_ci_state(status: &str) -> CiState {
-    match status {
-        "success" | "skipped" | "manual" => CiState::Passing,
-        "failed" | "canceled" => CiState::Failing,
-        "created" | "waiting_for_resource" | "preparing" | "pending" | "running" | "scheduled" => {
-            CiState::Running
-        }
-        _ => CiState::Running,
-    }
-}
-
 #[derive(Deserialize)]
 struct GitLabMergeRequest {
     iid: u64,
@@ -304,20 +262,6 @@ struct GitLabUser {
     username: String,
     name: Option<String>,
     avatar_url: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct GitLabPipeline {
-    id: u64,
-    status: String,
-    web_url: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct GitLabJob {
-    name: String,
-    status: String,
-    web_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -356,13 +300,6 @@ mod tests {
     use super::*;
     use crate::forge::test_support::{context, fixture, json_fixture_server};
     use crate::host::GitHost;
-
-    #[test]
-    fn unknown_pipeline_status_is_non_terminal() {
-        assert_eq!(gitlab_ci_state("new_future_status"), CiState::Running);
-        assert_eq!(gitlab_ci_state("failed"), CiState::Failing);
-        assert_eq!(gitlab_ci_state("success"), CiState::Passing);
-    }
 
     #[test]
     fn maps_terminal_merge_request_states() {

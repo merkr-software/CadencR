@@ -54,7 +54,7 @@ static LIVE_CONTINUATIONS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_ne
 
 #[cfg(test)]
 pub(crate) use background_work::record_background_work;
-pub(crate) use background_work::write_background_work;
+pub(crate) use background_work::{stamp as stop_stamp, write_background_work};
 pub(crate) use capture::end_background_work;
 pub use capture::{begin_shutdown, capture_cut_off_turn, recover_at_startup};
 pub use desktop_quit_journal::{finish_cold_quit, DesktopQuitJournal};
@@ -62,6 +62,7 @@ pub(crate) use live::{
     close_cut_off_tool_calls, plan as plan_live_resume, resume as resume_live, LiveFailure,
     LivePlan, LiveTurn,
 };
+pub(crate) use message::{deliver_prompt, Continuation};
 #[cfg(unix)]
 pub(crate) use orphans::is_alive as process_is_alive;
 pub use orphans::{forget as forget_agent_process, record as record_agent_process};

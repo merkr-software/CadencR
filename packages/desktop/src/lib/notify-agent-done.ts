@@ -100,6 +100,8 @@ interface NotifyOptions {
   featureId: number;
   projectId: number;
   routeType: "session";
+  /** What happened, when it is neither what a gate asks nor the latest reply. */
+  body?: string;
 }
 
 /**
@@ -140,6 +142,7 @@ export function statusEmoji(status: NotifyOptions["status"]): string {
  * command or path stays as the agent asked it.
  */
 function fetchNotificationBody(opts: NotifyOptions, plainReply = false): Promise<string | null> {
+  if (opts.body) return Promise.resolve(opts.body);
   return readNotificationBody(opts.status, {
     gate: () => getPendingGate(opts.featureId),
     preview: async () => {
@@ -166,7 +169,7 @@ export async function sendDesktopNotification(opts: NotifyBridgeOptions): Promis
  * Cadencr in the background the same route is not "seen", so the notification
  * still fires.
  */
-function isWatchingFeature(featureId: number): boolean {
+export function isWatchingFeature(featureId: number): boolean {
   return document.hasFocus() && (isViewingFeature(featureId) || isPaneInUse(featureId));
 }
 

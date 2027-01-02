@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { CircleCheckIcon } from "lucide-react";
-import type { CiCheck, PrMergeStatus, PrStatusSnapshot } from "@/api/generated";
+import { BotIcon, CircleCheckIcon, Loader2Icon } from "lucide-react";
+import type { CiCheck, PrAutopilotState, PrMergeStatus, PrStatusSnapshot } from "@/api/generated";
+import { prRedChecksCopy } from "@/components/pr-autopilot/pr-autopilot-copy";
+import { PrAutopilotSwitch } from "@/components/pr-autopilot/PrAutopilotSwitch";
 import { byUrgency, CiCheckRow } from "@/components/PrStatusBandChecks";
 import { prStatusFacts, type PrIndicatorTone } from "@/components/PrStatusIndicators";
 import { useAgentPathMapper } from "@/hooks/useGitPathPrefix";
+import { usePrAutopilotControl } from "@/hooks/usePrAutopilotControl";
 import { usePrMergeStatus } from "@/hooks/usePrMergeStatus";
 import { usePrReviewThreads, type PrReviewThreads } from "@/hooks/usePrReviewThreads";
 import { useSendUnresolvedPrComments } from "@/hooks/useSendUnresolvedPrComments";
 import { isHeldMerge, isUserStep, prSteps, prStepTone, type PrStepKind } from "@/lib/home/pr-steps";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { agentOwnsRedChecks } from "@/lib/next-actions";
 import { snapshotForPr, type ThreadPr } from "@/lib/thread-prs";
 import { useHomeDetail } from "@/stores/home-details-store";
+import { selectPrAutopilotOf, usePrAutopilotStore } from "@/stores/pr-autopilot-store";
 import { prStepCopy, type PrStepSubject } from "./home-pr-copy";
 import { HOME_META_CLASS } from "./home-row";
 import { HomePrLaterStep, HomePrNextStep, HomePrStepIcon } from "./HomePrStep";
@@ -45,7 +50,8 @@ export function HomePrPlan({
   const { t } = useUiTranslation();
   const shown = useMemo(() => snapshotForPr(snapshot, entry), [entry, snapshot]);
   const merge = usePrMergeStatus(shown, active);
-  const steps = prSteps(entry, { unpushed, merge: merge.status });
+  const follow = useFollowedChecks(featureId, entry);
+  const steps = stepsLeft(prSteps(entry, { unpushed, merge: merge.status }), follow);
   const { reviews, handoff } = useReview(entry, featureId, {
     enabled: active && steps.includes("address_review"),
     onSend: navigation.askAgent,
@@ -58,19 +64,26 @@ export function HomePrPlan({
     ...prStepCopy(kind, subject, t, !isNext),
     // Held by the steps before it, the merge has no state of its own to show.
     ...prStepLook(kind, entry, !isNext && isHeldMerge(merge.status) ? undefined : merge.status),
-    action: (
-      <HomePrStepAction
-        {...{ ...subject, kind, featureId, navigation, review: handoff, next: isNext }}
-        handed={handed.has(kind)}
-        onHand={() => hand(kind)}
-      />
-    ),
+    ...(kind === "fix_ci" ? follow.step : null),
+    action:
+      kind === "fix_ci" && follow.isAgents ? undefined : (
+        <HomePrStepAction
+          {...{ ...subject, kind, featureId, navigation, review: handoff, next: isNext }}
+          resume={follow.resume}
+          handed={handed.has(kind)}
+          onHand={() => hand(kind)}
+        />
+      ),
   });
   return (
     <>
       <HomePrNextStep
         {...describe(next, true)}
-        calm={handed.has(next) || !isUserStep(next, merge.status)}
+        calm={
+          handed.has(next) ||
+          (next === "fix_ci" && follow.isAgents) ||
+          !isUserStep(next, merge.status)
+        }
       >
         <StepDetails {...{ kind: next, entry, featureId, reviews }} onOpen={navigation.openPr} />
       </HomePrNextStep>
@@ -82,11 +95,70 @@ export function HomePrPlan({
         </ul>
       )}
       <Settled entry={entry} />
+      <PrAutopilotSwitch
+        featureId={featureId}
+        entry={entry}
+        told={steps.includes("fix_ci")}
+        forgeErrorShown={Boolean(merge.errorMessage ?? snapshot.error)}
+      />
       {/* A merge step says it itself, unless it shows what it last read. */}
       {merge.errorMessage && (merge.status || next !== "merge") && (
         <HomeError message={merge.errorMessage} onRetry={merge.refetch} />
       )}
     </>
+  );
+}
+
+interface FollowedChecks {
+  /** The agent repairs them on its own: nothing there for the user to do. */
+  isAgents: boolean;
+  /** Its words for the step, while it follows the pull request. */
+  step: {
+    title: string;
+    detail?: string | null;
+    icon?: ReactElement;
+    tone?: PrIndicatorTone;
+  } | null;
+  resume: { onResume: () => void; disabled: boolean } | undefined;
+}
+
+/**
+ * A forge may take the merge with red checks. Offering it would deny what the
+ * agent is there for: it comes back once the checks are done.
+ */
+function stepsLeft(steps: PrStepKind[], { isAgents }: FollowedChecks): PrStepKind[] {
+  const checksLeft = steps.includes("fix_ci") || steps.includes("checks");
+  return isAgents && checksLeft ? steps.filter((kind) => kind !== "merge") : steps;
+}
+
+/** What the red checks ask of the user once an agent looks after the pull request. */
+function useFollowedChecks(featureId: number, entry: ThreadPr): FollowedChecks {
+  const { t } = useUiTranslation();
+  const autopilot = usePrAutopilotStore(selectPrAutopilotOf(featureId, entry.pr.number));
+  const control = usePrAutopilotControl(featureId, entry.pr.number, autopilot);
+  if (!autopilot) return { isAgents: false, step: null, resume: undefined };
+  const isAgents = agentOwnsRedChecks(autopilot);
+  const { title, detail } = prRedChecksCopy(autopilot, t);
+  return {
+    isAgents,
+    step: {
+      title,
+      // Without a word of its own, the step keeps the count of what failed.
+      ...(detail ? { detail } : null),
+      ...(isAgents ? { icon: <FollowIcon state={autopilot.state} />, tone: "ready" } : null),
+    },
+    resume:
+      autopilot.state === "handed_over"
+        ? { onResume: control.resume, disabled: control.isPending }
+        : undefined,
+  };
+}
+
+function FollowIcon({ state }: { state: PrAutopilotState }): ReactElement {
+  return state === "fixing" ? (
+    <Loader2Icon className="size-4 animate-spin" />
+  ) : (
+    <BotIcon className="size-4" />
   );
 }
 

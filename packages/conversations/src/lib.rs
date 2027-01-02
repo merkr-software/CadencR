@@ -18,6 +18,7 @@ use cadencr_base::{error, shared};
 #[path = "../../service/src/assembly/mod.rs"]
 mod assembly;
 
+pub mod automatic_prompt;
 pub mod blobs;
 pub mod conversation_objects;
 pub mod forge_conversations;

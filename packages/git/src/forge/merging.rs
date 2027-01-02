@@ -337,7 +337,7 @@ const MIN_ABBREVIATED_SHA: usize = 7;
 
 /// Bitbucket reports abbreviated hashes, so a full one and a 12-character
 /// prefix of it name the same commit.
-fn same_commit(left: &str, right: &str) -> bool {
+pub fn same_commit(left: &str, right: &str) -> bool {
     let (short, long) = if left.len() <= right.len() {
         (left, right)
     } else {

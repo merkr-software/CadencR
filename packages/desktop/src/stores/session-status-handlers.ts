@@ -21,6 +21,7 @@ import { invalidateScheduleLists } from "@/lib/schedules/invalidate";
 import { invalidatePromptQueue } from "@/lib/prompt-queue";
 import { invalidateUiAsks } from "@/lib/generative-ui/ui-ask-invalidation";
 import { invalidateGoals } from "@/lib/goal/invalidate";
+import { announcePrAutopilot } from "@/lib/pr-autopilot-notice";
 import { invalidateQuotas } from "@/lib/quota/invalidate";
 import { optionalNumber } from "@/stores/ws-envelope-payload-primitives";
 import { applyCustomActionEvent } from "@/lib/custom-actions/events";
@@ -33,6 +34,7 @@ import {
   transitionNotifyStatus,
 } from "@/lib/notify-agent-done";
 import { openingClearsForMe } from "@/stores/for-me-ack";
+import { refreshPrAutopilots } from "@/stores/pr-autopilot-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { handleGitEnvelope } from "@/stores/ws-git-status-handler";
 import { showRemoteConnectedToast } from "@/lib/remote/connection-toast";
@@ -179,6 +181,10 @@ function handleRefetchPing(action: string, payload: Record<string, unknown>): bo
       invalidateQuotas(queryClient, { provider, featureId: optionalNumber(payload, "feature_id") });
       return true;
     }
+    case "pr_autopilot_changed":
+      void refreshPrAutopilots();
+      void announcePrAutopilot(payload);
+      return true;
     case "session_goal_changed":
       void invalidateGoals(queryClient, optionalNumber(payload, "session_id"));
       return true;

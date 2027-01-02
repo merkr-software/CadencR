@@ -21,6 +21,12 @@ pub(super) fn subscribe_notifications(action: &str, sender: &WsSender, app_state
             "quotas_changed",
             OnLag::ResendBare,
         ),
+        "subscribe.pr_autopilot_events" => forward_app_events(
+            sender,
+            app_state.schedules.pr_autopilots.subscribe(),
+            "pr_autopilot_changed",
+            OnLag::ResendBare,
+        ),
         "subscribe.goal_events" => forward_app_events(
             sender,
             app_state.conversations.goal_events_tx.subscribe(),

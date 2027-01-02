@@ -81,6 +81,22 @@ pub(super) async fn offered(
     .await?)
 }
 
+/// Whether a limit that stopped this conversation still holds: the user had it
+/// resumed at the reset, still to come, or has not answered the offer.
+pub(crate) async fn holds(pool: &SqlitePool, feature_id: i64) -> Result<bool, AppError> {
+    if let Some(pause) = offered(pool, feature_id).await? {
+        return Ok(pause.resets_at + AFTER_RESET_SECONDS > Utc::now().timestamp());
+    }
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM quota_pauses p JOIN schedules s ON s.id = p.schedule_id
+             WHERE p.feature_id = ? AND s.enabled = 1 AND s.next_run_at IS NOT NULL)",
+    )
+    .bind(feature_id)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// Accept the offer: one prompt, in the same conversation, after the reset.
 /// The offer is taken and the schedule made in one transaction, so a second
 /// click, another device or a crash in between never plans two.
