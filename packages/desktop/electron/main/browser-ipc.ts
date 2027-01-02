@@ -296,10 +296,21 @@ function registerInspectionIpc(
       );
       // The pick was a click in the guest view, which kept keyboard focus: hand
       // it back so the comment composer can be typed into straight away.
-      reclaimRendererFocus(getMainWindow());
+      if (context) reclaimRendererFocus(getMainWindow());
       return context;
     },
   );
+  ipcMain.handle("browser:cancel-element-selection", (event, tabId: unknown) => {
+    assertTrustedSender(event, getMainWindow);
+    manager.inspection.cancelElementSelection(requiredString(tabId, "tab id"));
+  });
+  ipcMain.handle("browser:resolve-element-source", (event, tabId: unknown, anchorId: unknown) => {
+    assertTrustedSender(event, getMainWindow);
+    return manager.inspection.resolvePendingSource(
+      requiredString(tabId, "tab id"),
+      requiredString(anchorId, "anchor id"),
+    );
+  });
   ipcMain.handle("browser:remove-comment-badge", (event, tabId: unknown, anchorId: unknown) => {
     assertTrustedSender(event, getMainWindow);
     return manager.inspection.removeCommentBadge(

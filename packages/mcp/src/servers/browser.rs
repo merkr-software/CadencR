@@ -57,7 +57,7 @@ fn tool_description(name: &str) -> &'static str {
         "browser_keypress" => "Press one key. Localhost or approved external tabs.",
         "browser_wait_for" => "Wait until selector matches or text is visible; returns whether and when. Use it to confirm an action instead of polling screenshots.",
         "browser_evaluate" => "Run JavaScript in the tab and return the last expression's value. Needs provider approval and a localhost or approved external tab; Cadencr origins and local files are blocked.",
-        "browser_select_element_context" => "Ask the user to click an element in the Browser tab; returns its selector candidates, attributes, computed styles, a screenshot and diagnostics.",
+        "browser_select_element_context" => "Ask the user to click an element in the Browser tab; returns its selector candidates, attributes, computed styles, a screenshot and diagnostics. On a React or Vue app running in development from this conversation's folder, `source` also gives the file and line where the element is written and where its component is used; a `line` of null means only the file is certain.",
         _ => "Control or inspect the Cadencr Browser workspace tab.",
     }
 }

@@ -26,11 +26,13 @@ export function CommentForm({
   onClose,
   initialContent = "",
   submitLabel,
+  onContentChange,
 }: {
   onSubmit: (content: string) => void;
   onClose: () => void;
   initialContent?: string;
   submitLabel?: string;
+  onContentChange?: (content: string) => void;
 }) {
   const { t } = useUiTranslation();
   const [content, setContent] = useState(initialContent);
@@ -66,7 +68,10 @@ export function CommentForm({
         placeholder={t("workspace.git.diffCommentWidget.addAComment", "Add a comment...")}
         rows={3}
         value={content}
-        onChange={(e) => setContent(e.target.value)}
+        onChange={(e) => {
+          setContent(e.target.value);
+          onContentChange?.(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();

@@ -18,6 +18,8 @@ This is a curated, human-maintained summary focused on frameworks users see or i
 | Zustand — state | https://github.com/pmndrs/zustand | MIT |
 | CodeMirror 6 — editor | https://codemirror.net | MIT |
 | Lexical — rich text | https://lexical.dev | MIT |
+| Babel parser — reads JSX files to find an element's line | https://github.com/babel/babel | MIT |
+| Vue compiler — reads Vue templates to find an element's line | https://github.com/vuejs/core | MIT |
 | celeritty — WebGPU terminal | https://github.com/edjubert/celeritty | MIT |
 | xterm.js — compatibility terminal | https://xtermjs.org | MIT |
 | Astro — landing site | https://astro.build | MIT |

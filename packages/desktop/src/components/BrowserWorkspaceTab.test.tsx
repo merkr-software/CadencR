@@ -182,6 +182,8 @@ function bridge(): CadencrBrowserBridge {
     setBrowserResponsive: vi.fn(() => Promise.resolve(state.tabs[0])),
     getBrowserScreenshot: vi.fn(() => Promise.resolve("png-base64")),
     selectBrowserElementContext: vi.fn(),
+    cancelBrowserElementSelection: vi.fn(),
+    resolveBrowserElementSource: vi.fn(),
     removeBrowserCommentBadge: vi.fn(() => Promise.resolve()),
     clearBrowserCommentBadges: vi.fn(() => Promise.resolve()),
     onBrowserState: vi.fn(() => () => undefined),
@@ -959,6 +961,11 @@ describe("BrowserWorkspaceTab", () => {
   });
 
   it("batches element comments and sends them as one message with screenshots", async () => {
+    server.use(
+      http.get(`${API_BASE_URL}/api/workspace/settings/editor_max_tabs`, () =>
+        HttpResponse.json({ value: null }),
+      ),
+    );
     const mockBridge = bridge();
     mockBridge.selectBrowserElementContext = vi.fn(() =>
       Promise.resolve({
@@ -977,8 +984,14 @@ describe("BrowserWorkspaceTab", () => {
           accessibility: { role: "textbox", name: "Email" },
         },
         diagnostics: { consoleErrors: [], failedNetworkRequests: [] },
+        sourcePending: true as const,
       }),
     );
+    mockBridge.resolveBrowserElementSource = vi.fn(async () => ({
+      framework: "react" as const,
+      element: { path: "src/Signup.tsx", line: 12, column: 5 },
+      primary: "element" as const,
+    }));
     const onSendContext = vi.fn();
     setDesktopBridgeOverrideForTests(mockBridge);
     render(<BrowserWorkspaceTab scopeId={1} onSendContext={onSendContext} />);
@@ -1006,9 +1019,34 @@ describe("BrowserWorkspaceTab", () => {
     const [message, images] = onSendContext.mock.calls[0];
     expect(message).toContain("Make this required");
     expect(message).toContain("#email");
+    // The source found after the composer opened is part of the message.
+    expect(message).toContain("`src/Signup.tsx:12`");
     expect(images).toEqual([{ base64: "png-base64", mimeType: "image/png" }]);
     // Sending clears the on-page badges for that tab.
     expect(mockBridge.clearBrowserCommentBadges).toHaveBeenCalledWith("tab-1");
+  });
+
+  it("puts the picker away on Escape and on Cancel, with no comment left open", async () => {
+    const mockBridge = bridge();
+    let settle: (context: null) => void = () => undefined;
+    mockBridge.selectBrowserElementContext = vi.fn(
+      () => new Promise<null>((resolve) => (settle = resolve)),
+    );
+    mockBridge.cancelBrowserElementSelection = vi.fn(async () => settle(null));
+    setDesktopBridgeOverrideForTests(mockBridge);
+    render(<BrowserWorkspaceTab scopeId={1} onSendContext={vi.fn()} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add comment" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Cancel/ }));
+    expect(mockBridge.cancelBrowserElementSelection).toHaveBeenLastCalledWith("tab-1");
+    await waitFor(() => expect(screen.queryByText("Click an element to comment…")).toBeNull());
+
+    await userEvent.click(screen.getByRole("button", { name: "Add comment" }));
+    await screen.findByText("Click an element to comment…");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByText("Click an element to comment…")).toBeNull());
+    expect(mockBridge.cancelBrowserElementSelection).toHaveBeenCalledTimes(2);
+    expect(screen.queryByPlaceholderText("Add a comment...")).toBeNull();
   });
 
   it("keeps native Browser bounds aligned when the viewport position shifts", async () => {

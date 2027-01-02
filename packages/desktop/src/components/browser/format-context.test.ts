@@ -74,3 +74,35 @@ describe("formatComments", () => {
     expect(out).toContain("\n---\n");
   });
 });
+
+describe("the source in the message", () => {
+  const written = { path: "src/components/Button.tsx", line: 6, column: 5 };
+  const used = { path: "src/App.tsx", line: 15, column: 7 };
+  const message = (source: BrowserElementContext["source"]) =>
+    formatComments([comment("Change it", { ...context(), source })]);
+
+  it("puts first the place the user most likely wants changed", () => {
+    const out = message({
+      framework: "react",
+      component: "Button",
+      element: written,
+      usage: used,
+      primary: "usage",
+    });
+    expect(out).toContain(
+      "- **Tag:** `<input>`\n- **`<Button>` used in:** `src/App.tsx:15`\n- **Element written in:** `src/components/Button.tsx:6`\n",
+    );
+  });
+
+  it("does not invent a line, nor a component", () => {
+    const element = { path: "src/App.vue", line: null, column: null };
+    const out = message({ framework: "vue", element, usage: used, primary: "element" });
+    expect(out).toContain("- **Element written in:** `src/App.vue` (exact line unknown)\n");
+    expect(out).toContain("- **Its component used in:** `src/App.tsx:15`");
+  });
+
+  it("changes nothing without a source", () => {
+    expect(message(undefined)).toBe(formatComments([comment("Change it")]));
+    expect(message(undefined)).not.toContain("written in");
+  });
+});

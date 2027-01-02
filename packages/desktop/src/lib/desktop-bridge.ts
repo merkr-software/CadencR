@@ -216,6 +216,8 @@ const browserBridge: CadencrBrowserBridge = {
   setBrowserResponsive: () => unavailable("setBrowserResponsive"),
   getBrowserScreenshot: () => unavailable("getBrowserScreenshot"),
   selectBrowserElementContext: () => unavailable("selectBrowserElementContext"),
+  cancelBrowserElementSelection: () => unavailable("cancelBrowserElementSelection"),
+  resolveBrowserElementSource: () => unavailable("resolveBrowserElementSource"),
   // No native browser view in a remote/browser tab, so badge ops are no-ops.
   removeBrowserCommentBadge: () => Promise.resolve(),
   clearBrowserCommentBadges: () => Promise.resolve(),

@@ -179,10 +179,12 @@ function BrowserWorkspaceView({
       <BrowserCommentDock
         count={comments.comments.length}
         picking={comments.picking}
+        onCancelPicking={comments.cancelPicking}
         onSend={comments.send}
         onDiscardAll={comments.discardAll}
       />
       <BrowserViewport
+        scopeId={scopeId}
         containerRef={containerRef}
         model={model}
         comments={comments}
@@ -205,6 +207,7 @@ function resolvePageError(tabError: BrowserTabError | null | undefined): Browser
 }
 
 function BrowserViewport({
+  scopeId,
   containerRef,
   model,
   comments,
@@ -214,6 +217,7 @@ function BrowserViewport({
   snapshotSrc,
   onNewTab,
 }: {
+  scopeId: number;
   containerRef: React.RefObject<HTMLDivElement | null>;
   model: BrowserWorkspaceModel;
   comments: CommentsController;
@@ -241,6 +245,7 @@ function BrowserViewport({
       {snapshotSrc ? <BrowserSnapshot src={snapshotSrc} geometry={responsiveGeometry} /> : null}
       {comments.draft ? (
         <BrowserCommentOverlay
+          scopeId={scopeId}
           draft={comments.draft}
           containerRef={containerRef}
           pageGeometry={responsiveGeometry}

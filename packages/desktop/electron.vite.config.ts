@@ -264,6 +264,10 @@ export default defineConfig(({ mode }) => {
   return {
     main: {
       define: { __CADENCR_RENDERER__: "false" },
+      // The Vue compiler depends on it too: one copy is enough.
+      resolve: {
+        alias: { "@babel/parser": path.resolve(__dirname, "node_modules/@babel/parser") },
+      },
       plugins: [
         electronBundleContractPlugin(electronBundleContracts.main),
         macNativeAddonPlugin(__dirname),

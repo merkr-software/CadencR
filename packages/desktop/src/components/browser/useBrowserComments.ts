@@ -15,6 +15,7 @@ import {
   type BrowserBounds,
   type BrowserElementContext,
 } from "@/lib/desktop-bridge";
+import type { BrowserElementSource } from "@/shared/browser-source";
 import type { BrowserWorkspaceModel } from "./useBrowserWorkspaceModel";
 import { showBrowserError } from "./browser-errors";
 import { formatComments, type BrowserComment } from "./format-context";
@@ -49,6 +50,8 @@ export interface BrowserCommentsController {
   picking: boolean;
   /** Arm the picker to anchor a new comment to an element. */
   addComment: () => void;
+  /** Put the picker away without picking anything. */
+  cancelPicking: () => void;
   /** Commit the composer text (new comment or edit). */
   saveDraft: (text: string) => void;
   /** Close the composer, dropping a never-saved badge. */
@@ -221,6 +224,34 @@ function useCommentDraftActions(
   );
 }
 
+/** Completes a comment whose source was still being looked up when it opened. */
+function useLateSource(
+  setComments: Dispatch<SetStateAction<BrowserComment[]>>,
+  setDraft: Dispatch<SetStateAction<BrowserCommentDraft | null>>,
+): (tabId: string, anchorId: string) => void {
+  return useCallback(
+    (tabId, anchorId) => {
+      const complete = <T extends BrowserComment | BrowserCommentDraft>(
+        entry: T,
+        source: BrowserElementSource | null,
+      ): T => {
+        if (entry.id !== anchorId) return entry;
+        const { sourcePending: _pending, ...context } = entry.context;
+        return { ...entry, context: source ? { ...context, source } : context };
+      };
+      void desktopBridge
+        .resolveBrowserElementSource(tabId, anchorId)
+        // Only when the tab was closed meanwhile: the comment has no source then.
+        .catch(() => null)
+        .then((source) => {
+          setComments((previous) => previous.map((comment) => complete(comment, source)));
+          setDraft((current) => current && complete(current, source));
+        });
+    },
+    [setComments, setDraft],
+  );
+}
+
 /**
  * Collects element-anchored comments before sending them to the agent as one
  * message. Picking an element pins a numbered badge to it on the page and opens
@@ -244,13 +275,33 @@ export function useBrowserComments(args: UseBrowserCommentsArgs): BrowserComment
 
   const { clearBadges, removeBadge } = useBrowserBadgeActions();
 
+  const pickingTabId = useRef<string | null>(null);
+  const cancelPicking = useCallback((): void => {
+    if (!pickingTabId.current) return;
+    void desktopBridge
+      .cancelBrowserElementSelection(pickingTabId.current)
+      .catch((error: unknown) =>
+        showBrowserError(
+          error,
+          translateUi(
+            "workspace.tools.useBrowserComments.couldNotCancelSelection",
+            "Could not cancel the selection",
+          ),
+        ),
+      );
+  }, []);
+  const receiveSource = useLateSource(setComments, setDraft);
+
   const addComment = useCallback((): void => {
     if (picking) return;
     trackFeature("browser_comment");
     setPicking(true);
     const anchorId = crypto.randomUUID();
     void runForActive(async (tab) => {
+      pickingTabId.current = tab.id;
       const context = await desktopBridge.selectBrowserElementContext(tab.id, anchorId);
+      if (!context) return;
+      if (context.sourcePending) receiveSource(tab.id, anchorId);
       setDraft({
         id: anchorId,
         context,
@@ -260,8 +311,11 @@ export function useBrowserComments(args: UseBrowserCommentsArgs): BrowserComment
         editing: false,
         number: commentsRef.current.length + 1,
       });
-    }).finally(() => setPicking(false));
-  }, [picking, runForActive]);
+    }).finally(() => {
+      pickingTabId.current = null;
+      setPicking(false);
+    });
+  }, [picking, receiveSource, runForActive]);
 
   const draftActions = useCommentDraftActions(
     commentsRef,
@@ -287,9 +341,10 @@ export function useBrowserComments(args: UseBrowserCommentsArgs): BrowserComment
       draft,
       picking,
       addComment,
+      cancelPicking,
       ...draftActions,
       ...collectionActions,
     }),
-    [addComment, collectionActions, comments, draft, draftActions, picking],
+    [addComment, cancelPicking, collectionActions, comments, draft, draftActions, picking],
   );
 }

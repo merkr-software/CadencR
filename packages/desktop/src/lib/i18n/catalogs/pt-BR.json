@@ -6810,6 +6810,7 @@
         "attention-next-needs-you": "Próxima ação para mim",
         "attention-next-unread": "Próxima conversa não lida",
         "browser-add-comment": "Adicionar comentário à página",
+        "browser-open-source": "Abrir o arquivo do elemento escolhido",
         "browser-close": "Fechar a aba do navegador",
         "browser-devtools": "Alternar DevTools do navegador",
         "browser-downloads": "Mostrar downloads do navegador",
@@ -10933,7 +10934,8 @@
           "discard": "Descartar",
           "sendCount_many": "Enviar {{count}}",
           "sendCount_one": "Enviar {{count}}",
-          "sendCount_other": "Enviar {{count}}"
+          "sendCount_other": "Enviar {{count}}",
+          "cancelPicking": "Cancelar"
         },
         "browserCommentOverlay": {
           "attachScreenshot": "Anexar captura de tela",
@@ -10941,6 +10943,12 @@
           "removeComment": "Remover o comentário",
           "screenshotAttached": "Captura de tela anexada",
           "update": "Atualizar"
+        },
+        "browserCommentSource": {
+          "looking": "Procurando o arquivo…",
+          "open": "Abrir",
+          "definedIn": "Definido em {{place}}",
+          "usedIn": "Componente usado em {{place}}"
         },
         "browserDownloadsPanel": {
           "activeCount_many": "{{count}} ativos",
@@ -11335,7 +11343,8 @@
           "couldNotUpdateBrowserBadges": "Não foi possível atualizar os indicadores do navegador",
           "sent_many": "{{count}} de comentários do navegador enviados ao agente ativo.",
           "sent_one": "Comentário do navegador enviado ao agente ativo.",
-          "sent_other": "{{count}} comentários do navegador enviados ao agente ativo."
+          "sent_other": "{{count}} comentários do navegador enviados ao agente ativo.",
+          "couldNotCancelSelection": "Não foi possível cancelar a seleção"
         },
         "useBrowserDownloads": {
           "theDownloadActionFailed": "A ação de download falhou."

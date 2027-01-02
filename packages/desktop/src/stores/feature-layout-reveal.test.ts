@@ -32,6 +32,51 @@ function applied(result: ReturnType<typeof planReveal>): FeatureLayoutState {
   return result.state;
 }
 
+describe("planReveal beside the browser", () => {
+  const BESIDE = { placement: "right", focus: true, keep: "browser" } as const;
+  const shown = (state: FeatureLayoutState) =>
+    getLeaves(state.splitRoot).map((pane) => pane.activeTabId);
+  const split = (...children: [LayoutNode, LayoutNode]): LayoutNode => ({
+    type: "split",
+    orientation: "horizontal",
+    children,
+    sizes: [60, 40],
+  });
+
+  it("opens the editor in the other pane, or in a new one", () => {
+    const together = leaf("root", ["agent", "editor", "browser"], "browser");
+    const beside = applied(
+      planReveal(withRoot(split(together, leaf("side", ["home"]))), "editor", BESIDE),
+    );
+    expect(shown(beside)).toEqual(["browser", "editor"]);
+    expect(beside.focusedPaneId).toBe("side");
+    expect(shown(applied(planReveal(withRoot(together), "editor", BESIDE)))).toEqual([
+      "browser",
+      "editor",
+    ]);
+  });
+
+  it("prefers a pane without the agent, and takes the agent's when there is no other", () => {
+    const page = leaf("page", ["browser", "editor"]);
+    const three = split(leaf("side", ["home"]), split(page, leaf("root", ["agent"])));
+    expect(shown(applied(planReveal(withRoot(three), "editor", BESIDE)))).toEqual([
+      "editor",
+      "browser",
+      "agent",
+    ]);
+    const two = split(leaf("root", ["agent"]), page);
+    expect(shown(applied(planReveal(withRoot(two), "editor", BESIDE)))).toEqual([
+      "editor",
+      "browser",
+    ]);
+  });
+
+  it("is blocked, so the page gives way, when there is no room", () => {
+    const together = withRoot(leaf("root", ["agent", "editor", "browser"], "browser"));
+    expect(planReveal(together, "editor", { ...BESIDE, placement: null }).kind).toBe("blocked");
+  });
+});
+
 describe("planReveal", () => {
   it("splits the browser off to the right of the agent in a flat layout", () => {
     const result = planReveal(flatLayoutState(), "browser", RIGHT);

@@ -6683,6 +6683,7 @@
         "attention-next-needs-you": "Next action for me",
         "attention-next-unread": "Next unread conversation",
         "browser-add-comment": "Add a page comment",
+        "browser-open-source": "Open the picked element's file",
         "browser-close": "Close browser tab",
         "browser-devtools": "Toggle browser DevTools",
         "browser-downloads": "Show browser downloads",
@@ -10685,7 +10686,8 @@
           "commentsReady_other": "{{count}} comments ready · click a circle to edit",
           "discard": "Discard",
           "sendCount_one": "Send {{count}}",
-          "sendCount_other": "Send {{count}}"
+          "sendCount_other": "Send {{count}}",
+          "cancelPicking": "Cancel"
         },
         "browserCommentOverlay": {
           "attachScreenshot": "Attach screenshot",
@@ -10693,6 +10695,12 @@
           "removeComment": "Remove comment",
           "screenshotAttached": "Screenshot attached",
           "update": "Update"
+        },
+        "browserCommentSource": {
+          "looking": "Looking for its file…",
+          "open": "Open",
+          "definedIn": "Defined in {{place}}",
+          "usedIn": "Component used in {{place}}"
         },
         "browserDownloadsPanel": {
           "activeCount_one": "{{count}} active",
@@ -11077,7 +11085,8 @@
           "couldNotClearBrowserBadges": "Could not clear Browser badges",
           "couldNotUpdateBrowserBadges": "Could not update Browser badges",
           "sent_one": "Browser comment sent to the active agent.",
-          "sent_other": "{{count}} browser comments sent to the active agent."
+          "sent_other": "{{count}} browser comments sent to the active agent.",
+          "couldNotCancelSelection": "Could not cancel the selection"
         },
         "useBrowserDownloads": {
           "theDownloadActionFailed": "The download action failed."

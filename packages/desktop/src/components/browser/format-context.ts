@@ -1,4 +1,9 @@
 import type { BrowserElementContext } from "@/lib/desktop-bridge";
+import {
+  formatSourceLocation,
+  type BrowserElementSource,
+  type BrowserSourceLocation,
+} from "@/shared/browser-source";
 
 /** One pending annotation: a user comment anchored to a picked DOM element. */
 export interface BrowserComment {
@@ -29,11 +34,25 @@ export function describeElement(context: BrowserElementContext): string {
   return `${tagName.toLowerCase()}${idPart}${classPart}`;
 }
 
+function sourcePlace(location: BrowserSourceLocation): string {
+  const unknownLine = location.line === null ? " (exact line unknown)" : "";
+  return `\`${formatSourceLocation(location)}\`${unknownLine}`;
+}
+
+/** The place the user most likely wants changed comes first, and says what it is. */
+function sourceDetails({ primary, element, usage, component }: BrowserElementSource): string[] {
+  const name = component ? `\`<${component}>\`` : "Its component";
+  const written = element ? [`- **Element written in:** ${sourcePlace(element)}`] : [];
+  const used = usage ? [`- **${name} used in:** ${sourcePlace(usage)}`] : [];
+  return primary === "usage" ? [...used, ...written] : [...written, ...used];
+}
+
 // The DOM anchor details the agent needs to relocate the node, as a markdown
 // bullet list so each fact reads on its own line instead of one dense run.
 function elementDetails(context: BrowserElementContext): string {
   const el = context.element;
   const lines = [`- **Tag:** \`<${el.tagName.toLowerCase()}>\``];
+  if (context.source) lines.push(...sourceDetails(context.source));
   if (el.selectorCandidates.length > 0) {
     lines.push(`- **Selectors:** ${el.selectorCandidates.map((s) => `\`${s}\``).join(", ")}`);
   }

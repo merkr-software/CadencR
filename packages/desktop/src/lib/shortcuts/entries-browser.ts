@@ -86,6 +86,15 @@ export const BROWSER_SHORTCUTS = [
     scope: "browser",
   },
   {
+    // Same chord as Git's "open in editor".
+    id: "browser-open-source",
+    keys: ["mod", "o"],
+    describe(t) {
+      return t("shortcuts.descriptions.browser-open-source", "Open the picked element's file");
+    },
+    scope: "browser",
+  },
+  {
     id: "browser-downloads",
     keys: ["mod", "shift", "j"],
     describe(t) {

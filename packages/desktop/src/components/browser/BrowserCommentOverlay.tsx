@@ -6,15 +6,20 @@ import { Button } from "@/components/ui/button";
 import { CommentForm } from "@/components/diff/DiffCommentWidget";
 import { cn } from "@/lib/utils";
 import type { BrowserResponsiveGeometry } from "@/shared/browser-responsive";
+import type { BrowserSourceLocation } from "@/shared/browser-source";
 
+import { BrowserCommentSource } from "./BrowserCommentSource";
 import { describeElement } from "./format-context";
 import type { BrowserCommentDraft } from "./useBrowserComments";
+import { useOpenElementSource } from "./useOpenElementSource";
 import { transformBrowserPageBounds } from "./BrowserResponsiveViewport";
 
 const PAD = 8;
 const WIDTH = 360;
 
 export interface BrowserCommentOverlayProps {
+  /** The conversation whose files the element's source is in. */
+  scopeId: number;
   draft: BrowserCommentDraft;
   /** The viewport container the form is positioned within (the page region). */
   containerRef: React.RefObject<HTMLDivElement | null>;
@@ -61,8 +66,19 @@ function BrowserCommentOverlayImpl(props: BrowserCommentOverlayProps): React.JSX
   const { t } = useUiTranslation();
   const { draft, containerRef, onSave, onCancel, onToggleScreenshot, onRemove, pageGeometry } =
     props;
+  const openElementSource = useOpenElementSource(props.scopeId);
   const formRef = React.useRef<HTMLDivElement | null>(null);
   const [placement, setPlacement] = React.useState<Placement | null>(null);
+  const { source, sourcePending } = draft.context;
+  const text = React.useRef(draft.initialText);
+  const trackText = React.useCallback((content: string): void => {
+    text.current = content;
+  }, []);
+  const openSource = (location: BrowserSourceLocation): void => {
+    openElementSource(location);
+    // With nothing written, the page is more useful than an empty form.
+    if (text.current === draft.initialText) onCancel();
+  };
 
   React.useLayoutEffect(() => {
     const container = containerRef.current?.getBoundingClientRect();
@@ -71,7 +87,7 @@ function BrowserCommentOverlayImpl(props: BrowserCommentOverlayProps): React.JSX
     setPlacement(
       place(transformBrowserPageBounds(draft.box, pageGeometry ?? null), container, formHeight),
     );
-  }, [containerRef, draft.box, draft.id, pageGeometry]);
+  }, [containerRef, draft.box, draft.id, pageGeometry, source, sourcePending]);
 
   return (
     <div
@@ -84,6 +100,12 @@ function BrowserCommentOverlayImpl(props: BrowserCommentOverlayProps): React.JSX
         // Hide the first pre-measurement frame so the form doesn't flash at the
         // wrong spot before useLayoutEffect places it.
         visibility: placement ? "visible" : "hidden",
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || text.current !== draft.initialText) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
       }}
     >
       <div className="flex items-center gap-2 px-2 pt-2">
@@ -121,6 +143,7 @@ function BrowserCommentOverlayImpl(props: BrowserCommentOverlayProps): React.JSX
           </Button>
         ) : null}
       </div>
+      <BrowserCommentSource source={source} pending={sourcePending} onOpen={openSource} />
       <CommentForm
         initialContent={draft.initialText}
         submitLabel={
@@ -130,6 +153,7 @@ function BrowserCommentOverlayImpl(props: BrowserCommentOverlayProps): React.JSX
         }
         onSubmit={onSave}
         onClose={onCancel}
+        onContentChange={trackText}
       />
     </div>
   );

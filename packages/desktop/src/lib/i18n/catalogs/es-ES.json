@@ -6810,6 +6810,7 @@
         "attention-next-needs-you": "Siguiente acción para mí",
         "attention-next-unread": "Siguiente conversación sin leer",
         "browser-add-comment": "Añadir un comentario a la página",
+        "browser-open-source": "Abrir el archivo del elemento elegido",
         "browser-close": "Cerrar la pestaña del navegador",
         "browser-devtools": "Mostrar u ocultar las herramientas de desarrollo del navegador",
         "browser-downloads": "Mostrar descargas del navegador",
@@ -10933,7 +10934,8 @@
           "discard": "Descartar",
           "sendCount_many": "Enviar {{count}}",
           "sendCount_one": "Enviar {{count}}",
-          "sendCount_other": "Enviar {{count}}"
+          "sendCount_other": "Enviar {{count}}",
+          "cancelPicking": "Cancelar"
         },
         "browserCommentOverlay": {
           "attachScreenshot": "Adjuntar captura de pantalla",
@@ -10941,6 +10943,12 @@
           "removeComment": "Eliminar comentario",
           "screenshotAttached": "Captura de pantalla adjunta",
           "update": "Actualizar"
+        },
+        "browserCommentSource": {
+          "looking": "Buscando su archivo…",
+          "open": "Abrir",
+          "definedIn": "Definido en {{place}}",
+          "usedIn": "Componente usado en {{place}}"
         },
         "browserDownloadsPanel": {
           "activeCount_many": "{{count}} activas",
@@ -11335,7 +11343,8 @@
           "couldNotUpdateBrowserBadges": "No se han podido actualizar las insignias del navegador",
           "sent_many": "{{count}} comentarios del navegador enviados al agente activo.",
           "sent_one": "Comentario del navegador enviado al agente activo.",
-          "sent_other": "{{count}} comentarios del navegador enviados al agente activo."
+          "sent_other": "{{count}} comentarios del navegador enviados al agente activo.",
+          "couldNotCancelSelection": "No se pudo cancelar la selección"
         },
         "useBrowserDownloads": {
           "theDownloadActionFailed": "No se ha podido completar la acción de descarga."

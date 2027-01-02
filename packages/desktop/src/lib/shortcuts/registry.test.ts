@@ -188,6 +188,13 @@ describe("answer-newest-request shortcut", () => {
   });
 });
 
+describe("browser-open-source shortcut", () => {
+  it("is Git's open-in-editor chord, free in the Browser tab", () => {
+    expect(shortcutKeys("browser-open-source")).toEqual(shortcutKeys("git-open-in-editor"));
+    expect(clashesWith("browser-open-source", ["global", "sidebar", "browser"])).toEqual([]);
+  });
+});
+
 describe("clear-toasts shortcut", () => {
   it("closes every toast from anywhere without firing anything else", () => {
     const everyScope = [...new Set(SHORTCUTS.map((shortcut) => shortcut.scope))];
