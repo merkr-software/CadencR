@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -91,6 +92,26 @@ describe("feature layout hydration and persistence", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("reads a held layout without applying it, then applies it before the next paint", () => {
+    mocks.settings = [{ key: LAYOUT_STATE_KEY, value: JSON.stringify(makeLayout("git")) }];
+    const wrapper = makeWrapper(new QueryClient());
+    /** Whether the layout was there in each commit, before its paint. */
+    const beforePaint: boolean[] = [];
+    const { rerender } = renderHook(
+      ({ hold }: { hold: boolean }) => {
+        useFeatureLayoutHydration(FEATURE_ID, { hold });
+        useLayoutEffect(() => {
+          beforePaint.push(FEATURE_ID in useFeatureLayoutStore.getState().features);
+        });
+      },
+      { initialProps: { hold: true }, wrapper },
+    );
+    rerender({ hold: false });
+    expect(beforePaint).toEqual([false, true]);
+    const layout = useFeatureLayoutStore.getState().features[FEATURE_ID];
+    expect(layout && findPaneContaining(layout.splitRoot, "git")?.activeTabId).toBe("git");
   });
 
   it("hydrates from feature_settings.layout_state before the default layout", () => {

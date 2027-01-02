@@ -21,6 +21,7 @@ import { FeatureGitStatusSync } from "@/components/FeatureGitStatusSync";
 import { FeatureTopBar } from "@/components/FeatureTopBar";
 import { FeatureLayoutProvider } from "@/components/feature-layout/FeatureLayoutContext";
 import { FeatureLayoutShell } from "@/components/feature-layout/FeatureLayoutShell";
+import { usePluginTabsAhead } from "@/components/plugin-tabs/usePluginTabDefs";
 import { PluginTabAddMenu } from "@/components/plugin-tabs/PluginTabAddMenu";
 import { pluginTabsAvailable } from "@/lib/plugin-tabs/availability";
 import type { TabKind } from "@/stores/feature-layout-schema";
@@ -158,6 +159,8 @@ function SessionFeatureView({
     () => requestAnimationFrame(() => editor.current?.focusActiveEditor()),
     [editor],
   );
+  const customTabs = splitsEnabled && pluginTabsAvailable();
+  usePluginTabsAhead(projectId, customTabs && !started);
   return (
     <WorkspaceGitContext value={data.git}>
       <LinkRoutingProvider scopeId={featureId}>
@@ -201,7 +204,7 @@ function SessionFeatureView({
               tabPlacement={!embedded && !splitsEnabled ? "bottom" : "top"}
               rootStripTitle={stripTitle}
               rootStripTabsEnd={
-                splitsEnabled && started && pluginTabsAvailable() ? (
+                customTabs && started ? (
                   <PluginTabAddMenu featureId={layoutFeatureId} projectId={projectId} />
                 ) : undefined
               }

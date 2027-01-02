@@ -58,6 +58,15 @@ export function useProjectPluginTabs(projectId: number, enabled: boolean) {
   );
 }
 
+/**
+ * Reads ahead what `usePluginTabDefs` needs, while a conversation waits for its
+ * first message: its interface then opens with its custom tabs in place.
+ */
+export function usePluginTabsAhead(projectId: number, enabled: boolean): void {
+  useTabReplacementChoices(enabled);
+  useProjectPluginTabs(projectId, enabled);
+}
+
 /** A page opens from the sidebar, never in a conversation. */
 function withoutPages(tabs: PluginTabSummary[]): PluginTabSummary[] {
   return tabs.some((tab) => tab.page) ? tabs.filter((tab) => !tab.page) : tabs;

@@ -108,8 +108,9 @@
  * and composer get margins instead of running along the edges. An open split
  * (a pop pane included) takes them back. They switch without a transition:
  * animating the width of the tab host would re-wrap the transcript, and refit
- * a terminal shown there, on every frame. Mobile never gets here, its layout
- * is flat. */
+ * a terminal shown there, on every frame. Only the opening on the first message
+ * does (`interface-opening.ts`), over a transcript of one prompt. Mobile never
+ * gets here, its layout is flat. */
 [data-feature-layout-shell][data-agent-solo] [data-pane-root] > [data-pane-body] {
   padding-inline: clamp(0.75rem, 2.5%, 2.5rem);
 }
