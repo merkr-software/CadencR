@@ -24,6 +24,7 @@ import {
 import type { PaletteScope } from "@/lib/command-palette/palette-query";
 import { deriveNextActions, type NextActionEntry } from "@/lib/next-actions";
 import type { AttentionState } from "@/lib/sidebar-attention";
+import { usePrAutopilotStore } from "@/stores/pr-autopilot-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 
@@ -56,10 +57,11 @@ export function usePaletteSources(): PaletteSources {
   const attentionEntries = useAttentionIndex();
   const prByFeature = usePrStatusStore((state) => state.byFeature);
   const prAcks = useUnreadStore((state) => state.prAcks);
+  const autopilots = usePrAutopilotStore((state) => state.byFeature);
   // The index already holds every conversation: no per-conversation lookups.
   const nextActions = useMemo(
-    () => deriveNextActions(attentionEntries, prByFeature, prAcks),
-    [attentionEntries, prAcks, prByFeature],
+    () => deriveNextActions(attentionEntries, prByFeature, prAcks, autopilots),
+    [attentionEntries, autopilots, prAcks, prByFeature],
   );
   const projects = projectsQuery.data ?? NO_PROJECTS;
   return useMemo(

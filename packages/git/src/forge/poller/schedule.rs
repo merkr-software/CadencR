@@ -196,13 +196,20 @@ pub(super) async fn should_poll(
 }
 
 async fn poll_interval(state: &GitState, group: &RepoGroup) -> Duration {
-    if group.kind == GitHost::Bitbucket {
-        return BITBUCKET_POLL_INTERVAL;
-    }
+    let mut running = false;
     for feature in &group.features {
-        if state.forge_status.has_running_ci(feature.feature_id).await {
-            return RUNNING_CI_POLL_INTERVAL;
-        }
+        running = running || state.forge_status.has_running_ci(feature.feature_id).await;
     }
-    POLL_INTERVAL
+    interval(Some(group.kind), running)
+}
+
+/// How often a proposal is worth reading again. `running`: some of its checks
+/// are not done.
+pub(in crate::forge) fn interval(kind: Option<GitHost>, running: bool) -> Duration {
+    match kind {
+        // It allows few requests an hour.
+        Some(GitHost::Bitbucket) => BITBUCKET_POLL_INTERVAL,
+        _ if running => RUNNING_CI_POLL_INTERVAL,
+        _ => POLL_INTERVAL,
+    }
 }

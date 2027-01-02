@@ -132,7 +132,10 @@ pub(crate) async fn requires_queue(state: &ConversationsContext, session_id: i64
     state.active_turns.requires_prompt_queue(session_id).await
 }
 
-async fn session_is_idle(state: &ConversationsContext, session_id: i64) -> Result<bool, AppError> {
+pub(crate) async fn session_is_idle(
+    state: &ConversationsContext,
+    session_id: i64,
+) -> Result<bool, AppError> {
     // A connected idle runtime still has an owner. Ownership routes delivery;
     // the authoritative status determines whether a turn is actually running.
     if state.session_status_tx.is_busy(session_id) || requires_queue(state, session_id).await {

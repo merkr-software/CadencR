@@ -15,6 +15,7 @@ import {
 import { prActionKey } from "@/lib/next-actions";
 import { queryClient } from "@/lib/queryClient";
 import { parseSidebarOption, SIDEBAR_OPTIONS } from "@/lib/sidebar-config";
+import { usePrAutopilotStore } from "@/stores/pr-autopilot-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 
@@ -27,7 +28,8 @@ function clearsOnOpen(value: string | null | undefined): boolean {
 /** The user is done with the conversation's For me entry, whatever it asks. */
 export function acknowledgeForMe(featureId: number): void {
   const snapshot = usePrStatusStore.getState().byFeature[featureId];
-  useUnreadStore.getState().acknowledge(featureId, prActionKey(snapshot));
+  const autopilot = usePrAutopilotStore.getState().byFeature[featureId];
+  useUnreadStore.getState().acknowledge(featureId, prActionKey(snapshot, autopilot));
 }
 
 /**

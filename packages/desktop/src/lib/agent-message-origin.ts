@@ -91,6 +91,14 @@ export function continuationCause(block: AgentBlockData): ContinuationCause | nu
   return CONTINUATION_CAUSES.get(block.origin.note ?? "") ?? null;
 }
 
+/** `agent_message_origins.note` of what CadencR sends an agent looking after a pull request. */
+const PR_AUTOPILOT_NOTE = "pr_autopilot";
+
+/** The agent sent back to repair its pull request's checks, by the follow-up the user turned on. */
+export function isPrAutopilotMessage(block: AgentBlockData): boolean {
+  return isSystemGeneratedMessage(block, PR_AUTOPILOT_NOTE);
+}
+
 /** `agent_message_origins.note` of a `cadencr-ui` widget's answer (`prompt.send` `source`). */
 const UI_SUBMISSION_NOTE = "ui_submission";
 
@@ -140,12 +148,13 @@ export function interruptedToolResultText(
 /**
  * A message that carries its own name and time instead of the stream's
  * "User · time" line: one another agent sent (a plain bubble with a sender
- * tab), or Cadencr's own "continue" prompt (a "Resumed after…" divider).
+ * tab), the pull request follow-up's (the same), or Cadencr's own "continue"
+ * prompt (a "Resumed after…" divider).
  * Agent replies and gates render as their own cards instead (see
  * renderGeneratedSessionMessage).
  */
 export function hasSenderTab(block: AgentBlockData): boolean {
-  if (continuationCause(block)) return true;
+  if (continuationCause(block) || isPrAutopilotMessage(block)) return true;
   return (
     isAgentSentMessage(block) &&
     !parseGeneratedSessionReply(block.content, block.origin) &&

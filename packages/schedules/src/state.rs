@@ -7,6 +7,7 @@ use axum::extract::FromRef;
 use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 
+use crate::pr_autopilot::PrAutopilots;
 use crate::quotas::book::QuotaBook;
 use crate::schedules::models::ScheduleRanEvent;
 use cadencr_conversations::state::ConversationsContext;
@@ -27,6 +28,8 @@ pub struct SchedulesState {
     pub events_tx: broadcast::Sender<ScheduleRanEvent>,
     /// Usage limits of the user's provider accounts, as last read.
     pub quotas: Arc<QuotaBook>,
+    /// The engine that looks after pull requests, and who listens to it.
+    pub pr_autopilots: Arc<PrAutopilots>,
 }
 
 #[bon::bon]
@@ -39,6 +42,7 @@ impl SchedulesState {
             write_pool,
             events_tx: broadcast::channel(64).0,
             quotas: Arc::default(),
+            pr_autopilots: Arc::default(),
         }
     }
 

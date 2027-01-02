@@ -8,7 +8,7 @@
 //!
 //! What each forge is told lives with its adapter (`github/create.rs`, …).
 
-mod branch;
+pub(super) mod branch;
 mod digest;
 mod model;
 mod plan;

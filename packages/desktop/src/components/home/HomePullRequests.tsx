@@ -31,6 +31,7 @@ import { isOpenPr, snapshotError, threadPrs, type ThreadPr } from "@/lib/thread-
 import { cn } from "@/lib/utils";
 import { useHomeDetail } from "@/stores/home-details-store";
 import { selectGitDisplayStatus, useGitStatusStore } from "@/stores/useGitStatusStore";
+import { selectPrAutopilot, usePrAutopilotStore } from "@/stores/pr-autopilot-store";
 import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
 import { prStepCopy } from "./home-pr-copy";
 import { HOME_META_CLASS, HOME_ROW_CLASS, HOME_ROW_INDENT_CLASS } from "./home-row";
@@ -53,7 +54,7 @@ export function HomePullRequests(props: HomeSectionProps): ReactElement {
   const git = useGitStatusStore(selectGitDisplayStatus(featureId));
   const followed = useFollowedProposal(featureId, git);
   const prs = threadPrs(snapshot);
-  const lead = leadPr(snapshot);
+  const lead = leadPr(snapshot, usePrAutopilotStore(selectPrAutopilot(featureId)));
   const others = prs.filter((entry) => entry.pr.number !== lead?.pr.number);
   const first = lead ?? prs[0];
   const error = snapshotError(snapshot);

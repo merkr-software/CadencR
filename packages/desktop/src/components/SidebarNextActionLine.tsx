@@ -1,6 +1,6 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement } from "react";
-import type { PrStatusSnapshot } from "@/api/generated";
+import type { PrAutopilot, PrStatusSnapshot } from "@/api/generated";
 import {
   effectiveGateKind,
   PENDING_KIND_TEXT_CLASS,
@@ -10,6 +10,7 @@ import {
 import { useFeaturePendingGate } from "@/hooks/useFeaturePendingGate";
 import { prAction, type NextActionKind } from "@/lib/next-actions";
 import { cn } from "@/lib/utils";
+import { selectPrAutopilot, usePrAutopilotStore } from "@/stores/pr-autopilot-store";
 import type { PendingKind } from "@/types/agent";
 import { useRowFeatureStatus } from "@/hooks/feature-gate-transport";
 
@@ -36,6 +37,19 @@ const VERBS: Record<Exclude<NextActionKind, "waiting">, Verb> = {
       );
     },
     tone: "failed",
+  },
+  take_over: {
+    get label() {
+      return translateUi("sidebar.nextAction.takeOver", "Take over");
+    },
+    get detail() {
+      return translateUi(
+        "sidebar.nextAction.takeOverDescription",
+        "The agent stopped trying to fix the pull request's checks",
+      );
+    },
+    tone: "quiet",
+    aboutPr: true,
   },
   fix_ci: {
     get label() {
@@ -80,10 +94,7 @@ const VERBS: Record<Exclude<NextActionKind, "waiting">, Verb> = {
       return translateUi("sidebar.nextAction.merge", "Merge");
     },
     get detail() {
-      return translateUi(
-        "sidebar.nextAction.mergeDescription",
-        "The pull request is approved and its checks pass",
-      );
+      return translateUi("sidebar.nextAction.canMerge", "The pull request can be merged");
     },
     tone: "quiet",
     aboutPr: true,
@@ -161,13 +172,14 @@ export interface NextActionView {
 function actionView(
   kind: Exclude<NextActionKind, "waiting">,
   prStatus: PrStatusSnapshot | undefined,
+  autopilot: PrAutopilot | undefined,
 ): NextActionView {
   const verb = VERBS[kind];
   return {
     label: verb.label,
     className: TONE_CLASS[verb.tone],
     detail: verb.detail,
-    object: verb.aboutPr ? prObject(kind, prStatus) : null,
+    object: verb.aboutPr ? prObject(kind, prStatus, autopilot) : null,
     quickReply: false,
   };
 }
@@ -221,8 +233,9 @@ export const SidebarNextActionLine = memo(function SidebarNextActionLine({
 }): ReactElement {
   // `actionView` reads the verbs' translated getters: re-render on a language change.
   useUiTranslation();
+  const autopilot = usePrAutopilotStore(selectPrAutopilot(featureId));
   if (kind === "waiting") return <WaitingLine featureId={featureId} />;
-  return <ActionLine view={actionView(kind, prStatus)} kind={kind} />;
+  return <ActionLine view={actionView(kind, prStatus, autopilot)} kind={kind} />;
 });
 
 function WaitingLine({ featureId }: { featureId: number }): ReactElement {
@@ -230,10 +243,15 @@ function WaitingLine({ featureId }: { featureId: number }): ReactElement {
 }
 
 /** The pull request a PR action is about, and its first failing check when CI fails. */
-function prObject(kind: NextActionKind, prStatus: PrStatusSnapshot | undefined): string | null {
-  const action = prAction(prStatus);
+function prObject(
+  kind: NextActionKind,
+  prStatus: PrStatusSnapshot | undefined,
+  autopilot: PrAutopilot | undefined,
+): string | null {
+  const action = prAction(prStatus, autopilot);
   if (!action) return null;
-  const failing = kind === "fix_ci" ? action.ci?.checks.find((c) => c.state === "failing") : null;
+  const red = kind === "fix_ci" || kind === "take_over";
+  const failing = red ? action.ci?.checks.find((c) => c.state === "failing") : null;
   return failing ? `#${action.pr.number} · ${failing.name}` : `#${action.pr.number}`;
 }
 

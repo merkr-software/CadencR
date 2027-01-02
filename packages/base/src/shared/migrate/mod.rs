@@ -51,6 +51,8 @@ mod plugin_tab_indicators_migration_tests;
 #[cfg(test)]
 mod plugin_tabs_migration_tests;
 #[cfg(test)]
+mod pr_autopilots_migration_tests;
+#[cfg(test)]
 mod project_authoring_marker_migration_tests;
 #[cfg(test)]
 mod project_origin_identity_migration_tests;

@@ -4,6 +4,7 @@ import { createAppWsConnection } from "./session-status-connection";
 import type { SessionStatusState } from "./session-status-store";
 import { registerReconnector, scheduleReconnect } from "@/lib/ws-reconnect";
 import { subscribeForgeStatus } from "./forge-visibility";
+import { refreshPrAutopilots } from "./pr-autopilot-store";
 import { useGitStatusStore } from "./useGitStatusStore";
 
 vi.mock("@/lib/ws-reconnect", () => ({
@@ -14,6 +15,7 @@ vi.mock("@/lib/ws-reconnect", () => ({
   WS_RATE_LIMIT_RETRY_MS: 4_000,
 }));
 vi.mock("./forge-visibility", () => ({ subscribeForgeStatus: vi.fn(() => vi.fn()) }));
+vi.mock("./pr-autopilot-store", () => ({ refreshPrAutopilots: vi.fn() }));
 vi.mock("./pr-status-hydration", () => ({
   hydratePrStatuses: vi.fn().mockResolvedValue(undefined),
 }));
@@ -86,6 +88,8 @@ describe("private app WebSocket controller", () => {
     const ws = MockWebSocket.instances[0];
     ws.open();
     expect(store.getState().connectionEpoch).toBe(1);
+    // A follow-up may have moved while the service was away.
+    expect(refreshPrAutopilots).toHaveBeenCalledOnce();
     const unsubscribe = vi.mocked(subscribeForgeStatus).mock.results[0].value;
     store.getState().disconnect();
     expect(unsubscribe).toHaveBeenCalledOnce();

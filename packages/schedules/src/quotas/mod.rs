@@ -9,7 +9,7 @@
 mod account;
 pub(crate) mod book;
 pub mod models;
-mod pauses;
+pub(crate) mod pauses;
 pub mod routes;
 mod turn_end;
 

@@ -7780,11 +7780,13 @@
         "fixCi": "Corrigir CI",
         "fixCiDescription": "As verificações do pull request estão falhando",
         "merge": "Mesclar",
-        "mergeDescription": "O pull request foi aprovado e passou nas verificações",
         "respond": "Responder",
         "respondDescription": "O agente aguarda sua resposta",
         "review": "Revisar",
-        "reviewDescription": "O agente terminou e sua resposta ainda não foi lida"
+        "reviewDescription": "O agente terminou e sua resposta ainda não foi lida",
+        "takeOver": "Assumir",
+        "takeOverDescription": "O agente parou de tentar corrigir a CI do pull request",
+        "canMerge": "O pull request pode ser mesclado"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Detalhes da solicitação indisponíveis"
@@ -11505,7 +11507,8 @@
           "aheadOf_one": "{{count, number}} commit à frente de {{branch}}",
           "aheadOf_many": "{{count, number}} commits à frente de {{branch}}",
           "aheadOf_other": "{{count, number}} commits à frente de {{branch}}",
-          "notProposed": "Ainda não proposto"
+          "notProposed": "Ainda não proposto",
+          "ciBriefFailed": "Não foi possível reunir as verificações com falha"
         },
         "branches": {
           "open": "Abrir as branches na aba Git"
@@ -12317,6 +12320,42 @@
           "title": "Leve seus agentes com você",
           "body": "Ative o acesso remoto e escaneie o código com o celular. Os agentes ficam neste computador; você responde a eles de qualquer lugar em que ele esteja acessível."
         }
+      }
+    },
+    "prAutopilot": {
+      "label": "O agente cuida da CI",
+      "terms": "Quando uma verificação falha, ele corrige o código, faz commit e envia somente para {{branch}}. Quem mescla é você. Funciona enquanto o Cadencr estiver aberto.",
+      "attempt": "Tentativa {{number, number}} de {{total, number}}",
+      "fixing": "O agente está corrigindo a CI",
+      "willFix": "O agente vai corrigir a CI",
+      "handedOver": "Agora é com você: a CI continua vermelha",
+      "stoodDown": "O agente não corrige mais a CI",
+      "onceChecksFinish": "Assim que todas as verificações terminarem",
+      "noChecks": "Nenhuma verificação rodou neste commit",
+      "noChecksDetail": "Nenhuma notificação até que uma passe",
+      "forgeUnavailable": "A forja não responde, tentando de novo",
+      "agentBusy": "Assim que o turno atual dele terminar",
+      "agentAsks": "Assim que você responder ao pedido dele",
+      "queuedMessages": "Assim que suas mensagens na fila forem enviadas",
+      "userTyping": "Assim que você ficar um minuto sem digitar",
+      "otherBranch": "Assim que `{{branch}}` voltar a ser a branch ativa aqui",
+      "unpushedCommits": "Assim que seus commits forem enviados",
+      "usageLimit": "Assim que seu limite de uso for renovado",
+      "attemptsExhausted": "O agente tentou {{total, number}} vezes",
+      "noPush": "O agente não enviou nada: a resposta dele explica por quê",
+      "userStopped": "Você parou o agente",
+      "turnFailed": "O agente parou por causa de um erro",
+      "launchFailed": "Não foi possível iniciar o agente",
+      "resume": "Deixar tentar de novo",
+      "unread": "Não foi possível saber se o agente está cuidando disso",
+      "changeFailed": "Não foi possível alterar o acompanhamento do pull request",
+      "turnGoesOn": "O agente termina o turno atual",
+      "turnGoesOnDescription": "Depois disso, ele não será acionado de novo. Se precisar, pare-o na conversa.",
+      "sentBy": "Correção automática da CI",
+      "sentByDescription": "Enviado pelo Cadencr: você deixou a CI deste pull request com o agente",
+      "notice": {
+        "ready": "#{{number}} está pronto para ser mesclado",
+        "handedOver": "Agora é com você: a CI de #{{number}} continua vermelha"
       }
     }
   }

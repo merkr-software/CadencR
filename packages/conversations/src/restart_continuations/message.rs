@@ -104,8 +104,9 @@ pub(super) async fn deliver(
     .await
 }
 
-/// One system-generated prompt that resumes a conversation.
-pub(super) struct Continuation {
+/// One system-generated prompt: it resumes a conversation, or asks it for
+/// something new (`automatic_prompt`).
+pub(crate) struct Continuation {
     pub feature_id: i64,
     pub session_id: i64,
     pub prompt: Cow<'static, str>,
@@ -119,7 +120,7 @@ pub(super) struct Continuation {
 
 /// Persist `continuation`'s prompt, show it to connected clients, then start
 /// the turn that resumes the provider session.
-pub(super) async fn deliver_prompt(
+pub(crate) async fn deliver_prompt(
     state: &ConversationsContext,
     continuation: Continuation,
 ) -> Result<(), AppError> {

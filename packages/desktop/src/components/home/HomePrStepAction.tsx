@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import {
   ArrowUpIcon,
   CheckIcon,
@@ -7,14 +7,18 @@ import {
   RefreshCwIcon,
   SendIcon,
 } from "lucide-react";
+import { getPrCiBrief } from "@/api/generated";
 import { useGitActionDisabledReason } from "@/components/git-actions/useGitActionDisabledReason";
+import { ResumeAutopilotButton } from "@/components/pr-autopilot/PrAutopilotSwitch";
 import { PrApprovalsFact } from "@/components/PrApprovalsFact";
 import { PrMergeActions } from "@/components/PrMergeBar";
 import { Button } from "@/components/ui/button";
 import type { PrStepKind } from "@/lib/home/pr-steps";
+import { apiErrorMessage } from "@/lib/api-errors";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { formatFailingChecksForAgent, formatTargetUpdateForAgent } from "@/lib/pr-agent-briefs";
+import { formatTargetUpdateForAgent } from "@/lib/pr-agent-briefs";
 import { openPullRequestExternally } from "@/lib/pr-merge";
+import { toast } from "@/lib/toast";
 import type { PrStepSubject } from "./home-pr-copy";
 import { PR_STEP_BUTTON, type PrStepButtonStyle } from "./HomePrStep";
 import type { HomeNavigation } from "./useHomeNavigation";
@@ -37,6 +41,8 @@ export interface HomePrStepActionProps extends PrStepSubject {
   /** The agent has just been given this step. */
   handed: boolean;
   onHand: () => void;
+  /** Given back by the agent that looks after the checks: how to send it again. */
+  resume?: { onResume: () => void; disabled: boolean };
 }
 
 /** What the user can do about a step, from here. */
@@ -52,7 +58,11 @@ export function HomePrStepAction(props: HomePrStepActionProps): ReactElement | n
     case "resolve_conflicts":
       return <AskButton style={style} onAsk={() => ask(formatTargetUpdateForAgent(entry, true))} />;
     case "fix_ci":
-      return <AskButton style={style} onAsk={() => ask(formatFailingChecksForAgent(entry))} />;
+      return props.resume ? (
+        <ResumeAutopilotButton {...style} {...props.resume} />
+      ) : (
+        <FixCiButton style={style} featureId={featureId} number={entry.pr.number} onAsk={ask} />
+      );
     case "address_review":
       return <ReviewButton {...{ style, review, onHand, entry, navigation }} />;
     case "update":
@@ -104,6 +114,37 @@ function AskButton({
       {t("workspace.git.featurePrComments.sendToAgent", "Send to agent")}
     </Button>
   );
+}
+
+/** The service words the request: the same one the agent gets when it looks after the checks. */
+function FixCiButton({
+  style,
+  featureId,
+  number,
+  onAsk,
+}: {
+  style: PrStepButtonStyle;
+  featureId: number;
+  number: number;
+  onAsk: (message: string) => void;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  const [loading, setLoading] = useState(false);
+  const ask = async (): Promise<void> => {
+    setLoading(true);
+    try {
+      const { text } = await getPrCiBrief({ feature_id: featureId, pr_number: number });
+      onAsk(text);
+    } catch (error) {
+      toast.error(
+        t("workspace.home.pullRequests.ciBriefFailed", "Couldn't gather the failing checks"),
+        { description: apiErrorMessage(error, String(error)) },
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+  return <AskButton style={style} loading={loading} onAsk={() => void ask()} />;
 }
 
 function RetryButton({

@@ -1,4 +1,4 @@
-import type { CiRollup, Feature, PrStatusSnapshot, PrSummary } from "@/api/generated";
+import type { CiRollup, Feature, PrAutopilot, PrStatusSnapshot, PrSummary } from "@/api/generated";
 import { prIndicatorTone } from "@/components/PrStatusIndicators";
 import { isOpenPr, threadPrs, type ThreadPr } from "@/lib/thread-prs";
 import type { AttentionEntry } from "@/lib/attention-index";
@@ -8,13 +8,16 @@ import type { SidebarConfig } from "@/lib/sidebar-config";
  * What the user should do next about a conversation, most urgent first:
  * - waiting: answer the agent's pending request (it stays stopped until then);
  * - failed: look at the error that stopped the turn;
+ * - take_over: the agent looking after the pull request gave its red checks back;
  * - fix_ci / address_review: the pull request is blocked on its checks or its review;
  * - review: the agent finished, nobody has read the result yet;
- * - merge: the pull request is approved and its checks are green.
+ * - merge: the pull request is approved and its checks are green, or the agent
+ *   looking after it found it ready.
  */
 export type NextActionKind =
   | "waiting"
   | "failed"
+  | "take_over"
   | "fix_ci"
   | "address_review"
   | "review"
@@ -34,24 +37,46 @@ export interface ResolvedNextAction {
 const TIER: Record<NextActionKind, number> = {
   waiting: 0,
   failed: 1,
+  take_over: 2,
   fix_ci: 2,
   address_review: 2,
   review: 3,
   merge: 4,
 };
 
+type PrAutopilots = Readonly<Record<number, PrAutopilot>>;
+
+/**
+ * Whether failing checks are the agent's to repair, now or as soon as it can:
+ * nobody else has to act. Not once it handed back, nor while what it waits for
+ * is the user's to do in the working copy.
+ */
+export function agentOwnsRedChecks({ state, reason }: PrAutopilot): boolean {
+  return state !== "handed_over" && reason !== "other_branch" && reason !== "unpushed_commits";
+}
+
 /**
  * What a pull request asks of the user, if anything. "Merge" takes the row's
  * PR chip verdict (`prIndicatorTone`), so the two never disagree: no merge
  * while threads are unresolved or checks still run. A snapshot the forge
  * refused to refresh asks nothing: its state may be stale. One it did not
- * answer for (no network) still asks what it last did.
+ * answer for (no network) still asks what it last did. Red checks an agent
+ * looks after are not the user's to fix until it hands them back.
  */
-function entryActionKind(entry: ThreadPr): NextActionKind | null {
+function entryActionKind(
+  entry: ThreadPr,
+  autopilot: PrAutopilot | undefined,
+): NextActionKind | null {
   const { pr } = entry;
   if (entry.error || !isOpenPr(pr)) return null;
-  if (entry.ci?.state === "failing") return "fix_ci";
+  const followed = autopilot?.pr_number === pr.number ? autopilot : undefined;
+  if (entry.ci?.state === "failing") {
+    if (!followed) return "fix_ci";
+    if (followed.state === "handed_over") return "take_over";
+    return agentOwnsRedChecks(followed) ? null : "fix_ci";
+  }
   if (pr.review_state === "changes_requested") return "address_review";
+  if (followed?.state === "ready") return "merge";
   if (pr.review_state === "approved" && prIndicatorTone(entry) === "ready") return "merge";
   return null;
 }
@@ -67,10 +92,13 @@ export interface PrAction {
  * the current branch's wins a tie, the others are not left out: a stacked
  * branch's failing checks are as much the user's job.
  */
-export function prAction(snapshot: PrStatusSnapshot | undefined): PrAction | null {
+export function prAction(
+  snapshot: PrStatusSnapshot | undefined,
+  autopilot?: PrAutopilot,
+): PrAction | null {
   let best: PrAction | null = null;
   for (const entry of threadPrs(snapshot)) {
-    const kind = entryActionKind(entry);
+    const kind = entryActionKind(entry, autopilot);
     if (kind && (!best || TIER[kind] < TIER[best.kind])) {
       best = { kind, pr: entry.pr, ci: entry.ci };
     }
@@ -78,8 +106,11 @@ export function prAction(snapshot: PrStatusSnapshot | undefined): PrAction | nul
   return best;
 }
 
-export function prActionKind(snapshot: PrStatusSnapshot | undefined): NextActionKind | null {
-  return prAction(snapshot)?.kind ?? null;
+export function prActionKind(
+  snapshot: PrStatusSnapshot | undefined,
+  autopilot?: PrAutopilot,
+): NextActionKind | null {
+  return prAction(snapshot, autopilot)?.kind ?? null;
 }
 
 function actionKey(kind: NextActionKind, pr: { number: number; head_sha: string }): string {
@@ -92,8 +123,11 @@ function actionKey(kind: NextActionKind, pr: { number: number; head_sha: string 
  * pull request asks for something else (a review verdict turning it from
  * "Address review" to "Merge").
  */
-export function prActionKey(snapshot: PrStatusSnapshot | undefined): string | null {
-  const action = prAction(snapshot);
+export function prActionKey(
+  snapshot: PrStatusSnapshot | undefined,
+  autopilot?: PrAutopilot,
+): string | null {
+  const action = prAction(snapshot, autopilot);
   return action ? actionKey(action.kind, action.pr) : null;
 }
 
@@ -109,6 +143,7 @@ export function deriveNextActions(
   attention: readonly AttentionEntry[],
   prByFeature: Readonly<Record<number, PrStatusSnapshot>>,
   prAcks: Readonly<Record<number, string>> = {},
+  autopilots: PrAutopilots = {},
 ): NextActionEntry[] {
   const best = new Map<number, { kind: NextActionKind; order: number }>();
   const working = new Set<number>();
@@ -124,7 +159,10 @@ export function deriveNextActions(
 
   const prEntries = Object.values(prByFeature)
     .filter((snapshot) => !working.has(snapshot.feature_id))
-    .map((snapshot) => ({ featureId: snapshot.feature_id, action: prAction(snapshot) }))
+    .map((snapshot) => ({
+      featureId: snapshot.feature_id,
+      action: prAction(snapshot, autopilots[snapshot.feature_id]),
+    }))
     .filter(
       (item): item is { featureId: number; action: PrAction } =>
         item.action != null &&

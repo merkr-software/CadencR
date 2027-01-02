@@ -67,6 +67,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // transitions into native push for backgrounded remote PWAs. Cheap
     // when no subscriptions exist; runs for the process lifetime.
     tokio::spawn(domain::push::dispatcher::run(state.clone()));
+    tokio::spawn(domain::push::dispatcher::run_pr_autopilot(state.clone()));
     // Push user-selected CLI binary paths into the SDK overrides
     // BEFORE the warmup runs — the opencode warmup spawns the server
     // process, which needs to honor the override on first launch.
@@ -82,6 +83,9 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // process lifetime; survives client disconnects).
     domain::schedules::scheduler::spawn(state.schedules_context());
     domain::restart_continuations::spawn_startup_pass(state.conversations_context());
+    // Agents looking after pull requests: after the pass above, which says
+    // whose turn is about to resume.
+    domain::pr_autopilot::spawn(state.schedules_context());
     domain::features::archive_cleanup::runner::recover_at_startup(&state.projects_context())
         .await?;
     domain::prompt_queue::sweep::spawn(state.conversations_context());

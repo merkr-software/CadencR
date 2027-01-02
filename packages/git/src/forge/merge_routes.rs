@@ -9,10 +9,9 @@ use super::merging::{
     validate_merge, PrMergeCancelResponse, PrMergeRequest, PrMergeResponse, PrMergeStatus,
 };
 use super::poller::{refresh_feature_coalesced, request_refresh};
-use super::pr_lookup::PrLookupParams;
+use super::pr_lookup::{conversation_pr, refresh_if_stale, PrLookupParams, STATUS_STALE_MS};
 use super::provider::PrSummary;
 use super::repository::{feature_forge_context, FeatureForge};
-use super::routes::{conversation_pr, refresh_if_stale, STATUS_STALE_MS};
 use crate::error::AppError;
 use crate::state::GitState;
 
@@ -98,7 +97,7 @@ async fn resolve(
         .get(feature_id)
         .await
         .ok_or_else(|| AppError::NotFound(format!("Feature not found: {feature_id}")))?;
-    let pr = conversation_pr(&snapshot, pr_number)?;
+    let pr = conversation_pr(&snapshot, pr_number)?.pr.clone();
     let forge = feature_forge_context(state, feature_id).await?;
     Ok((forge, pr))
 }

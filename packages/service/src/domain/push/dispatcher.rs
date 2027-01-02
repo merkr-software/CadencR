@@ -13,10 +13,11 @@ use tokio::sync::broadcast::error::RecvError;
 
 use super::{is_gone, repo};
 use crate::app_state::AppState;
-use crate::domain::session_status::{AgentStatus, SessionStatusEvent};
+use crate::domain::pr_autopilot::models::PrAutopilotNotice;
+use crate::domain::session_status::AgentStatus;
 use crate::error::AppError;
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PushKind {
     Completed,
     NeedsInput,
@@ -61,9 +62,44 @@ pub async fn run(state: AppState) {
         let Some(kind) = classify(previous, event.status) else {
             continue;
         };
-        if let Err(err) = dispatch(&state, &event, kind).await {
+        if let Err(err) = dispatch(&state, event.feature_id, kind, None).await {
             tracing::warn!(%err, feature_id = event.feature_id, "failed to dispatch push");
         }
+    }
+}
+
+/// The same for what an agent looking after a pull request has to say.
+pub async fn run_pr_autopilot(state: AppState) {
+    let mut rx = state.schedules.pr_autopilots.subscribe();
+    loop {
+        let event = match rx.recv().await {
+            Ok(event) => event,
+            Err(RecvError::Lagged(skipped)) => {
+                tracing::warn!(skipped, "push dispatcher lagged behind pull requests");
+                continue;
+            }
+            Err(RecvError::Closed) => break,
+        };
+        let Some(notice) = event.notice else {
+            continue;
+        };
+        let (kind, body) = pr_autopilot_push(notice, event.pr_number);
+        if let Err(err) = dispatch(&state, event.feature_id, kind, Some(body)).await {
+            tracing::warn!(%err, feature_id = event.feature_id, "failed to dispatch push");
+        }
+    }
+}
+
+fn pr_autopilot_push(notice: PrAutopilotNotice, pr_number: i64) -> (PushKind, String) {
+    match notice {
+        PrAutopilotNotice::Ready => (
+            PushKind::Completed,
+            format!("#{pr_number} is ready to merge."),
+        ),
+        PrAutopilotNotice::HandedOver => (
+            PushKind::NeedsInput,
+            format!("#{pr_number} needs you: its checks still fail."),
+        ),
     }
 }
 
@@ -78,10 +114,12 @@ fn classify(prev: Option<AgentStatus>, next: AgentStatus) -> Option<PushKind> {
     }
 }
 
+/// `body` defaults to the start of the agent's latest reply.
 async fn dispatch(
     state: &AppState,
-    event: &SessionStatusEvent,
+    feature_id: i64,
     kind: PushKind,
+    body: Option<String>,
 ) -> Result<(), AppError> {
     let subs = repo::list_active_subscriptions(&state.read_pool).await?;
     if subs.is_empty() {
@@ -97,24 +135,29 @@ async fn dispatch(
     }
 
     let Some(feature) =
-        crate::domain::features::repository::get_by_id(&state.read_pool, event.feature_id).await?
+        crate::domain::features::repository::get_by_id(&state.read_pool, feature_id).await?
     else {
         return Ok(());
     };
-    // Body is the start of the agent's latest reply; fall back to the feature
-    // title when there's no reply text yet (shared with the desktop path).
-    let preview = crate::domain::sessions::repository::latest_assistant_preview(
-        &state.read_pool,
-        event.feature_id,
-    )
-    .await?;
+    // Fall back to the feature title when there's no reply text yet (shared
+    // with the desktop path).
+    let body = match body {
+        Some(body) => Some(body),
+        None => {
+            crate::domain::sessions::repository::latest_assistant_preview(
+                &state.read_pool,
+                feature_id,
+            )
+            .await?
+        }
+    };
     // Title format `<emoji> | <feature title>` is mirrored on the desktop
     // (Electron-native) path in `notify-agent-done.ts` (`statusEmoji`); keep
     // the two in sync.
     let payload = serde_json::json!({
         "title": format!("{} | {}", kind.emoji(), feature.title),
-        "body": preview.unwrap_or(feature.title),
-        "feature_id": event.feature_id,
+        "body": body.unwrap_or(feature.title),
+        "feature_id": feature_id,
         "project_id": feature.project_id,
     });
     let bytes = serde_json::to_vec(&payload)
@@ -168,5 +211,13 @@ mod tests {
 
         // Turn start is never a push.
         assert!(classify(Some(AgentStatus::Idle), AgentStatus::Agent).is_none());
+    }
+
+    #[test]
+    fn a_pull_request_push_says_what_is_left_to_the_user() {
+        let ready = pr_autopilot_push(PrAutopilotNotice::Ready, 7);
+        assert_eq!(ready, (PushKind::Completed, "#7 is ready to merge.".into()));
+        let handed = pr_autopilot_push(PrAutopilotNotice::HandedOver, 7);
+        assert_eq!(handed.0, PushKind::NeedsInput);
     }
 }

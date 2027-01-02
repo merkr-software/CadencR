@@ -44,6 +44,8 @@ use crate::domain::neovim::routes as neovim_routes;
 use crate::domain::plugin_bundles::provider::routes as provider_development_routes;
 use crate::domain::ports::models as ports_models;
 use crate::domain::ports::routes as ports_routes;
+use crate::domain::pr_autopilot::models as pr_autopilot_models;
+use crate::domain::pr_autopilot::routes as pr_autopilot_routes;
 use crate::domain::projects::icon as projects_icon;
 use crate::domain::projects::models as projects_models;
 use crate::domain::projects::routes as projects_routes;
@@ -207,6 +209,10 @@ use crate::domain::ws_session::routes as ws_routes;
         quotas_routes::get_quota_pause_handler,
         quotas_routes::schedule_quota_resume_handler,
         quotas_routes::dismiss_quota_pause_handler,
+        pr_autopilot_routes::list_pr_autopilots_handler,
+        pr_autopilot_routes::enable_pr_autopilot_handler,
+        pr_autopilot_routes::stop_pr_autopilot_handler,
+        pr_autopilot_routes::resume_pr_autopilot_handler,
         goals_routes::get_session_goal_handler,
         goals_routes::act_on_session_goal_handler,
         schedules_routes::list_schedules_handler,
@@ -855,6 +861,11 @@ use crate::domain::ws_session::routes as ws_routes;
         quotas_models::QuotaPause,
         quotas_models::ScheduleQuotaResumeRequest,
         quotas_models::QuotaPauseDismissed,
+        pr_autopilot_models::PrAutopilot,
+        pr_autopilot_models::PrAutopilotState,
+        pr_autopilot_models::PrAutopilotReason,
+        pr_autopilot_models::EnablePrAutopilotRequest,
+        pr_autopilot_models::PrAutopilotStopped,
         goals_models::SessionGoal,
         goals_models::SessionGoalRequest,
         goals_models::SessionGoalActionBody,

@@ -7780,11 +7780,13 @@
         "fixCi": "Corregir la CI",
         "fixCiDescription": "Están fallando las comprobaciones de la solicitud de integración",
         "merge": "Integrar",
-        "mergeDescription": "La solicitud de integración está aprobada y ha superado las comprobaciones",
         "respond": "Responder",
         "respondDescription": "El agente te espera",
         "review": "Revisar",
-        "reviewDescription": "El agente ha terminado: su respuesta está sin leer"
+        "reviewDescription": "El agente ha terminado: su respuesta está sin leer",
+        "takeOver": "Tomar el relevo",
+        "takeOverDescription": "El agente ha dejado de intentar corregir la CI de la solicitud de integración",
+        "canMerge": "La solicitud de integración se puede integrar"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Detalles de la solicitud no disponibles"
@@ -11505,7 +11507,8 @@
           "aheadOf_one": "{{count, number}} commit por delante de {{branch}}",
           "aheadOf_many": "{{count, number}} commits por delante de {{branch}}",
           "aheadOf_other": "{{count, number}} commits por delante de {{branch}}",
-          "notProposed": "Aún sin proponer"
+          "notProposed": "Aún sin proponer",
+          "ciBriefFailed": "No se pudieron reunir las comprobaciones fallidas"
         },
         "branches": {
           "open": "Abrir las ramas en la pestaña Git"
@@ -12317,6 +12320,42 @@
           "title": "Llévate a tus agentes contigo",
           "body": "Activa el acceso remoto y escanea el código con tu teléfono. Los agentes siguen en este ordenador; les respondes desde cualquier lugar donde sea accesible."
         }
+      }
+    },
+    "prAutopilot": {
+      "label": "El agente se ocupa de la CI",
+      "terms": "Si falla una comprobación, corrige el código, hace commit y lo envía solo a {{branch}}. La integración la haces tú. Funciona mientras Cadencr está abierto.",
+      "attempt": "Intento {{number, number}} de {{total, number}}",
+      "fixing": "El agente está corrigiendo la CI",
+      "willFix": "El agente va a corregir la CI",
+      "handedOver": "Te toca a ti: la CI sigue en rojo",
+      "stoodDown": "El agente ya no corrige la CI",
+      "onceChecksFinish": "Cuando terminen todas las comprobaciones",
+      "noChecks": "No se ha ejecutado ninguna comprobación en este commit",
+      "noChecksDetail": "No recibirás ningún aviso hasta que una pase",
+      "forgeUnavailable": "La forja no responde, reintentando",
+      "agentBusy": "Cuando termine su turno actual",
+      "agentAsks": "Cuando respondas a su petición",
+      "queuedMessages": "Cuando se envíen tus mensajes en cola",
+      "userTyping": "Cuando lleves un minuto sin escribir",
+      "otherBranch": "Cuando `{{branch}}` vuelva a ser la rama activa aquí",
+      "unpushedCommits": "Cuando envíes tus commits",
+      "usageLimit": "Cuando se restablezca tu límite de uso",
+      "attemptsExhausted": "El agente lo ha intentado {{total, number}} veces",
+      "noPush": "El agente no ha enviado nada: su respuesta explica por qué",
+      "userStopped": "Has detenido al agente",
+      "turnFailed": "El agente se detuvo por un error",
+      "launchFailed": "El agente no se pudo iniciar",
+      "resume": "Dejar que lo reintente",
+      "unread": "No se pudo saber si el agente se ocupa",
+      "changeFailed": "No se pudo cambiar el seguimiento de la solicitud de integración",
+      "turnGoesOn": "El agente termina el turno en curso",
+      "turnGoesOnDescription": "Después no se le volverá a enviar. Si lo necesitas, detenlo desde la conversación.",
+      "sentBy": "Corrección automática de la CI",
+      "sentByDescription": "Enviado por Cadencr: has confiado al agente la CI de esta solicitud de integración",
+      "notice": {
+        "ready": "#{{number}} está lista para integrarse",
+        "handedOver": "Te toca a ti: la CI de #{{number}} sigue en rojo"
       }
     }
   }

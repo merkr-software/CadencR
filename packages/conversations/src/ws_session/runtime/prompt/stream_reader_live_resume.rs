@@ -227,6 +227,7 @@ impl LiveResumeLaunch {
                 let turn = self.turn;
                 let admission = ResumeAdmission {
                     last_user_message_id: self.last_user_message_id,
+                    forgives_stops_until: None,
                 };
                 match continuations::resume_live(state, &turn, self.undelivered, admission).await {
                     Ok(()) => {}

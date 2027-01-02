@@ -1,15 +1,17 @@
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommentThread, PrMergeStatus, PrStatusSnapshot } from "@/api/generated";
+import type { CommentThread, PrAutopilot, PrMergeStatus, PrStatusSnapshot } from "@/api/generated";
 import { __resetStableReadRequestsForTests } from "@/api/stable-read-requests";
 import type { AttentionState } from "@/lib/sidebar-attention";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 import { server } from "@/test/msw-server";
+import { usePrAutopilotStore } from "@/stores/pr-autopilot-store";
 import { gitStatus } from "@/test-fixtures/git-status";
+import { prAutopilot } from "@/test-fixtures/pr-autopilot";
 import { mergeStatus } from "@/test-fixtures/pr-merge-status";
 import { branchPr, checks, prSnapshot, prSummary } from "@/test-fixtures/pr-status-snapshot";
-import { render, screen, waitFor, within } from "@/test-utils";
+import { act, render, screen, waitFor, within } from "@/test-utils";
 import type { HomeConversation } from "./home-conversation";
 import { HomePullRequests } from "./HomePullRequests";
 import type { HomeNavigation } from "./useHomeNavigation";
@@ -60,6 +62,11 @@ function serve(merge: Record<number, PrMergeStatus | "down">, threads: CommentTh
     http.get("*/api/git/pr/comments", () =>
       HttpResponse.json({ feature_id: 1, fetched_at: 1, threads }),
     ),
+    http.get("*/api/git/pr/ci-brief", ({ request }) =>
+      HttpResponse.json({
+        text: `CI is failing on #${new URL(request.url).searchParams.get("pr_number")}`,
+      }),
+    ),
     http.get("*/api/git/path-prefix", () => HttpResponse.json({ prefix: null, root: null })),
   );
   return asked;
@@ -98,6 +105,7 @@ beforeEach(() => {
   __resetStableReadRequestsForTests();
   usePrStatusStore.setState(usePrStatusStore.getInitialState());
   useGitStatusStore.setState(useGitStatusStore.getInitialState());
+  usePrAutopilotStore.setState({ ...usePrAutopilotStore.getInitialState(), loaded: true });
 });
 
 describe("HomePullRequests", () => {
@@ -109,8 +117,9 @@ describe("HomePullRequests", () => {
     expect(next()).not.toHaveTextContent("lint");
 
     await user.click(within(next()).getByRole("button", { name: "Send to agent" }));
-    expect(navigation.askAgent).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/^CI is failing on Pull request #42[^]*- unit tests\n- e2e$/),
+    // The service words it, as it does when it sends the agent itself.
+    await waitFor(() =>
+      expect(navigation.askAgent).toHaveBeenCalledExactlyOnceWith("CI is failing on #42"),
     );
     // Given away: it asks for nothing until the agent is done with it.
     expect(within(next()).getByRole("status")).toHaveTextContent("Sent to the agent");
@@ -222,5 +231,112 @@ describe("HomePullRequests", () => {
     expect(next()).toHaveTextContent("No GitHub token");
     expect(screen.getByRole("button", { name: "Connect a provider" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Create/ })).toBeNull();
+  });
+});
+
+/** The service: what it lists, and what it is asked to change. */
+function serveAutopilot(first: PrAutopilot | null, held?: Promise<void>) {
+  let current = first;
+  const asked: string[] = [];
+  const answer = (verb: string, next: PrAutopilot | null) => async (): Promise<Response> => {
+    asked.push(verb);
+    await held;
+    current = next;
+    return HttpResponse.json(next ?? { stopped: true });
+  };
+  server.use(
+    http.get("*/api/pr-autopilots", () => HttpResponse.json(current ? [current] : [])),
+    http.put("*/api/features/1/pr-autopilot", answer("on", prAutopilot())),
+    http.delete("*/api/features/1/pr-autopilot", answer("off", null)),
+    http.post("*/api/features/1/pr-autopilot/resume", answer("resume", prAutopilot())),
+  );
+  if (first) usePrAutopilotStore.setState({ byFeature: { 1: first } });
+  return asked;
+}
+
+function toggle(): HTMLElement {
+  return screen.getByRole("switch", { name: "The agent takes care of CI" });
+}
+
+describe("HomePullRequests, looked after by the agent", () => {
+  it("says what it allows before it is turned on, and follows the service", async () => {
+    serve({ 42: BLOCKED });
+    let answer = (): void => {};
+    const asked = serveAutopilot(null, new Promise((resolve) => (answer = resolve)));
+    const { user } = show(prSnapshot({ ci: RED }));
+    expect(toggle()).not.toBeChecked();
+    expect(toggle()).toHaveAccessibleDescription(
+      /commits and pushes to feature\/retry only\. You merge\. Works while Cadencr is open/,
+    );
+
+    await user.click(toggle());
+    expect(toggle()).not.toBeChecked();
+    expect(toggle()).toBeDisabled();
+    answer();
+    await waitFor(() => expect(toggle()).toBeChecked());
+    expect(toggle()).toBeEnabled();
+    expect(within(next()).queryByText("Fix CI")).toBeNull();
+
+    toggle().focus();
+    await user.keyboard(" ");
+    await waitFor(() => expect(toggle()).not.toBeChecked());
+    expect(within(next()).getByText("Fix CI")).toBeInTheDocument();
+    expect(asked).toEqual(["on", "off"]);
+  });
+
+  it("asks nothing of the user while the agent repairs the checks", () => {
+    serve({ 42: BLOCKED });
+    serveAutopilot(prAutopilot({ state: "fixing", reason: null, attempts: 1 }));
+    show(prSnapshot({ ci: RED }));
+    expect(within(next()).getByText("The agent is fixing CI")).toBeInTheDocument();
+    expect(within(next()).queryByRole("button", { name: /Send to agent/ })).toBeNull();
+    expect(screen.getByText("Attempt 1 of 3")).toBeInTheDocument();
+    // Said once: the step has it, the switch does not repeat it.
+    expect(screen.getAllByText("The agent is fixing CI")).toHaveLength(1);
+  });
+
+  it("does not call it ready while the agent still has checks to repair", async () => {
+    // Nothing requires the checks there: the forge takes the merge even so.
+    serve({ 42: mergeStatus({}) });
+    show(prSnapshot({ ci: RED }));
+    expect(await screen.findByRole("button", { name: /Merge/ })).toBeInTheDocument();
+    act(() => usePrAutopilotStore.setState({ byFeature: { 1: prAutopilot({ state: "fixing" }) } }));
+    expect(screen.queryByRole("button", { name: /Merge/ })).toBeNull();
+  });
+
+  it("says why it gave up, and starts over when asked", async () => {
+    serve({ 42: BLOCKED });
+    const given = { state: "handed_over", reason: "attempts_exhausted", attempts: 3 } as const;
+    const asked = serveAutopilot(prAutopilot(given));
+    const { user } = show(prSnapshot({ ci: RED }));
+    expect(next()).toHaveTextContent("Over to you: CI is still red");
+    expect(next()).toHaveTextContent("The agent tried 3 times");
+
+    await user.click(within(next()).getByRole("button", { name: "Let it try again" }));
+    await waitFor(() => expect(next()).toHaveTextContent("The agent will fix CI"));
+    expect(asked).toEqual(["resume"]);
+  });
+
+  it("does not call CI red while it runs again after the agent gave up", () => {
+    serve({ 42: BLOCKED });
+    serveAutopilot(prAutopilot({ state: "handed_over", reason: "user_stopped", attempts: 1 }));
+    show(
+      prSnapshot({
+        ci: { state: "running", checks: [{ name: "unit", state: "running", url: null }] },
+      }),
+    );
+    expect(screen.getByText(/The agent no longer fixes CI/)).toBeInTheDocument();
+    expect(screen.queryByText(/CI is still red/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Let it try again" })).toBeEnabled();
+  });
+
+  it("keeps the switch off limits while the service did not say where it stands", async () => {
+    serve({ 42: BLOCKED });
+    serveAutopilot(null);
+    usePrAutopilotStore.setState({ loaded: false, error: "Service unavailable" });
+    const { user } = show(prSnapshot({ ci: RED }));
+    expect(toggle()).toBeDisabled();
+    await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(toggle()).toBeEnabled());
   });
 });

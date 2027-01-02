@@ -14,6 +14,7 @@ import {
 } from "@/lib/next-actions";
 import { needsUser } from "@/lib/sidebar-attention";
 import { lookupFeature, lookupListedFeature } from "@/stores/session-status-handlers";
+import { usePrAutopilotStore } from "@/stores/pr-autopilot-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 
@@ -77,9 +78,10 @@ export function useResolvedAttention(): ResolvedAttentionResult {
   // only on a real pull request change.
   const prByFeature = usePrStatusStore((state) => state.byFeature);
   const prAcks = useUnreadStore((state) => state.prAcks);
+  const autopilots = usePrAutopilotStore((state) => state.byFeature);
   const actionEntries = useMemo(
-    () => deriveNextActions(entries, prByFeature, prAcks),
-    [entries, prByFeature, prAcks],
+    () => deriveNextActions(entries, prByFeature, prAcks, autopilots),
+    [autopilots, entries, prByFeature, prAcks],
   );
   // Conversations with only a dismissed pull request action are looked up
   // too, so their dismissal goes with them once they are archived.

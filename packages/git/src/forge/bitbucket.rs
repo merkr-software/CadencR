@@ -309,6 +309,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn builds_are_those_of_the_head_commit() {
+        let mut routes = HashMap::new();
+        routes.insert(
+            "/repositories/acme/repo/commit/head/statuses".into(),
+            serde_json::json!({ "values": [
+                { "state": "SUCCESSFUL", "name": "lint" },
+                { "state": "FAILED", "key": "unit", "url": "https://forge.test/1" },
+            ] }),
+        );
+        let context = context(json_fixture_server(routes).await, GitHost::Bitbucket);
+        let listed = fixture("bitbucket_pullrequests")["values"][0].clone();
+        let mut pr = map_pull(
+            serde_json::from_value(listed).expect("recorded pull request"),
+            GitHost::Bitbucket,
+        );
+        pr.head_sha = "head".into();
+
+        let ci = BitbucketProvider
+            .ci_rollup(&context, &pr)
+            .await
+            .expect("builds read");
+
+        assert_eq!(ci.state, CiState::Failing);
+        assert_eq!(ci.checks[1].name, "unit");
+    }
+
+    #[tokio::test]
     async fn list_open_prs_maps_recorded_fixture_with_api_token_auth() {
         let mut routes = HashMap::new();
         routes.insert(

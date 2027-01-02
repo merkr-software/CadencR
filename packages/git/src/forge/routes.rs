@@ -8,21 +8,19 @@ use super::auth::{
     forge_to_app_error, host_configs, invalidate_cli_token, normalize_hostname,
     normalized_optional, resolve_credentials, save_host_config,
 };
-use super::poller::{
-    refresh_all, refresh_all_coalesced, refresh_feature_coalesced, request_refresh,
-};
+use super::ci_brief::get_pr_ci_brief_handler;
+use super::poller::{refresh_all, refresh_all_coalesced, request_refresh};
+use super::pr_lookup::{conversation_pr, refresh_if_stale};
 use super::provider::{
     FeaturePrParams, ForgeAuthContext, ForgeAuthSource, ForgeAuthStatus, ForgeCredentials,
     ForgeHostConfig, ForgeTokenDeleteParams, ForgeTokenDeleteResponse, ForgeTokenRequest,
-    PrCommentsParams, PrCommentsResponse, PrStatusSnapshot, PrSummary,
+    PrCommentsParams, PrCommentsResponse, PrStatusSnapshot,
 };
 use super::repository::{detected_project_remotes, feature_forge_context};
 use super::{api_base_url, effective_kind, provider_for};
 use crate::error::AppError;
 use crate::host::GitHost;
 use crate::state::GitState;
-
-pub(super) const STATUS_STALE_MS: i64 = 60_000;
 
 #[utoipa::path(get, path = "/api/git/forge/auth-status", responses((status = 200, body = Vec<ForgeAuthStatus>)))]
 pub async fn get_forge_auth_status_handler(
@@ -217,31 +215,12 @@ fn requested_pr_number(
     let Some(requested) = requested else {
         return Ok(status.pr.as_ref().map(|pr| pr.number));
     };
-    conversation_pr(status, requested).map(|pr| Some(pr.number))
-}
-
-/// One of the conversation's own proposals. The forge snapshot is what vouches
-/// for them, so a request can never read or act on an arbitrary number in the
-/// repository.
-pub(super) fn conversation_pr(
-    status: &PrStatusSnapshot,
-    pr_number: u64,
-) -> Result<PrSummary, AppError> {
-    status
-        .pr
-        .iter()
-        .chain(status.other_prs.iter().map(|other| &other.pr))
-        .find(|pr| pr.number == pr_number)
-        .cloned()
-        .ok_or_else(|| {
-            AppError::BadRequest(format!(
-                "#{pr_number} is not one of this conversation's pull requests"
-            ))
-        })
+    conversation_pr(status, requested).map(|listed| Some(listed.pr.number))
 }
 
 pub fn forge_router() -> Router<GitState> {
     Router::new()
+        .route("/api/git/pr/ci-brief", get(get_pr_ci_brief_handler))
         .route(
             "/api/git/forge/auth-status",
             get(get_forge_auth_status_handler),
@@ -264,17 +243,6 @@ pub fn forge_router() -> Router<GitState> {
             "/api/git/forge/image",
             get(super::image_routes::get_forge_image_handler),
         )
-}
-
-pub(super) async fn refresh_if_stale(state: &GitState, feature_id: i64) -> Result<(), AppError> {
-    if !state
-        .forge_status
-        .is_fresh(feature_id, STATUS_STALE_MS)
-        .await
-    {
-        refresh_feature_coalesced(state, feature_id, STATUS_STALE_MS).await?;
-    }
-    Ok(())
 }
 
 async fn auth_status_for_host(
@@ -415,7 +383,7 @@ mod tests {
         assert_eq!(requested_pr_number(&status, Some(10)).unwrap(), Some(10));
         assert!(requested_pr_number(&status, Some(99)).is_err());
         // The merge endpoints act through the same gate.
-        assert_eq!(conversation_pr(&status, 10).unwrap().number, 10);
+        assert_eq!(conversation_pr(&status, 10).unwrap().pr.number, 10);
         assert!(conversation_pr(&status, 99).is_err());
     }
 

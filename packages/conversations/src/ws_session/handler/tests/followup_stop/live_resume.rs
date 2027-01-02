@@ -23,6 +23,7 @@ impl Fixture {
         .unwrap();
         ResumeAdmission {
             last_user_message_id,
+            forgives_stops_until: None,
         }
     }
 
