@@ -624,14 +624,6 @@
   background-color: transparent;
 }
 
-/* Worktree Setup header sits inside the transparent agent pane and shouldn't
- * paint its own dark `bg-background` band — let it float on the field like the
- * rest of the agent column. */
-:root[data-theme="frost-dark"] [data-worktree-setup],
-:root[data-theme="frost-light"] [data-worktree-setup] {
-  background-color: transparent;
-}
-
 /* Live terminal — let the gradient through.
  *
  * xterm's DOM renderer can't render a translucent background: it paints the

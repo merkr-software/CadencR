@@ -10,7 +10,7 @@ import {
   BRANCH_PICKER_CLASS,
   BranchSearchField,
   branchRowClass,
-} from "@/components/branch-chip/BranchPickerParts";
+} from "@/components/branch-menu/BranchPickerParts";
 import {
   AdaptivePopover,
   AdaptivePopoverContent,

@@ -4557,6 +4557,7 @@
         "edit-label": "tag, etiqueta, status",
         "feature-settings": "worktree, branch, preferências",
         "for-me-done": "para mim, resolvido, dispensar, revisar",
+        "branch-menu": "git, base, vincular, pull request, merge request, configuração",
         "git-actions": "git, menu",
         "git-commit": "git, salvar, preparar, stage, commit",
         "git-pr": "git, pr, comparar, pull request, merge request, revisão",
@@ -4595,6 +4596,7 @@
         "edit-label": "Editar etiqueta…",
         "feature-settings": "Configurações da conversa…",
         "for-me-done": "Marcar como concluída",
+        "branch-menu": "Branch, destino e worktree…",
         "git-actions": "Ações do Git…",
         "git-commit": "Criar commit…",
         "git-pr": "Criar pull request…",
@@ -6966,7 +6968,8 @@
         "git-pr-create": "Criar ou abrir o pull request",
         "agent-launch-project": "Escolher o projeto antes da primeira mensagem",
         "pane-home": "Aba Início",
-        "clear-toasts": "Fechar todas as notificações"
+        "clear-toasts": "Fechar todas as notificações",
+        "branch-menu": "Menu de branch, destino e worktree"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9698,12 +9701,6 @@
         "commandRequiresGit": "/{{command}} requer um repositório Git.",
         "newSessionFolder": "A nova sessão usará esta pasta.",
         "plainFolder": "Esta pasta não usa Git.",
-        "branchChip": {
-          "branchBranchCountInThisConversation_many": "Branch {{branch}}, {{count, number}} nesta conversa",
-          "branchBranchCountInThisConversation_one": "Branch {{branch}}, {{count, number}} nesta conversa",
-          "branchBranchCountInThisConversation_other": "Branch {{branch}}, {{count, number}} nesta conversa",
-          "externalBranch": "{{name}} (branch ativa, fora das branches desta conversa)"
-        },
         "branchPicker": {
           "failedToLinkTheBranch": "Não foi possível vincular a branch.",
           "failedToLoadBranches": "Não foi possível carregar as branches.",
@@ -10443,7 +10440,6 @@
         "threadBranchRow": {
           "changeTargetBranch": "Alterar branch de destino",
           "changeTargetOfBranch": "Alterar o destino de {{branch}}",
-          "current": "atual",
           "defaultTarget": "destino padrão",
           "failedToUnlinkTheBranch": "Não foi possível desvincular a branch.",
           "openLabel": "Abrir {{label}}",
@@ -10461,8 +10457,6 @@
           "unlinkFromThisConversation": "Desvincular desta conversa"
         },
         "threadBranchesPanel": {
-          "backToBranches": "Voltar às branches",
-          "conversationBranches": "Branches da conversa",
           "linkABranch": "Vincular uma branch",
           "linkABranchMenu": "Vincular uma branch…",
           "sharedWorktree": "Worktree compartilhada com {{conversations}}. Alterações aqui também aparecem nessas conversas.",
@@ -10478,7 +10472,6 @@
           "noUncommittedFiles": "Nenhum arquivo com alterações sem commit."
         },
         "unlinkedCheckoutRow": {
-          "checkedOut": "ativa",
           "failedToLinkTheBranch": "Não foi possível vincular a branch.",
           "link": "Vincular",
           "linkBranchToThisConversation": "Vincular {{branch}} a esta conversa",
@@ -10824,7 +10817,43 @@
           "view": "Ver",
           "viewPush": "Ver saída"
         },
-        "openViewError": "Não foi possível abrir esta visualização da aba Git."
+        "openViewError": "Não foi possível abrir esta visualização da aba Git.",
+        "branchMenu": {
+          "manage": "Branch, destino e worktree",
+          "worktree": "Worktree",
+          "back": "Voltar",
+          "attachMergeRequest": "Anexar uma solicitação de merge",
+          "attachPullRequest": "Anexar um pull request",
+          "branch": "Branch",
+          "target": "Destino",
+          "targetBranch": "Branch de destino",
+          "change": "Alterar",
+          "changeTarget": "Destino {{target}}, alterar o destino de {{branch}}",
+          "divergence": "Commits à frente: {{ahead}}. Commits atrás: {{behind}}.",
+          "createdFrom": "Criada a partir de",
+          "useAsTarget": "Usar como destino",
+          "noWorktree": "Nenhuma: trabalha na pasta do projeto",
+          "copyWorktreePath": "Copiar o caminho da worktree",
+          "setup": "Preparação",
+          "noBranchYet": "Ainda não conhecida",
+          "otherBranches": "Outras branches desta conversa"
+        },
+        "pullRequestPicker": {
+          "otherRepository": "Este link pertence a outro repositório.",
+          "attachFailed": "Não foi possível anexar.",
+          "noMatch": "Nenhum corresponde. Cole um link ou um número.",
+          "noneOpen": "Nenhum aberto. Cole um link ou um número.",
+          "search": "Título, branch, número ou link…",
+          "loadFailed": "Não foi possível listar os pull requests.",
+          "attachNumber": "Anexar #{{number}}",
+          "attached": "anexado"
+        },
+        "actionDetails": {
+          "into": "em {{branch}}",
+          "commitsFrom_one": "{{count, number}} commit de {{branch}}",
+          "commitsFrom_many": "{{count, number}} de commits de {{branch}}",
+          "commitsFrom_other": "{{count, number}} commits de {{branch}}"
+        }
       },
       "links": {
         "openFailed": "Falha ao abrir o link externo"
@@ -11559,9 +11588,6 @@
         "files": "Arquivos"
       },
       "header": {
-        "worktree": "Worktree",
-        "hideSetup": "Ocultar configuração",
-        "setupDetails": "Detalhes da configuração",
         "actions": "Ações da conversa",
         "customActionsLoadFailed": "Não foi possível carregar as ações personalizadas.",
         "actionsFailed": "Ações da conversa, algo falhou",

@@ -18,7 +18,7 @@ import { PhoneSheetContent, PhoneSheetHeading } from "@/components/PhoneSheet";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useFeatureCustomActions } from "@/hooks/useFeatureCustomActions";
-import type { WorktreeSetupHeaderProps } from "@/components/WorktreeSetupHeader";
+import type { WorktreeSetupState } from "@/hooks/useWorktreeSetup";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { aggregateRunState } from "@/lib/custom-actions/run-state";
 import { cn } from "@/lib/utils";
@@ -32,8 +32,7 @@ interface PhoneFeatureMoreSheetProps {
   featureId: number;
   projectId: number;
   git: GitActionController | null;
-  /** The worktree's summary (the desktop header's second line), when it has one. */
-  worktree: WorktreeSetupHeaderProps | null;
+  worktree: WorktreeSetupState | null;
   featureLabel: string | null;
   showCustomActions: boolean;
 }
@@ -41,9 +40,8 @@ interface PhoneFeatureMoreSheetProps {
 /**
  * The phone header's "…": one sheet for what the desktop header spreads over
  * its title line, its second line and its right side — the label, the
- * conversation's own actions (pin, archive), the branch
- * (copy, the conversation's branches), the worktree's state, the Git actions
- * and the custom actions. Its open state is the Git picker's
+ * conversation's own actions (pin, archive), the branch, its target, its
+ * pull request and the worktree, the Git actions and the custom actions. Its open state is the Git picker's
  * (`useGitActionController`), so the Git actions shortcut opens it too.
  * Picking something that opens its own dialog closes the sheet without handing
  * focus back to "…" under that dialog.
@@ -98,16 +96,7 @@ export function PhoneFeatureMoreSheet({
               <PhoneSheetHeading className="px-2">
                 {t("palette.preview.branch", "Branch")}
               </PhoneSheetHeading>
-              <PhoneBranchSection
-                featureId={featureId}
-                projectId={projectId}
-                branch={git.snapshot?.current_branch || worktree?.branch || null}
-                worktree={worktree}
-                onShowSetupDetails={() => {
-                  setOpen(false);
-                  worktree?.onToggle();
-                }}
-              />
+              <PhoneBranchSection featureId={featureId} projectId={projectId} worktree={worktree} />
               <PhoneSheetHeading className="px-2">
                 {t("workspace.git.gitActionControls.git", "Git")}
               </PhoneSheetHeading>

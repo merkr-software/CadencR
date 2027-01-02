@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from "react";
 
 import { PhoneFeatureMoreSheet } from "@/components/phone-header/PhoneFeatureMoreSheet";
-import type { WorktreeSetupHeaderProps } from "@/components/WorktreeSetupHeader";
+import type { WorktreeSetupState } from "@/hooks/useWorktreeSetup";
 
 import { GitActionDialogs } from "./GitActionDialogs";
 import { GitActionControls } from "./GitActionControls";
@@ -15,8 +15,8 @@ interface GitActionButtonProps {
    * what the phone header has no room for (the props below).
    */
   phone?: boolean;
-  /** Phone only: the worktree's summary, memoized by `useWorktreeSetup`. */
-  worktree?: WorktreeSetupHeaderProps | null;
+  /** Phone only: the conversation's worktree, memoized by `useWorktreeSetup`. */
+  worktree?: WorktreeSetupState | null;
   /** Phone only: the conversation's label. */
   featureLabel?: string | null;
   /** Phone only: list the custom actions in the sheet. */
@@ -54,7 +54,6 @@ export const GitActionButton = memo(function GitActionButton({
       ) : (
         <GitActionControls
           featureId={featureId}
-          projectId={projectId}
           state={git.state}
           activities={git.activities}
           statusRetry={git.statusRetry}

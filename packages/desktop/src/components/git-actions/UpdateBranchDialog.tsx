@@ -18,7 +18,7 @@ import {
 import { updateOutput } from "@/stores/gitRunOutputStores";
 import { GitRunOutputPane } from "./GitRunOutputPane";
 import { RunInBackgroundFooter } from "./RunInBackgroundFooter";
-import { resolveGitUpdateSource, type GitUpdateSource } from "./useGitAction";
+import { resolveGitUpdateSource, type GitUpdateSource } from "./gitUpdateSource";
 import { useDialogSubmitShortcut } from "./useDialogSubmitShortcut";
 import type { UpdateSubmissionController } from "./useUpdateSubmission";
 

@@ -1,13 +1,13 @@
 import { useCallback, useState, type ReactElement } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
-import { phoneBranchListHeight } from "@/components/branch-chip/BranchList";
+import { phoneBranchListHeight } from "@/components/branch-menu/BranchList";
 import {
   BRANCH_PICKER_CLASS,
   branchRowClass,
   BranchRowLabel,
   BranchSearchField,
-} from "@/components/branch-chip/BranchPickerParts";
+} from "@/components/branch-menu/BranchPickerParts";
 import { useInPhoneSheet } from "@/components/PhoneSheet";
 import {
   AdaptivePopover,

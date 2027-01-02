@@ -98,7 +98,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   ),
   useListFeatureWorktrees: vi.fn(() => ({ data: [], isLoading: false, error: null })),
   useGetFileBlobShas: vi.fn(() => ({ data: [] })),
-  // GitActionButton + BranchChip dependencies — feature/git-workflow-overhaul.
+  // GitActionButton + BranchBar dependencies — feature/git-workflow-overhaul.
   PushForceMode: { none: "none", force: "force", "force-with-lease": "force-with-lease" },
   usePush: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useCommit: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
@@ -254,24 +254,22 @@ describe("FeatureTopBar", () => {
     expect(screen.getByTestId("custom-actions-bar")).toBeInTheDocument();
     expect(screen.queryByText("stale")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /git actions|worktree setup|commit|push/i }),
+      screen.queryByRole("button", { name: /git actions|target and worktree|commit|push/i }),
     ).not.toBeInTheDocument();
   });
 
-  it("carries the worktree summary inside the header and the details below it", async () => {
+  it("carries the branch line inside the header, the setup in its menu", async () => {
     setWorktree("feature/my-branch");
     const { user } = render(<FeatureTopBar featureId={1} projectId={1} sessionId="s1" />);
     const header = screen
       .getByRole("heading", { name: "My Test Feature" })
       .closest("[data-feature-header]");
     expect(header).not.toBeNull();
-    const toggle = screen.getByRole("button", { name: /worktree setup/i });
-    expect(header).toContainElement(toggle);
-    expect(screen.queryByRole("list", { name: "Conversation launch" })).not.toBeInTheDocument();
+    const line = screen.getByRole("button", { name: /^Branch, target and worktree/ });
+    expect(header).toContainElement(line);
 
-    await user.click(toggle);
-
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.click(line);
+    await user.click(screen.getByRole("button", { name: /^Worktree ready/ }));
     expect(header).not.toContainElement(screen.getByRole("list", { name: "Conversation launch" }));
   });
 
@@ -406,9 +404,11 @@ describe("FeatureTopBar", () => {
       }),
     );
     render(<FeatureTopBar featureId={1} projectId={1} />);
-    expect(screen.getByRole("button", { name: /^Branch feature\/live/ })).toHaveTextContent(
-      "feature/live",
-    );
+    // Once: the branch line is the only place that names it.
+    expect(screen.getAllByText("feature/live")).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: /^Branch, target and worktree: feature\/live/ }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Push" })).toBeEnabled();
   });
 

@@ -298,7 +298,7 @@ describe("handleGitEnvelope", () => {
 
       // Only the leading edge has fired so far — the rest are still coalescing.
       expect(spy).toHaveBeenCalledTimes(1);
-      // Store stays live throughout the burst (branch chip / counts).
+      // Store stays live throughout the burst (branch line / counts).
       expect(useGitStatusStore.getState().byFeature[7]?.uncommitted_count).toBe(
         validSnapshot.uncommitted_count + 10,
       );

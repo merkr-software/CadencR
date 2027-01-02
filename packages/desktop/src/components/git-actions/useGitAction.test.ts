@@ -3,7 +3,8 @@
  * action button. Each test names one row of the matrix.
  */
 import { describe, expect, it } from "vitest";
-import { deriveGitAction, resolveGitUpdateSource } from "./useGitAction";
+import { resolveGitUpdateSource } from "./gitUpdateSource";
+import { deriveGitAction } from "./useGitAction";
 import type { GitStatusSnapshot, PrSummary } from "@/api/generated";
 import { uiI18n } from "@/lib/i18n/ui";
 
@@ -460,5 +461,37 @@ describe("deriveGitAction", () => {
   it("offers the form when the target does not resolve, to choose another", () => {
     const state = deriveGitAction(snapshot({ ahead_of_target: 0, target_resolved: false }));
     expect(state.disabled.pr).toBeNull();
+  });
+});
+
+describe("what each action would act on", () => {
+  it("counts files and commits, and names the branches", () => {
+    const state = deriveGitAction(
+      snapshot({ uncommitted_count: 1, ahead_of_remote: 3, ahead_of_target: 3, behind_target: 2 }),
+    );
+    expect(state.details).toEqual({
+      commit: "1 file",
+      stash: "1 file",
+      update: "2 commits from main",
+      push: "3 commits",
+      pr: "into main",
+      merge: "into main",
+    });
+    expect(state.primaryCount).toBe(1);
+  });
+
+  it("counts what the primary action is about, and nothing for a merge", () => {
+    expect(deriveGitAction(snapshot({ ahead_of_remote: 3, ahead_of_target: 3 })).primaryCount).toBe(
+      3,
+    );
+    const merge = deriveGitAction(snapshot({ ahead_of_target: 3, compare_url: null }));
+    expect(merge.primary).toBe("merge");
+    expect(merge.primaryCount).toBe(0);
+  });
+
+  it("does not name the upstream, nor the target of a pull request that exists", () => {
+    const state = deriveGitAction(snapshot({ behind_remote: 1 }), { existingPr: pullRequest() });
+    expect(state.details.update).toBe("1 commit");
+    expect(state.details.pr).toBeNull();
   });
 });

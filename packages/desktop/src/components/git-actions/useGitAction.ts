@@ -11,7 +11,9 @@ import { translateUi, type UiTranslator, useUiTranslation } from "@/lib/i18n/ui"
  */
 import { useMemo } from "react";
 import type { GitOperationKind, GitStatusSnapshot, PrSummary } from "@/api/generated";
+import { gitActionCount, gitActionDetails } from "./gitActionDetails";
 import { primaryActionLabel, updateBlockedReason, viewProposalLabel } from "./gitActionLabels";
+import { localTargetBranchName, resolveGitUpdateSource } from "./gitUpdateSource";
 import { gitUpdateContinueDisabledReason } from "./gitUpdateMessages";
 import { createProposalLabel } from "./pull-request/pullRequestLabels";
 
@@ -30,6 +32,10 @@ export interface GitActionState {
   label: string;
   /** Per-action reason. `null` = enabled, `string` = disabled-because reason. */
   disabled: Record<GitAction, string | null>;
+  /** What each action would act on: "3 files", "into main"; null when there is nothing to say. */
+  details: Record<GitAction, string | null>;
+  /** How many files or commits the primary action is about; 0 when it does not count any. */
+  primaryCount: number;
   /** "Create pull request", in the host's noun, or "View pull request #42". */
   proposalLabel: string;
   /** Request state is local UI state; Git status still comes only from backend snapshots. */
@@ -51,19 +57,20 @@ interface GitActionOptions {
   statusError?: string;
 }
 
-export interface GitUpdateSource {
-  branch: string;
-  ahead: number;
-  behind: number;
-  kind: "upstream" | "target";
-  resolved: boolean;
-}
-
 const PRIMARY_ORDER: readonly PrimaryGitAction[] = ["commit", "update", "push", "pr", "merge"];
 
 function disabledActions(reason: string): Record<GitAction, string> {
   return { commit: reason, stash: reason, update: reason, push: reason, pr: reason, merge: reason };
 }
+
+const NO_DETAILS: Record<GitAction, null> = {
+  commit: null,
+  stash: null,
+  update: null,
+  push: null,
+  pr: null,
+  merge: null,
+};
 
 function loadingState(t: UiTranslator): GitActionState {
   const label = t("workspace.git.useGitAction.loading", "Loading…");
@@ -71,6 +78,8 @@ function loadingState(t: UiTranslator): GitActionState {
     primary: null,
     label,
     disabled: disabledActions(label),
+    details: NO_DETAILS,
+    primaryCount: 0,
     proposalLabel: createProposalLabel(null, t),
     updatePending: false,
     recovery: null,
@@ -90,6 +99,7 @@ export function revalidatingGitAction(
   return {
     ...loading,
     label: confirmed.label,
+    primaryCount: confirmed.primaryCount,
     proposalLabel: confirmed.proposalLabel,
     revalidating: confirmed.primary,
   };
@@ -170,34 +180,6 @@ function deriveUpdateDisabled(snapshot: GitStatusSnapshot, t: UiTranslator): str
   return null;
 }
 
-export function resolveGitUpdateSource(snapshot: GitStatusSnapshot): GitUpdateSource {
-  if (snapshot.update_target_branch) {
-    return {
-      branch: snapshot.update_target_branch,
-      ahead: snapshot.ahead_of_update_target ?? 0,
-      behind: snapshot.behind_update_target ?? 0,
-      kind: snapshot.update_target_branch === snapshot.target_branch ? "target" : "upstream",
-      resolved: snapshot.update_target_resolved === true,
-    };
-  }
-  if (snapshot.behind_remote > 0) {
-    return {
-      branch: "@{upstream}",
-      ahead: snapshot.ahead_of_remote,
-      behind: snapshot.behind_remote,
-      kind: "upstream",
-      resolved: true,
-    };
-  }
-  return {
-    branch: snapshot.target_branch,
-    ahead: snapshot.ahead_of_target,
-    behind: snapshot.behind_target ?? 0,
-    kind: "target",
-    resolved: snapshot.target_resolved === true,
-  };
-}
-
 function isSameUpdateBranch(currentBranch: string, targetBranch: string): boolean {
   const currentRef = currentBranch.startsWith("refs/heads/")
     ? currentBranch
@@ -220,10 +202,6 @@ function isWorktreeClean(snapshot: GitStatusSnapshot): boolean {
 
 function isSameLocalBranch(currentBranch: string, targetBranch: string): boolean {
   return currentBranch === localTargetBranchName(targetBranch);
-}
-
-function localTargetBranchName(targetBranch: string): string {
-  return targetBranch.startsWith("origin/") ? targetBranch.slice("origin/".length) : targetBranch;
 }
 
 /** An unknown host may have no pull requests at all: still offered, never put first. */
@@ -272,6 +250,8 @@ export function deriveGitAction(
       primary: null,
       label: reason,
       disabled: disabledActions(reason),
+      details: NO_DETAILS,
+      primaryCount: 0,
       proposalLabel: createProposalLabel(snapshot.action_label, t),
       updatePending,
       recovery: null,
@@ -316,6 +296,8 @@ export function deriveGitAction(
     primary,
     label,
     disabled,
+    details: gitActionDetails(snapshot, existingPr != null, t),
+    primaryCount: gitActionCount(primary, snapshot),
     proposalLabel,
     updatePending,
     recovery,

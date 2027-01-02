@@ -1,7 +1,7 @@
 import { useUiTranslation, translateUi, type UiTranslator } from "@/lib/i18n/ui";
 /**
- * One branch of a conversation in the header's branch panel: its name and how
- * it came to belong here, its compare target (click to change), and its pull
+ * Another branch of the conversation in the header's branch menu: its name and
+ * how it came to belong here, its target (click to change), and its pull
  * request when the forge knows one.
  */
 import type { ReactElement } from "react";
@@ -64,12 +64,29 @@ function originTitle(value: BranchOrigin, t: UiTranslator): string {
   }
 }
 
+/** How the branch came to belong to the conversation. */
+export function BranchOriginLabel({
+  origin,
+  className,
+}: {
+  origin: BranchOrigin;
+  className?: string;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <span
+      className={cn("shrink-0 text-[10px] text-muted-foreground", className)}
+      title={originTitle(origin, t)}
+    >
+      {originLabel(origin, t)}
+    </span>
+  );
+}
+
 interface ThreadBranchRowProps {
   featureId: number;
   branch: ThreadBranch;
   pr: ThreadPr | undefined;
-  /** Commits ahead of / behind the target, known for the current branch only. */
-  divergence?: { ahead: number; behind: number };
   onEditTarget: (branch: ThreadBranch) => void;
 }
 
@@ -77,43 +94,23 @@ export function ThreadBranchRow({
   featureId,
   branch,
   pr,
-  divergence,
   onEditTarget,
 }: ThreadBranchRowProps): ReactElement {
   const { t } = useUiTranslation();
   return (
     <li
       data-thread-branch={branch.name}
-      className={cn(
-        "group/row flex flex-col gap-1 px-3 py-2 phone:gap-0 phone:px-4",
-        branch.is_current && "bg-accent/30",
-      )}
+      className="group/row flex flex-col gap-0.5 py-1.5 phone:gap-0"
     >
       <div className="flex min-w-0 items-center gap-1.5">
-        <GitBranchIcon
-          className={cn(
-            "size-3.5 shrink-0",
-            branch.is_current ? "text-[var(--acc-cyan)]" : "text-muted-foreground",
-          )}
-          aria-hidden
-        />
+        <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className={BRANCH_NAME_CLASS} title={branch.name}>
           {branch.name}
         </span>
-        {branch.is_current && (
-          <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground">
-            {t("workspace.git.threadBranchRow.current", "current")}
-          </span>
-        )}
-        <span
-          className="ml-auto shrink-0 text-[10px] text-muted-foreground"
-          title={originTitle(branch.origin, t)}
-        >
-          {originLabel(branch.origin, t)}
-        </span>
+        <BranchOriginLabel origin={branch.origin} className="ml-auto" />
         <UnlinkButton featureId={featureId} branch={branch} />
       </div>
-      <div className="flex min-w-0 items-center gap-1.5 pl-5 text-[11px] text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-1.5 pl-5 text-xs text-muted-foreground">
         <ArrowRightIcon className="size-3 shrink-0" aria-hidden />
         <button
           type="button"
@@ -130,11 +127,6 @@ export function ThreadBranchRow({
           {branch.target_branch ??
             t("workspace.git.threadBranchRow.defaultTarget", "default target")}
         </button>
-        {divergence && (
-          <span className="shrink-0 font-mono tabular-nums">
-            ↑{divergence.ahead} ↓{divergence.behind}
-          </span>
-        )}
       </div>
       {pr && <BranchPrLine pr={pr} />}
     </li>
@@ -148,7 +140,7 @@ function BranchPrLine({ pr }: { pr: ThreadPr }): ReactElement {
     <button
       type="button"
       onClick={() => void openPullRequestExternally(pr.pr)}
-      className="ml-5 flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground phone:min-h-11 phone:text-xs"
+      className="ml-5 flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground phone:min-h-11 phone:text-xs"
       aria-label={t("workspace.git.threadBranchRow.openLabel", "Open {{label}}", { label: label })}
       title={pr.pr.title}
     >
@@ -164,12 +156,14 @@ function BranchPrLine({ pr }: { pr: ThreadPr }): ReactElement {
  * conversation's identity and a followed checkout is not stored, so neither
  * can be unlinked.
  */
-function UnlinkButton({
+export function UnlinkButton({
   featureId,
   branch,
+  className,
 }: {
   featureId: number;
   branch: ThreadBranch;
+  className?: string;
 }): ReactElement | null {
   const { t } = useUiTranslation();
   const { mutate, isPending } = useUnlinkFeatureBranch({
@@ -191,7 +185,10 @@ function UnlinkButton({
       type="button"
       variant="ghost"
       size="icon-xs"
-      className="size-5 shrink-0 text-muted-foreground opacity-0 phone:-mr-2 phone:size-11 group-hover/row:opacity-100 focus-visible:opacity-100"
+      className={cn(
+        "size-5 shrink-0 text-muted-foreground opacity-0 phone:-mr-2 phone:size-11 group-hover/row:opacity-100 focus-visible:opacity-100",
+        className,
+      )}
       aria-label={t("workspace.git.threadBranchRow.unlinkBranch", "Unlink {{branch}}", {
         branch: branch.name,
       })}

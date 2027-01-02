@@ -35,8 +35,8 @@ import {
   phoneBranchListHeight,
   useBranchList,
   type BranchListRowContext,
-} from "@/components/branch-chip/BranchList";
-import { BRANCH_PICKER_CLASS, BranchSearchField } from "@/components/branch-chip/BranchPickerParts";
+} from "@/components/branch-menu/BranchList";
+import { BRANCH_PICKER_CLASS, BranchSearchField } from "@/components/branch-menu/BranchPickerParts";
 import {
   branchWorktreeState,
   createsBranch,

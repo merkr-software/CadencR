@@ -107,12 +107,15 @@ export function CustomActionsMenu(props: CustomActionsMenuProps): ReactElement {
                 >
                   <CustomActionIcon iconData={action.icon_data} name={action.name} />
                   <span className="min-w-0 flex-1 truncate">{action.name}</span>
-                  <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                    <RunStateDot run={action.run_in_terminal ? null : action.last_run} />
-                    {action.run_in_terminal
-                      ? t("customActions.customActionManagerRow.terminal", "Terminal")
-                      : runStateText(action.last_run)}
-                  </span>
+                  {/* An action that never ran has nothing to say. */}
+                  {(action.run_in_terminal || action.last_run) && (
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      <RunStateDot run={action.run_in_terminal ? null : action.last_run} />
+                      {action.run_in_terminal
+                        ? t("customActions.customActionManagerRow.terminal", "Terminal")
+                        : runStateText(action.last_run)}
+                    </span>
+                  )}
                   {keys && <KbdShortcut keys={keys} variant="inline-sm" />}
                   {/* A pointer shortcut only: an option holds no control of its
                       own, and the keyboard has → for the same page. */}

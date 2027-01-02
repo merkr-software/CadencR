@@ -2,7 +2,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { CheckIcon, GitBranchIcon, Loader2 } from "lucide-react";
 import type { ReactElement } from "react";
 import type { BranchInfo } from "@/api/generated";
-import { branchRowClass, BranchRowLabel } from "@/components/branch-chip/BranchPickerParts";
+import { branchRowClass, BranchRowLabel } from "@/components/branch-menu/BranchPickerParts";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 

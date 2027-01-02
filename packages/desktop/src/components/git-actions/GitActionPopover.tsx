@@ -72,6 +72,8 @@ export interface GitActionRow {
   searchTerms: readonly string[];
   /** Why the action can't run now; null when it can. */
   reason: string | null;
+  /** Said beside its name: `reason`, else what it would act on ("3 files", "into main"). */
+  note: string | null;
 }
 
 /** The picker's rows, in order, as every Git action picker lists them. */
@@ -97,7 +99,10 @@ export function gitActionRows(
         : action === "pr"
           ? state.proposalLabel
           : registeredLabel(t);
-    return { action, label, Icon, searchTerms, reason };
+    // One failed status is said once, above the rows.
+    const silent = activity !== null || state.statusUnavailable;
+    const note = silent ? null : (reason ?? state.details[action]);
+    return { action, label, Icon, searchTerms, reason, note };
   });
 }
 
@@ -134,23 +139,21 @@ export function GitActionPopover({
         </CommandEmpty>
         <CommandGroup>
           {gitActionRows(state, activities, t).map(
-            ({ action, label, Icon, searchTerms, reason }) => (
+            ({ action, label, Icon, searchTerms, reason, note }) => (
               <CommandItem
                 key={action}
                 value={[label, action, ...searchTerms].join(" ")}
                 disabled={reason !== null}
                 onSelect={() => onPick(action)}
-                title={reason ?? label}
-                className="justify-between"
+                title={reason ?? note ?? label}
+                className="justify-between gap-3"
               >
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex shrink-0 items-center gap-2">
                   <Icon className="size-3.5 shrink-0" />
-                  <span className="truncate">{label}</span>
+                  <span>{label}</span>
                 </span>
-                {reason && !state.statusUnavailable && (
-                  <span className="ml-3 max-w-[170px] truncate text-[10px] text-muted-foreground">
-                    {reason}
-                  </span>
+                {note && (
+                  <span className="min-w-0 truncate text-xs text-muted-foreground">{note}</span>
                 )}
               </CommandItem>
             ),
@@ -221,7 +224,7 @@ function RecoveryCommand({
         <span>{label}</span>
       </span>
       {disabledReason && (
-        <span className="ml-3 max-w-[170px] truncate text-[10px] text-muted-foreground">
+        <span className="ml-3 min-w-0 truncate text-xs text-muted-foreground">
           {disabledReason}
         </span>
       )}

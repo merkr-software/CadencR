@@ -6,13 +6,11 @@ import { CustomActionsLauncher } from "./custom-actions/CustomActionsLauncher";
 import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
 import { PhoneFeatureMoreSheet } from "./phone-header/PhoneFeatureMoreSheet";
 import { GitActionButton } from "./git-actions/GitActionButton";
-import { BranchChip } from "./branch-chip/BranchChip";
+import { BranchBar } from "./branch-menu/BranchBar";
 import { FeatureSettingsPopover } from "./FeatureSettingsPopover";
 import { FeatureLabelChip } from "@/components/FeatureLabelChip";
 import { useFeatureTitle } from "@/hooks/useFeatureTitle";
-import { WorktreeSetupDetailsPanel } from "./WorktreeSetupSection";
 import { useWorktreeSetup, type WorktreeSetupState } from "@/hooks/useWorktreeSetup";
-import { WorktreeSetupHeader } from "./WorktreeSetupHeader";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { PhoneFeatureTitle } from "@/components/phone-header/PhoneFeatureTitle";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -149,76 +147,72 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
   const phone = useIsMobile();
   const hasGit = useWorkspaceHasGit() && !provisional;
   return (
-    <>
-      <div
-        data-feature-header
-        data-phone-feature-header={phone || undefined}
-        data-window-control-safe
-        className={cn(
-          "titlebar-drag",
-          // A fixed height, the sidebar header's on desktop: what loads later
-          // (title, worktree line) must not push the conversation down. It is
-          // the same with the sidebar collapsed: the traffic lights move onto
-          // this row (`SidebarCollapsedChrome`), the row never moves to them.
-          phone
-            ? "flex h-11 min-w-0 items-center gap-3 pr-1 pl-3"
-            : "flex items-center gap-3 px-3 desktop:px-6",
-          !phone && (HAS_MAC_WINDOW_CONTROLS ? "h-18" : "h-16"),
-          className,
-        )}
-      >
-        <SidebarCollapsedChrome
-          visible={sidebarCollapsed}
-          onExpand={onExpandSidebar}
-          currentFeatureId={featureId}
-        />
-        {provisional ? (
-          <NewConversationTitle title={props.title.title} />
-        ) : phone ? (
-          <PhoneFeatureTitle projectId={projectId} title={props.title} />
-        ) : (
-          <DesktopFeatureTitle {...props} />
-        )}
-        {/* Triggerless on phones: only its sheet, opened on an action's
+    <div
+      data-feature-header
+      data-phone-feature-header={phone || undefined}
+      data-window-control-safe
+      className={cn(
+        "titlebar-drag",
+        // A fixed height, the sidebar header's on desktop: what loads later
+        // (title, branch line) must not push the conversation down. It is
+        // the same with the sidebar collapsed: the traffic lights move onto
+        // this row (`SidebarCollapsedChrome`), the row never moves to them.
+        phone
+          ? "flex h-11 min-w-0 items-center gap-3 pr-1 pl-3"
+          : "flex items-center gap-3 px-3 desktop:px-6",
+        !phone && (HAS_MAC_WINDOW_CONTROLS ? "h-18" : "h-16"),
+        className,
+      )}
+    >
+      <SidebarCollapsedChrome
+        visible={sidebarCollapsed}
+        onExpand={onExpandSidebar}
+        currentFeatureId={featureId}
+      />
+      {provisional ? (
+        <NewConversationTitle title={props.title.title} />
+      ) : phone ? (
+        <PhoneFeatureTitle projectId={projectId} title={props.title} />
+      ) : (
+        <DesktopFeatureTitle {...props} />
+      )}
+      {/* Triggerless on phones: only its sheet, opened on an action's
             details from "…", the palette or a run's toast. */}
-        {!provisional && <CustomActionsLauncher featureId={featureId} projectId={projectId} />}
+      {!provisional && <CustomActionsLauncher featureId={featureId} projectId={projectId} />}
 
-        {hasGit ? (
-          <GitActionButton
+      {hasGit ? (
+        <GitActionButton
+          featureId={featureId}
+          projectId={projectId}
+          phone={phone}
+          // Only the phone sheet reads these; desktop gets nulls so a worktree
+          // or label change doesn't re-render its Git control.
+          worktree={phone ? worktreeSetup : null}
+          featureLabel={phone ? featureLabel : null}
+          showCustomActions={phone}
+        />
+      ) : (
+        phone &&
+        !provisional && (
+          <PhoneFeatureMoreSheet
             featureId={featureId}
             projectId={projectId}
-            phone={phone}
-            // Only the phone sheet reads these; desktop gets nulls so a worktree
-            // or label change doesn't re-render its Git control.
-            worktree={phone ? (worktreeSetup?.header ?? null) : null}
-            featureLabel={phone ? featureLabel : null}
-            showCustomActions={phone}
+            git={null}
+            featureLabel={featureLabel}
+            worktree={null}
+            showCustomActions
           />
-        ) : (
-          phone &&
-          !provisional && (
-            <PhoneFeatureMoreSheet
-              featureId={featureId}
-              projectId={projectId}
-              git={null}
-              featureLabel={featureLabel}
-              worktree={null}
-              showCustomActions
-            />
-          )
-        )}
-        {hasGit && !phone && <BranchChip featureId={featureId} projectId={projectId} />}
+        )
+      )}
 
-        {!phone && !isSession && (
-          <FeatureSettingsPopover
-            featureId={featureId}
-            open={settingsOpen}
-            onOpenChange={onSettingsOpenChange}
-          />
-        )}
-      </div>
-      {worktreeSetup?.header.isOpen && <WorktreeSetupDetailsPanel {...worktreeSetup.details} />}
-    </>
+      {!phone && !isSession && (
+        <FeatureSettingsPopover
+          featureId={featureId}
+          open={settingsOpen}
+          onOpenChange={onSettingsOpenChange}
+        />
+      )}
+    </div>
   );
 }
 
@@ -232,25 +226,29 @@ function NewConversationTitle({ title }: { title: string | undefined }): ReactEl
   );
 }
 
-/** The desktop title block: badge, title and label, the worktree summary as a subtitle. */
+/** The desktop title block: badge, title and label, the branch line as a subtitle. */
 function DesktopFeatureTitle({
+  featureId,
   projectId,
   title,
   featureLabel,
   worktreeSetup,
 }: FeatureHeaderChromeProps): ReactElement {
+  const hasGit = useWorkspaceHasGit();
   return (
-    // The worktree summary is a subtitle here, not a band below, so the
-    // header height doesn't change (see DESIGN.md "Worktree row").
+    // The branch line is a subtitle here, not a band below, so the header
+    // height doesn't change (see DESIGN.md "Branch line").
     <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
       <ProjectBadge projectId={projectId} size="md" className="justify-self-center" />
       <div className="flex min-w-0 items-center gap-3">
         <FeatureTitle {...title} />
         <FeatureLabelChip label={featureLabel} title={featureLabel ?? undefined} />
       </div>
-      {worktreeSetup && (
-        <WorktreeSetupHeader
-          {...worktreeSetup.header}
+      {hasGit && (
+        <BranchBar
+          featureId={featureId}
+          projectId={projectId}
+          worktree={worktreeSetup}
           className="col-span-2 grid-cols-subgrid gap-x-3"
         />
       )}

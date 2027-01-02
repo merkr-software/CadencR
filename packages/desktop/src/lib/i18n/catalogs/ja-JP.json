@@ -4363,6 +4363,7 @@
         "edit-label": "タグ, ステータス",
         "feature-settings": "ワークツリー, ブランチ, 設定",
         "for-me-done": "自分宛て, 対応済み, 閉じる, レビュー",
+        "branch-menu": "git, ベース, 関連付け, プルリクエスト, マージリクエスト, セットアップ",
         "git-actions": "git, メニュー",
         "git-commit": "git, 保存, ステージ",
         "git-pr": "git, pr, 比較, マージリクエスト, レビュー",
@@ -4401,6 +4402,7 @@
         "edit-label": "ラベルを編集…",
         "feature-settings": "会話の設定…",
         "for-me-done": "完了済みにする",
+        "branch-menu": "ブランチ、ターゲット、ワークツリー…",
         "git-actions": "Git 操作…",
         "git-commit": "コミット…",
         "git-pr": "プルリクエストを作成…",
@@ -6712,7 +6714,8 @@
         "git-pr-create": "プルリクエストを作成または開く",
         "agent-launch-project": "最初のメッセージの前にプロジェクトを選択",
         "pane-home": "ホームタブ",
-        "clear-toasts": "すべての通知を閉じる"
+        "clear-toasts": "すべての通知を閉じる",
+        "branch-menu": "ブランチ、ターゲット、ワークツリーのメニュー"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9298,10 +9301,6 @@
         "commandRequiresGit": "/{{command}} には Git リポジトリが必要です。",
         "newSessionFolder": "新しいセッションではこのフォルダーを使用します。",
         "plainFolder": "このフォルダーでは Git を使用していません。",
-        "branchChip": {
-          "branchBranchCountInThisConversation_other": "ブランチ {{branch}} · この会話内に {{count, number}} 件",
-          "externalBranch": "{{name}}（チェックアウト済み。この会話のブランチではありません）"
-        },
         "branchPicker": {
           "failedToLinkTheBranch": "ブランチを関連付けられませんでした。",
           "failedToLoadBranches": "ブランチを読み込めませんでした。",
@@ -9981,7 +9980,6 @@
         "threadBranchRow": {
           "changeTargetBranch": "マージ先ブランチを変更",
           "changeTargetOfBranch": "{{branch}} のマージ先を変更",
-          "current": "現在",
           "defaultTarget": "デフォルトのマージ先",
           "failedToUnlinkTheBranch": "ブランチの関連付けを解除できませんでした。",
           "openLabel": "{{label}} を開く",
@@ -9999,8 +9997,6 @@
           "unlinkFromThisConversation": "この会話との関連付けを解除"
         },
         "threadBranchesPanel": {
-          "backToBranches": "ブランチ一覧に戻る",
-          "conversationBranches": "会話のブランチ",
           "linkABranch": "ブランチを関連付ける",
           "linkABranchMenu": "ブランチを関連付ける…",
           "sharedWorktree": "このワークツリーは {{conversations}} と共有されています。ここでの変更は共有先にも反映されます。",
@@ -10016,7 +10012,6 @@
           "noUncommittedFiles": "未コミットのファイルはありません。"
         },
         "unlinkedCheckoutRow": {
-          "checkedOut": "チェックアウト済み",
           "failedToLinkTheBranch": "ブランチを関連付けられませんでした。",
           "link": "関連付ける",
           "linkBranchToThisConversation": "{{branch}} をこの会話に関連付ける",
@@ -10336,7 +10331,41 @@
           "view": "表示",
           "viewPush": "出力を表示"
         },
-        "openViewError": "Git タブのこの表示を開けませんでした。"
+        "openViewError": "Git タブのこの表示を開けませんでした。",
+        "branchMenu": {
+          "manage": "ブランチ、ターゲット、ワークツリー",
+          "worktree": "ワークツリー",
+          "back": "戻る",
+          "attachMergeRequest": "マージリクエストを紐付ける",
+          "attachPullRequest": "プルリクエストを紐付ける",
+          "branch": "ブランチ",
+          "target": "ターゲット",
+          "targetBranch": "ターゲットブランチ",
+          "change": "変更",
+          "changeTarget": "ターゲット {{target}}、{{branch}} のターゲットを変更",
+          "divergence": "先行コミット: {{ahead}}。遅れているコミット: {{behind}}。",
+          "createdFrom": "作成元",
+          "useAsTarget": "ターゲットにする",
+          "noWorktree": "なし: プロジェクトフォルダーで作業",
+          "copyWorktreePath": "ワークツリーのパスをコピー",
+          "setup": "セットアップ",
+          "noBranchYet": "まだ不明",
+          "otherBranches": "この会話の他のブランチ"
+        },
+        "pullRequestPicker": {
+          "otherRepository": "このリンクは別のリポジトリのものです。",
+          "attachFailed": "紐付けできませんでした。",
+          "noMatch": "一致するものがありません。リンクまたは番号を貼り付けてください。",
+          "noneOpen": "開いているものはありません。リンクまたは番号を貼り付けてください。",
+          "search": "タイトル、ブランチ、番号、リンク…",
+          "loadFailed": "プルリクエストを一覧できませんでした。",
+          "attachNumber": "#{{number}} を紐付ける",
+          "attached": "紐付け済み"
+        },
+        "actionDetails": {
+          "into": "{{branch}} へ",
+          "commitsFrom_other": "{{branch}} から {{count, number}} 件のコミット"
+        }
       },
       "links": {
         "openFailed": "外部リンクを開けませんでした"
@@ -11027,9 +11056,6 @@
         "files": "ファイル"
       },
       "header": {
-        "worktree": "ワークツリー",
-        "hideSetup": "セットアップを隠す",
-        "setupDetails": "セットアップの詳細",
         "actions": "会話のアクション",
         "customActionsLoadFailed": "カスタムアクションを読み込めませんでした。",
         "actionsFailed": "会話のアクション、失敗した処理があります",

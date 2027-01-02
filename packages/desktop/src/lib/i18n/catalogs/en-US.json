@@ -4532,6 +4532,7 @@
         "edit-label": "tag, status",
         "feature-settings": "worktree, branch, preferences",
         "for-me-done": "for me, handled, dismiss, review",
+        "branch-menu": "git, base, attach, pull request, merge request, setup",
         "git-actions": "git, menu",
         "git-commit": "git, save, stage",
         "git-pr": "git, pr, compare, merge request, review",
@@ -4570,6 +4571,7 @@
         "edit-label": "Edit label…",
         "feature-settings": "Conversation settings…",
         "for-me-done": "Mark as done",
+        "branch-menu": "Branch, target and worktree…",
         "git-actions": "Git actions…",
         "git-commit": "Commit…",
         "git-pr": "Create pull request…",
@@ -6839,7 +6841,8 @@
         "git-pr-create": "Create or open the pull request",
         "agent-launch-project": "Choose the project before the first message",
         "pane-home": "Home tab",
-        "clear-toasts": "Close all notifications"
+        "clear-toasts": "Close all notifications",
+        "branch-menu": "Branch, target and worktree menu"
       },
       "keyCap": {
         "alt": "Alt",
@@ -9498,11 +9501,6 @@
         "commandRequiresGit": "/{{command}} requires a Git repository.",
         "newSessionFolder": "The new session will work in this folder.",
         "plainFolder": "This folder doesn’t use Git.",
-        "branchChip": {
-          "branchBranchCountInThisConversation_one": "Branch {{branch}}, {{count, number}} in this conversation",
-          "branchBranchCountInThisConversation_other": "Branch {{branch}}, {{count, number}} in this conversation",
-          "externalBranch": "{{name}} (checked out, not one of this conversation's branches)"
-        },
         "branchPicker": {
           "failedToLinkTheBranch": "Failed to link the branch.",
           "failedToLoadBranches": "Failed to load branches.",
@@ -10210,8 +10208,6 @@
           "popStashPending": "pop stash in progress"
         },
         "threadBranchesPanel": {
-          "backToBranches": "Back to branches",
-          "conversationBranches": "Conversation branches",
           "linkABranch": "Link a branch",
           "linkABranchMenu": "Link a branch…",
           "sharedWorktree": "Worktree shared with {{conversations}}. Changes here affect their view too.",
@@ -10220,7 +10216,6 @@
         "threadBranchRow": {
           "changeTargetBranch": "Change target branch",
           "changeTargetOfBranch": "Change target of {{branch}}",
-          "current": "current",
           "defaultTarget": "default target",
           "failedToUnlinkTheBranch": "Failed to unlink the branch.",
           "openLabel": "Open {{label}}",
@@ -10247,7 +10242,6 @@
           "noUncommittedFiles": "No uncommitted files."
         },
         "unlinkedCheckoutRow": {
-          "checkedOut": "checked out",
           "failedToLinkTheBranch": "Failed to link the branch.",
           "link": "Link",
           "linkBranchToThisConversation": "Link {{branch}} to this conversation",
@@ -10580,7 +10574,42 @@
           "view": "View",
           "viewPush": "View output"
         },
-        "openViewError": "Could not open this view of the Git tab."
+        "openViewError": "Could not open this view of the Git tab.",
+        "branchMenu": {
+          "manage": "Branch, target and worktree",
+          "worktree": "Worktree",
+          "back": "Back",
+          "attachMergeRequest": "Attach a merge request",
+          "attachPullRequest": "Attach a pull request",
+          "branch": "Branch",
+          "target": "Target",
+          "targetBranch": "Target branch",
+          "change": "Change",
+          "changeTarget": "Target {{target}}, change the target of {{branch}}",
+          "divergence": "Commits ahead: {{ahead}}. Commits behind: {{behind}}.",
+          "createdFrom": "Created from",
+          "useAsTarget": "Use as target",
+          "noWorktree": "None: works in the project folder",
+          "copyWorktreePath": "Copy the worktree's path",
+          "setup": "Setup",
+          "noBranchYet": "Not known yet",
+          "otherBranches": "Other branches of this conversation"
+        },
+        "pullRequestPicker": {
+          "otherRepository": "This link belongs to another repository.",
+          "attachFailed": "Could not attach it.",
+          "noMatch": "None matches. Paste a link or a number.",
+          "noneOpen": "None is open. Paste a link or a number.",
+          "search": "Title, branch, number or link…",
+          "loadFailed": "Could not list the pull requests.",
+          "attachNumber": "Attach #{{number}}",
+          "attached": "attached"
+        },
+        "actionDetails": {
+          "into": "into {{branch}}",
+          "commitsFrom_one": "{{count, number}} commit from {{branch}}",
+          "commitsFrom_other": "{{count, number}} commits from {{branch}}"
+        }
       },
       "links": {
         "openFailed": "External link failed"
@@ -11293,9 +11322,6 @@
         "files": "Files"
       },
       "header": {
-        "worktree": "Worktree",
-        "hideSetup": "Hide setup",
-        "setupDetails": "Setup details",
         "actions": "Conversation actions",
         "customActionsLoadFailed": "Couldn't load custom actions.",
         "actionsFailed": "Conversation actions, something failed",

@@ -132,7 +132,7 @@ function PrIdentity({ status }: { status: PrStatusSnapshot }): ReactElement {
   );
 }
 
-/** `source → target`, the same glyph and order as the branch chip's title. */
+/** `source → target`, the same glyph and order as the conversation header's branch line. */
 function BranchLine({ source, target }: { source: string; target: string }): ReactElement {
   const { t } = useUiTranslation();
   return (

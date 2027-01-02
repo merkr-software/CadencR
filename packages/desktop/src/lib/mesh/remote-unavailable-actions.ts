@@ -15,6 +15,7 @@ export const REMOTE_UNAVAILABLE_SHORTCUTS = [
   "pane-editor",
   "pane-browser",
   "layout-auto-toggle",
+  "branch-menu",
   "git-actions",
   "git-commit",
   "git-push",
@@ -49,6 +50,8 @@ export function remoteUnavailableActionLabel(id: RemoteUnavailableShortcut): str
       return translateUi("conversation.webSocketSessionFeatureBlockTabs.browserTab", "Browser");
     case "layout-auto-toggle":
       return translateUi("workspace.tools.autoLayoutToggle.autoLayout", "Auto layout");
+    case "branch-menu":
+      return translateUi("workspace.git.branchMenu.manage", "Branch, target and worktree");
     case "git-actions":
       return translateUi("workspace.git.gitActionControls.gitActions", "Git actions");
     case "git-commit":

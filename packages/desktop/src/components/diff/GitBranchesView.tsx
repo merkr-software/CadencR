@@ -11,7 +11,7 @@ import {
 import { ChevronRightIcon, GitBranchIcon, Loader2Icon } from "lucide-react";
 import { useListBranches, type BranchInfo } from "@/api/generated";
 import { Input } from "@/components/ui/input";
-import { useBranchList, type BranchListRowContext } from "@/components/branch-chip/BranchList";
+import { useBranchList, type BranchListRowContext } from "@/components/branch-menu/BranchList";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { selectGitCurrentBranch, useGitStatusStore } from "@/stores/useGitStatusStore";

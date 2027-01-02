@@ -11,6 +11,11 @@ import { CircleAlert, ChevronDown, GitCommit, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  SPLIT_BUTTON_CLASS,
+  SPLIT_MENU_CLASS,
+  SPLIT_PRIMARY_CLASS,
+} from "@/components/ui/split-button";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -33,12 +38,8 @@ import {
 } from "./gitActivity";
 import type { GitAction, GitActionState } from "./useGitAction";
 
-const GIT_ACTION_BUTTON_CLASS =
-  "border-border/80 bg-muted/20 text-xs text-foreground hover:bg-muted/35 disabled:opacity-100 disabled:bg-muted/20 disabled:text-muted-foreground";
-
 export interface GitActionControlsProps {
   featureId: number;
-  projectId: number;
   state: GitActionState;
   activities: GitActivities;
   statusRetry: GitStatusRetry;
@@ -49,7 +50,6 @@ export interface GitActionControlsProps {
 
 export function GitActionControls({
   featureId,
-  projectId,
   state,
   activities,
   statusRetry,
@@ -74,21 +74,15 @@ export function GitActionControls({
         : GitCommit;
   const primaryDisabled = statusRetry.issue ? retrying : primaryAction === null;
   return (
-    <div {...guideAnchor("git.actions")} className="inline-flex items-center">
+    <div {...guideAnchor("git.actions")} className={SPLIT_BUTTON_CLASS}>
       {active ? (
-        <GitActivityButton
-          action={active.action}
-          activity={active.activity}
-          onSelect={onAction}
-          className="rounded-r-none border-r-0"
-        />
+        <GitActivityButton action={active.action} activity={active.activity} onSelect={onAction} />
       ) : (
         <Button
           variant="outline"
           size="xs"
           className={cn(
-            GIT_ACTION_BUTTON_CLASS,
-            "rounded-r-none border-r-0",
+            SPLIT_PRIMARY_CLASS,
             // Inert while its status is re-read, but not dimmed: it should not flash for that.
             state.revalidating !== undefined && "disabled:text-foreground",
           )}
@@ -116,6 +110,7 @@ export function GitActionControls({
           <span>
             {retrying ? refreshingGitStatusLabel(t) : (statusRetry.issue?.label ?? state.label)}
           </span>
+          <PrimaryCount count={state.primaryCount} statusRetry={statusRetry} />
         </Button>
       )}
       <Popover open={popoverOpen} onOpenChange={onPopoverOpenChange}>
@@ -127,7 +122,7 @@ export function GitActionControls({
             <Button
               variant="outline"
               size="xs"
-              className={`${GIT_ACTION_BUTTON_CLASS} rounded-l-none px-1.5`}
+              className={SPLIT_MENU_CLASS}
               aria-label={t("workspace.git.gitActionControls.moreGitActions", "More git actions")}
             >
               <ChevronDown className="size-3.5" />
@@ -137,7 +132,6 @@ export function GitActionControls({
         <PopoverContent align="end" className="w-80 p-0">
           <GitActionPopoverContent
             featureId={featureId}
-            projectId={projectId}
             state={state}
             activities={activities}
             statusRetry={statusRetry}
@@ -149,17 +143,31 @@ export function GitActionControls({
   );
 }
 
+/** How much the primary action covers. Its row in the menu says it in words. */
+function PrimaryCount({
+  count,
+  statusRetry,
+}: {
+  count: number;
+  statusRetry: GitStatusRetry;
+}): ReactElement | null {
+  if (count === 0 || statusRetry.issue) return null;
+  return (
+    <span aria-hidden className="text-muted-foreground tabular-nums">
+      {count}
+    </span>
+  );
+}
+
 interface GitActivityButtonProps {
   action: ActivityAction;
   activity: Exclude<GitActivity, null>;
-  className?: string;
   onSelect: (action: ActivityAction) => void;
 }
 
 const GitActivityButton = memo(function GitActivityButton({
   action,
   activity,
-  className,
   onSelect,
 }: GitActivityButtonProps): ReactElement {
   const { t } = useUiTranslation();
@@ -168,7 +176,7 @@ const GitActivityButton = memo(function GitActivityButton({
     <Button
       variant="outline"
       size="xs"
-      className={cn(GIT_ACTION_BUTTON_CLASS, className)}
+      className={SPLIT_PRIMARY_CLASS}
       onClick={() => onSelect(action)}
       aria-live="polite"
       title={gitActivityHint(action, activity, t)}

@@ -1,6 +1,5 @@
 import { memo, useMemo, type ReactElement } from "react";
 
-import { BranchChip } from "@/components/branch-chip/BranchChip";
 import { Button } from "@/components/ui/button";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { GitActionPopover, type GitUpdateRecoveryControls } from "./GitActionPopover";
@@ -24,7 +23,6 @@ export function retryGitStatusLabel(t: UiTranslator): string {
 
 interface GitActionPopoverContentProps {
   featureId: number;
-  projectId: number;
   state: GitActionState;
   activities?: GitActivities;
   statusRetry: GitStatusRetry;
@@ -37,9 +35,6 @@ export const GitActionPopoverContent = memo(function GitActionPopoverContent(
   const { t } = useUiTranslation();
   return (
     <>
-      <div className="border-b border-border px-3 py-2">
-        <BranchChip featureId={props.featureId} projectId={props.projectId} />
-      </div>
       {props.statusRetry.issue && (
         <div className="space-y-2 border-b border-border px-3 py-2">
           <p className="whitespace-pre-line break-words text-xs text-destructive" role="status">
